@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.gamedb.GameDatabase
+import com.sinjunyoung.omega.gamedb.RomIdentifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -12,9 +14,22 @@ import java.io.IOException
 
 class RomLibrary(private val context: Context, private val paths: AppPaths) {
     suspend fun list(): List<RomEntry> = withContext(Dispatchers.IO) {
-        paths.roms.listFiles().orEmpty()
+        val identifier = RomIdentifier(GameDatabase.get(context))
+        val store = RomMetadataStore(paths.roms.parentFile ?: paths.roms)
+        val roms = paths.roms.listFiles().orEmpty()
             .mapNotNull { RomResolver.resolve(it) }
-            .sortedWith(compareBy({ it.system.ordinal }, { it.title.lowercase() }))
+            .map { rom ->
+                val cached = store.get(rom.file)
+                val info = if (cached != null) {
+                    cached.info
+                } else {
+                    identifier.identify(rom).also { store.put(rom.file, it) }
+                }
+                rom.copy(info = info)
+            }
+        store.retainOnly(roms.map { it.file.name }.toSet())
+        store.save()
+        roms.sortedWith(compareBy({ it.system.ordinal }, { it.displayTitle.lowercase() }))
     }
 
     suspend fun import(uri: Uri): RomEntry = withContext(Dispatchers.IO) {

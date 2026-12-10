@@ -85,10 +85,11 @@ fun LibraryScreen(onPlay: (RomEntry) -> Unit) {
                 items(roms, key = { it.file.absolutePath }) { rom ->
                     ListItem(
                         modifier = Modifier.clickable { onPlay(rom) },
-                        headlineContent = { Text(rom.title) },
+                        headlineContent = { Text(rom.displayTitle) },
                         supportingContent = {
                             val core = CoreRegistry.defaultFor(rom.system)?.displayName ?: "-"
-                            Text("${rom.system.displayName} · $core")
+                            val details = listOfNotNull(rom.system.displayName, rom.info?.region, core)
+                            Text(details.joinToString(" · "))
                         },
                     )
                 }

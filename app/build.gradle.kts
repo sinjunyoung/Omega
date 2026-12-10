@@ -55,6 +55,10 @@ android {
         compose = true
     }
 
+    androidResources {
+        noCompress += "sqlite"
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")

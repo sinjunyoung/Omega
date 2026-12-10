@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 fail() {
     echo "SMOKE FAIL: $1"
     adb logcat -d > "$OUT/logcat.txt"
-    grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
+    grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
     adb exec-out screencap -p > "$OUT/failure.png" || true
     python3 test/screenshot-report.py "$OUT/failure.png" || true
     exit 1
@@ -62,14 +62,21 @@ adb shell settings put system user_rotation 1
 sleep 4
 adb exec-out screencap -p > "$OUT/landscape.png"
 
+adb shell settings put system user_rotation 0
+sleep 2
+adb shell input keyevent KEYCODE_BACK
+sleep 4
+adb exec-out screencap -p > "$OUT/library.png"
+
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
+grep -q "OmegaLibrary: omega_test.zip: code=OMEG" "$OUT/logcat.txt" || fail "library did not identify the test ROM header"
 
 echo "::group::Omega log"
-grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
+grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
 
-python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png"
+python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/library.png"
 python3 test/screenshot-check.py "$OUT/running-1.png" white || fail "box not white before input"
 grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py "$OUT/button-a.png" yellow || fail "gamepad A did not reach the core"
