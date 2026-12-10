@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -212,7 +218,7 @@ private fun MenuTile(item: MenuItem, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(16.dp))
             .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
             .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(16.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = item.onClick)
+            .menuClickable(interaction, item.onClick)
             .padding(6.dp),
     ) {
         Text(item.glyph, fontSize = 26.sp, color = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant)
@@ -299,7 +305,7 @@ private fun SlotTile(slot: StateSlot, revision: Int, enabled: Boolean, modifier:
             .clip(RoundedCornerShape(12.dp))
             .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
             .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .menuClickable(interaction, onClick)
             .padding(8.dp),
     ) {
         Box(
@@ -354,7 +360,7 @@ private fun <T> ChoicePage(options: List<T>, selected: T, label: @Composable (T)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
                     .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(12.dp))
-                    .clickable(interactionSource = interaction, indication = null) { onSelect(option) }
+                    .menuClickable(interaction) { onSelect(option) }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 Text(label(option), modifier = Modifier.weight(1f), color = colors.onSurfaceVariant)
@@ -365,6 +371,17 @@ private fun <T> ChoicePage(options: List<T>, selected: T, label: @Composable (T)
         }
     }
 }
+
+private fun Modifier.menuClickable(interaction: MutableInteractionSource, onClick: () -> Unit): Modifier =
+    onKeyEvent { event ->
+        val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+        if (confirm && event.type == KeyEventType.KeyUp) {
+            onClick()
+        }
+        confirm
+    }
+        .focusable(interactionSource = interaction)
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
 
 @Composable
 fun speedLabel(speed: FastForwardSpeed): String = when (speed) {
