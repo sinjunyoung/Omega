@@ -6,7 +6,12 @@ import java.io.InputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipFile
 
-data class RomProbe(val header: ByteArray, val crc32: Long?) {
+class RomProbe private constructor(
+    val header: ByteArray,
+    private val crcSource: () -> Long?,
+) {
+    val crc32: Long? by lazy { crcSource() }
+
     companion object {
         private const val HEADER_SIZE = 0x200
         private const val MAX_CRC_SIZE = 64L * 1024 * 1024
@@ -20,13 +25,13 @@ data class RomProbe(val header: ByteArray, val crc32: Long?) {
             ZipFile(archive).use { zip ->
                 val entry = zip.getEntry(entryName)
                 val header = zip.getInputStream(entry).use { readHeader(it) }
-                RomProbe(header, entry.crc.takeIf { it >= 0 })
+                val crc = entry.crc.takeIf { it >= 0 }
+                RomProbe(header) { crc }
             }
 
         private fun readFile(file: File): RomProbe {
             val header = file.inputStream().use { readHeader(it) }
-            val crc = if (file.length() <= MAX_CRC_SIZE) crcOf(file) else null
-            return RomProbe(header, crc)
+            return RomProbe(header) { if (file.length() <= MAX_CRC_SIZE) crcOf(file) else null }
         }
 
         private fun readHeader(input: InputStream): ByteArray {

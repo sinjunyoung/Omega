@@ -6,17 +6,17 @@ import com.sinjunyoung.omega.core.GameSystem
 import java.io.File
 
 class GameDatabase private constructor(private val database: SQLiteDatabase) {
-    fun find(system: GameSystem, code: String?, crc32: Long?): GameInfo? {
+    fun findByCode(system: GameSystem, code: String): GameInfo? {
         val systems = familyOf(system)
-        val placeholders = systems.joinToString(",") { "?" }
-        if (crc32 != null) {
-            query("crc32 = ? AND system IN ($placeholders)", arrayOf(crc32.toString()) + systems)?.let { return it }
-        }
-        if (code != null) {
-            query("code = ? AND system IN ($placeholders)", arrayOf(code) + systems)?.let { return it }
-        }
-        return null
+        return query("code = ? AND system IN (${placeholders(systems)})", arrayOf(code) + systems)
     }
+
+    fun findByCrc(system: GameSystem, crc32: Long): GameInfo? {
+        val systems = familyOf(system)
+        return query("crc32 = ? AND system IN (${placeholders(systems)})", arrayOf(crc32.toString()) + systems)
+    }
+
+    private fun placeholders(values: Array<String>): String = values.joinToString(",") { "?" }
 
     private fun query(where: String, args: Array<String>): GameInfo? =
         database.rawQuery(

@@ -12,9 +12,13 @@ class RomIdentifier(private val database: GameDatabase) {
             return null
         }
         val code = HeaderCodes.codeFor(rom.system, probe.header)
-        val info = database.find(rom.system, code, probe.crc32)
-        val crcText = probe.crc32?.let { "%08X".format(it) }
-        Log.i(TAG, "${rom.file.name}: code=$code crc=$crcText -> ${info?.displayTitle ?: "no match"}")
+        val info = if (code != null) {
+            database.findByCode(rom.system, code)
+        } else {
+            probe.crc32?.let { database.findByCrc(rom.system, it) }
+        }
+        val source = if (code != null) "code=$code" else "crc=${probe.crc32?.let { "%08X".format(it) }}"
+        Log.i(TAG, "${rom.file.name}: $source -> ${info?.displayTitle ?: "no match"}")
         return info
     }
 

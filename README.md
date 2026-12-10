@@ -36,11 +36,11 @@ Debug builds are signed with the committed `keystore/debug.keystore` so updates 
 
 ## Game database
 
-`app/src/main/assets/gamedb.sqlite` is generated from the sources in `data/gamedb/` by `tools/gamedb/build_gamedb.py` (`pip install openpyxl`). When a ROM is added, Omega reads its header code (GBA/NDS/GBC game code) and CRC32, looks them up (CRC first, then code) and shows the matched title and region. Korean local titles are preferred when available.
+`app/src/main/assets/gamedb.sqlite` is generated from the sources in `data/gamedb/` by `tools/gamedb/build_gamedb.py` (`pip install openpyxl`). When a ROM is added, Omega reads its header game code (GBA/NDS/GBC) and looks it up by that code, so Korean-patched ROMs still match the original game; CRC32 is used only when the ROM has no game code (older GB titles) and shows the matched title and region. Korean local titles are preferred when available.
 
 | System | Source | Match |
 |---|---|---|
-| GB / GBC / GBA | `gb_gbc_gba.xlsx`, `nointro_gba.db` | CRC32, header game code |
-| NDS | `nds_dstdb.xlsx` | header game code, CRC32 |
+| GB / GBC / GBA | `gb_gbc_gba.xlsx`, `nointro_gba.db` | header game code (CRC32 only without a code) |
+| NDS | `nds_dstdb.xlsx` | header game code |
 | PS1 | `ps1.csv` | disc serial |
 | PSP | `redump_psp.csv` | UMD serial |

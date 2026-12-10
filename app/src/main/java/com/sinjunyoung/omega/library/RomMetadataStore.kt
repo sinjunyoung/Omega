@@ -10,7 +10,7 @@ class RomMetadataStore(directory: File) {
 
     fun get(rom: File): CachedInfo? {
         val entry = entries.optJSONObject(rom.name) ?: return null
-        if (entry.optLong("size") != rom.length() || entry.optLong("modified") != rom.lastModified()) {
+        if (entry.optInt("version") != VERSION || entry.optLong("size") != rom.length() || entry.optLong("modified") != rom.lastModified()) {
             return null
         }
         val info = if (entry.has("title")) {
@@ -27,6 +27,7 @@ class RomMetadataStore(directory: File) {
 
     fun put(rom: File, info: GameInfo?) {
         val entry = JSONObject()
+            .put("version", VERSION)
             .put("size", rom.length())
             .put("modified", rom.lastModified())
         if (info != null) {
@@ -54,4 +55,8 @@ class RomMetadataStore(directory: File) {
     }
 
     data class CachedInfo(val info: GameInfo?)
+
+    private companion object {
+        const val VERSION = 2
+    }
 }
