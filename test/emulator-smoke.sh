@@ -10,7 +10,9 @@ mkdir -p "$OUT"
 fail() {
     echo "SMOKE FAIL: $1"
     adb logcat -d > "$OUT/logcat.txt"
+    grep -E "OmniLibretro|OmniCore|AndroidRuntime|FATAL|omni" "$OUT/logcat.txt" | tail -120
     adb exec-out screencap -p > "$OUT/failure.png" || true
+    python3 test/screenshot-report.py "$OUT/failure.png" || true
     exit 1
 }
 
@@ -42,4 +44,10 @@ adb exec-out screencap -p > "$OUT/running-2.png"
 
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
+
+echo "::group::Omni log"
+grep -E "OmniLibretro|OmniCore|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
+echo "::endgroup::"
+
+python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png"
 echo "SMOKE PASS"
