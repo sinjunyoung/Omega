@@ -72,6 +72,36 @@ def load_korean_titles(source):
     return titles
 
 
+HACK_SUFFIX = re.compile(r"\s+(Trainer Menu|Trainer Intro|Intro|Trainer|Cracktro)\s+by\s+.*$")
+GB_FAMILY = {"GB", "GBC", "GBA"}
+
+
+def base_title(title):
+    return HACK_SUFFIX.sub("", title).strip()
+
+
+def load_gb_korean_titles(source):
+    path = source / "ko_titles_gb.tsv"
+    titles = {}
+    if not path.exists():
+        return titles
+    with open(path, encoding="utf-8") as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            if row["title"] and row["title_ko"]:
+                titles[row["title"]] = row["title_ko"].strip()
+    return titles
+
+
+def korean_title(system, code, title, local, korean, gb_korean):
+    if code and (system, code) in korean:
+        return korean[(system, code)]
+    if local and HANGUL.search(local):
+        return local
+    if system in GB_FAMILY:
+        return gb_korean.get(base_title(title), local)
+    return local
+
+
 def build(source, output):
     output.unlink(missing_ok=True)
     db = sqlite3.connect(output)
@@ -137,8 +167,9 @@ def build(source, output):
                     rows.append(("PSP", serial, None, names[0], names[1] if len(names) > 1 else None, row.get("Region") or None, 3))
 
     korean = load_korean_titles(source)
+    gb_korean = load_gb_korean_titles(source)
     rows = [
-        (system, code, crc, title, korean.get((system, code), local) if code else local, region, priority)
+        (system, code, crc, title, korean_title(system, code, title, local, korean, gb_korean), region, priority)
         for system, code, crc, title, local, region, priority in rows
     ]
     db.executemany("INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
