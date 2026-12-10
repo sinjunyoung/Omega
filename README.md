@@ -1,4 +1,4 @@
-# Omni
+# Omega
 
 Android all-in-one emulator frontend inspired by Delta.
 

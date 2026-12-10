@@ -4,25 +4,25 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val omniAbis = (findProperty("omni.abis") as String?)
+val omegaAbis = (findProperty("omega.abis") as String?)
     ?.split(",")
     ?.map { it.trim() }
     ?.filter { it.isNotEmpty() }
     ?: listOf("arm64-v8a")
 
 android {
-    namespace = "com.sinjunyoung.omni"
+    namespace = "com.sinjunyoung.omega"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.sinjunyoung.omni"
+        applicationId = "com.sinjunyoung.omega"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
 
         ndk {
-            abiFilters += omniAbis
+            abiFilters += omegaAbis
         }
     }
 

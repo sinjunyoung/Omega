@@ -2,8 +2,8 @@
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../.."
-CORE="${1:?usage: run.sh <libretro core .so> [rom]}"
-ROM="${2:-$ROOT/test/rom/omni_test.gba}"
+CORE="$(readlink -f "${1:?usage: run.sh <libretro core .so> [rom]}")"
+ROM="$(readlink -f "${2:-$ROOT/test/rom/omega_test.gba}")"
 JNI_INCLUDE="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(which java)")")")}/include"
 SRC="$ROOT/app/src/main/cpp"
 WORK="$(mktemp -d)"

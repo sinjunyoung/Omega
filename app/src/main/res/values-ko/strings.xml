@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Omni</string>
+    <string name="app_name">Omega</string>
     <string name="common_back">뒤로</string>
     <string name="game_downloading_core">코어 준비 중…</string>
     <string name="game_error_download">코어를 다운로드하지 못했습니다.</string>

@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
 set -u
 
-PACKAGE=com.sinjunyoung.omni
+PACKAGE=com.sinjunyoung.omega
 APK=app/build/outputs/apk/debug/app-debug.apk
-ROM=test/rom/omni_test.zip
+ROM=test/rom/omega_test.zip
 OUT=test-output
 mkdir -p "$OUT"
 
 fail() {
     echo "SMOKE FAIL: $1"
     adb logcat -d > "$OUT/logcat.txt"
-    grep -E "OmniLibretro|OmniCore|OmniCores|OmniGame|OmniInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
+    grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
     adb exec-out screencap -p > "$OUT/failure.png" || true
     python3 test/screenshot-report.py "$OUT/failure.png" || true
     exit 1
 }
 
 adb install -r "$APK" || fail "install"
-adb push "$ROM" /data/local/tmp/omni_test.zip || fail "push rom"
+adb push "$ROM" /data/local/tmp/omega_test.zip || fail "push rom"
 adb shell "run-as $PACKAGE mkdir -p files/roms" || fail "mkdir roms"
-adb shell "cat /data/local/tmp/omni_test.zip | run-as $PACKAGE sh -c 'cat > files/roms/omni_test.zip'" || fail "copy rom"
+adb shell "cat /data/local/tmp/omega_test.zip | run-as $PACKAGE sh -c 'cat > files/roms/omega_test.zip'" || fail "copy rom"
 
 adb logcat -c
-adb shell am start -n "$PACKAGE/.MainActivity" --es omni.autoplay omni_test.zip || fail "start activity"
+adb shell am start -n "$PACKAGE/.MainActivity" --es omega.autoplay omega_test.zip || fail "start activity"
 
 loaded=0
 for _ in $(seq 1 150); do
-    if adb logcat -d | grep -q "Loaded .*omni_test.gba"; then
+    if adb logcat -d | grep -q "Loaded .*omega_test.gba"; then
         loaded=1
         break
     fi
@@ -65,13 +65,13 @@ adb exec-out screencap -p > "$OUT/landscape.png"
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
 
-echo "::group::Omni log"
-grep -E "OmniLibretro|OmniCore|OmniCores|OmniGame|OmniInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
+echo "::group::Omega log"
+grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
 
 python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png"
 python3 test/screenshot-check.py "$OUT/running-1.png" white || fail "box not white before input"
-grep -E "OmniInput" "$OUT/logcat.txt" | head -20
+grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py "$OUT/button-a.png" yellow || fail "gamepad A did not reach the core"
 python3 test/screenshot-check.py "$OUT/button-released.png" white || fail "gamepad A stuck"
 echo "SMOKE PASS"

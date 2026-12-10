@@ -4,8 +4,8 @@
 _start:
     b reset
     .space 156
-    .ascii "OMNITEST\0\0\0\0"
-    .ascii "OMNI"
+    .ascii "OMEGATEST\0\0\0"
+    .ascii "OMEG"
     .ascii "00"
     .byte 0x96
     .byte 0x00

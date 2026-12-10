@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Omni</string>
+    <string name="app_name">Omega</string>
     <string name="common_back">Back</string>
     <string name="game_downloading_core">Preparing core…</string>
     <string name="game_error_download">Failed to download the core.</string>

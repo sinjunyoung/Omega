@@ -78,7 +78,7 @@ void coreLog(retro_log_level level, const char* fmt, ...) {
         case RETRO_LOG_ERROR: priority = ANDROID_LOG_ERROR; break;
         default: break;
     }
-    __android_log_print(priority, "OmniCore", "%s", message);
+    __android_log_print(priority, "OmegaCore", "%s", message);
 }
 
 bool environment(unsigned cmd, void* data) {
@@ -277,7 +277,7 @@ void releaseCore() {
 extern "C" {
 
 JNIEXPORT jboolean JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_loadCore(JNIEnv* env, jobject, jstring corePath, jstring systemDir, jstring saveDir) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv* env, jobject, jstring corePath, jstring systemDir, jstring saveDir) {
     releaseCore();
     g_host = new HostState();
     g_host->systemDirectory = toString(env, systemDir);
@@ -307,7 +307,7 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_loadCore(JNIEnv* env, job
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_loadGame(JNIEnv* env, jobject, jstring romPath, jstring sramPath) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(JNIEnv* env, jobject, jstring romPath, jstring sramPath) {
     if (g_host == nullptr || !g_host->coreInitialized) {
         return JNI_FALSE;
     }
@@ -342,7 +342,7 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_loadGame(JNIEnv* env, job
 }
 
 JNIEXPORT jdoubleArray JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_getAvInfo(JNIEnv* env, jobject) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_getAvInfo(JNIEnv* env, jobject) {
     jdoubleArray result = env->NewDoubleArray(5);
     if (g_host == nullptr) {
         return result;
@@ -361,7 +361,7 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_getAvInfo(JNIEnv* env, jo
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setSurface(JNIEnv* env, jobject, jobject surface) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSurface(JNIEnv* env, jobject, jobject surface) {
     if (g_host == nullptr) {
         return;
     }
@@ -369,21 +369,21 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setSurface(JNIEnv* env, j
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_runFrame(JNIEnv*, jobject) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobject) {
     if (g_host != nullptr && g_host->gameLoaded) {
         g_host->api.run();
     }
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_reset(JNIEnv*, jobject) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_reset(JNIEnv*, jobject) {
     if (g_host != nullptr && g_host->gameLoaded) {
         g_host->api.reset();
     }
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setPaused(JNIEnv*, jobject, jboolean paused) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setPaused(JNIEnv*, jobject, jboolean paused) {
     if (g_host == nullptr) {
         return;
     }
@@ -394,14 +394,14 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setPaused(JNIEnv*, jobjec
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setButton(JNIEnv*, jobject, jint port, jint id, jboolean pressed) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setButton(JNIEnv*, jobject, jint port, jint id, jboolean pressed) {
     if (g_host != nullptr && port >= 0 && port < kMaxPorts && id >= 0 && id < kButtonCount) {
         g_host->buttons[port][id] = pressed == JNI_TRUE ? 1 : 0;
     }
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setAnalog(JNIEnv*, jobject, jint port, jint stick, jfloat x, jfloat y) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setAnalog(JNIEnv*, jobject, jint port, jint stick, jfloat x, jfloat y) {
     if (g_host != nullptr && port >= 0 && port < kMaxPorts && stick >= 0 && stick < 2) {
         g_host->analog[port][stick][0] = static_cast<int16_t>(x * 32767.0f);
         g_host->analog[port][stick][1] = static_cast<int16_t>(y * 32767.0f);
@@ -409,7 +409,7 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setAnalog(JNIEnv*, jobjec
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setPointer(JNIEnv*, jobject, jfloat x, jfloat y, jboolean pressed) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setPointer(JNIEnv*, jobject, jfloat x, jfloat y, jboolean pressed) {
     if (g_host == nullptr) {
         return;
     }
@@ -419,7 +419,7 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setPointer(JNIEnv*, jobje
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_serialize(JNIEnv* env, jobject) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_serialize(JNIEnv* env, jobject) {
     if (g_host == nullptr || !g_host->gameLoaded) {
         return nullptr;
     }
@@ -437,7 +437,7 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_serialize(JNIEnv* env, jo
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_unserialize(JNIEnv* env, jobject, jbyteArray data) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unserialize(JNIEnv* env, jobject, jbyteArray data) {
     if (g_host == nullptr || !g_host->gameLoaded || data == nullptr) {
         return JNI_FALSE;
     }
@@ -448,7 +448,7 @@ Java_com_sinjunyoung_omni_core_libretro_LibretroNative_unserialize(JNIEnv* env, 
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omni_core_libretro_LibretroNative_unload(JNIEnv*, jobject) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unload(JNIEnv*, jobject) {
     releaseCore();
 }
 
