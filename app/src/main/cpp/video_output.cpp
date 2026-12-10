@@ -315,7 +315,7 @@ bool VideoOutput::ensureSurface() {
     if (!ensureContext()) {
         return false;
     }
-    surface_ = eglCreateWindowSurface(display_, config_, window_, nullptr);
+    surface_ = eglCreateWindowSurface(display_, config_, reinterpret_cast<EGLNativeWindowType>(window_), nullptr);
     if (surface_ == EGL_NO_SURFACE) {
         LOGE("eglCreateWindowSurface failed: 0x%x", eglGetError());
         return false;

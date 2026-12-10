@@ -16,6 +16,8 @@ interface EmulatorCore {
 
     fun runFrame()
 
+    fun aspectRatio(): Float
+
     fun setPaused(paused: Boolean)
 
     fun reset()

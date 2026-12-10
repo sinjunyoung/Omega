@@ -25,6 +25,11 @@ class EmulationSession(private val core: EmulatorCore) {
     var framesRun = 0L
         private set
 
+    @Volatile
+    var onAspectChanged: ((Float) -> Unit)? = null
+
+    private var aspect = 0f
+
     private val tasks = ConcurrentLinkedQueue<() -> Unit>()
     private var thread: Thread? = null
 
@@ -102,6 +107,9 @@ class EmulationSession(private val core: EmulatorCore) {
 
             core.runFrame()
             framesRun++
+            if (framesRun % ASPECT_CHECK_FRAMES == 1L) {
+                checkAspect()
+            }
 
             if (currentSpeed == FastForwardSpeed.Max) {
                 next = System.nanoTime()
@@ -118,6 +126,14 @@ class EmulationSession(private val core: EmulatorCore) {
         core.releaseRenderer()
     }
 
+    private fun checkAspect() {
+        val current = core.aspectRatio()
+        if (current > 0f && kotlin.math.abs(current - aspect) > 0.001f) {
+            aspect = current
+            onAspectChanged?.invoke(current)
+        }
+    }
+
     private fun drainTasks() {
         while (true) {
             val task = tasks.poll() ?: break
@@ -127,5 +143,6 @@ class EmulationSession(private val core: EmulatorCore) {
 
     companion object {
         private const val MAX_LAG_FRAMES = 5
+        private const val ASPECT_CHECK_FRAMES = 30L
     }
 }

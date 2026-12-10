@@ -13,6 +13,8 @@ internal object LibretroNative {
 
     external fun getAvInfo(): DoubleArray
 
+    external fun aspectRatio(): Double
+
     external fun setSurface(surface: Surface?)
 
     external fun runFrame()

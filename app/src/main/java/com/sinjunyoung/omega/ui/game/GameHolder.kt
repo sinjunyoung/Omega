@@ -1,6 +1,9 @@
 package com.sinjunyoung.omega.ui.game
 
 import android.view.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
@@ -27,14 +30,19 @@ class GameHolder : GamepadInput.Sink {
 
     var onMenuRequested: (() -> Unit)? = null
 
+    var aspectRatio by mutableFloatStateOf(4f / 3f)
+        private set
+
     fun attach(core: EmulatorCore, store: StateStore, filter: VideoFilter) {
         this.core = core
         this.store = store
         this.filter = filter
         core.setFilter(filter)
+        aspectRatio = core.aspectRatio()
         surface?.let { core.attachSurface(it, surfaceWidth, surfaceHeight) }
         session = EmulationSession(core).also {
             it.speed = fastForward
+            it.onAspectChanged = { value -> aspectRatio = value }
             it.start()
         }
         GamepadInput.attach(this)

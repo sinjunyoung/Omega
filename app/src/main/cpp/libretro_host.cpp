@@ -348,6 +348,16 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(JNIEnv* env, jo
     return JNI_TRUE;
 }
 
+static double currentAspect() {
+    const auto& g = g_host->avInfo.geometry;
+    return g.aspect_ratio > 0.0f ? g.aspect_ratio : (g.base_height > 0 ? static_cast<double>(g.base_width) / g.base_height : 4.0 / 3.0);
+}
+
+JNIEXPORT jdouble JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_aspectRatio(JNIEnv*, jobject) {
+    return g_host != nullptr ? currentAspect() : 4.0 / 3.0;
+}
+
 JNIEXPORT jdoubleArray JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_getAvInfo(JNIEnv* env, jobject) {
     jdoubleArray result = env->NewDoubleArray(5);
@@ -355,7 +365,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_getAvInfo(JNIEnv* env, j
         return result;
     }
     const auto& g = g_host->avInfo.geometry;
-    double aspect = g.aspect_ratio > 0.0f ? g.aspect_ratio : (g.base_height > 0 ? static_cast<double>(g.base_width) / g.base_height : 4.0 / 3.0);
+    double aspect = currentAspect();
     jdouble values[5] = {
         static_cast<jdouble>(g.base_width),
         static_cast<jdouble>(g.base_height),

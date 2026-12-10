@@ -142,7 +142,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             GameUiState.Loading -> CenterStatus(stringResource(R.string.game_loading), null)
             is GameUiState.Failed -> FailureView(current, onExit)
             is GameUiState.Running -> {
-                RunningLayout(holder, current.videoInfo.aspectRatio)
+                RunningLayout(holder, holder.aspectRatio)
                 GameOverlayButtons(
                     fastForward = speed != FastForwardSpeed.Normal,
                     onMenu = { menuOpen = true },

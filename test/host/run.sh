@@ -10,6 +10,6 @@ WORK="$(mktemp -d)"
 mkdir -p "$WORK/sys" "$WORK/save"
 g++ -std=c++17 -O1 -g -I"$HERE/stubs" -I"$JNI_INCLUDE" -I"$JNI_INCLUDE/linux" -I"$SRC/libretro" \
     "$SRC/libretro_host.cpp" "$SRC/audio_output.cpp" "$SRC/video_output.cpp" \
-    "$HERE/android_stubs.cpp" "$HERE/harness.cpp" -ldl -o "$WORK/harness"
+    "$HERE/android_stubs.cpp" "$HERE/gl_stubs.cpp" "$HERE/harness.cpp" -ldl -o "$WORK/harness"
 cd "$WORK"
 "$WORK/harness" "$CORE" "$ROM"

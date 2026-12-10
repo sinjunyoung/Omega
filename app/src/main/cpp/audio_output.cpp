@@ -5,6 +5,12 @@
 #include <algorithm>
 #include <cstring>
 
+namespace {
+constexpr double kTargetLatencySeconds = 0.06;
+constexpr double kMaxLatencySeconds = 0.15;
+constexpr double kRateControl = 0.005;
+}
+
 AudioOutput::~AudioOutput() {
     stop();
 }
@@ -109,6 +115,17 @@ void AudioOutput::render(int16_t* out, int32_t numFrames) {
     size_t r = readPos_.load(std::memory_order_relaxed);
     size_t avail = writePos_.load(std::memory_order_acquire) - r;
 
+    auto target = static_cast<size_t>(sourceRate_ * kTargetLatencySeconds);
+    auto limit = static_cast<size_t>(sourceRate_ * kMaxLatencySeconds);
+    if (avail > limit) {
+        r += avail - target;
+        avail = target;
+        phase_ = 0.0;
+    }
+    double fill = target > 0 ? (static_cast<double>(avail) - static_cast<double>(target)) / static_cast<double>(target) : 0.0;
+    fill = std::max(-1.0, std::min(1.0, fill));
+    double step = step_ * (1.0 + kRateControl * fill);
+
     for (int32_t i = 0; i < numFrames; ++i) {
         if (avail < 2) {
             out[i * 2] = lastLeft_;
@@ -125,7 +142,7 @@ void AudioOutput::render(int16_t* out, int32_t numFrames) {
         lastLeft_ = left;
         lastRight_ = right;
 
-        phase_ += step_;
+        phase_ += step;
         while (phase_ >= 1.0 && avail >= 2) {
             phase_ -= 1.0;
             ++r;

@@ -61,6 +61,9 @@ class LibretroCore(
         }
     }
 
+    override fun aspectRatio(): Float =
+        if (loaded) LibretroNative.aspectRatio().toFloat() else videoInfo?.aspectRatio ?: (4f / 3f)
+
     override fun setPaused(paused: Boolean) {
         if (loaded) {
             LibretroNative.setPaused(paused)
