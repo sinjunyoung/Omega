@@ -149,7 +149,14 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         items.mapNotNull { item ->
             when (item) {
                 is HomeItem.Game -> item.takeIf { it.rom != rom }
-                is HomeItem.Folder -> item.copy(games = item.games - rom)
+                is HomeItem.Folder -> {
+                    if (rom !in item.games) {
+                        item
+                    } else {
+                        val remaining = item.games - rom
+                        if (remaining.size == 1 && item.system == null) HomeItem.Game(remaining.single()) else item.copy(games = remaining)
+                    }
+                }
             }
         },
     )
