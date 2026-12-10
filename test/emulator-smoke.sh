@@ -84,6 +84,10 @@ adb shell mkdir -p /sdcard/Roms/GBA/sub /sdcard/Roms/Empty || fail "mkdir sdcard
 adb push test/rom/omega_test.gba "/sdcard/Roms/GBA/sub/Omega Folder Test (J).gba" || fail "push folder rom"
 adb push test/rom/omega_test.zip /sdcard/Roms/omega_zip_copy.zip || fail "push folder zip"
 adb shell "echo not a rom > /sdcard/Roms/readme.txt"
+adb shell mkdir -p /sdcard/Roms/Disc
+for disc in test/rom/disc/*; do
+    adb push "$disc" /sdcard/Roms/Disc/ > /dev/null || fail "push $disc"
+done
 adb shell mkdir -p /sdcard/Roms/SFC
 adb shell "dd if=/dev/zero of='/sdcard/Roms/SFC/Super Mario World (USA).sfc' bs=1024 count=64" 2>/dev/null || fail "dummy sfc"
 adb shell "dd if=/dev/zero of='/sdcard/Roms/SFC/Legend of Zelda, The - A Link to the Past (USA).sfc' bs=1024 count=64" 2>/dev/null || fail "dummy sfc 2"
@@ -107,7 +111,11 @@ sleep 3
 adb exec-out screencap -p > "$OUT/library-folder.png"
 adb logcat -d > "$OUT/logcat-folder.txt"
 grep -E "OmegaLibrary|OmegaThumbs" "$OUT/logcat-folder.txt" | tail -20
-grep -q "OmegaLibrary: scan done: 5 roms" "$OUT/logcat-folder.txt" || fail "folder scan should find 5 roms"
+grep -q "OmegaLibrary: scan done: 9 roms" "$OUT/logcat-folder.txt" || fail "folder scan should find 9 roms (bin behind cue excluded)"
+grep -q "omega_ps1.cue: code=SLPS01234" "$OUT/logcat-folder.txt" || fail "PS1 cue serial"
+grep -q "omega_ps1_chd.chd: code=SLPS01234" "$OUT/logcat-folder.txt" || fail "PS1 CHD serial"
+grep -q "omega_psp.iso: code=ULJM05001" "$OUT/logcat-folder.txt" || fail "PSP ISO serial"
+grep -q "omega_psp_chd.chd: code=ULJM05001" "$OUT/logcat-folder.txt" || fail "PSP CHD serial"
 grep -q "Super Mario World (USA).sfc: .*Super Mario World (USA) (NAME)" "$OUT/logcat-folder.txt" || fail "SFC file name match"
 thumbs=0
 for _ in $(seq 1 30); do

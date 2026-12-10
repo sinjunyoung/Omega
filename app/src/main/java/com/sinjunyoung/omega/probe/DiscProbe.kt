@@ -21,7 +21,7 @@ object DiscProbe {
             "cso" -> CsoImage(file).use { fromImage(it) }
             "pbp" -> pbp(file)
             "m3u" -> firstDisc(file)?.let { probe(it) }
-            "chd" -> DiscInfo(GameSystem.PS1, null)
+            "chd" -> ChdImage(file).use { fromImage(it) }
             else -> null
         }
     } catch (e: Exception) {
