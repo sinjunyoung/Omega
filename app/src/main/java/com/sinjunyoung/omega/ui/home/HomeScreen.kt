@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,8 @@ import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
+import com.sinjunyoung.omega.ui.theme.WallpaperText
+import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -149,9 +153,11 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
+            containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
+                    colors = wallpaperBarColors(),
+                    title = { Text(stringResource(R.string.app_name), style = WallpaperTextStyle) },
                     actions = {
                         Box {
                             IconButton(onClick = { addExpanded = true }) {
@@ -237,7 +243,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 if (progress != null) {
                     Text(
                         stringResource(R.string.home_scanning, progress.done, progress.total),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.merge(WallpaperTextStyle),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                     if (progress.total > 0) {
@@ -252,8 +258,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 if (movingKey != null) {
                     Text(
                         stringResource(R.string.home_move_hint),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge.merge(WallpaperTextStyle),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
@@ -262,6 +267,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             Text(
                                 stringResource(R.string.library_empty),
+                                style = WallpaperTextStyle,
                                 modifier = Modifier.align(Alignment.Center).padding(32.dp),
                             )
                         }
@@ -422,6 +428,16 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun wallpaperBarColors() = TopAppBarDefaults.topAppBarColors(
+    containerColor = Color.Transparent,
+    scrolledContainerColor = Color.Transparent,
+    titleContentColor = WallpaperText,
+    actionIconContentColor = WallpaperText,
+    navigationIconContentColor = WallpaperText,
+)
+
 @Composable
 private fun matchStatus(entry: RomEntry?): String? {
     entry ?: return null
@@ -452,11 +468,12 @@ private fun FolderOverlay(
 ) {
     BackHandler(onBack = onClose)
     val tiles = folder.games.map { HomeTile.Game(it, roms[it]) }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color.Black.copy(alpha = 0.55f)) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
+                colors = wallpaperBarColors(),
                 title = {
-                    Text(folder.name, modifier = Modifier.clickable(onClick = onRename))
+                    Text(folder.name, style = WallpaperTextStyle, modifier = Modifier.clickable(onClick = onRename))
                 },
                 navigationIcon = {
                     IconButton(onClick = onClose) {

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
+import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -99,7 +100,7 @@ fun TileView(tile: HomeTile, highlighted: Boolean, cell: Dp, images: TileImages,
             },
             fontSize = (cell.value * 0.105f).coerceIn(10f, 18f).sp,
             lineHeight = (cell.value * 0.13f).coerceIn(12f, 22f).sp,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.merge(WallpaperTextStyle),
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -172,7 +173,7 @@ private fun FolderIcon(previews: List<RomEntry>, border: Modifier, size: Dp, sha
             .size(size)
             .then(border)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(Color.White.copy(alpha = 0.28f))
             .padding(size * 0.1f),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
