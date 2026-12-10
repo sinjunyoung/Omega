@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">Omni</string>
+    <string name="common_back">Back</string>
+    <string name="game_downloading_core">Preparing core…</string>
+    <string name="game_error_download">Failed to download the core.</string>
+    <string name="game_error_load">Failed to load the game.</string>
+    <string name="game_error_no_core">No core is available for this system.</string>
+    <string name="game_error_unsupported_core">This core is not supported yet.</string>
+    <string name="game_loading">Loading game…</string>
+    <string name="library_add_rom">Add ROM</string>
+    <string name="library_empty">No games yet. Add a ROM to get started.</string>
+    <string name="library_import_failed">Failed to import the file.</string>
+    <string name="library_unsupported_rom">Unsupported file: %1$s</string>
 </resources>

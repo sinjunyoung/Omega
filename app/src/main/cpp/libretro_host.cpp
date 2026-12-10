@@ -1,0 +1,455 @@
+#include <android/native_window_jni.h>
+#include <dlfcn.h>
+#include <jni.h>
+
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "audio_output.h"
+#include "libretro.h"
+#include "log.h"
+#include "video_output.h"
+
+namespace {
+
+struct CoreApi {
+    void* handle = nullptr;
+    void (*init)() = nullptr;
+    void (*deinit)() = nullptr;
+    unsigned (*apiVersion)() = nullptr;
+    void (*getSystemInfo)(retro_system_info*) = nullptr;
+    void (*getSystemAvInfo)(retro_system_av_info*) = nullptr;
+    void (*setEnvironment)(retro_environment_t) = nullptr;
+    void (*setVideoRefresh)(retro_video_refresh_t) = nullptr;
+    void (*setAudioSample)(retro_audio_sample_t) = nullptr;
+    void (*setAudioSampleBatch)(retro_audio_sample_batch_t) = nullptr;
+    void (*setInputPoll)(retro_input_poll_t) = nullptr;
+    void (*setInputState)(retro_input_state_t) = nullptr;
+    void (*setControllerPortDevice)(unsigned, unsigned) = nullptr;
+    void (*reset)() = nullptr;
+    void (*run)() = nullptr;
+    size_t (*serializeSize)() = nullptr;
+    bool (*serialize)(void*, size_t) = nullptr;
+    bool (*unserialize)(const void*, size_t) = nullptr;
+    bool (*loadGame)(const retro_game_info*) = nullptr;
+    void (*unloadGame)() = nullptr;
+    void* (*getMemoryData)(unsigned) = nullptr;
+    size_t (*getMemorySize)(unsigned) = nullptr;
+};
+
+constexpr int kMaxPorts = 4;
+constexpr int kButtonCount = 16;
+
+struct HostState {
+    CoreApi api;
+    bool coreInitialized = false;
+    bool gameLoaded = false;
+    std::string systemDirectory;
+    std::string saveDirectory;
+    std::string sramPath;
+    std::vector<uint8_t> romData;
+    retro_system_av_info avInfo{};
+    VideoOutput video;
+    AudioOutput audio;
+    int16_t buttons[kMaxPorts][kButtonCount]{};
+    int16_t analog[kMaxPorts][2][2]{};
+    int16_t pointerX = 0;
+    int16_t pointerY = 0;
+    int16_t pointerPressed = 0;
+};
+
+HostState* g_host = nullptr;
+
+void coreLog(retro_log_level level, const char* fmt, ...) {
+    char message[1024];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(message, sizeof(message), fmt, args);
+    va_end(args);
+    int priority = ANDROID_LOG_DEBUG;
+    switch (level) {
+        case RETRO_LOG_INFO: priority = ANDROID_LOG_INFO; break;
+        case RETRO_LOG_WARN: priority = ANDROID_LOG_WARN; break;
+        case RETRO_LOG_ERROR: priority = ANDROID_LOG_ERROR; break;
+        default: break;
+    }
+    __android_log_print(priority, "OmniCore", "%s", message);
+}
+
+bool environment(unsigned cmd, void* data) {
+    switch (cmd) {
+        case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+            *static_cast<bool*>(data) = true;
+            return true;
+        case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+            *static_cast<const char**>(data) = g_host->systemDirectory.c_str();
+            return true;
+        case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+            *static_cast<const char**>(data) = g_host->saveDirectory.c_str();
+            return true;
+        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
+            auto format = *static_cast<const retro_pixel_format*>(data);
+            if (format != RETRO_PIXEL_FORMAT_0RGB1555 && format != RETRO_PIXEL_FORMAT_RGB565 && format != RETRO_PIXEL_FORMAT_XRGB8888) {
+                return false;
+            }
+            g_host->video.setPixelFormat(format);
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+            static_cast<retro_log_callback*>(data)->log = coreLog;
+            return true;
+        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+            return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            *static_cast<bool*>(data) = false;
+            return true;
+        case RETRO_ENVIRONMENT_SET_GEOMETRY: {
+            const auto* geometry = static_cast<const retro_game_geometry*>(data);
+            g_host->avInfo.geometry = *geometry;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
+            const auto* info = static_cast<const retro_system_av_info*>(data);
+            g_host->avInfo = *info;
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+void videoRefresh(const void* data, unsigned width, unsigned height, size_t pitch) {
+    g_host->video.present(data, width, height, pitch);
+}
+
+void audioSample(int16_t left, int16_t right) {
+    int16_t frame[2] = {left, right};
+    g_host->audio.write(frame, 1);
+}
+
+size_t audioSampleBatch(const int16_t* data, size_t frames) {
+    g_host->audio.write(data, frames);
+    return frames;
+}
+
+void inputPoll() {}
+
+int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
+    if (port >= kMaxPorts) {
+        return 0;
+    }
+    switch (device & RETRO_DEVICE_MASK) {
+        case RETRO_DEVICE_JOYPAD: {
+            if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
+                int16_t mask = 0;
+                for (int i = 0; i < kButtonCount; ++i) {
+                    if (g_host->buttons[port][i]) {
+                        mask = static_cast<int16_t>(mask | (1 << i));
+                    }
+                }
+                return mask;
+            }
+            return id < kButtonCount ? g_host->buttons[port][id] : 0;
+        }
+        case RETRO_DEVICE_ANALOG:
+            if (index < 2 && id < 2) {
+                return g_host->analog[port][index][id];
+            }
+            return 0;
+        case RETRO_DEVICE_POINTER:
+            if (port != 0) {
+                return 0;
+            }
+            switch (id) {
+                case RETRO_DEVICE_ID_POINTER_X: return g_host->pointerX;
+                case RETRO_DEVICE_ID_POINTER_Y: return g_host->pointerY;
+                case RETRO_DEVICE_ID_POINTER_PRESSED: return g_host->pointerPressed;
+                default: return 0;
+            }
+        default:
+            return 0;
+    }
+}
+
+template <typename T>
+bool bind(void* handle, T& target, const char* name) {
+    target = reinterpret_cast<T>(dlsym(handle, name));
+    if (target == nullptr) {
+        LOGE("Missing symbol %s", name);
+        return false;
+    }
+    return true;
+}
+
+bool bindApi(CoreApi& api) {
+    void* h = api.handle;
+    return bind(h, api.init, "retro_init")
+        && bind(h, api.deinit, "retro_deinit")
+        && bind(h, api.apiVersion, "retro_api_version")
+        && bind(h, api.getSystemInfo, "retro_get_system_info")
+        && bind(h, api.getSystemAvInfo, "retro_get_system_av_info")
+        && bind(h, api.setEnvironment, "retro_set_environment")
+        && bind(h, api.setVideoRefresh, "retro_set_video_refresh")
+        && bind(h, api.setAudioSample, "retro_set_audio_sample")
+        && bind(h, api.setAudioSampleBatch, "retro_set_audio_sample_batch")
+        && bind(h, api.setInputPoll, "retro_set_input_poll")
+        && bind(h, api.setInputState, "retro_set_input_state")
+        && bind(h, api.setControllerPortDevice, "retro_set_controller_port_device")
+        && bind(h, api.reset, "retro_reset")
+        && bind(h, api.run, "retro_run")
+        && bind(h, api.serializeSize, "retro_serialize_size")
+        && bind(h, api.serialize, "retro_serialize")
+        && bind(h, api.unserialize, "retro_unserialize")
+        && bind(h, api.loadGame, "retro_load_game")
+        && bind(h, api.unloadGame, "retro_unload_game")
+        && bind(h, api.getMemoryData, "retro_get_memory_data")
+        && bind(h, api.getMemorySize, "retro_get_memory_size");
+}
+
+bool readFile(const std::string& path, std::vector<uint8_t>& out) {
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    if (!file) {
+        return false;
+    }
+    std::streamsize size = file.tellg();
+    file.seekg(0, std::ios::beg);
+    out.resize(static_cast<size_t>(size));
+    return size == 0 || static_cast<bool>(file.read(reinterpret_cast<char*>(out.data()), size));
+}
+
+void loadSram() {
+    size_t size = g_host->api.getMemorySize(RETRO_MEMORY_SAVE_RAM);
+    void* memory = g_host->api.getMemoryData(RETRO_MEMORY_SAVE_RAM);
+    if (size == 0 || memory == nullptr) {
+        return;
+    }
+    std::vector<uint8_t> data;
+    if (readFile(g_host->sramPath, data)) {
+        std::memcpy(memory, data.data(), data.size() < size ? data.size() : size);
+    }
+}
+
+void saveSram() {
+    size_t size = g_host->api.getMemorySize(RETRO_MEMORY_SAVE_RAM);
+    void* memory = g_host->api.getMemoryData(RETRO_MEMORY_SAVE_RAM);
+    if (size == 0 || memory == nullptr || g_host->sramPath.empty()) {
+        return;
+    }
+    std::ofstream file(g_host->sramPath, std::ios::binary | std::ios::trunc);
+    file.write(static_cast<const char*>(memory), static_cast<std::streamsize>(size));
+}
+
+std::string toString(JNIEnv* env, jstring value) {
+    const char* chars = env->GetStringUTFChars(value, nullptr);
+    std::string result(chars);
+    env->ReleaseStringUTFChars(value, chars);
+    return result;
+}
+
+void releaseCore() {
+    if (g_host == nullptr) {
+        return;
+    }
+    if (g_host->gameLoaded) {
+        saveSram();
+        g_host->api.unloadGame();
+        g_host->gameLoaded = false;
+    }
+    if (g_host->coreInitialized) {
+        g_host->api.deinit();
+        g_host->coreInitialized = false;
+    }
+    g_host->audio.stop();
+    if (g_host->api.handle != nullptr) {
+        dlclose(g_host->api.handle);
+    }
+    delete g_host;
+    g_host = nullptr;
+}
+
+}
+
+extern "C" {
+
+JNIEXPORT jboolean JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_loadCore(JNIEnv* env, jobject, jstring corePath, jstring systemDir, jstring saveDir) {
+    releaseCore();
+    g_host = new HostState();
+    g_host->systemDirectory = toString(env, systemDir);
+    g_host->saveDirectory = toString(env, saveDir);
+
+    std::string path = toString(env, corePath);
+    g_host->api.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (g_host->api.handle == nullptr) {
+        LOGE("dlopen failed: %s", dlerror());
+        releaseCore();
+        return JNI_FALSE;
+    }
+    if (!bindApi(g_host->api)) {
+        releaseCore();
+        return JNI_FALSE;
+    }
+
+    g_host->api.setEnvironment(environment);
+    g_host->api.init();
+    g_host->coreInitialized = true;
+    g_host->api.setVideoRefresh(videoRefresh);
+    g_host->api.setAudioSample(audioSample);
+    g_host->api.setAudioSampleBatch(audioSampleBatch);
+    g_host->api.setInputPoll(inputPoll);
+    g_host->api.setInputState(inputState);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_loadGame(JNIEnv* env, jobject, jstring romPath, jstring sramPath) {
+    if (g_host == nullptr || !g_host->coreInitialized) {
+        return JNI_FALSE;
+    }
+    std::string path = toString(env, romPath);
+    g_host->sramPath = toString(env, sramPath);
+
+    retro_system_info systemInfo{};
+    g_host->api.getSystemInfo(&systemInfo);
+
+    retro_game_info game{};
+    game.path = path.c_str();
+    if (!systemInfo.need_fullpath) {
+        if (!readFile(path, g_host->romData)) {
+            LOGE("Failed to read ROM %s", path.c_str());
+            return JNI_FALSE;
+        }
+        game.data = g_host->romData.data();
+        game.size = g_host->romData.size();
+    }
+
+    if (!g_host->api.loadGame(&game)) {
+        LOGE("retro_load_game failed");
+        return JNI_FALSE;
+    }
+    g_host->gameLoaded = true;
+    g_host->api.setControllerPortDevice(0, RETRO_DEVICE_JOYPAD);
+    g_host->api.getSystemAvInfo(&g_host->avInfo);
+    loadSram();
+    g_host->audio.start(g_host->avInfo.timing.sample_rate);
+    LOGI("Loaded %s with %s %s", path.c_str(), systemInfo.library_name, systemInfo.library_version);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jdoubleArray JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_getAvInfo(JNIEnv* env, jobject) {
+    jdoubleArray result = env->NewDoubleArray(5);
+    if (g_host == nullptr) {
+        return result;
+    }
+    const auto& g = g_host->avInfo.geometry;
+    double aspect = g.aspect_ratio > 0.0f ? g.aspect_ratio : (g.base_height > 0 ? static_cast<double>(g.base_width) / g.base_height : 4.0 / 3.0);
+    jdouble values[5] = {
+        static_cast<jdouble>(g.base_width),
+        static_cast<jdouble>(g.base_height),
+        aspect,
+        g_host->avInfo.timing.fps,
+        g_host->avInfo.timing.sample_rate,
+    };
+    env->SetDoubleArrayRegion(result, 0, 5, values);
+    return result;
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setSurface(JNIEnv* env, jobject, jobject surface) {
+    if (g_host == nullptr) {
+        return;
+    }
+    g_host->video.setWindow(surface != nullptr ? ANativeWindow_fromSurface(env, surface) : nullptr);
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_runFrame(JNIEnv*, jobject) {
+    if (g_host != nullptr && g_host->gameLoaded) {
+        g_host->api.run();
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_reset(JNIEnv*, jobject) {
+    if (g_host != nullptr && g_host->gameLoaded) {
+        g_host->api.reset();
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setPaused(JNIEnv*, jobject, jboolean paused) {
+    if (g_host == nullptr) {
+        return;
+    }
+    g_host->audio.setPaused(paused == JNI_TRUE);
+    if (paused == JNI_TRUE && g_host->gameLoaded) {
+        saveSram();
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setButton(JNIEnv*, jobject, jint port, jint id, jboolean pressed) {
+    if (g_host != nullptr && port >= 0 && port < kMaxPorts && id >= 0 && id < kButtonCount) {
+        g_host->buttons[port][id] = pressed == JNI_TRUE ? 1 : 0;
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setAnalog(JNIEnv*, jobject, jint port, jint stick, jfloat x, jfloat y) {
+    if (g_host != nullptr && port >= 0 && port < kMaxPorts && stick >= 0 && stick < 2) {
+        g_host->analog[port][stick][0] = static_cast<int16_t>(x * 32767.0f);
+        g_host->analog[port][stick][1] = static_cast<int16_t>(y * 32767.0f);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_setPointer(JNIEnv*, jobject, jfloat x, jfloat y, jboolean pressed) {
+    if (g_host == nullptr) {
+        return;
+    }
+    g_host->pointerX = static_cast<int16_t>(x * 65534.0f - 32767.0f);
+    g_host->pointerY = static_cast<int16_t>(y * 65534.0f - 32767.0f);
+    g_host->pointerPressed = pressed == JNI_TRUE ? 1 : 0;
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_serialize(JNIEnv* env, jobject) {
+    if (g_host == nullptr || !g_host->gameLoaded) {
+        return nullptr;
+    }
+    size_t size = g_host->api.serializeSize();
+    if (size == 0) {
+        return nullptr;
+    }
+    std::vector<uint8_t> buffer(size);
+    if (!g_host->api.serialize(buffer.data(), size)) {
+        return nullptr;
+    }
+    jbyteArray result = env->NewByteArray(static_cast<jsize>(size));
+    env->SetByteArrayRegion(result, 0, static_cast<jsize>(size), reinterpret_cast<const jbyte*>(buffer.data()));
+    return result;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_unserialize(JNIEnv* env, jobject, jbyteArray data) {
+    if (g_host == nullptr || !g_host->gameLoaded || data == nullptr) {
+        return JNI_FALSE;
+    }
+    jsize size = env->GetArrayLength(data);
+    std::vector<uint8_t> buffer(static_cast<size_t>(size));
+    env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(buffer.data()));
+    return g_host->api.unserialize(buffer.data(), buffer.size()) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omni_core_libretro_LibretroNative_unload(JNIEnv*, jobject) {
+    releaseCore();
+}
+
+}

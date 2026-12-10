@@ -1,0 +1,169 @@
+package com.sinjunyoung.omni.ui.game
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.sinjunyoung.omni.AppPaths
+import com.sinjunyoung.omni.R
+import com.sinjunyoung.omni.core.CoreFactory
+import com.sinjunyoung.omni.core.CoreRegistry
+import com.sinjunyoung.omni.core.EmulatorCore
+import com.sinjunyoung.omni.core.UnsupportedCoreException
+import com.sinjunyoung.omni.library.RomEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
+    val context = LocalContext.current
+    val paths = remember { AppPaths(context) }
+    val holder = remember { GameHolder() }
+    var state by remember { mutableStateOf<GameUiState>(GameUiState.Preparing(null)) }
+
+    LaunchedEffect(rom) {
+        state = startGame(rom, paths, holder) { state = it }
+    }
+
+    DisposableEffect(holder) {
+        onDispose { holder.release() }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, holder) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> holder.setPaused(true)
+                Lifecycle.Event.ON_RESUME -> holder.setPaused(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    BackHandler(onBack = onExit)
+
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        when (val current = state) {
+            is GameUiState.Preparing -> CenterStatus(stringResource(R.string.game_downloading_core), current.progress)
+            GameUiState.Loading -> CenterStatus(stringResource(R.string.game_loading), null)
+            is GameUiState.Failed -> FailureView(current, onExit)
+            is GameUiState.Running -> Column(modifier = Modifier.fillMaxSize()) {
+                GameSurface(
+                    holder = holder,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(current.videoInfo.aspectRatio),
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                TemporaryController(onButton = holder::setButton)
+            }
+        }
+    }
+}
+
+private suspend fun startGame(
+    rom: RomEntry,
+    paths: AppPaths,
+    holder: GameHolder,
+    onState: (GameUiState) -> Unit,
+): GameUiState {
+    val descriptor = CoreRegistry.defaultFor(rom.system)
+        ?: return GameUiState.Failed(GameFailure.NoCore, rom.system.displayName)
+
+    val core: EmulatorCore = try {
+        CoreFactory(paths).create(descriptor) { onState(GameUiState.Preparing(it)) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: UnsupportedCoreException) {
+        return GameUiState.Failed(GameFailure.UnsupportedCore, descriptor.displayName)
+    } catch (e: Exception) {
+        return GameUiState.Failed(GameFailure.DownloadFailed, e.message)
+    }
+
+    var attached = false
+    try {
+        onState(GameUiState.Loading)
+        val loaded = withContext(Dispatchers.IO) { core.load(rom.file, paths.system, paths.saves) }
+        val info = core.videoInfo
+        if (!loaded || info == null) {
+            return GameUiState.Failed(GameFailure.LoadFailed, rom.file.name)
+        }
+        holder.attach(core)
+        attached = true
+        return GameUiState.Running(info)
+    } finally {
+        if (!attached) {
+            core.unload()
+        }
+    }
+}
+
+@Composable
+private fun CenterStatus(message: String, progress: Float?) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (progress != null) {
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.width(200.dp))
+        } else {
+            CircularProgressIndicator()
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(message, color = Color.White)
+    }
+}
+
+@Composable
+private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
+    val message = when (state.reason) {
+        GameFailure.NoCore -> stringResource(R.string.game_error_no_core)
+        GameFailure.UnsupportedCore -> stringResource(R.string.game_error_unsupported_core)
+        GameFailure.DownloadFailed -> stringResource(R.string.game_error_download)
+        GameFailure.LoadFailed -> stringResource(R.string.game_error_load)
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(message, color = Color.White)
+        state.detail?.let {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(it, color = Color.Gray)
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(onClick = onExit) { Text(stringResource(R.string.common_back)) }
+    }
+}

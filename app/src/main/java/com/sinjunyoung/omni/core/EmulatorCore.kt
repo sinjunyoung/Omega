@@ -6,6 +6,8 @@ import java.io.File
 interface EmulatorCore {
     val descriptor: CoreDescriptor
 
+    val videoInfo: CoreVideoInfo?
+
     fun load(rom: File, systemDirectory: File, saveDirectory: File): Boolean
 
     fun attachSurface(surface: Surface, width: Int, height: Int)
@@ -13,6 +15,8 @@ interface EmulatorCore {
     fun detachSurface()
 
     fun runFrame()
+
+    fun setPaused(paused: Boolean)
 
     fun reset()
 

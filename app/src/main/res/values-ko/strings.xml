@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Omni</string>
+    <string name="common_back">뒤로</string>
+    <string name="game_downloading_core">코어 준비 중…</string>
+    <string name="game_error_download">코어를 다운로드하지 못했습니다.</string>
+    <string name="game_error_load">게임을 불러오지 못했습니다.</string>
+    <string name="game_error_no_core">이 기종에 사용할 코어가 없습니다.</string>
+    <string name="game_error_unsupported_core">아직 지원하지 않는 코어입니다.</string>
+    <string name="game_loading">게임 불러오는 중…</string>
+    <string name="library_add_rom">ROM 추가</string>
+    <string name="library_empty">게임이 없습니다. ROM을 추가해 주세요.</string>
+    <string name="library_import_failed">파일을 가져오지 못했습니다.</string>
+    <string name="library_unsupported_rom">지원하지 않는 파일: %1$s</string>
+</resources>

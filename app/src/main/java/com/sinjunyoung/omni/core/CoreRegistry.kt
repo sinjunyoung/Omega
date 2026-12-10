@@ -9,8 +9,11 @@ object CoreRegistry {
         CoreDescriptor("mgba", "mGBA", GameSystem.GBA, CoreSource.Libretro("mgba_libretro_android.so")),
         CoreDescriptor("mupen64plus-next", "Mupen64Plus-Next", GameSystem.N64, CoreSource.Libretro("mupen64plus_next_gles3_libretro_android.so")),
         CoreDescriptor("genesis-plus-gx", "Genesis Plus GX", GameSystem.GENESIS, CoreSource.Libretro("genesis_plus_gx_libretro_android.so")),
+        CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so")),
+        CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so")),
+        CoreDescriptor("beetle-psx-hw", "Beetle PSX HW", GameSystem.PS1, CoreSource.Libretro("mednafen_psx_hw_libretro_android.so")),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Bundled("omni_melonds")),
-        CoreDescriptor("duckstation", "DuckStation (GPLv3)", GameSystem.PS1, CoreSource.Bundled("omni_duckstation")),
+        CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Bundled("omni_ppsspp")),
     )
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }
