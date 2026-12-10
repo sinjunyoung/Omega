@@ -1,0 +1,30 @@
+package com.sinjunyoung.omni.core
+
+import android.view.Surface
+import java.io.File
+
+interface EmulatorCore {
+    val descriptor: CoreDescriptor
+
+    fun load(rom: File, systemDirectory: File, saveDirectory: File): Boolean
+
+    fun attachSurface(surface: Surface, width: Int, height: Int)
+
+    fun detachSurface()
+
+    fun runFrame()
+
+    fun reset()
+
+    fun setButton(port: Int, button: EmulatorButton, pressed: Boolean)
+
+    fun setAnalog(port: Int, stick: Int, x: Float, y: Float)
+
+    fun setTouch(x: Float, y: Float, pressed: Boolean)
+
+    fun saveState(): ByteArray?
+
+    fun loadState(data: ByteArray): Boolean
+
+    fun unload()
+}
