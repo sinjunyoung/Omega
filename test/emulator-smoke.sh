@@ -120,7 +120,7 @@ done
 [ "$thumbs" = 1 ] || fail "box art was not downloaded"
 sleep 4
 adb exec-out screencap -p > "$OUT/library-boxart.png"
-adb shell input tap 200 450
+adb shell input tap 60 133
 sleep 3
 adb exec-out screencap -p > "$OUT/folder-open.png"
 grep -q "Omega Folder Test (J).gba: code=OMEG" "$OUT/logcat-folder.txt" || fail "sub folder ROM not identified by header"
