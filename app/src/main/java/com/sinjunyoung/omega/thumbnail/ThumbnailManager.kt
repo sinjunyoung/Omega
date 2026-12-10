@@ -120,7 +120,10 @@ object ThumbnailManager {
                 synchronized(queue) { inFlight -= rom.key }
             }
             when (result) {
-                ThumbnailStore.Result.DOWNLOADED -> _revision.value += 1
+                ThumbnailStore.Result.DOWNLOADED -> {
+                    Log.i(TAG, "downloaded: ${rom.system.name}/${rom.info?.thumb}")
+                    _revision.value += 1
+                }
                 ThumbnailStore.Result.MISSING -> Unit
                 ThumbnailStore.Result.FAILED -> {
                     Log.w(TAG, "download failed: ${rom.info?.thumb}")

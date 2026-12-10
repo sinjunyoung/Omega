@@ -84,6 +84,9 @@ adb shell mkdir -p /sdcard/Roms/GBA/sub /sdcard/Roms/Empty || fail "mkdir sdcard
 adb push test/rom/omega_test.gba "/sdcard/Roms/GBA/sub/Omega Folder Test (J).gba" || fail "push folder rom"
 adb push test/rom/omega_test.zip /sdcard/Roms/omega_zip_copy.zip || fail "push folder zip"
 adb shell "echo not a rom > /sdcard/Roms/readme.txt"
+adb shell mkdir -p /sdcard/Roms/SFC
+adb shell "dd if=/dev/zero of='/sdcard/Roms/SFC/Super Mario World (USA).sfc' bs=1024 count=64" 2>/dev/null || fail "dummy sfc"
+adb shell "dd if=/dev/zero of='/sdcard/Roms/SFC/Legend of Zelda, The - A Link to the Past (USA).sfc' bs=1024 count=64" 2>/dev/null || fail "dummy sfc 2"
 adb shell appops set "$PACKAGE" MANAGE_EXTERNAL_STORAGE allow || fail "grant storage"
 adb shell am force-stop "$PACKAGE"
 adb logcat -c
@@ -104,10 +107,25 @@ sleep 3
 adb exec-out screencap -p > "$OUT/library-folder.png"
 adb logcat -d > "$OUT/logcat-folder.txt"
 grep -E "OmegaLibrary|OmegaThumbs" "$OUT/logcat-folder.txt" | tail -20
-grep -q "OmegaLibrary: scan done: 3 roms" "$OUT/logcat-folder.txt" || fail "folder scan should find 3 roms (internal zip, sub folder gba, zip copy)"
+grep -q "OmegaLibrary: scan done: 5 roms" "$OUT/logcat-folder.txt" || fail "folder scan should find 5 roms"
+grep -q "Super Mario World (USA).sfc: .*Super Mario World (USA) (NAME)" "$OUT/logcat-folder.txt" || fail "SFC file name match"
+thumbs=0
+for _ in $(seq 1 30); do
+    if adb logcat -d | grep -q "OmegaThumbs: downloaded: SNES/"; then
+        thumbs=1
+        break
+    fi
+    sleep 2
+done
+[ "$thumbs" = 1 ] || fail "box art was not downloaded"
+sleep 4
+adb exec-out screencap -p > "$OUT/library-boxart.png"
+adb shell input tap 200 450
+sleep 3
+adb exec-out screencap -p > "$OUT/folder-open.png"
 grep -q "Omega Folder Test (J).gba: code=OMEG" "$OUT/logcat-folder.txt" || fail "sub folder ROM not identified by header"
 
-python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/library.png" "$OUT/library-folder.png"
+python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/library.png" "$OUT/library-folder.png" "$OUT/library-boxart.png" "$OUT/folder-open.png"
 python3 test/screenshot-check.py white "$OUT/running-1.png" || fail "box not white before input"
 grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py yellow "$OUT"/button-a-*.png || fail "gamepad A did not reach the core"
