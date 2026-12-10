@@ -1,5 +1,8 @@
 package com.sinjunyoung.omega.ui.home
 
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,37 +20,85 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.thumbnail.ThumbnailManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
-private val IconSize = 72.dp
-private val IconShape = RoundedCornerShape(18.dp)
+class TileImages(val thumbnail: (RomEntry) -> File?, val icon: (RomEntry) -> File?)
+
+private object ImageCache {
+    val bitmaps = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+    }
+}
+
+private data class LoadedImage(val bitmap: ImageBitmap, val pixelArt: Boolean)
 
 @Composable
-fun TileView(tile: HomeTile, highlighted: Boolean, modifier: Modifier = Modifier) {
+private fun rememberRomImage(entry: RomEntry?, images: TileImages): LoadedImage? {
+    val revision by ThumbnailManager.revision.collectAsState()
+    val result by produceState<LoadedImage?>(null, entry?.key, entry?.info?.thumb, revision) {
+        if (entry == null) {
+            value = null
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            images.thumbnail(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, false) } }
+                ?: images.icon(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, true) } }
+        }
+    }
+    return result
+}
+
+private fun load(file: File): ImageBitmap? {
+    val key = "${file.path}:${file.lastModified()}"
+    ImageCache.bitmaps.get(key)?.let { return it }
+    val bitmap = BitmapFactory.decodeFile(file.path)?.asImageBitmap() ?: return null
+    ImageCache.bitmaps.put(key, bitmap)
+    return bitmap
+}
+
+@Composable
+fun TileView(tile: HomeTile, highlighted: Boolean, cell: Dp, images: TileImages, modifier: Modifier = Modifier) {
+    val iconSize = cell * 0.78f
+    val shape = RoundedCornerShape(iconSize * 0.16f)
     Column(
-        modifier = modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+        modifier = modifier.padding(vertical = cell * 0.05f, horizontal = cell * 0.04f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val border = if (highlighted) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, IconShape) else Modifier
+        val border = if (highlighted) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
         when (tile) {
-            is HomeTile.Game -> GameIcon(tile.entry, border)
-            is HomeTile.Folder -> FolderIcon(tile.previews, border)
+            is HomeTile.Game -> GameIcon(tile.entry, border, iconSize, shape, images)
+            is HomeTile.Folder -> FolderIcon(tile.previews, border, iconSize, shape, images)
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(cell * 0.05f))
         Text(
             text = when (tile) {
-                is HomeTile.Game -> tile.entry?.displayTitle ?: tile.rom
+                is HomeTile.Game -> tile.entry?.displayTitle ?: File(tile.rom).nameWithoutExtension
                 is HomeTile.Folder -> tile.folder.name
             },
+            fontSize = (cell.value * 0.105f).coerceIn(10f, 18f).sp,
+            lineHeight = (cell.value * 0.13f).coerceIn(12f, 22f).sp,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -58,61 +109,82 @@ fun TileView(tile: HomeTile, highlighted: Boolean, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun GameIcon(entry: RomEntry?, border: Modifier) {
-    val color = entry?.system?.tileColor() ?: Color.Gray
-    Box(modifier = Modifier.size(IconSize)) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize().then(border).clip(IconShape).background(color),
-        ) {
-            Text(
-                text = entry?.system?.shortName ?: "?",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+private fun SystemBadge(entry: RomEntry?, size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.background(entry?.system?.tileColor() ?: Color.Gray),
+    ) {
+        Text(
+            text = entry?.system?.let { stringResource(it.shortNameRes) } ?: "?",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = (size.value * 0.24f).coerceAtLeast(6f).sp,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun RomImage(entry: RomEntry?, images: TileImages, size: Dp, modifier: Modifier = Modifier) {
+    val image = rememberRomImage(entry, images)
+    if (image == null) {
+        SystemBadge(entry, size, modifier)
+    } else {
+        Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap = image.bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                filterQuality = if (image.pixelArt) FilterQuality.None else FilterQuality.Medium,
+                modifier = Modifier.fillMaxSize().padding(if (image.pixelArt) size * 0.12f else 0.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun GameIcon(entry: RomEntry?, border: Modifier, size: Dp, shape: RoundedCornerShape, images: TileImages) {
+    Box(modifier = Modifier.size(size)) {
+        RomImage(entry, images, size, Modifier.fillMaxSize().then(border).clip(shape))
         if (entry != null && !entry.identified) {
+            val badge = size * 0.28f
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(22.dp)
+                    .size(badge)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error),
             ) {
-                Text("?", color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("?", color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.Bold, fontSize = (badge.value * 0.6f).sp)
             }
         }
     }
 }
 
 @Composable
-private fun FolderIcon(previews: List<RomEntry>, border: Modifier) {
+private fun FolderIcon(previews: List<RomEntry>, border: Modifier, size: Dp, shape: RoundedCornerShape, images: TileImages) {
+    val gap = size * 0.05f
+    val cellSize = (size - size * 0.2f - gap) / 2
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(IconSize)
+            .size(size)
             .then(border)
-            .clip(IconShape)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(8.dp),
+            .padding(size * 0.1f),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             for (row in 0 until 2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                     for (column in 0 until 2) {
                         val entry = previews.getOrNull(row * 2 + column)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(entry?.system?.tileColor() ?: Color.Transparent),
-                        ) {
-                            if (entry != null) {
-                                Text(entry.system.shortName, color = Color.White, fontSize = 7.sp, maxLines = 1)
-                            }
+                        val modifier = Modifier.size(cellSize).clip(RoundedCornerShape(cellSize * 0.2f))
+                        if (entry != null) {
+                            RomImage(entry, images, cellSize, modifier)
+                        } else {
+                            Box(modifier = modifier)
                         }
                     }
                 }

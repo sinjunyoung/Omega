@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class HomeLayoutStore(directory: File) {
+class HomeLayoutStore(directory: File, private val romsDirectory: File) {
     private val file = File(directory, "home.json")
 
     fun load(): HomeLayout = try {
@@ -32,12 +32,14 @@ class HomeLayoutStore(directory: File) {
             HomeItem.Folder(
                 id = json.getString("id"),
                 name = json.getString("name"),
-                games = (0 until games.length()).map { games.getString(it) },
+                games = (0 until games.length()).map { migrate(games.getString(it)) },
                 system = json.optString("system").takeIf { it.isNotEmpty() },
             )
         }
-        else -> HomeItem.Game(json.getString("rom"))
+        else -> HomeItem.Game(migrate(json.getString("rom")))
     }
+
+    private fun migrate(rom: String): String = if (rom.contains('/')) rom else File(romsDirectory, rom).path
 
     private fun serialize(item: HomeItem): JSONObject = when (item) {
         is HomeItem.Game -> JSONObject().put("type", "game").put("rom", item.rom)

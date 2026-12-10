@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.File
 
 class AppPaths(context: Context) {
-    private val root: File = context.filesDir
+    val root: File = context.filesDir
     private val cacheRoot: File = context.cacheDir
 
     val cores: File = directory(root, "cores")
@@ -13,6 +13,8 @@ class AppPaths(context: Context) {
     val saves: File = directory(root, "saves")
     val states: File = directory(root, "states")
     val system: File = directory(root, "system")
+    val icons: File = directory(root, "icons")
+    val thumbnails: File = directory(root, "thumbnails")
     val running: File = directory(cacheRoot, "running")
 
     private fun directory(base: File, name: String): File = File(base, name).apply { mkdirs() }

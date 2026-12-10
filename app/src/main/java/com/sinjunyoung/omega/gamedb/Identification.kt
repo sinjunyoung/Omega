@@ -1,3 +1,11 @@
 package com.sinjunyoung.omega.gamedb
 
-data class Identification(val code: String?, val info: GameInfo?)
+enum class MatchKind { CODE, HEADER, EMBEDDED, NAME }
+
+data class Identification(
+    val code: String? = null,
+    val info: GameInfo? = null,
+    val match: MatchKind? = null,
+    val embeddedTitle: String? = null,
+    val hasIcon: Boolean = false,
+)

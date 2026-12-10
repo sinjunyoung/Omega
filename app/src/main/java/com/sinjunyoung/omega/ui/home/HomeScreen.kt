@@ -18,14 +18,17 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,10 +41,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.library.StorageAccess
+import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import kotlinx.coroutines.launch
+import java.io.File
 
 private sealed interface HomeDialog {
     data class GameMenu(val tile: HomeTile.Game, val folderId: String?) : HomeDialog
@@ -54,26 +61,45 @@ private sealed interface HomeDialog {
 
     data class Rename(val folder: HomeItem.Folder) : HomeDialog
 
-    data class Delete(val rom: String, val title: String) : HomeDialog
+    data class Delete(val rom: String, val title: String, val imported: Boolean) : HomeDialog
+
+    data object LibraryFolders : HomeDialog
+
+    data object TileSizePicker : HomeDialog
+
+    data object Permission : HomeDialog
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onPlay: (RomEntry) -> Unit) {
+fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val context = LocalContext.current
     val controller = remember { HomeController(context) }
     val scope = rememberCoroutineScope()
+    val images = remember { TileImages(controller::thumbnailFor, controller::iconFor) }
 
     var openFolderId by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
     var movingKey by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var addExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { controller.refresh() }
+    LaunchedEffect(Unit) {
+        if (addSource != null) {
+            controller.addFolder(addSource)
+        } else {
+            controller.load()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        ThumbnailManager.active = controller.scan == null
+        onDispose { ThumbnailManager.active = false }
+    }
 
     val importDone = stringResource(R.string.home_import_done)
     val importFailed = stringResource(R.string.library_import_failed)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) {
             return@rememberLauncherForActivityResult
         }
@@ -83,9 +109,37 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val path = uri?.let(StorageAccess::pathOf) ?: return@rememberLauncherForActivityResult
+        scope.launch { controller.addFolder(path) }
+    }
+    val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            folderPicker.launch(null)
+        }
+    }
+
+    fun addFolder() {
+        if (StorageAccess.granted(context)) {
+            folderPicker.launch(null)
+        } else {
+            dialog = HomeDialog.Permission
+        }
+    }
 
     fun play(rom: String) {
         controller.roms[rom]?.let(onPlay)
+    }
+
+    fun prioritize(keys: List<String>) {
+        val visible = keys.flatMap { key ->
+            when {
+                key.startsWith("g:") -> listOfNotNull(controller.roms[key.removePrefix("g:")])
+                key.startsWith("f:") -> controller.layout.folder(key.removePrefix("f:"))?.games?.take(4)?.mapNotNull { controller.roms[it] }.orEmpty()
+                else -> emptyList()
+            }
+        }
+        ThumbnailManager.prioritize(visible)
     }
 
     val newFolderName = stringResource(R.string.home_new_folder_name)
@@ -93,53 +147,126 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
 
     BackHandler(enabled = movingKey != null) { movingKey = null }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    IconButton(onClick = { picker.launch(arrayOf("*/*")) }) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.library_add_rom))
-                    }
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = null)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.app_name)) },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { addExpanded = true }) {
+                                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.library_add_rom))
+                            }
+                            DropdownMenu(expanded = addExpanded, onDismissRequest = { addExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_add_folder)) },
+                                    onClick = {
+                                        addExpanded = false
+                                        addFolder()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_add_files)) },
+                                    onClick = {
+                                        addExpanded = false
+                                        filePicker.launch(arrayOf("*/*"))
+                                    },
+                                )
+                            }
                         }
-                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.home_auto_folders)) },
-                                leadingIcon = { Checkbox(checked = controller.autoSystemFolders, onCheckedChange = null) },
-                                onClick = { controller.updateAutoSystemFolders(!controller.autoSystemFolders) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.home_group_by_system)) },
-                                onClick = {
-                                    menuExpanded = false
-                                    controller.groupBySystem()
-                                },
-                            )
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_settings))
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_folders_title)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        dialog = HomeDialog.LibraryFolders
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_rescan)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        scope.launch { controller.refresh() }
+                                    },
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_tile_size)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        dialog = HomeDialog.TileSizePicker
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_auto_folders)) },
+                                    leadingIcon = { Checkbox(checked = controller.autoSystemFolders, onCheckedChange = null) },
+                                    onClick = { controller.updateAutoSystemFolders(!controller.autoSystemFolders) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_group_by_system)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        controller.groupBySystem()
+                                    },
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_thumbs_mobile)) },
+                                    leadingIcon = { Checkbox(checked = controller.thumbnailsOnMobile, onCheckedChange = null) },
+                                    onClick = { controller.updateThumbnailsOnMobile(!controller.thumbnailsOnMobile) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_thumbs_retry)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        controller.retryThumbnails()
+                                    },
+                                )
+                            }
                         }
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (tiles.isEmpty()) {
-                Text(
-                    stringResource(R.string.library_empty),
-                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                    },
                 )
-            } else {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    if (movingKey != null) {
-                        Text(
-                            stringResource(R.string.home_move_hint),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            },
+        ) { padding ->
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                val progress = controller.scan
+                if (progress != null) {
+                    Text(
+                        stringResource(R.string.home_scanning, progress.done, progress.total),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                    if (progress.total > 0) {
+                        LinearProgressIndicator(
+                            progress = { progress.done.toFloat() / progress.total },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     }
+                }
+                if (movingKey != null) {
+                    Text(
+                        stringResource(R.string.home_move_hint),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+                if (tiles.isEmpty()) {
+                    if (progress == null) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Text(
+                                stringResource(R.string.library_empty),
+                                modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                            )
+                        }
+                    }
+                } else {
                     DraggableGrid(
                         tiles = tiles,
                         allowMerge = true,
@@ -173,25 +300,31 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
                             controller.move(tile.key, (index + delta).coerceIn(0, tiles.size - 1))
                         },
                         onMoveDone = { movingKey = null },
+                        tileSize = controller.tileSize,
+                        images = images,
+                        onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                     )
                 }
             }
+        }
 
-            val folder = openFolderId?.let { controller.layout.folder(it) }
-            if (folder != null) {
-                FolderOverlay(
-                    folder = folder,
-                    roms = controller.roms,
-                    onClose = { openFolderId = null },
-                    onPlay = ::play,
-                    onRename = { dialog = HomeDialog.Rename(folder) },
-                    onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
-                    onReorder = { rom, index -> controller.reorderInFolder(folder.id, rom, index) },
-                )
-            } else if (openFolderId != null) {
-                openFolderId = null
-            }
+        val folder = openFolderId?.let { controller.layout.folder(it) }
+        if (folder != null) {
+            FolderOverlay(
+                folder = folder,
+                roms = controller.roms,
+                tileSize = controller.tileSize,
+                images = images,
+                onVisible = ::prioritize,
+                onClose = { openFolderId = null },
+                onPlay = ::play,
+                onRename = { dialog = HomeDialog.Rename(folder) },
+                onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
+                onReorder = { rom, index -> controller.reorderInFolder(folder.id, rom, index) },
+            )
+        } else if (openFolderId != null) {
+            openFolderId = null
         }
     }
 
@@ -199,12 +332,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
         null -> Unit
         is HomeDialog.GameMenu -> {
             val tile = current.tile
-            val title = tile.entry?.displayTitle ?: tile.rom
+            val title = tile.entry?.displayTitle ?: File(tile.rom).nameWithoutExtension
+            val imported = controller.isImported(tile.rom)
             val playLabel = stringResource(R.string.home_action_play)
             val addLabel = stringResource(R.string.home_add_to_folder)
             val removeLabel = stringResource(R.string.home_action_remove_from_folder)
             val moveLabel = stringResource(R.string.home_action_move)
-            val deleteLabel = stringResource(R.string.home_action_delete)
+            val deleteLabel = stringResource(if (imported) R.string.home_action_delete else R.string.home_action_hide)
             val actions = mutableListOf(
                 MenuAction(playLabel) { play(tile.rom) },
                 MenuAction(addLabel) { dialog = HomeDialog.PickFolder(tile.rom) },
@@ -214,25 +348,18 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
             } else {
                 actions += MenuAction(moveLabel) { movingKey = tile.key }
             }
-            actions += MenuAction(deleteLabel) { dialog = HomeDialog.Delete(tile.rom, title) }
-            val entry = tile.entry
-            val status = when {
-                entry == null -> null
-                entry.identified -> stringResource(R.string.home_match_found, entry.gameCode ?: "CRC")
-                entry.gameCode != null -> stringResource(R.string.home_match_missing_code, entry.gameCode)
-                else -> stringResource(R.string.home_match_missing)
-            }
-            ActionMenuDialog(title, actions, subtitle = status) { if (dialog === current) dialog = null }
+            actions += MenuAction(deleteLabel) { dialog = HomeDialog.Delete(tile.rom, title, imported) }
+            ActionMenuDialog(title, actions, subtitle = matchStatus(tile.entry)) { if (dialog === current) dialog = null }
         }
         is HomeDialog.FolderMenu -> {
-            val folder = current.tile.folder
+            val target = current.tile.folder
             ActionMenuDialog(
-                folder.name,
+                target.name,
                 listOf(
-                    MenuAction(stringResource(R.string.home_action_open)) { openFolderId = folder.id },
-                    MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(folder) },
-                    MenuAction(stringResource(R.string.home_action_move)) { movingKey = folder.key },
-                    MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(folder.id) },
+                    MenuAction(stringResource(R.string.home_action_open)) { openFolderId = target.id },
+                    MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) },
+                    MenuAction(stringResource(R.string.home_action_move)) { movingKey = target.key },
+                    MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) },
                 ),
             ) { if (dialog === current) dialog = null }
         }
@@ -262,11 +389,50 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
             onDismiss = { if (dialog === current) dialog = null },
         )
         is HomeDialog.Delete -> ConfirmDialog(
-            title = stringResource(R.string.home_delete_title),
-            message = stringResource(R.string.home_delete_message, current.title),
+            title = stringResource(if (current.imported) R.string.home_delete_title else R.string.home_hide_title),
+            message = stringResource(if (current.imported) R.string.home_delete_message else R.string.home_hide_message, current.title),
             onConfirm = { scope.launch { controller.delete(current.rom) } },
             onDismiss = { if (dialog === current) dialog = null },
         )
+        HomeDialog.LibraryFolders -> LibraryFoldersDialog(
+            folders = controller.folders,
+            onAdd = {
+                dialog = null
+                addFolder()
+            },
+            onRemove = { scope.launch { controller.removeFolder(it) } },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        HomeDialog.TileSizePicker -> TileSizeDialog(
+            current = controller.tileSize,
+            onPick = controller::updateTileSize,
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        HomeDialog.Permission -> PermissionDialog(
+            onAllow = {
+                val intent = StorageAccess.settingsIntent(context)
+                if (intent != null) {
+                    context.startActivity(intent)
+                } else {
+                    legacyPermission.launch(StorageAccess.legacyPermission)
+                }
+            },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+    }
+}
+
+@Composable
+private fun matchStatus(entry: RomEntry?): String? {
+    entry ?: return null
+    val identification = entry.identification
+    return when (identification?.match) {
+        MatchKind.CODE -> stringResource(R.string.home_match_code, identification?.code ?: "")
+        MatchKind.HEADER -> stringResource(R.string.home_match_header)
+        MatchKind.EMBEDDED -> stringResource(R.string.home_match_embedded)
+        MatchKind.NAME -> stringResource(R.string.home_match_name)
+        null -> identification?.code?.let { stringResource(R.string.home_match_missing_code, it) }
+            ?: stringResource(R.string.home_match_missing)
     }
 }
 
@@ -275,6 +441,9 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
 private fun FolderOverlay(
     folder: HomeItem.Folder,
     roms: Map<String, RomEntry>,
+    tileSize: com.sinjunyoung.omega.home.TileSize,
+    images: TileImages,
+    onVisible: (List<String>) -> Unit,
     onClose: () -> Unit,
     onPlay: (String) -> Unit,
     onRename: () -> Unit,
@@ -312,6 +481,9 @@ private fun FolderOverlay(
                 },
                 onMoveStep = { _, _ -> },
                 onMoveDone = {},
+                tileSize = tileSize,
+                images = images,
+                onVisible = onVisible,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
             )
         }

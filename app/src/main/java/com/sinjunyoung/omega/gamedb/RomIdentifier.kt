@@ -1,25 +1,71 @@
 package com.sinjunyoung.omega.gamedb
 
 import android.util.Log
+import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.library.IconStore
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.probe.ByteSource
+import com.sinjunyoung.omega.probe.CartridgeHeader
+import com.sinjunyoung.omega.probe.CartridgeHeaders
+import com.sinjunyoung.omega.probe.DiscProbe
+import com.sinjunyoung.omega.probe.NdsBanner
 
-class RomIdentifier(private val database: GameDatabase) {
+class RomIdentifier(private val database: GameDatabase, private val icons: IconStore) {
     fun identify(rom: RomEntry): Identification {
-        val probe = try {
-            RomProbe.read(rom)
+        val entryName = rom.archiveEntry?.substringAfterLast('/')
+        val region = entryName?.let(NameKey::regionHint) ?: NameKey.regionHint(rom.file.name)
+        var header = CartridgeHeader()
+        var embeddedTitle: String? = null
+        var hasIcon = false
+        try {
+            if (rom.system == GameSystem.PS1 || rom.system == GameSystem.PSP) {
+                DiscProbe.probe(rom.file)?.let { disc ->
+                    header = CartridgeHeader(code = disc.serial)
+                    embeddedTitle = disc.title
+                    disc.icon?.let {
+                        icons.save(rom.key, it)
+                        hasIcon = true
+                    }
+                }
+            } else {
+                ByteSource.open(rom.file, rom.archiveEntry).use { source ->
+                    header = CartridgeHeaders.read(rom.system, source)
+                    if (rom.system == GameSystem.NDS) {
+                        NdsBanner.read(source)?.let { banner ->
+                            embeddedTitle = banner.title
+                            banner.icon?.let {
+                                icons.save(rom.key, it)
+                                hasIcon = true
+                            }
+                        }
+                    }
+                }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Cannot read ${rom.file.name}: ${e.message}")
-            return Identification(null, null)
         }
-        val code = HeaderCodes.codeFor(rom.system, probe.header)
-        val info = if (code != null) {
-            database.findByCode(rom.system, code)
-        } else {
-            probe.crc32?.let { database.findByCrc(rom.system, it) }
+
+        val code = header.code
+        var match: MatchKind? = null
+        var info = code?.let { database.findById(rom.system, it, region) }?.also { match = MatchKind.CODE }
+        if (info == null && header.headerTitle != null && (rom.system == GameSystem.GB || rom.system == GameSystem.GBC)) {
+            info = database.findByHeader(rom.system, header.headerTitle!!, header.version, region)?.also { match = MatchKind.HEADER }
         }
-        val source = if (code != null) "code=$code" else "crc=${probe.crc32?.let { "%08X".format(it) }}"
-        Log.i(TAG, "${rom.file.name}: $source -> ${info?.displayTitle ?: "no match"}")
-        return Identification(code, info)
+        if (info == null && embeddedTitle != null) {
+            info = database.findByName(rom.system, embeddedTitle!!, region)?.also { match = MatchKind.EMBEDDED }
+        }
+        if (info == null) {
+            val names = listOfNotNull(entryName?.substringBeforeLast('.'), rom.file.nameWithoutExtension).distinct()
+            for (name in names) {
+                info = database.findByName(rom.system, name, region)
+                if (info != null) {
+                    match = MatchKind.NAME
+                    break
+                }
+            }
+        }
+        Log.i(TAG, "${rom.file.name}: code=${code ?: "-"} header=${header.headerTitle ?: "-"} -> ${info?.name ?: "no match"} (${match ?: "-"})")
+        return Identification(code, info, match, embeddedTitle, hasIcon)
     }
 
     private companion object {

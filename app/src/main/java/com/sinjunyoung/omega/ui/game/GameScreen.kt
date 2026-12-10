@@ -131,7 +131,7 @@ private suspend fun startGame(
     onState: (GameUiState) -> Unit,
 ): GameUiState {
     val descriptor = CoreRegistry.defaultFor(rom.system)
-        ?: return GameUiState.Failed(GameFailure.NoCore, rom.system.displayName)
+        ?: return GameUiState.Failed(GameFailure.NoCore, rom.system.name)
 
     val core: EmulatorCore = try {
         CoreFactory(paths).create(descriptor) { onState(GameUiState.Preparing(it)) }

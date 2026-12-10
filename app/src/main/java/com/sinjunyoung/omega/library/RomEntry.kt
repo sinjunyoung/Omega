@@ -2,18 +2,33 @@ package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.GameInfo
+import com.sinjunyoung.omega.gamedb.Hangul
+import com.sinjunyoung.omega.gamedb.Identification
 import java.io.File
 
 data class RomEntry(
     val file: File,
     val system: GameSystem,
     val archiveEntry: String? = null,
-    val info: GameInfo? = null,
-    val gameCode: String? = null,
+    val identification: Identification? = null,
 ) {
+    val key: String get() = file.path
+
+    val info: GameInfo? get() = identification?.info
+
+    val gameCode: String? get() = identification?.code
+
     val identified: Boolean get() = info != null
 
     val title: String get() = file.nameWithoutExtension
 
-    val displayTitle: String get() = info?.displayTitle ?: title
+    val displayTitle: String
+        get() {
+            val embedded = identification?.embeddedTitle
+            return info?.koreanTitle
+                ?: embedded?.takeIf { Hangul.contains(it) }
+                ?: info?.englishTitle
+                ?: embedded
+                ?: title
+        }
 }

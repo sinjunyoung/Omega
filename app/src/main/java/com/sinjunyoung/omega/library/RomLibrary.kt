@@ -3,34 +3,61 @@ package com.sinjunyoung.omega.library
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import com.sinjunyoung.omega.AppPaths
-import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gamedb.RomIdentifier
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
-class RomLibrary(private val context: Context, private val paths: AppPaths) {
-    suspend fun list(): List<RomEntry> = withContext(Dispatchers.IO) {
-        val identifier = RomIdentifier(GameDatabase.get(context))
-        val store = RomMetadataStore(paths.roms.parentFile ?: paths.roms)
-        val roms = paths.roms.listFiles().orEmpty()
-            .mapNotNull { RomResolver.resolve(it) }
-            .map { rom ->
-                val identification = store.get(rom.file)?.identification
-                    ?: identifier.identify(rom).also { store.put(rom.file, it) }
-                rom.copy(info = identification.info, gameCode = identification.code)
-            }
-        store.retainOnly(roms.map { it.file.name }.toSet())
+data class ScanProgress(val done: Int, val total: Int)
+
+class RomLibrary(private val context: Context, private val paths: AppPaths, private val sources: RomSources) {
+    private val store = RomMetadataStore(paths.root)
+    private val icons = IconStore(paths.icons)
+
+    fun cached(): List<RomEntry> = store.all().filter { it.file.path !in sources.hidden() }.sortedWith(ORDER)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    suspend fun scan(onProgress: (ScanProgress) -> Unit): List<RomEntry> = withContext(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
+        val roots = listOf(paths.roms) + sources.folders().map(::File)
+        val hidden = sources.hidden()
+        val files = RomScanner.collect(roots).filter { it.path !in hidden }
+        val identifier = RomIdentifier(GameDatabase.get(context), icons)
+        val done = AtomicInteger()
+        val worker = Dispatchers.IO.limitedParallelism(4)
+        onProgress(ScanProgress(0, files.size))
+        val roms = coroutineScope {
+            files.map { file ->
+                async(worker) {
+                    val entry = store.get(file) ?: RomResolver.resolve(file)?.let { rom ->
+                        rom.copy(identification = identifier.identify(rom)).also(store::put)
+                    }
+                    val count = done.incrementAndGet()
+                    if (count % 25 == 0 || count == files.size) {
+                        onProgress(ScanProgress(count, files.size))
+                    }
+                    entry
+                }
+            }.awaitAll().filterNotNull()
+        }
+        store.retainOnly(roms.map { it.file.path }.toSet())
         store.save()
-        roms.sortedWith(compareBy({ it.system.ordinal }, { it.displayTitle.lowercase() }))
+        Log.i(TAG, "scan done: ${roms.size} roms from ${files.size} files in ${roots.size} roots (${System.currentTimeMillis() - started} ms)")
+        roms.sortedWith(ORDER)
     }
 
     suspend fun import(uri: Uri): RomEntry = withContext(Dispatchers.IO) {
         val name = displayName(uri) ?: throw IOException("Unknown file name")
-        if (!RomArchive.isArchiveName(name) && GameSystem.fromExtension(name.substringAfterLast('.', "")) == null) {
+        if (name.substringAfterLast('.', "").lowercase() !in RomClassifier.candidateExtensions) {
             throw UnsupportedRomException(name)
         }
         val target = File(paths.roms, name)
@@ -43,10 +70,19 @@ class RomLibrary(private val context: Context, private val paths: AppPaths) {
         }
     }
 
+    fun isImported(rom: RomEntry): Boolean = rom.file.parentFile?.path == paths.roms.path
+
+    fun iconFor(rom: RomEntry): File? = if (rom.identification?.hasIcon == true) icons.fileFor(rom.key) else null
+
     private fun displayName(uri: Uri): String? =
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
+
+    private companion object {
+        const val TAG = "OmegaLibrary"
+        val ORDER = compareBy<RomEntry>({ it.system.ordinal }, { it.displayTitle.lowercase() })
+    }
 }
 
 class UnsupportedRomException(val fileName: String) : Exception(fileName)

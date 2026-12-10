@@ -74,13 +74,40 @@ adb exec-out screencap -p > "$OUT/library.png"
 
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
-grep -q "OmegaLibrary: omega_test.zip: code=OMEG" "$OUT/logcat.txt" || fail "library did not identify the test ROM header"
+grep -q "OmegaLibrary: omega_test.zip: code=OMEG" "$OUT/logcat.txt" || fail "library did not read the test ROM header"
 
 echo "::group::Omega log"
 grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
 
-python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/library.png"
+adb shell mkdir -p /sdcard/Roms/GBA/sub /sdcard/Roms/Empty || fail "mkdir sdcard"
+adb push test/rom/omega_test.gba "/sdcard/Roms/GBA/sub/Omega Folder Test (J).gba" || fail "push folder rom"
+adb push test/rom/omega_test.zip /sdcard/Roms/omega_zip_copy.zip || fail "push folder zip"
+adb shell "echo not a rom > /sdcard/Roms/readme.txt"
+adb shell appops set "$PACKAGE" MANAGE_EXTERNAL_STORAGE allow || fail "grant storage"
+adb shell am force-stop "$PACKAGE"
+adb logcat -c
+adb shell am start -n "$PACKAGE/.MainActivity" --es omega.addSource /sdcard/Roms || fail "start with folder"
+scanned=0
+for _ in $(seq 1 60); do
+    if adb logcat -d | grep -q "OmegaLibrary: scan done"; then
+        scanned=1
+        break
+    fi
+    if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+        fail "crash during folder scan"
+    fi
+    sleep 2
+done
+[ "$scanned" = 1 ] || fail "folder scan did not finish"
+sleep 3
+adb exec-out screencap -p > "$OUT/library-folder.png"
+adb logcat -d > "$OUT/logcat-folder.txt"
+grep -E "OmegaLibrary|OmegaThumbs" "$OUT/logcat-folder.txt" | tail -20
+grep -q "OmegaLibrary: scan done: 3 roms" "$OUT/logcat-folder.txt" || fail "folder scan should find 3 roms (internal zip, sub folder gba, zip copy)"
+grep -q "Omega Folder Test (J).gba: code=OMEG" "$OUT/logcat-folder.txt" || fail "sub folder ROM not identified by header"
+
+python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/library.png" "$OUT/library-folder.png"
 python3 test/screenshot-check.py white "$OUT/running-1.png" || fail "box not white before input"
 grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py yellow "$OUT"/button-a-*.png || fail "gamepad A did not reach the core"

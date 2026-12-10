@@ -14,14 +14,14 @@ import com.sinjunyoung.omega.ui.home.HomeScreen
 import java.io.File
 
 @Composable
-fun OmegaApp(autoplayRomName: String? = null) {
+fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null) {
     val context = LocalContext.current
     var playing by remember {
-        mutableStateOf(autoplayRomName?.let { RomResolver.resolve(File(AppPaths(context).roms, it)) })
+        mutableStateOf<RomEntry?>(autoplayRomName?.let { RomResolver.resolve(File(AppPaths(context).roms, it)) })
     }
 
     when (val rom = playing) {
-        null -> HomeScreen(onPlay = { playing = it })
+        null -> HomeScreen(onPlay = { playing = it }, addSource = addSource)
         else -> GameScreen(rom = rom, onExit = { playing = null })
     }
 }

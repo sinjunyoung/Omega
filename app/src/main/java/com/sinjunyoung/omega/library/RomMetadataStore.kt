@@ -1,7 +1,9 @@
 package com.sinjunyoung.omega.library
 
+import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.GameInfo
 import com.sinjunyoung.omega.gamedb.Identification
+import com.sinjunyoung.omega.gamedb.MatchKind
 import org.json.JSONObject
 import java.io.File
 
@@ -9,43 +11,68 @@ class RomMetadataStore(directory: File) {
     private val file = File(directory, "library.json")
     private val entries: JSONObject = load()
 
-    fun get(rom: File): CachedInfo? {
-        val entry = entries.optJSONObject(rom.name) ?: return null
+    @Synchronized
+    fun get(rom: File): RomEntry? {
+        val entry = entries.optJSONObject(rom.path) ?: return null
         if (entry.optInt("version") != VERSION || entry.optLong("size") != rom.length() || entry.optLong("modified") != rom.lastModified()) {
             return null
         }
-        val code = entry.optString("code").takeIf { it.isNotEmpty() }
-        val info = if (entry.has("title")) {
+        val system = GameSystem.entries.firstOrNull { it.name == entry.optString("system") } ?: return null
+        val info = if (entry.has("id")) {
             GameInfo(
+                id = entry.getLong("id"),
+                name = entry.getString("name"),
                 title = entry.getString("title"),
-                localTitle = entry.optString("local").takeIf { it.isNotEmpty() },
+                titleKo = entry.optString("ko").takeIf { it.isNotEmpty() },
                 region = entry.optString("region").takeIf { it.isNotEmpty() },
+                thumb = entry.optString("thumb").takeIf { it.isNotEmpty() },
             )
         } else {
             null
         }
-        return CachedInfo(Identification(code, info))
+        val identification = Identification(
+            code = entry.optString("code").takeIf { it.isNotEmpty() },
+            info = info,
+            match = entry.optString("match").takeIf { it.isNotEmpty() }?.let { runCatching { MatchKind.valueOf(it) }.getOrNull() },
+            embeddedTitle = entry.optString("embedded").takeIf { it.isNotEmpty() },
+            hasIcon = entry.optBoolean("icon"),
+        )
+        return RomEntry(rom, system, entry.optString("entry").takeIf { it.isNotEmpty() }, identification)
     }
 
-    fun put(rom: File, identification: Identification) {
-        val info = identification.info
+    @Synchronized
+    fun put(rom: RomEntry) {
+        val identification = rom.identification ?: Identification()
         val entry = JSONObject()
             .put("version", VERSION)
-            .put("size", rom.length())
-            .put("modified", rom.lastModified())
+            .put("size", rom.file.length())
+            .put("modified", rom.file.lastModified())
+            .put("system", rom.system.name)
+            .put("entry", rom.archiveEntry ?: "")
             .put("code", identification.code ?: "")
-        if (info != null) {
-            entry.put("title", info.title)
-            entry.put("local", info.localTitle ?: "")
-            entry.put("region", info.region ?: "")
+            .put("match", identification.match?.name ?: "")
+            .put("embedded", identification.embeddedTitle ?: "")
+            .put("icon", identification.hasIcon)
+        identification.info?.let { info ->
+            entry.put("id", info.id)
+                .put("name", info.name)
+                .put("title", info.title)
+                .put("ko", info.titleKo ?: "")
+                .put("region", info.region ?: "")
+                .put("thumb", info.thumb ?: "")
         }
-        entries.put(rom.name, entry)
+        entries.put(rom.file.path, entry)
     }
 
-    fun retainOnly(names: Set<String>) {
-        entries.keys().asSequence().toList().filter { it !in names }.forEach { entries.remove(it) }
+    @Synchronized
+    fun retainOnly(paths: Set<String>) {
+        entries.keys().asSequence().toList().filter { it !in paths }.forEach { entries.remove(it) }
     }
 
+    @Synchronized
+    fun all(): List<RomEntry> = entries.keys().asSequence().toList().mapNotNull { get(File(it)) }
+
+    @Synchronized
     fun save() {
         val temp = File(file.parentFile, "${file.name}.tmp")
         temp.writeText(entries.toString())
@@ -58,9 +85,7 @@ class RomMetadataStore(directory: File) {
         JSONObject()
     }
 
-    data class CachedInfo(val identification: Identification)
-
     private companion object {
-        const val VERSION = 4
+        const val VERSION = 5
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -35,11 +37,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.sinjunyoung.omega.home.TileSize
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
 sealed interface DropTarget {
@@ -61,9 +66,18 @@ fun DraggableGrid(
     onDrop: (HomeTile, DropTarget) -> Unit,
     onMoveStep: (HomeTile, Int) -> Unit,
     onMoveDone: () -> Unit,
+    tileSize: TileSize,
+    images: TileImages,
+    onVisible: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val gridState = rememberLazyGridState()
+    val currentOnVisible by rememberUpdatedState(onVisible)
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key as String } }
+            .distinctUntilChanged()
+            .collect { currentOnVisible(it) }
+    }
     val currentTiles by rememberUpdatedState(tiles)
     val currentAllowMerge by rememberUpdatedState(allowMerge)
     val currentMovingKey by rememberUpdatedState(movingKey)
@@ -151,9 +165,14 @@ fun DraggableGrid(
         }
     }
 
-    Box(modifier = modifier) {
+    val configuration = LocalConfiguration.current
+    val shortSide = minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp
+    BoxWithConstraints(modifier = modifier) {
+        val target = shortSide / tileSize.rowsOnShortSide
+        val columns = (maxWidth / target).toInt().coerceAtLeast(2)
+        val cell = maxWidth / columns
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(104.dp),
+            columns = GridCells.Fixed(columns),
             state = gridState,
             modifier = Modifier
                 .fillMaxSize()
@@ -204,6 +223,8 @@ fun DraggableGrid(
                 TileView(
                     tile = tile,
                     highlighted = tile.key == hoverMergeKey || tile.key == movingKey,
+                    cell = cell,
+                    images = images,
                     modifier = Modifier
                         .animateItem()
                         .alpha(if (tile.key == dragKey) 0.25f else 1f)
@@ -239,7 +260,7 @@ fun DraggableGrid(
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
             ) {
-                TileView(tile = floating, highlighted = false)
+                TileView(tile = floating, highlighted = false, cell = cell, images = images)
             }
         }
     }

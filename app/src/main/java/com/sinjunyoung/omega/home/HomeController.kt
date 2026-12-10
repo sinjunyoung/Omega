@@ -9,15 +9,19 @@ import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomLibrary
+import com.sinjunyoung.omega.library.RomSources
+import com.sinjunyoung.omega.library.ScanProgress
+import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
-class HomeController(context: Context) {
+class HomeController(private val context: Context) {
     private val paths = AppPaths(context)
-    private val library = RomLibrary(context, paths)
-    private val store = HomeLayoutStore(paths.roms.parentFile ?: paths.roms)
+    private val sources = RomSources(context)
+    private val library = RomLibrary(context, paths, sources)
+    private val store = HomeLayoutStore(paths.root, paths.roms)
     private val settings = HomeSettings(context)
     private var loaded = false
 
@@ -27,14 +31,55 @@ class HomeController(context: Context) {
     var roms by mutableStateOf<Map<String, RomEntry>>(emptyMap())
         private set
 
+    var scan by mutableStateOf<ScanProgress?>(null)
+        private set
+
+    var folders by mutableStateOf(sources.folders())
+        private set
+
     var autoSystemFolders by mutableStateOf(settings.autoSystemFolders)
         private set
 
+    var tileSize by mutableStateOf(settings.tileSize)
+        private set
+
+    var thumbnailsOnMobile by mutableStateOf(settings.thumbnailsOnMobile)
+        private set
+
+    init {
+        ThumbnailManager.init(context)
+        ThumbnailManager.allowMetered = settings.thumbnailsOnMobile
+    }
+
+    suspend fun load() {
+        if (!loaded) {
+            val cached = withContext(Dispatchers.IO) { library.cached() }
+            if (cached.isNotEmpty()) {
+                show(cached)
+            }
+        }
+        refresh()
+    }
+
     suspend fun refresh() {
-        val list = library.list()
+        if (scan != null) {
+            return
+        }
+        scan = ScanProgress(0, 0)
+        ThumbnailManager.active = false
+        try {
+            show(library.scan { progress -> scan = progress })
+        } finally {
+            scan = null
+            ThumbnailManager.active = true
+        }
+        ThumbnailManager.enqueue(roms.values.toList())
+    }
+
+    private suspend fun show(list: List<RomEntry>) {
         val base = if (loaded) layout else withContext(Dispatchers.IO) { store.load() }
         loaded = true
-        roms = list.associateBy { it.file.name }
+        roms = list.associateBy { it.key }
         update(base.sync(refs(list), autoSystemFolders, ::folderNameFor, ::newId))
     }
 
@@ -53,16 +98,55 @@ class HomeController(context: Context) {
         return ImportResult(imported, failed)
     }
 
+    suspend fun addFolder(path: String) {
+        sources.addFolder(path)
+        folders = sources.folders()
+        refresh()
+    }
+
+    suspend fun removeFolder(path: String) {
+        sources.removeFolder(path)
+        folders = sources.folders()
+        refresh()
+    }
+
+    fun isImported(rom: String): Boolean = roms[rom]?.let(library::isImported) ?: true
+
     suspend fun delete(rom: String) {
-        withContext(Dispatchers.IO) { File(paths.roms, rom).delete() }
+        val entry = roms[rom]
+        withContext(Dispatchers.IO) {
+            if (entry == null || library.isImported(entry)) {
+                File(rom).delete()
+            } else {
+                sources.hide(rom)
+            }
+        }
         update(layout.remove(rom))
         refresh()
     }
+
+    fun iconFor(rom: RomEntry): File? = library.iconFor(rom)
+
+    fun thumbnailFor(rom: RomEntry): File? = ThumbnailManager.store()?.fileFor(rom)
 
     fun updateAutoSystemFolders(enabled: Boolean) {
         settings.autoSystemFolders = enabled
         autoSystemFolders = enabled
     }
+
+    fun updateTileSize(size: TileSize) {
+        settings.tileSize = size
+        tileSize = size
+    }
+
+    fun updateThumbnailsOnMobile(enabled: Boolean) {
+        settings.thumbnailsOnMobile = enabled
+        thumbnailsOnMobile = enabled
+        ThumbnailManager.allowMetered = enabled
+        ThumbnailManager.active = ThumbnailManager.active
+    }
+
+    fun retryThumbnails() = ThumbnailManager.retryMissing(roms.values.toList())
 
     fun groupBySystem() {
         update(layout.groupBySystem(refs(roms.values.toList()), GameSystem.entries.map { it.name }, ::folderNameFor))
@@ -89,10 +173,10 @@ class HomeController(context: Context) {
         store.save(newLayout)
     }
 
-    private fun refs(list: List<RomEntry>): List<RomRef> = list.map { RomRef(it.file.name, it.system.name) }
+    private fun refs(list: List<RomEntry>): List<RomRef> = list.map { RomRef(it.key, it.system.name) }
 
     private fun folderNameFor(system: String): String =
-        GameSystem.entries.firstOrNull { it.name == system }?.shortName ?: system
+        GameSystem.entries.firstOrNull { it.name == system }?.let { context.getString(it.shortNameRes) } ?: system
 
     private fun newId(): String = UUID.randomUUID().toString()
 

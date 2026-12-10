@@ -1,16 +1,24 @@
 package com.sinjunyoung.omega.core
 
-enum class GameSystem(val displayName: String, val shortName: String, val extensions: Set<String>) {
-    NES("Nintendo Entertainment System", "NES", setOf("nes", "fds")),
-    SNES("Super Nintendo", "SNES", setOf("sfc", "smc")),
-    GB("Game Boy", "GB", setOf("gb")),
-    GBC("Game Boy Color", "GBC", setOf("gbc")),
-    GBA("Game Boy Advance", "GBA", setOf("gba")),
-    N64("Nintendo 64", "N64", setOf("n64", "z64", "v64")),
-    NDS("Nintendo DS", "NDS", setOf("nds")),
-    GENESIS("Mega Drive / Genesis", "MD", setOf("md", "gen", "smd")),
-    PS1("PlayStation", "PS1", setOf("cue", "chd", "pbp", "m3u")),
-    PSP("PlayStation Portable", "PSP", setOf("iso", "cso"));
+import androidx.annotation.StringRes
+import com.sinjunyoung.omega.R
+
+enum class GameSystem(
+    @StringRes val nameRes: Int,
+    @StringRes val shortNameRes: Int,
+    val extensions: Set<String>,
+    val thumbnailSystem: String,
+) {
+    NES(R.string.system_nes, R.string.system_nes_short, setOf("nes", "fds", "unf", "unif"), "Nintendo - Nintendo Entertainment System"),
+    SNES(R.string.system_snes, R.string.system_snes_short, setOf("sfc", "smc", "fig", "swc"), "Nintendo - Super Nintendo Entertainment System"),
+    GB(R.string.system_gb, R.string.system_gb_short, setOf("gb"), "Nintendo - Game Boy"),
+    GBC(R.string.system_gbc, R.string.system_gbc_short, setOf("gbc"), "Nintendo - Game Boy Color"),
+    GBA(R.string.system_gba, R.string.system_gba_short, setOf("gba"), "Nintendo - Game Boy Advance"),
+    N64(R.string.system_n64, R.string.system_n64_short, setOf("n64", "z64", "v64"), "Nintendo - Nintendo 64"),
+    NDS(R.string.system_nds, R.string.system_nds_short, setOf("nds"), "Nintendo - Nintendo DS"),
+    GENESIS(R.string.system_genesis, R.string.system_genesis_short, setOf("md", "gen", "smd"), "Sega - Mega Drive - Genesis"),
+    PS1(R.string.system_ps1, R.string.system_ps1_short, emptySet(), "Sony - PlayStation"),
+    PSP(R.string.system_psp, R.string.system_psp_short, setOf("cso"), "Sony - PlayStation Portable");
 
     companion object {
         fun fromExtension(extension: String): GameSystem? {

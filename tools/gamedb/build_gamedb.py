@@ -2,89 +2,148 @@ import csv
 import re
 import sqlite3
 import sys
+import unicodedata
+from collections import defaultdict
 from pathlib import Path
 
 import openpyxl
 
 HANGUL = re.compile("[가-힣]")
 VALID_CODE = re.compile("^[A-Z0-9]{4}$")
-REGION_TAGS = {
-    "U": "USA", "J": "Japan", "E": "Europe", "K": "Korea", "F": "France", "G": "Germany",
-    "S": "Spain", "I": "Italy", "C": "China", "A": "Australia", "UE": "USA, Europe", "JU": "Japan, USA",
-    "W": "World",
-}
-REGION_WORDS = {
-    "USA", "Japan", "Europe", "Korea", "World", "France", "Germany", "Spain", "Italy", "China",
-    "Australia", "Taiwan", "Asia", "Brazil", "Netherlands", "Sweden", "Canada", "Russia",
-}
-DS_REGIONS = {"NTSC-U": "USA", "NTSC-J": "Japan", "PAL": "Europe", "NTSC-K": "Korea", "NTSC-T": "Taiwan", "PAL-R": "Russia"}
-
-
-def split_name(file_name):
-    stem = re.sub(r"\.[A-Za-z0-9]+$", "", file_name or "")
-    title = re.split(r"\s[\(\[]", stem, maxsplit=1)[0].strip()
-    region = None
-    for tag in re.findall(r"\(([^)]*)\)", stem):
-        parts = [p.strip() for p in tag.split(",")]
-        if tag in REGION_TAGS:
-            region = REGION_TAGS[tag]
-            break
-        if parts and all(p in REGION_WORDS for p in parts):
-            region = ", ".join(parts)
-            break
-    return title or stem, region
-
-
-def name_priority(file_name):
-    bad = re.search(r"\[(T[+-]|h|a\d*|b\d*|p\d*|o\d*|f\d*|t\d*)[^\]]*\]", file_name or "")
-    if bad:
-        return 0
-    if "[!]" in (file_name or ""):
-        return 2
-    if re.search(r"\((USA|Japan|Europe|Korea|World)", file_name or ""):
-        return 3
-    return 1
-
-
-def local_title(value):
-    return value.strip() if value and value.strip() else None
-
-
-def normalize_serial(serial):
-    return re.sub(r"[^A-Z0-9]", "", serial.upper())
-
-
-def load_korean_titles(source):
-    path = source / "korean_titles.xlsx"
-    titles = {}
-    if not path.exists():
-        return titles
-    sheets = {"PSP": "PSP", "Nintendo DS": "NDS", "PlayStation": "PS1"}
-    workbook = openpyxl.load_workbook(path, read_only=True)
-    for sheet in workbook.worksheets:
-        system = sheets.get(sheet.title)
-        if not system:
-            continue
-        for row in list(sheet.iter_rows(values_only=True))[1:]:
-            code, name = row[0], row[1]
-            if code and name and HANGUL.search(str(name)):
-                titles[(system, normalize_serial(str(code)))] = str(name).strip()
-    return titles
-
-
+TAGS = re.compile(r"\s*[\(\[\{][^\)\]\}]*[\)\]\}]")
+THUMB_INVALID = re.compile(r"[&*/:`<>?\\|\"]")
 HACK_SUFFIX = re.compile(r"\s+(Trainer Menu|Trainer Intro|Intro|Trainer|Cracktro)\s+by\s+.*$")
-GB_FAMILY = {"GB", "GBC", "GBA"}
+BAD_TAGS = re.compile(r"\((Proto|Beta|Demo|Sample|Kiosk|Pirate|Unl|Hack|Aftermarket|Program|Debug|Test|Promo)[^)]*\)", re.I)
+REGION_RANK = ["Korea", "Japan", "USA", "World", "Europe", "Asia", "Taiwan", "China"]
+
+SYSTEMS = {
+    "NES": ("Nintendo - Nintendo Entertainment System", "Nintendo_-_Nintendo_Entertainment_System"),
+    "SNES": ("Nintendo - Super Nintendo Entertainment System", "Nintendo_-_Super_Nintendo_Entertainment_System"),
+    "GB": ("Nintendo - Game Boy", "Nintendo_-_Game_Boy"),
+    "GBC": ("Nintendo - Game Boy Color", "Nintendo_-_Game_Boy_Color"),
+    "GBA": ("Nintendo - Game Boy Advance", "Nintendo_-_Game_Boy_Advance"),
+    "N64": ("Nintendo - Nintendo 64", "Nintendo_-_Nintendo_64"),
+    "NDS": ("Nintendo - Nintendo DS", "Nintendo_-_Nintendo_DS"),
+    "GENESIS": ("Sega - Mega Drive - Genesis", "Sega_-_Mega_Drive_-_Genesis"),
+    "PS1": ("Sony - PlayStation", "Sony_-_PlayStation"),
+    "PSP": ("Sony - PlayStation Portable", "Sony_-_PlayStation_Portable"),
+}
+GB_FAMILY = {"GB", "GBC"}
 
 
-def base_title(title):
-    return HACK_SUFFIX.sub("", title).strip()
+def base_title(name):
+    return HACK_SUFFIX.sub("", TAGS.sub("", name)).strip()
 
 
-def load_gb_korean_titles(source):
-    path = source / "ko_titles_gb.tsv"
+def name_key(text):
+    text = unicodedata.normalize("NFKD", text)
+    text = unicodedata.normalize("NFC", "".join(ch for ch in text if not unicodedata.combining(ch))).lower()
+    text = TAGS.sub(" ", text)
+    text = text.replace("&", " and ")
+    text = re.sub(r"\bthe\b", " ", text)
+    return re.sub(r"[^a-z0-9가-힣]", "", text)
+
+
+def id_key(value):
+    value = re.sub(r"[^A-Z0-9]", "", value.upper())
+    return value[2:] if value.startswith("GM") and len(value) > 8 else value
+
+
+def thumb_name(name):
+    return THUMB_INVALID.sub("_", name)
+
+
+def region_of(name, region):
+    if region:
+        return region.split(",")[0].strip()
+    match = re.search(r"\((USA|Japan|Europe|Korea|World|Asia|Taiwan|China)", name)
+    return match.group(1) if match else None
+
+
+def priority_of(name, region):
+    score = 100
+    if BAD_TAGS.search(name):
+        score -= 60
+    if "(Rev" in name or "(v1" in name:
+        score += 1
+    primary = region_of(name, region)
+    if primary in REGION_RANK:
+        score += len(REGION_RANK) - REGION_RANK.index(primary)
+    return score
+
+
+class Builder:
+    def __init__(self):
+        self.games = []
+        self.ids = set()
+        self.names = set()
+        self.by_crc = defaultdict(list)
+        self.by_id = {}
+
+    def add_game(self, system, name, region, title_ko=None, thumb=None):
+        game_id = len(self.games) + 1
+        self.games.append({
+            "id": game_id, "system": system, "name": name, "title": base_title(name),
+            "title_ko": title_ko, "region": region_of(name, region), "thumb": thumb,
+            "priority": priority_of(name, region),
+        })
+        return game_id
+
+    def game(self, game_id):
+        return self.games[game_id - 1]
+
+    def add_id(self, system, kind, value, game_id, extra=""):
+        key = id_key(value) if kind == "id" else value
+        if key:
+            self.ids.add((system, kind, key, extra, game_id))
+            if kind == "id":
+                self.by_id.setdefault((system, key), game_id)
+
+    def add_name(self, system, text, game_id):
+        key = name_key(text or "")
+        if key:
+            self.names.add((system, key, game_id))
+
+    def set_korean(self, game_id, title):
+        if title and HANGUL.search(title):
+            game = self.game(game_id)
+            if not game["title_ko"]:
+                game["title_ko"] = title.strip()
+
+
+def load_dat(source, builder):
+    for system, (dat, repo) in SYSTEMS.items():
+        thumbs = set((source / "thumbs" / f"{repo}.txt").read_text(encoding="utf-8").splitlines())
+        with open(source / "dat" / f"{dat}.tsv", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                name = row["name"]
+                thumb = thumb_name(name)
+                game_id = builder.add_game(system, name, row["region"], thumb=thumb if thumb in thumbs else None)
+                builder.add_name(system, base_title(name), game_id)
+                for serial in row["serials"].split():
+                    builder.add_id(system, "id", serial, game_id)
+                for crc in row["crcs"].split():
+                    builder.by_crc[(system, crc)].append(game_id)
+
+
+def fill_thumbnails(builder):
+    best = {}
+    for game in builder.games:
+        if game["thumb"]:
+            key = (game["system"], name_key(game["title"]))
+            current = best.get(key)
+            if current is None or game["priority"] > current["priority"]:
+                best[key] = game
+    for game in builder.games:
+        if not game["thumb"]:
+            match = best.get((game["system"], name_key(game["title"])))
+            if match:
+                game["thumb"] = match["thumb"]
+
+
+def load_gb_korean(source):
     titles = {}
-    if not path.exists():
-        return titles
+    path = source / "ko_titles_gb.tsv"
     with open(path, encoding="utf-8") as handle:
         for row in csv.DictReader(handle, delimiter="\t"):
             if row["title"] and row["title_ko"]:
@@ -92,69 +151,78 @@ def load_gb_korean_titles(source):
     return titles
 
 
-def korean_title(system, code, title, local, korean, gb_korean):
-    if code and (system, code) in korean:
-        return korean[(system, code)]
-    if local and HANGUL.search(local):
-        return local
-    if system in GB_FAMILY:
-        return gb_korean.get(base_title(title), local)
-    return local
-
-
-def build(source, output):
-    output.unlink(missing_ok=True)
-    db = sqlite3.connect(output)
-    db.executescript(
-        """
-        CREATE TABLE games (
-            system TEXT NOT NULL,
-            code TEXT,
-            crc32 INTEGER,
-            title TEXT NOT NULL,
-            title_local TEXT,
-            region TEXT,
-            priority INTEGER NOT NULL DEFAULT 1
-        );
-        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
-        """
-    )
-    rows = []
-
+def load_game_boy_sheet(source, builder, gb_korean):
     sheet = openpyxl.load_workbook(source / "gb_gbc_gba.xlsx", read_only=True).worksheets[0]
     for row in list(sheet.iter_rows(values_only=True))[1:]:
-        kind, rom_name, code, crc_hex = row[3], row[2], row[5], row[8]
+        rom_name, kind, header_title, code, version, crc = row[2], row[3], row[4], row[5], row[7], row[8]
         system = {"GBA": "GBA", "GB": "GB", "GBC": "GBC", "GBC_ONLY": "GBC"}.get(kind)
         if not system or not rom_name:
             continue
-        title, region = split_name(rom_name)
+        families = sorted(GB_FAMILY) if system in GB_FAMILY else [system]
+        linked = None
+        for family in families:
+            found = builder.by_crc.get((family, (crc or "").upper()))
+            if found:
+                linked = found[0]
+                break
+        title = base_title(re.sub(r"\.[A-Za-z0-9]+$", "", rom_name))
+        if linked is None:
+            linked = builder.add_game(system, re.sub(r"\.[A-Za-z0-9]+$", "", rom_name), None)
+        builder.add_name(builder.game(linked)["system"], title, linked)
+        builder.set_korean(linked, gb_korean.get(title))
+        target = builder.game(linked)["system"]
         code = code if code and VALID_CODE.match(code) else None
-        crc = int(crc_hex, 16) if crc_hex else None
-        rows.append((system, code, crc, title, None, region, name_priority(rom_name)))
+        if code:
+            builder.add_id(target, "id", code, linked)
+        if system in GB_FAMILY and header_title:
+            header = re.sub(r"[^A-Z0-9]", "", (header_title + ("" if not code and (row[5] or "-") == "-" else (row[5] or ""))).upper())
+            if header:
+                builder.add_id(target, "header", header, linked, str(version or "0"))
 
-    nointro = sqlite3.connect(source / "nointro_gba.db")
-    for name, crc in nointro.execute(
-        "SELECT g.name, r.crc32 FROM roms r JOIN games g USING (gid) JOIN gamedb d USING (dbid) "
-        "WHERE d.name = 'Nintendo - Game Boy Advance' AND g.name NOT LIKE '[BIOS]%'"
-    ):
-        title, region = split_name(name)
-        rows.append(("GBA", None, crc & 0xFFFFFFFF, title, None, region, 4))
 
+def load_korean_codes(source):
+    titles = {}
+    path = source / "korean_titles.xlsx"
+    if not path.exists():
+        return titles
+    sheets = {"PSP": "PSP", "Nintendo DS": "NDS", "PlayStation": "PS1"}
+    for sheet in openpyxl.load_workbook(path, read_only=True).worksheets:
+        system = sheets.get(sheet.title)
+        if not system:
+            continue
+        for row in list(sheet.iter_rows(values_only=True))[1:]:
+            code, name = row[0], row[1]
+            if code and name and HANGUL.search(str(name)):
+                titles[(system, id_key(str(code)))] = str(name).strip()
+    return titles
+
+
+def link_or_add(builder, system, serial, name, region):
+    key = id_key(serial)
+    game_id = builder.by_id.get((system, key))
+    if game_id is None:
+        game_id = builder.add_game(system, name, region)
+        builder.add_name(system, base_title(name), game_id)
+        builder.add_id(system, "id", serial, game_id)
+    return game_id
+
+
+def load_disc_and_ds(source, builder, korean):
     sheet = openpyxl.load_workbook(source / "nds_dstdb.xlsx", read_only=True).worksheets[0]
     for row in list(sheet.iter_rows(values_only=True))[1:]:
-        code, name, name_en, region, rom = row[0], row[1], row[2], row[8], row[9]
+        code, name, name_en, region = row[0], row[1], row[2], row[8]
         if not code or not VALID_CODE.match(str(code)) or not (name_en or name):
             continue
-        crc_match = re.search(r"CRC:\s*([0-9a-fA-F]{8})", rom or "")
-        crc = int(crc_match.group(1), 16) if crc_match else None
-        rows.append(("NDS", code, crc, (name_en or name).strip(), local_title(name), DS_REGIONS.get(region, region or None), 3))
+        game_id = link_or_add(builder, "NDS", str(code), str(name_en or name).strip(), None)
+        builder.add_name("NDS", str(name).strip() if name else None, game_id)
 
     with open(source / "ps1.csv", encoding="utf-8-sig") as handle:
         for row in csv.DictReader(handle):
-            serial = normalize_serial(row.get("Serial") or row.get("ID") or "")
-            if not serial or not row.get("ETitle"):
+            serial = row.get("Serial") or row.get("ID") or ""
+            if not id_key(serial) or not row.get("ETitle"):
                 continue
-            rows.append(("PS1", serial, None, row["ETitle"].strip(), local_title(row.get("LTitle")), row.get("Region") or None, 3))
+            game_id = link_or_add(builder, "PS1", serial, row["ETitle"].strip(), row.get("Region"))
+            builder.set_korean(game_id, row.get("LTitle"))
 
     with open(source / "redump_psp.csv", encoding="utf-8-sig") as handle:
         for row in csv.DictReader(handle):
@@ -162,33 +230,77 @@ def build(source, output):
             if not names:
                 continue
             for serial in re.split(r"[,/]", (row.get("Serial") or "").replace("…", "")):
-                serial = normalize_serial(serial)
-                if serial:
-                    rows.append(("PSP", serial, None, names[0], names[1] if len(names) > 1 else None, row.get("Region") or None, 3))
+                if id_key(serial):
+                    game_id = link_or_add(builder, "PSP", serial, names[0], row.get("Region"))
+                    if len(names) > 1:
+                        builder.set_korean(game_id, names[1])
 
-    korean = load_korean_titles(source)
-    gb_korean = load_gb_korean_titles(source)
-    rows = [
-        (system, code, crc, title, korean_title(system, code, title, local, korean, gb_korean), region, priority)
-        for system, code, crc, title, local, region, priority in rows
-    ]
-    db.executemany("INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+    for (system, key), title in korean.items():
+        game_id = builder.by_id.get((system, key))
+        if game_id:
+            builder.game(game_id)["title_ko"] = title
+
+
+def apply_gb_korean_by_name(builder, gb_korean):
+    for game in builder.games:
+        if game["system"] in {"GB", "GBC", "GBA"}:
+            builder.set_korean(game["id"], gb_korean.get(game["title"]))
+
+
+def build(source, output):
+    builder = Builder()
+    load_dat(source, builder)
+    gb_korean = load_gb_korean(source)
+    load_game_boy_sheet(source, builder, gb_korean)
+    apply_gb_korean_by_name(builder, gb_korean)
+    load_disc_and_ds(source, builder, load_korean_codes(source))
+    fill_thumbnails(builder)
+    for game in builder.games:
+        if game["title_ko"]:
+            builder.add_name(game["system"], game["title_ko"], game["id"])
+
+    output.unlink(missing_ok=True)
+    db = sqlite3.connect(output)
     db.executescript(
         """
-        CREATE INDEX games_code ON games (system, code);
-        CREATE INDEX games_crc ON games (crc32);
+        CREATE TABLE games (
+            id INTEGER PRIMARY KEY,
+            system TEXT NOT NULL,
+            name TEXT NOT NULL,
+            title TEXT NOT NULL,
+            title_ko TEXT,
+            region TEXT,
+            thumb TEXT,
+            priority INTEGER NOT NULL
+        );
+        CREATE TABLE game_ids (system TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, extra TEXT NOT NULL, game_id INTEGER NOT NULL);
+        CREATE TABLE game_names (system TEXT NOT NULL, key TEXT NOT NULL, game_id INTEGER NOT NULL);
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
         """
     )
-    db.execute("INSERT INTO meta VALUES ('rows', ?)", (str(len(rows)),))
+    db.executemany(
+        "INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [(g["id"], g["system"], g["name"], g["title"], g["title_ko"], g["region"], g["thumb"], g["priority"]) for g in builder.games],
+    )
+    db.executemany("INSERT INTO game_ids VALUES (?, ?, ?, ?, ?)", sorted(builder.ids))
+    db.executemany("INSERT INTO game_names VALUES (?, ?, ?)", sorted(builder.names))
+    db.executescript(
+        """
+        CREATE INDEX game_ids_lookup ON game_ids (system, kind, value);
+        CREATE INDEX game_names_lookup ON game_names (system, key);
+        """
+    )
+    db.execute("INSERT INTO meta VALUES ('schema', '2')")
+    db.execute("INSERT INTO meta VALUES ('games', ?)", (str(len(builder.games)),))
     db.commit()
     db.execute("VACUUM")
     db.close()
-    return len(rows)
+    return builder
 
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
     source = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "data" / "gamedb"
     output = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "app" / "src" / "main" / "assets" / "gamedb.sqlite"
-    count = build(source, output)
-    print(f"{output}: {count} rows")
+    result = build(source, output)
+    print(f"{output}: {len(result.games)} games, {len(result.ids)} ids, {len(result.names)} names")

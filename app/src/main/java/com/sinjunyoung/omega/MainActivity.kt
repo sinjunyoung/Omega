@@ -7,7 +7,9 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.input.GamepadInput
+import com.sinjunyoung.omega.thumbnail.ThumbnailWorker
 import com.sinjunyoung.omega.ui.OmegaApp
 import com.sinjunyoung.omega.ui.theme.OmegaTheme
 
@@ -16,11 +18,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val autoplay = if (savedInstanceState == null) intent.getStringExtra(EXTRA_AUTOPLAY) else null
+        val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
         setContent {
             OmegaTheme {
-                OmegaApp(autoplayRomName = autoplay)
+                OmegaApp(autoplayRomName = autoplay, addSource = addSource)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ThumbnailWorker.cancel(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        ThumbnailWorker.schedule(this, HomeSettings(this).thumbnailsOnMobile)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -34,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_AUTOPLAY = "omega.autoplay"
+        const val EXTRA_ADD_SOURCE = "omega.addSource"
         private const val INPUT_TAG = "OmegaInput"
     }
 }
