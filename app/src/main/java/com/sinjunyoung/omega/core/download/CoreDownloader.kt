@@ -7,6 +7,8 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -14,17 +16,19 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipInputStream
 import kotlin.coroutines.coroutineContext
 
 class CoreDownloader(private val paths: AppPaths) {
     suspend fun ensure(source: CoreSource.Libretro, onProgress: (Float) -> Unit): File {
-        val target = coreFile(source)
-        if (target.isFile) {
-            return target
+        coreFile(source).takeIf { it.isFile }?.let { return it }
+        return lockFor(source).withLock {
+            coreFile(source).takeIf { it.isFile } ?: download(source, onProgress)
         }
-        return download(source, onProgress)
     }
+
+    fun isInstalled(source: CoreSource.Libretro): Boolean = coreFile(source).isFile
 
     suspend fun update(source: CoreSource.Libretro, onProgress: (Float) -> Unit): File = download(source, onProgress)
 
@@ -164,12 +168,15 @@ class CoreDownloader(private val paths: AppPaths) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    private fun lockFor(source: CoreSource.Libretro): Mutex = locks.getOrPut(source.libraryName) { Mutex() }
+
     private fun coreFile(source: CoreSource.Libretro): File = File(paths.cores, source.libraryName)
 
     private fun manifestFile(source: CoreSource.Libretro): File = File(paths.cores, "${source.libraryName}.json")
 
     companion object {
         private const val TAG = "OmegaCores"
+        private val locks = ConcurrentHashMap<String, Mutex>()
         private const val MAX_ATTEMPTS = 3
         private const val RETRY_DELAY_MS = 2_000L
         private const val BUILDBOT_URL = "https://buildbot.libretro.com/nightly/android/latest/"

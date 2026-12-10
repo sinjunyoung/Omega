@@ -133,6 +133,7 @@ done
 [ "$thumbs" = 1 ] || fail "box art was not downloaded"
 sleep 4
 adb exec-out screencap -p > "$OUT/library-boxart.png"
+grep -E "OmegaCores" "$OUT/logcat-folder.txt" | tail -5
 adb shell input tap 60 133
 sleep 3
 adb exec-out screencap -p > "$OUT/folder-open.png"

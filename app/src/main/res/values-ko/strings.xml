@@ -21,6 +21,7 @@
     <string name="home_add_folder">폴더 추가</string>
     <string name="home_add_to_folder">폴더에 넣기</string>
     <string name="home_auto_folders">새 ROM을 기종별 폴더에 자동 정리</string>
+    <string name="home_core_downloading">코어 다운로드 중: %1$s (%2$d/%3$d) %4$d%%</string>
     <string name="home_delete_message">“%1$s”을(를) 삭제할까요? 세이브 파일은 남아 있어요.</string>
     <string name="home_delete_title">ROM 삭제</string>
     <string name="home_folder_remove">제거</string>

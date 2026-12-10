@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.core.CoreDownloadProgress
+import com.sinjunyoung.omega.core.CorePrefetcher
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomLibrary
@@ -33,6 +35,11 @@ class HomeController(private val context: Context) {
 
     var scan by mutableStateOf<ScanProgress?>(null)
         private set
+
+    var coreDownload by mutableStateOf<CoreDownloadProgress?>(null)
+        private set
+
+    private val prefetcher = CorePrefetcher(paths)
 
     var folders by mutableStateOf(sources.folders())
         private set
@@ -74,6 +81,22 @@ class HomeController(private val context: Context) {
             ThumbnailManager.active = true
         }
         ThumbnailManager.enqueue(roms.values.toList())
+        prefetchCores()
+    }
+
+    private suspend fun prefetchCores() {
+        if (coreDownload != null) {
+            return
+        }
+        val systems = roms.values.map { it.system }.toSet()
+        if (prefetcher.missing(systems).isEmpty()) {
+            return
+        }
+        try {
+            prefetcher.prefetch(systems) { coreDownload = it }
+        } finally {
+            coreDownload = null
+        }
     }
 
     private suspend fun show(list: List<RomEntry>) {

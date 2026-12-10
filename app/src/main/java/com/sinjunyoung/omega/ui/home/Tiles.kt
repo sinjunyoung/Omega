@@ -119,8 +119,9 @@ private fun SystemBadge(entry: RomEntry?, size: Dp, modifier: Modifier = Modifie
             text = entry?.system?.let { stringResource(it.shortNameRes) } ?: "?",
             color = Color.White,
             fontWeight = FontWeight.Bold,
-            fontSize = (size.value * 0.24f).coerceAtLeast(6f).sp,
+            fontSize = (size.value * 0.22f).coerceAtLeast(6f).sp,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

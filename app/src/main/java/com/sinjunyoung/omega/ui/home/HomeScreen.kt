@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -151,8 +152,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
 
     BackHandler(enabled = movingKey != null) { movingKey = null }
 
+    val folderOpen = openFolderId != null
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.graphicsLayer { alpha = if (folderOpen) 0f else 1f },
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
@@ -254,6 +257,18 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     }
+                }
+                val core = controller.coreDownload
+                if (core != null) {
+                    Text(
+                        stringResource(R.string.home_core_downloading, core.name, core.index, core.total, (core.progress * 100).toInt()),
+                        style = MaterialTheme.typography.labelLarge.merge(WallpaperTextStyle),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                    LinearProgressIndicator(
+                        progress = { core.progress },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    )
                 }
                 if (movingKey != null) {
                     Text(
@@ -468,7 +483,7 @@ private fun FolderOverlay(
 ) {
     BackHandler(onBack = onClose)
     val tiles = folder.games.map { HomeTile.Game(it, roms[it]) }
-    Surface(modifier = Modifier.fillMaxSize(), color = Color.Black.copy(alpha = 0.55f)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color.Black.copy(alpha = 0.4f)) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
                 colors = wallpaperBarColors(),
