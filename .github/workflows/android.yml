@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
@@ -56,3 +59,16 @@ jobs:
         with:
           name: emulator-test-output
           path: test-output/
+
+      - name: Publish nightly release
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk omni-debug.apk
+          gh release delete nightly --yes --cleanup-tag || true
+          gh release create nightly omni-debug.apk \
+            --prerelease \
+            --title "Nightly" \
+            --notes "Debug build of ${GITHUB_SHA::7} (arm64-v8a + x86_64). Passed the emulator smoke test." \
+            --target "$GITHUB_SHA"

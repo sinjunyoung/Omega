@@ -27,3 +27,9 @@ libretro cores are downloaded on demand from `buildbot.libretro.com` (arm64-v8a 
 ## License
 
 GPLv3
+
+## Testing on a device
+
+Every push to `main` builds the app, runs it on an x86_64 emulator and, if the smoke test passes, publishes the APK as the `nightly` pre-release. On Windows with `adb` in `PATH`, run `tools\deploy.bat` to install the latest nightly on a connected device and capture its log.
+
+Debug builds are signed with the committed `keystore/debug.keystore` so updates install over each other.
