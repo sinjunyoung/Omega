@@ -1,6 +1,7 @@
 package com.sinjunyoung.omni.ui.game
 
 import android.content.res.Configuration
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +58,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
 
     LaunchedEffect(rom) {
         state = startGame(rom, paths, holder) { state = it }
+        Log.i(GAME_TAG, "Game state: $state")
     }
 
     DisposableEffect(holder) {
@@ -137,9 +139,11 @@ private suspend fun startGame(
     } catch (e: UnsupportedCoreException) {
         return GameUiState.Failed(GameFailure.UnsupportedCore, descriptor.displayName)
     } catch (e: Exception) {
+        Log.e(GAME_TAG, "Core download failed", e)
         return GameUiState.Failed(GameFailure.DownloadFailed, e.message)
     }
 
+    Log.i(GAME_TAG, "Core ready: ${descriptor.id}")
     var attached = false
     try {
         onState(GameUiState.Loading)
@@ -197,3 +201,5 @@ private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
         Button(onClick = onExit) { Text(stringResource(R.string.common_back)) }
     }
 }
+
+private const val GAME_TAG = "OmniGame"

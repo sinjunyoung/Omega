@@ -3,7 +3,9 @@ package com.sinjunyoung.omni.core.download
 import android.os.Build
 import com.sinjunyoung.omni.AppPaths
 import com.sinjunyoung.omni.core.CoreSource
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -55,8 +57,9 @@ class CoreDownloader(private val paths: AppPaths) {
         val archive = File(paths.cores, "${source.libraryName}.zip.part")
         val extracted = File(paths.cores, "${source.libraryName}.new")
 
+        Log.i(TAG, "Downloading $url")
         try {
-            fetch(url, archive, onProgress)
+            fetchWithRetry(url, archive, onProgress)
             extract(archive, source.libraryName, extracted)
 
             val target = coreFile(source)
@@ -68,11 +71,27 @@ class CoreDownloader(private val paths: AppPaths) {
                 throw IOException("Failed to install ${source.libraryName}")
             }
             writeManifest(source, sha256(target), url.toString())
+            Log.i(TAG, "Installed ${source.libraryName} (${target.length()} bytes)")
             target
         } finally {
             archive.delete()
             extracted.delete()
         }
+    }
+
+    private suspend fun fetchWithRetry(url: URL, destination: File, onProgress: (Float) -> Unit) {
+        var lastError: IOException? = null
+        repeat(MAX_ATTEMPTS) { attempt ->
+            try {
+                fetch(url, destination, onProgress)
+                return
+            } catch (e: IOException) {
+                lastError = e
+                Log.w(TAG, "Download attempt ${attempt + 1} failed: ${e.message}")
+                delay(RETRY_DELAY_MS * (attempt + 1))
+            }
+        }
+        throw lastError ?: IOException("Download failed: $url")
     }
 
     private suspend fun fetch(url: URL, destination: File, onProgress: (Float) -> Unit) {
@@ -150,6 +169,9 @@ class CoreDownloader(private val paths: AppPaths) {
     private fun manifestFile(source: CoreSource.Libretro): File = File(paths.cores, "${source.libraryName}.json")
 
     companion object {
+        private const val TAG = "OmniCores"
+        private const val MAX_ATTEMPTS = 3
+        private const val RETRY_DELAY_MS = 2_000L
         private const val BUILDBOT_URL = "https://buildbot.libretro.com/nightly/android/latest/"
         private val SUPPORTED_ABIS = listOf("arm64-v8a", "x86_64")
 

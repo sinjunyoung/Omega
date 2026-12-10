@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 fail() {
     echo "SMOKE FAIL: $1"
     adb logcat -d > "$OUT/logcat.txt"
-    grep -E "OmniLibretro|OmniCore|AndroidRuntime|FATAL|omni" "$OUT/logcat.txt" | tail -120
+    grep -E "OmniLibretro|OmniCore|OmniCores|OmniGame|OmniInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
     adb exec-out screencap -p > "$OUT/failure.png" || true
     python3 test/screenshot-report.py "$OUT/failure.png" || true
     exit 1
@@ -25,7 +25,7 @@ adb logcat -c
 adb shell am start -n "$PACKAGE/.MainActivity" --es omni.autoplay omni_test.gba || fail "start activity"
 
 loaded=0
-for _ in $(seq 1 90); do
+for _ in $(seq 1 150); do
     if adb logcat -d | grep -q "Loaded .*omni_test.gba"; then
         loaded=1
         break
@@ -66,7 +66,7 @@ adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
 
 echo "::group::Omni log"
-grep -E "OmniLibretro|OmniCore|OmniInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
+grep -E "OmniLibretro|OmniCore|OmniCores|OmniGame|OmniInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
 
 python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png"
