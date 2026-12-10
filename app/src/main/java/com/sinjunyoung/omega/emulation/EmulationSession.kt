@@ -92,7 +92,7 @@ class EmulationSession(private val core: EmulatorCore) {
             }
             val currentSpeed = speed
             if (currentSpeed != appliedSpeed) {
-                core.setFastForward(currentSpeed != FastForwardSpeed.Normal)
+                core.setFastForward(currentSpeed.multiplier)
                 appliedSpeed = currentSpeed
             }
             if (shouldPause) {

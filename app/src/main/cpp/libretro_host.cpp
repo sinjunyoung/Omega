@@ -13,6 +13,7 @@
 #include "audio_output.h"
 #include "libretro.h"
 #include "log.h"
+#include "time_stretch.h"
 #include "video_output.h"
 
 namespace {
@@ -43,6 +44,7 @@ struct CoreApi {
 };
 
 constexpr int kMaxPorts = 4;
+constexpr int kMaxStretchTempo = 4;
 constexpr int kButtonCount = 16;
 
 struct HostState {
@@ -62,6 +64,9 @@ struct HostState {
     int16_t pointerY = 0;
     int16_t pointerPressed = 0;
     bool muteAudio = false;
+    bool stretchAudio = false;
+    TimeStretch stretch;
+    std::vector<int16_t> stretched;
 };
 
 HostState* g_host = nullptr;
@@ -117,6 +122,7 @@ bool environment(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
             const auto* info = static_cast<const retro_system_av_info*>(data);
             g_host->avInfo = *info;
+            g_host->stretch.configure(info->timing.sample_rate);
             return true;
         }
         default:
@@ -128,19 +134,27 @@ void videoRefresh(const void* data, unsigned width, unsigned height, size_t pitc
     g_host->video.present(data, width, height, pitch);
 }
 
-void audioSample(int16_t left, int16_t right) {
+void writeAudio(const int16_t* data, size_t frames) {
     if (g_host->muteAudio) {
         return;
     }
+    if (g_host->stretchAudio) {
+        g_host->stretch.process(data, frames, g_host->stretched);
+        if (!g_host->stretched.empty()) {
+            g_host->audio.write(g_host->stretched.data(), g_host->stretched.size() / 2);
+        }
+        return;
+    }
+    g_host->audio.write(data, frames);
+}
+
+void audioSample(int16_t left, int16_t right) {
     int16_t frame[2] = {left, right};
-    g_host->audio.write(frame, 1);
+    writeAudio(frame, 1);
 }
 
 size_t audioSampleBatch(const int16_t* data, size_t frames) {
-    if (g_host->muteAudio) {
-        return frames;
-    }
-    g_host->audio.write(data, frames);
+    writeAudio(data, frames);
     return frames;
 }
 
@@ -344,6 +358,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(JNIEnv* env, jo
     g_host->api.getSystemAvInfo(&g_host->avInfo);
     loadSram();
     g_host->audio.start(g_host->avInfo.timing.sample_rate);
+    g_host->stretch.configure(g_host->avInfo.timing.sample_rate);
     LOGI("Loaded %s with %s %s", path.c_str(), systemInfo.library_name, systemInfo.library_version);
     return JNI_TRUE;
 }
@@ -486,10 +501,14 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_releaseRenderer(JNIEnv*,
 }
 
 JNIEXPORT void JNICALL
-Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, jobject, jboolean enabled) {
-    if (g_host != nullptr) {
-        g_host->muteAudio = enabled == JNI_TRUE;
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, jobject, jint multiplier) {
+    if (g_host == nullptr) {
+        return;
     }
+    g_host->muteAudio = multiplier > kMaxStretchTempo;
+    g_host->stretchAudio = multiplier > 1 && multiplier <= kMaxStretchTempo;
+    g_host->stretch.setTempo(multiplier);
+    g_host->stretch.reset();
 }
 
 JNIEXPORT jintArray JNICALL

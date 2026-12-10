@@ -11,7 +11,7 @@ SRC="$ROOT/app/src/main/cpp"
 BIN="${GAME_CHECK_BIN:-/tmp/omega_game_check}"
 if [ ! -x "$BIN" ] || [ -n "$REBUILD" ]; then
     g++ -std=c++17 -O2 -I"$HERE/stubs" -I"$JNI_INCLUDE" -I"$JNI_INCLUDE/linux" -I"$SRC/libretro" \
-        "$SRC/libretro_host.cpp" "$SRC/audio_output.cpp" "$SRC/video_output.cpp" \
+        "$SRC/libretro_host.cpp" "$SRC/audio_output.cpp" "$SRC/video_output.cpp" "$SRC/time_stretch.cpp" \
         "$HERE/android_stubs.cpp" "$HERE/gl_stubs.cpp" "$HERE/game_check.cpp" -ldl -o "$BIN"
 fi
 WORK="$(mktemp -d)"

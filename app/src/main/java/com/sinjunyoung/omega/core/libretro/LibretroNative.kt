@@ -39,7 +39,7 @@ internal object LibretroNative {
 
     external fun releaseRenderer()
 
-    external fun setFastForward(enabled: Boolean)
+    external fun setFastForward(multiplier: Int)
 
     external fun captureFrame(): IntArray?
 

@@ -34,7 +34,7 @@ interface EmulatorCore {
 
     fun setFilter(filter: VideoFilter)
 
-    fun setFastForward(enabled: Boolean)
+    fun setFastForward(multiplier: Int)
 
     fun redraw()
 

@@ -21,7 +21,7 @@ void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setButton(JNIEnv*, 
 jbyteArray Java_com_sinjunyoung_omega_core_libretro_LibretroNative_serialize(JNIEnv*, jobject);
 jboolean Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unserialize(JNIEnv*, jobject, jbyteArray);
 jintArray Java_com_sinjunyoung_omega_core_libretro_LibretroNative_captureFrame(JNIEnv*, jobject);
-void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, jobject, jboolean);
+void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, jobject, jint);
 void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unload(JNIEnv*, jobject);
 }
 
@@ -190,9 +190,9 @@ int main(int argc, char** argv) {
         check(diff < 0.02, "state restores the same picture");
     }
 
-    Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(g_env, nullptr, JNI_TRUE);
+    Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(g_env, nullptr, 2);
     run(240);
-    Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(g_env, nullptr, JNI_FALSE);
+    Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(g_env, nullptr, 1);
     run(60);
     check(true, "fast forward toggled");
 

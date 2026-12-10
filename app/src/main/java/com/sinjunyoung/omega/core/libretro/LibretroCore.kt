@@ -98,9 +98,9 @@ class LibretroCore(
         }
     }
 
-    override fun setFastForward(enabled: Boolean) {
+    override fun setFastForward(multiplier: Int) {
         if (loaded) {
-            LibretroNative.setFastForward(enabled)
+            LibretroNative.setFastForward(multiplier)
         }
     }
 
