@@ -61,6 +61,6 @@ class RomMetadataStore(directory: File) {
     data class CachedInfo(val identification: Identification)
 
     private companion object {
-        const val VERSION = 3
+        const val VERSION = 4
     }
 }
