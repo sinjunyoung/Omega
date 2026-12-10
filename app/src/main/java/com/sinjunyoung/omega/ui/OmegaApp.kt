@@ -10,7 +10,7 @@ import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomResolver
 import com.sinjunyoung.omega.ui.game.GameScreen
-import com.sinjunyoung.omega.ui.library.LibraryScreen
+import com.sinjunyoung.omega.ui.home.HomeScreen
 import java.io.File
 
 @Composable
@@ -21,7 +21,7 @@ fun OmegaApp(autoplayRomName: String? = null) {
     }
 
     when (val rom = playing) {
-        null -> LibraryScreen(onPlay = { playing = it })
+        null -> HomeScreen(onPlay = { playing = it })
         else -> GameScreen(rom = rom, onExit = { playing = null })
     }
 }

@@ -1,0 +1,162 @@
+package com.sinjunyoung.omega.home
+
+data class RomRef(val name: String, val system: String)
+
+data class HomeLayout(val items: List<HomeItem> = emptyList()) {
+    fun allGames(): List<String> = items.flatMap {
+        when (it) {
+            is HomeItem.Game -> listOf(it.rom)
+            is HomeItem.Folder -> it.games
+        }
+    }
+
+    fun folder(id: String): HomeItem.Folder? = items.firstOrNull { it is HomeItem.Folder && it.id == id } as HomeItem.Folder?
+
+    fun folderOf(rom: String): HomeItem.Folder? =
+        items.firstOrNull { it is HomeItem.Folder && rom in it.games } as HomeItem.Folder?
+
+    fun sync(
+        available: List<RomRef>,
+        autoFolders: Boolean,
+        folderName: (String) -> String,
+        newId: () -> String,
+    ): HomeLayout {
+        val names = available.map { it.name }.toSet()
+        var result = HomeLayout(
+            items.mapNotNull { item ->
+                when (item) {
+                    is HomeItem.Game -> item.takeIf { it.rom in names }
+                    is HomeItem.Folder -> item.copy(games = item.games.filter { it in names })
+                }
+            },
+        ).normalized()
+
+        val known = result.allGames().toSet()
+        for (rom in available.filter { it.name !in known }) {
+            result = if (autoFolders) result.addToSystemFolder(rom, folderName(rom.system), newId) else result.append(rom.name)
+        }
+        return result
+    }
+
+    fun move(key: String, targetIndex: Int): HomeLayout {
+        val from = items.indexOfFirst { it.key == key }
+        if (from < 0) {
+            return this
+        }
+        val list = items.toMutableList()
+        val item = list.removeAt(from)
+        list.add(targetIndex.coerceIn(0, list.size), item)
+        return HomeLayout(list)
+    }
+
+    fun merge(draggedRom: String, targetRom: String, folderName: String, id: String): HomeLayout {
+        if (draggedRom == targetRom) {
+            return this
+        }
+        val detached = detach(draggedRom)
+        val targetIndex = detached.items.indexOfFirst { it is HomeItem.Game && it.rom == targetRom }
+        if (targetIndex < 0) {
+            return this
+        }
+        val list = detached.items.toMutableList()
+        list[targetIndex] = HomeItem.Folder(id, folderName, listOf(targetRom, draggedRom))
+        return HomeLayout(list).normalized()
+    }
+
+    fun addToFolder(rom: String, folderId: String): HomeLayout {
+        if (folder(folderId)?.games?.contains(rom) == true) {
+            return this
+        }
+        val detached = detach(rom)
+        return HomeLayout(
+            detached.items.map { item ->
+                if (item is HomeItem.Folder && item.id == folderId) item.copy(games = item.games + rom) else item
+            },
+        ).normalized()
+    }
+
+    fun newFolderWith(rom: String, name: String, id: String): HomeLayout {
+        val source = folderOf(rom)
+        val index = items.indexOfFirst { it.key == HomeItem.Game.keyOf(rom) || it.key == source?.key }
+        val detached = detach(rom)
+        val list = detached.items.toMutableList()
+        val position = if (index < 0) list.size else index.coerceAtMost(list.size)
+        list.add(position, HomeItem.Folder(id, name, listOf(rom)))
+        return HomeLayout(list)
+    }
+
+    fun removeFromFolder(rom: String): HomeLayout {
+        val source = folderOf(rom) ?: return this
+        val index = items.indexOf(source)
+        val list = items.toMutableList()
+        list[index] = source.copy(games = source.games - rom)
+        list.add(index + 1, HomeItem.Game(rom))
+        return HomeLayout(list).normalized()
+    }
+
+    fun reorderInFolder(folderId: String, rom: String, targetIndex: Int): HomeLayout = HomeLayout(
+        items.map { item ->
+            if (item is HomeItem.Folder && item.id == folderId && rom in item.games) {
+                val games = item.games.toMutableList()
+                games.remove(rom)
+                games.add(targetIndex.coerceIn(0, games.size), rom)
+                item.copy(games = games)
+            } else {
+                item
+            }
+        },
+    )
+
+    fun rename(folderId: String, name: String): HomeLayout = HomeLayout(
+        items.map { if (it is HomeItem.Folder && it.id == folderId) it.copy(name = name, system = null) else it },
+    )
+
+    fun ungroup(folderId: String): HomeLayout = HomeLayout(
+        items.flatMap { item ->
+            if (item is HomeItem.Folder && item.id == folderId) item.games.map { HomeItem.Game(it) } else listOf(item)
+        },
+    )
+
+    fun remove(rom: String): HomeLayout = detach(rom).normalized()
+
+    fun groupBySystem(available: List<RomRef>, systemOrder: List<String>, folderName: (String) -> String): HomeLayout {
+        val order = allGames()
+        val bySystem = available
+            .sortedBy { order.indexOf(it.name).let { index -> if (index < 0) Int.MAX_VALUE else index } }
+            .groupBy { it.system }
+        val folders = systemOrder.mapNotNull { system ->
+            bySystem[system]?.let { roms -> HomeItem.Folder("system-$system", folderName(system), roms.map { it.name }, system) }
+        }
+        return HomeLayout(folders).normalized()
+    }
+
+    private fun append(rom: String): HomeLayout = HomeLayout(items + HomeItem.Game(rom))
+
+    private fun addToSystemFolder(rom: RomRef, name: String, newId: () -> String): HomeLayout {
+        val existing = items.firstOrNull { it is HomeItem.Folder && it.system == rom.system } as HomeItem.Folder?
+        if (existing != null) {
+            return HomeLayout(items.map { if (it === existing) existing.copy(games = existing.games + rom.name) else it })
+        }
+        return HomeLayout(items + HomeItem.Folder(newId(), name, listOf(rom.name), rom.system))
+    }
+
+    private fun detach(rom: String): HomeLayout = HomeLayout(
+        items.mapNotNull { item ->
+            when (item) {
+                is HomeItem.Game -> item.takeIf { it.rom != rom }
+                is HomeItem.Folder -> item.copy(games = item.games - rom)
+            }
+        },
+    )
+
+    private fun normalized(): HomeLayout = HomeLayout(
+        items.mapNotNull { item ->
+            when {
+                item !is HomeItem.Folder -> item
+                item.games.isEmpty() -> null
+                item.games.size == 1 && item.system == null -> HomeItem.Game(item.games.single())
+                else -> item
+            }
+        },
+    )
+}

@@ -1,0 +1,17 @@
+package com.sinjunyoung.omega.ui.home
+
+import androidx.compose.ui.graphics.Color
+import com.sinjunyoung.omega.core.GameSystem
+
+fun GameSystem.tileColor(): Color = when (this) {
+    GameSystem.NES -> Color(0xFFB71C1C)
+    GameSystem.SNES -> Color(0xFF6A1B9A)
+    GameSystem.GB -> Color(0xFF556B2F)
+    GameSystem.GBC -> Color(0xFF00897B)
+    GameSystem.GBA -> Color(0xFF3949AB)
+    GameSystem.N64 -> Color(0xFF2E7D32)
+    GameSystem.NDS -> Color(0xFF546E7A)
+    GameSystem.GENESIS -> Color(0xFF212121)
+    GameSystem.PS1 -> Color(0xFF455A64)
+    GameSystem.PSP -> Color(0xFF263238)
+}

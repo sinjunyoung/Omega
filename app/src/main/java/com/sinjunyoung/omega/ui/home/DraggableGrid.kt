@@ -1,0 +1,246 @@
+package com.sinjunyoung.omega.ui.home
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+sealed interface DropTarget {
+    data object End : DropTarget
+
+    data class Merge(val target: HomeTile) : DropTarget
+
+    data class Reorder(val index: Int) : DropTarget
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun DraggableGrid(
+    tiles: List<HomeTile>,
+    allowMerge: Boolean,
+    movingKey: String?,
+    onOpen: (HomeTile) -> Unit,
+    onMenu: (HomeTile) -> Unit,
+    onDrop: (HomeTile, DropTarget) -> Unit,
+    onMoveStep: (HomeTile, Int) -> Unit,
+    onMoveDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gridState = rememberLazyGridState()
+    val currentTiles by rememberUpdatedState(tiles)
+    val currentAllowMerge by rememberUpdatedState(allowMerge)
+    val currentMovingKey by rememberUpdatedState(movingKey)
+
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var pointer by remember { mutableStateOf(Offset.Zero) }
+    var grab by remember { mutableStateOf(Offset.Zero) }
+    var dragSize by remember { mutableStateOf(IntSize.Zero) }
+    var travelled by remember { mutableFloatStateOf(0f) }
+    var hoverMergeKey by remember { mutableStateOf<String?>(null) }
+
+    val tapSlop = with(LocalDensity.current) { 12.dp.toPx() }
+    val edge = with(LocalDensity.current) { 96.dp.toPx() }
+
+    fun itemAt(position: Offset): LazyGridItemInfo? = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+        Rect(
+            Offset(info.offset.x.toFloat(), info.offset.y.toFloat()),
+            androidx.compose.ui.geometry.Size(info.size.width.toFloat(), info.size.height.toFloat()),
+        ).contains(position)
+    }
+
+    fun inMergeZone(info: LazyGridItemInfo, position: Offset): Boolean {
+        val insetX = info.size.width * 0.22f
+        val insetY = info.size.height * 0.18f
+        return Rect(
+            info.offset.x + insetX,
+            info.offset.y + insetY,
+            info.offset.x + info.size.width - insetX,
+            info.offset.y + info.size.height * 0.7f,
+        ).contains(position)
+    }
+
+    fun updateHover() {
+        val dragged = currentTiles.firstOrNull { it.key == dragKey }
+        val info = itemAt(pointer)
+        hoverMergeKey = if (
+            currentAllowMerge && dragged is HomeTile.Game && info != null && info.key != dragKey && inMergeZone(info, pointer)
+        ) {
+            info.key as String
+        } else {
+            null
+        }
+    }
+
+    fun finishDrag() {
+        val dragged = currentTiles.firstOrNull { it.key == dragKey }
+        val info = itemAt(pointer)
+        dragKey = null
+        hoverMergeKey = null
+        if (dragged == null) {
+            return
+        }
+        if (travelled < tapSlop) {
+            onMenu(dragged)
+            return
+        }
+        if (info == null) {
+            onDrop(dragged, DropTarget.End)
+            return
+        }
+        if (info.key == dragged.key) {
+            return
+        }
+        val target = currentTiles.firstOrNull { it.key == info.key } ?: return
+        if (currentAllowMerge && dragged is HomeTile.Game && inMergeZone(info, pointer)) {
+            onDrop(dragged, DropTarget.Merge(target))
+        } else {
+            onDrop(dragged, DropTarget.Reorder(info.index))
+        }
+    }
+
+    LaunchedEffect(dragKey) {
+        while (dragKey != null) {
+            val height = gridState.layoutInfo.viewportSize.height
+            val delta = when {
+                pointer.y < edge -> -16f
+                pointer.y > height - edge -> 16f
+                else -> 0f
+            }
+            if (delta != 0f) {
+                gridState.scrollBy(delta)
+                updateHover()
+            }
+            delay(16)
+        }
+    }
+
+    Box(modifier = modifier) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(104.dp),
+            state = gridState,
+            modifier = Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    val moving = currentMovingKey ?: return@onPreviewKeyEvent false
+                    val tile = currentTiles.firstOrNull { it.key == moving } ?: return@onPreviewKeyEvent false
+                    if (event.type != KeyEventType.KeyDown) {
+                        return@onPreviewKeyEvent true
+                    }
+                    val columns = (gridState.layoutInfo.visibleItemsInfo.maxOfOrNull { it.column } ?: 0) + 1
+                    when (event.key) {
+                        Key.DirectionLeft -> onMoveStep(tile, -1)
+                        Key.DirectionRight -> onMoveStep(tile, 1)
+                        Key.DirectionUp -> onMoveStep(tile, -columns)
+                        Key.DirectionDown -> onMoveStep(tile, columns)
+                        Key.ButtonA, Key.ButtonB, Key.Enter, Key.DirectionCenter, Key.Back -> onMoveDone()
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    true
+                }
+                .pointerInput(Unit) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { position ->
+                            val info = itemAt(position) ?: return@detectDragGesturesAfterLongPress
+                            dragKey = info.key as String
+                            pointer = position
+                            grab = position - Offset(info.offset.x.toFloat(), info.offset.y.toFloat())
+                            dragSize = info.size
+                            travelled = 0f
+                        },
+                        onDrag = { change, amount ->
+                            if (dragKey != null) {
+                                change.consume()
+                                pointer += amount
+                                travelled += amount.getDistance()
+                                updateHover()
+                            }
+                        },
+                        onDragEnd = { finishDrag() },
+                        onDragCancel = {
+                            dragKey = null
+                            hoverMergeKey = null
+                        },
+                    )
+                },
+        ) {
+            items(currentTiles, key = { it.key }) { tile ->
+                TileView(
+                    tile = tile,
+                    highlighted = tile.key == hoverMergeKey || tile.key == movingKey,
+                    modifier = Modifier
+                        .animateItem()
+                        .alpha(if (tile.key == dragKey) 0.25f else 1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .onPreviewKeyEvent { event ->
+                            if (currentMovingKey != null || event.type != KeyEventType.KeyUp) {
+                                return@onPreviewKeyEvent false
+                            }
+                            when (event.key) {
+                                Key.ButtonA -> {
+                                    onOpen(tile)
+                                    true
+                                }
+                                Key.ButtonX, Key.ButtonY, Key.Menu -> {
+                                    onMenu(tile)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        .clickable { onOpen(tile) },
+                )
+            }
+        }
+
+        val floating = currentTiles.firstOrNull { it.key == dragKey }
+        if (floating != null) {
+            val density = LocalDensity.current
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset((pointer.x - grab.x).roundToInt(), (pointer.y - grab.y).roundToInt()) }
+                    .size(with(density) { dragSize.width.toDp() }, with(density) { dragSize.height.toDp() })
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+            ) {
+                TileView(tile = floating, highlighted = false)
+            }
+        }
+    }
+}
