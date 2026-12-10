@@ -44,14 +44,26 @@ class HomeLayoutTest {
     }
 
     @Test
-    fun syncRemovesMissingRomsAndCollapsesFolders() {
+    fun syncRemovesMissingRomsAndKeepsFolders() {
         val layout = games("a", "b", "c").merge("b", "a", "F", "f").sync(
             listOf(RomRef("a", "GBA"), RomRef("c", "GBA")),
             false,
             name,
             newId,
         )
-        assertEquals(listOf(HomeItem.Game("a"), HomeItem.Game("c")), layout.items)
+        assertEquals(listOf("a"), (layout.items[0] as HomeItem.Folder).games)
+        assertEquals(HomeItem.Game("c"), layout.items[1])
+    }
+
+    @Test
+    fun syncDropsFoldersThatBecomeEmpty() {
+        val layout = games("a", "b", "c").merge("b", "a", "F", "f").sync(
+            listOf(RomRef("c", "GBA")),
+            false,
+            name,
+            newId,
+        )
+        assertEquals(listOf(HomeItem.Game("c")), layout.items)
     }
 
     @Test

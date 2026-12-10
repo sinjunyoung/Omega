@@ -88,8 +88,13 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
     fun removeFromFolder(rom: String): HomeLayout {
         val source = folderOf(rom) ?: return this
         val index = items.indexOf(source)
+        val remaining = source.games - rom
         val list = items.toMutableList()
-        list[index] = source.copy(games = source.games - rom)
+        if (remaining.size == 1 && source.system == null) {
+            list[index] = HomeItem.Game(remaining.single())
+        } else {
+            list[index] = source.copy(games = remaining)
+        }
         list.add(index + 1, HomeItem.Game(rom))
         return HomeLayout(list).normalized()
     }
@@ -150,13 +155,6 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
     )
 
     private fun normalized(): HomeLayout = HomeLayout(
-        items.mapNotNull { item ->
-            when {
-                item !is HomeItem.Folder -> item
-                item.games.isEmpty() -> null
-                item.games.size == 1 && item.system == null -> HomeItem.Game(item.games.single())
-                else -> item
-            }
-        },
+        items.filter { it !is HomeItem.Folder || it.games.isNotEmpty() },
     )
 }
