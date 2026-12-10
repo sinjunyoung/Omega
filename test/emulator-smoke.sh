@@ -16,6 +16,11 @@ fail() {
     exit 1
 }
 
+echo "::group::native symbols"
+NM=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm 2>/dev/null | head -1)
+unzip -l "$APK" | grep "\.so"
+unzip -o -q "$APK" "lib/x86_64/libomega_libretro.so" -d "$OUT/apk" && [ -n "$NM" ] && "$NM" -D --defined-only "$OUT/apk/lib/x86_64/libomega_libretro.so" | grep -E "Java_|omega_chd" || true
+echo "::endgroup::"
 adb install -r "$APK" || fail "install"
 adb push "$ROM" /data/local/tmp/omega_test.zip || fail "push rom"
 adb shell "run-as $PACKAGE mkdir -p files/roms" || fail "mkdir roms"

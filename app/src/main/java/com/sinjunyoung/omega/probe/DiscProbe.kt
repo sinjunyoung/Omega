@@ -24,7 +24,7 @@ object DiscProbe {
             "chd" -> ChdImage(file).use { fromImage(it) }
             else -> null
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         null
     }
 
@@ -67,7 +67,8 @@ object DiscProbe {
         val umd = iso.readFile("UMD_DATA.BIN")?.let { String(it, Charsets.ISO_8859_1).substringBefore('|') }
         val sfo = iso.readFile("PSP_GAME/PARAM.SFO")?.let { ParamSfo.parse(it) }.orEmpty()
         val icon = iso.readFile("PSP_GAME/ICON0.PNG")
-        return DiscInfo(GameSystem.PSP, sfo["DISC_ID"] ?: umd, sfo["TITLE"], icon)
+        val serial = (sfo["DISC_ID"] ?: umd)?.filter { it.isLetterOrDigit() }?.uppercase()
+        return DiscInfo(GameSystem.PSP, serial, sfo["TITLE"], icon)
     }
 
     private fun pbp(file: File): DiscInfo? {
