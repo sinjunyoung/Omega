@@ -59,7 +59,7 @@ class HomeController(context: Context) {
         refresh()
     }
 
-    fun setAutoSystemFolders(enabled: Boolean) {
+    fun updateAutoSystemFolders(enabled: Boolean) {
         settings.autoSystemFolders = enabled
         autoSystemFolders = enabled
     }

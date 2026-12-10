@@ -109,7 +109,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_auto_folders)) },
                                 leadingIcon = { Checkbox(checked = controller.autoSystemFolders, onCheckedChange = null) },
-                                onClick = { controller.setAutoSystemFolders(!controller.autoSystemFolders) },
+                                onClick = { controller.updateAutoSystemFolders(!controller.autoSystemFolders) },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_group_by_system)) },
