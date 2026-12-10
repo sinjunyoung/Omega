@@ -1,0 +1,36 @@
+package com.sinjunyoung.omega.game
+
+import android.content.Context
+import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.core.VideoFilter
+import com.sinjunyoung.omega.emulation.FastForwardSpeed
+
+class GameSettings(context: Context) {
+    private val preferences = context.getSharedPreferences("omega_game", Context.MODE_PRIVATE)
+
+    fun filterFor(system: GameSystem): VideoFilter {
+        val stored = preferences.getString(filterKey(system), null)
+        return VideoFilter.entries.firstOrNull { it.name == stored } ?: defaultFilter(system)
+    }
+
+    fun setFilter(system: GameSystem, filter: VideoFilter) {
+        preferences.edit().putString(filterKey(system), filter.name).apply()
+    }
+
+    var fastForwardSpeed: FastForwardSpeed
+        get() = FastForwardSpeed.entries.firstOrNull { it.name == preferences.getString(KEY_FAST_FORWARD, null) } ?: FastForwardSpeed.Double
+        set(value) {
+            preferences.edit().putString(KEY_FAST_FORWARD, value.name).apply()
+        }
+
+    private fun filterKey(system: GameSystem): String = "filter_${system.name}"
+
+    private fun defaultFilter(system: GameSystem): VideoFilter = when (system) {
+        GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> VideoFilter.Lcd
+        else -> VideoFilter.Sharp
+    }
+
+    private companion object {
+        const val KEY_FAST_FORWARD = "fast_forward_speed"
+    }
+}

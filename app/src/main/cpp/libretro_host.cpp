@@ -61,6 +61,7 @@ struct HostState {
     int16_t pointerX = 0;
     int16_t pointerY = 0;
     int16_t pointerPressed = 0;
+    bool muteAudio = false;
 };
 
 HostState* g_host = nullptr;
@@ -128,11 +129,17 @@ void videoRefresh(const void* data, unsigned width, unsigned height, size_t pitc
 }
 
 void audioSample(int16_t left, int16_t right) {
+    if (g_host->muteAudio) {
+        return;
+    }
     int16_t frame[2] = {left, right};
     g_host->audio.write(frame, 1);
 }
 
 size_t audioSampleBatch(const int16_t* data, size_t frames) {
+    if (g_host->muteAudio) {
+        return frames;
+    }
     g_host->audio.write(data, frames);
     return frames;
 }
@@ -445,6 +452,53 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unserialize(JNIEnv* env,
     std::vector<uint8_t> buffer(static_cast<size_t>(size));
     env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(buffer.data()));
     return g_host->api.unserialize(buffer.data(), buffer.size()) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFilter(JNIEnv*, jobject, jint filter) {
+    if (g_host != nullptr) {
+        g_host->video.setFilter(filter);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_redraw(JNIEnv*, jobject) {
+    if (g_host != nullptr) {
+        g_host->video.redraw();
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_releaseRenderer(JNIEnv*, jobject) {
+    if (g_host != nullptr) {
+        g_host->video.releaseRenderer();
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, jobject, jboolean enabled) {
+    if (g_host != nullptr) {
+        g_host->muteAudio = enabled == JNI_TRUE;
+    }
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_captureFrame(JNIEnv* env, jobject) {
+    if (g_host == nullptr) {
+        return nullptr;
+    }
+    std::vector<uint32_t> pixels;
+    unsigned width = 0;
+    unsigned height = 0;
+    if (!g_host->video.capture(pixels, width, height)) {
+        return nullptr;
+    }
+    auto size = static_cast<jsize>(pixels.size() + 2);
+    jintArray result = env->NewIntArray(size);
+    jint header[2] = {static_cast<jint>(width), static_cast<jint>(height)};
+    env->SetIntArrayRegion(result, 0, 2, header);
+    env->SetIntArrayRegion(result, 2, static_cast<jsize>(pixels.size()), reinterpret_cast<const jint*>(pixels.data()));
+    return result;
 }
 
 JNIEXPORT void JNICALL

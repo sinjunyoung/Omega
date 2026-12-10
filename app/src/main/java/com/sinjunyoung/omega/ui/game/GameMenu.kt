@@ -1,0 +1,385 @@
+package com.sinjunyoung.omega.ui.game
+
+import android.graphics.BitmapFactory
+import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.VideoFilter
+import com.sinjunyoung.omega.emulation.FastForwardSpeed
+import com.sinjunyoung.omega.game.StateSlot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Date
+
+enum class MenuPage {
+    Main,
+    Save,
+    Load,
+    Speed,
+    Filter,
+}
+
+class GameMenuActions(
+    val onResume: () -> Unit,
+    val onSave: suspend (StateSlot) -> Boolean,
+    val onLoad: suspend (StateSlot) -> Boolean,
+    val onSpeed: (FastForwardSpeed) -> Unit,
+    val onFilter: (VideoFilter) -> Unit,
+    val onScreenshot: suspend () -> Boolean,
+    val onReset: () -> Unit,
+    val onExit: () -> Unit,
+    val slots: () -> List<StateSlot>,
+    val onMessage: (String) -> Unit,
+)
+
+@Composable
+fun GameMenu(
+    title: String,
+    speed: FastForwardSpeed,
+    filter: VideoFilter,
+    actions: GameMenuActions,
+) {
+    var page by remember { mutableStateOf(MenuPage.Main) }
+    BackHandler {
+        if (page == MenuPage.Main) actions.onResume() else page = MenuPage.Main
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                if (page == MenuPage.Main) actions.onResume() else page = MenuPage.Main
+            }
+            .safeDrawingPadding(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            modifier = Modifier
+                .padding(16.dp)
+                .widthIn(max = 640.dp)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    text = when (page) {
+                        MenuPage.Main -> title
+                        MenuPage.Save -> stringResource(R.string.game_menu_save_state)
+                        MenuPage.Load -> stringResource(R.string.game_menu_load_state)
+                        MenuPage.Speed -> stringResource(R.string.game_menu_fast_forward)
+                        MenuPage.Filter -> stringResource(R.string.game_menu_filter)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                when (page) {
+                    MenuPage.Main -> MainPage(speed, filter, actions) { page = it }
+                    MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
+                    MenuPage.Load -> SlotPage(saving = false, actions = actions) { page = MenuPage.Main }
+                    MenuPage.Speed -> ChoicePage(
+                        options = FastForwardSpeed.entries,
+                        selected = speed,
+                        label = { speedLabel(it) },
+                    ) {
+                        actions.onSpeed(it)
+                        actions.onResume()
+                    }
+                    MenuPage.Filter -> ChoicePage(
+                        options = VideoFilter.entries,
+                        selected = filter,
+                        label = { filterLabel(it) },
+                    ) {
+                        actions.onFilter(it)
+                        page = MenuPage.Main
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainPage(
+    speed: FastForwardSpeed,
+    filter: VideoFilter,
+    actions: GameMenuActions,
+    onPage: (MenuPage) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val screenshotSaved = stringResource(R.string.game_screenshot_saved)
+    val screenshotFailed = stringResource(R.string.game_screenshot_failed)
+    val items = listOf(
+        MenuItem("▶", stringResource(R.string.game_menu_resume), null) { actions.onResume() },
+        MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) },
+        MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
+        MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
+        MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
+        MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
+            scope.launch {
+                actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)
+            }
+        },
+        MenuItem("↺", stringResource(R.string.game_menu_reset), null) {
+            actions.onReset()
+            actions.onResume()
+        },
+        MenuItem("✕", stringResource(R.string.game_menu_exit), null) { actions.onExit() },
+    )
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(4),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        itemsIndexed(items) { index, item ->
+            MenuTile(item, if (index == 0) Modifier.focusRequester(focus) else Modifier)
+        }
+    }
+}
+
+private class MenuItem(val glyph: String, val label: String, val detail: String?, val onClick: () -> Unit)
+
+@Composable
+private fun MenuTile(item: MenuItem, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
+            .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(16.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = item.onClick)
+            .padding(6.dp),
+    ) {
+        Text(item.glyph, fontSize = 26.sp, color = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            item.label,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            color = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        )
+        item.detail?.let {
+            Text(it, fontSize = 10.sp, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun SlotPage(saving: Boolean, actions: GameMenuActions, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var revision by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    val slots = remember(revision) { actions.slots().filter { saving.not() || !it.isAuto } }
+    val savedText = stringResource(R.string.game_state_saved)
+    val loadedText = stringResource(R.string.game_state_loaded)
+    val failedText = stringResource(R.string.game_state_failed)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(140.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 4.dp),
+        modifier = Modifier.height(360.dp),
+    ) {
+        itemsIndexed(slots, key = { _, slot -> slot.index }) { index, slot ->
+            val enabled = saving || slot.exists
+            SlotTile(
+                slot = slot,
+                revision = revision,
+                enabled = enabled,
+                modifier = if (index == 0) Modifier.focusRequester(focus) else Modifier,
+            ) {
+                if (busy || !enabled) return@SlotTile
+                busy = true
+                scope.launch {
+                    val ok = if (saving) actions.onSave(slot) else actions.onLoad(slot)
+                    busy = false
+                    actions.onMessage(if (!ok) failedText else if (saving) savedText else loadedText)
+                    if (ok && !saving) {
+                        actions.onResume()
+                    } else {
+                        revision++
+                        if (ok) onBack()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotTile(slot: StateSlot, revision: Int, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    val thumbnail by produceState<ImageBitmap?>(null, slot.thumbnailFile, revision) {
+        value = withContext(Dispatchers.IO) {
+            slot.thumbnailFile.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+        }
+    }
+    val name = if (slot.isAuto) stringResource(R.string.game_state_auto) else stringResource(R.string.game_state_slot, slot.index)
+    val time = if (slot.exists) {
+        val date = Date(slot.savedAt)
+        "${DateFormat.getMediumDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+    } else {
+        stringResource(R.string.game_state_empty)
+    }
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
+            .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(12.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(8.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(4f / 3f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.Black),
+        ) {
+            val image = thumbnail
+            if (image != null) {
+                Image(
+                    bitmap = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.None,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text("—", color = Color.Gray)
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.5f),
+            )
+        }
+        Text(time, fontSize = 11.sp, color = colors.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
+    }
+}
+
+@Composable
+private fun <T> ChoicePage(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option ->
+            val interaction = remember { MutableInteractionSource() }
+            val focused by interaction.collectIsFocusedAsState()
+            val colors = MaterialTheme.colorScheme
+            val isSelected = option == selected
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (isSelected) Modifier.focusRequester(focus) else Modifier)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
+                    .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(12.dp))
+                    .clickable(interactionSource = interaction, indication = null) { onSelect(option) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                Text(label(option), modifier = Modifier.weight(1f), color = colors.onSurfaceVariant)
+                if (isSelected) {
+                    Text("✓", color = colors.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun speedLabel(speed: FastForwardSpeed): String = when (speed) {
+    FastForwardSpeed.Normal -> stringResource(R.string.game_speed_off)
+    FastForwardSpeed.Max -> stringResource(R.string.game_speed_max)
+    else -> "${speed.multiplier}×"
+}
+
+@Composable
+fun filterLabel(filter: VideoFilter): String = stringResource(
+    when (filter) {
+        VideoFilter.Nearest -> R.string.game_filter_nearest
+        VideoFilter.Bilinear -> R.string.game_filter_bilinear
+        VideoFilter.Sharp -> R.string.game_filter_sharp
+        VideoFilter.Crt -> R.string.game_filter_crt
+        VideoFilter.Lcd -> R.string.game_filter_lcd
+    },
+)

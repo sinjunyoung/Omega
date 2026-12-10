@@ -31,5 +31,15 @@ internal object LibretroNative {
 
     external fun unserialize(data: ByteArray): Boolean
 
+    external fun setFilter(filter: Int)
+
+    external fun redraw()
+
+    external fun releaseRenderer()
+
+    external fun setFastForward(enabled: Boolean)
+
+    external fun captureFrame(): IntArray?
+
     external fun unload()
 }

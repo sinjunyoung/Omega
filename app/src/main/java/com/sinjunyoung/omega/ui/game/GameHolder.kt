@@ -1,22 +1,42 @@
 package com.sinjunyoung.omega.ui.game
 
 import android.view.Surface
+import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
+import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.EmulationSession
+import com.sinjunyoung.omega.emulation.FastForwardSpeed
+import com.sinjunyoung.omega.game.StateSlot
+import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.GamepadInput
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class GameHolder : GamepadInput.Sink {
     private var core: EmulatorCore? = null
     private var session: EmulationSession? = null
+    private var store: StateStore? = null
     private var surface: Surface? = null
     private var surfaceWidth = 0
     private var surfaceHeight = 0
+    private var backgroundPaused = false
+    private var menuPaused = false
+    private var filter = VideoFilter.Sharp
+    private var fastForward = FastForwardSpeed.Normal
 
-    fun attach(core: EmulatorCore) {
+    var onMenuRequested: (() -> Unit)? = null
+
+    fun attach(core: EmulatorCore, store: StateStore, filter: VideoFilter) {
         this.core = core
+        this.store = store
+        this.filter = filter
+        core.setFilter(filter)
         surface?.let { core.attachSurface(it, surfaceWidth, surfaceHeight) }
-        session = EmulationSession(core).also { it.start() }
+        session = EmulationSession(core).also {
+            it.speed = fastForward
+            it.start()
+        }
         GamepadInput.attach(this)
     }
 
@@ -25,6 +45,7 @@ class GameHolder : GamepadInput.Sink {
         surfaceWidth = width
         surfaceHeight = height
         core?.attachSurface(surface, width, height)
+        session?.requestRedraw()
     }
 
     fun onSurfaceDestroyed() {
@@ -33,7 +54,61 @@ class GameHolder : GamepadInput.Sink {
     }
 
     fun setPaused(paused: Boolean) {
-        session?.paused = paused
+        backgroundPaused = paused
+        applyPause()
+    }
+
+    fun setMenuOpen(open: Boolean) {
+        menuPaused = open
+        GamepadInput.setSuspended(open)
+        applyPause()
+    }
+
+    private fun applyPause() {
+        session?.paused = backgroundPaused || menuPaused
+    }
+
+    fun setFilter(filter: VideoFilter) {
+        this.filter = filter
+        val target = core ?: return
+        session?.post { target.setFilter(filter) }
+        session?.requestRedraw()
+    }
+
+    fun setFastForward(speed: FastForwardSpeed) {
+        fastForward = speed
+        session?.speed = speed
+    }
+
+    fun slots(): List<StateSlot> = store?.slots().orEmpty()
+
+    suspend fun saveState(slot: StateSlot): Boolean {
+        val target = core ?: return false
+        val running = session ?: return false
+        val stateStore = store ?: return false
+        val captured = running.call { target.saveState() to target.captureFrame() }
+        val data = captured.first ?: return false
+        withContext(Dispatchers.IO) { stateStore.write(slot, data, captured.second) }
+        return true
+    }
+
+    suspend fun loadState(slot: StateSlot): Boolean {
+        val target = core ?: return false
+        val running = session ?: return false
+        val stateStore = store ?: return false
+        val data = withContext(Dispatchers.IO) { stateStore.read(slot) } ?: return false
+        return running.call { target.loadState(data) }
+    }
+
+    suspend fun capture(): CapturedFrame? {
+        val target = core ?: return null
+        val running = session ?: return null
+        return running.call { target.captureFrame() }
+    }
+
+    fun reset() {
+        val target = core ?: return
+        session?.post { target.reset() }
     }
 
     fun setButton(button: EmulatorButton, pressed: Boolean) {
@@ -48,11 +123,35 @@ class GameHolder : GamepadInput.Sink {
         core?.setAnalog(0, stick, x, y)
     }
 
+    override fun onMenuRequested() {
+        onMenuRequested?.invoke()
+    }
+
     fun release() {
+        GamepadInput.setSuspended(false)
         GamepadInput.detach(this)
+        saveAutoState()
         session?.stop()
         session = null
         core?.unload()
         core = null
+        store = null
+    }
+
+    private fun saveAutoState() {
+        val target = core ?: return
+        val running = session ?: return
+        val stateStore = store ?: return
+        if (running.framesRun < MIN_FRAMES_FOR_AUTO_SAVE) {
+            return
+        }
+        val captured = running.callBlocking(AUTO_SAVE_TIMEOUT_MS) { target.saveState() to target.captureFrame() } ?: return
+        val data = captured.first ?: return
+        runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), data, captured.second) }
+    }
+
+    private companion object {
+        const val MIN_FRAMES_FOR_AUTO_SAVE = 300L
+        const val AUTO_SAVE_TIMEOUT_MS = 3000L
     }
 }

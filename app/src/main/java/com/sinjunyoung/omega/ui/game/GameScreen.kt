@@ -2,6 +2,7 @@ package com.sinjunyoung.omega.ui.game
 
 import android.content.res.Configuration
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,11 @@ import com.sinjunyoung.omega.core.CoreFactory
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.UnsupportedCoreException
+import com.sinjunyoung.omega.core.VideoFilter
+import com.sinjunyoung.omega.emulation.FastForwardSpeed
+import com.sinjunyoung.omega.game.GameSettings
+import com.sinjunyoung.omega.game.ScreenshotSaver
+import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.rememberGamepadConnected
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomPreparer
@@ -55,10 +61,24 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     val context = LocalContext.current
     val paths = remember { AppPaths(context) }
     val holder = remember { GameHolder() }
+    val settings = remember { GameSettings(context) }
     var state by remember { mutableStateOf<GameUiState>(GameUiState.Preparing(null)) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(settings.filterFor(rom.system)) }
+    var speed by remember { mutableStateOf(FastForwardSpeed.Normal) }
+
+    DisposableEffect(holder) {
+        holder.onMenuRequested = { if (state is GameUiState.Running) menuOpen = true }
+        onDispose { holder.onMenuRequested = null }
+    }
+
+    LaunchedEffect(menuOpen) {
+        holder.setMenuOpen(menuOpen)
+    }
 
     LaunchedEffect(rom) {
-        state = startGame(rom, paths, holder) { state = it }
+        val store = StateStore(paths.states, rom)
+        state = startGame(rom, paths, holder, store, filter) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
     }
 
@@ -79,15 +99,58 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    BackHandler(onBack = onExit)
+    BackHandler {
+        if (state is GameUiState.Running) menuOpen = !menuOpen else onExit()
+    }
     ImmersiveMode()
+
+    val actions = GameMenuActions(
+        onResume = { menuOpen = false },
+        onSave = { holder.saveState(it) },
+        onLoad = { holder.loadState(it) },
+        onSpeed = {
+            speed = it
+            if (it != FastForwardSpeed.Normal) {
+                settings.fastForwardSpeed = it
+            }
+            holder.setFastForward(it)
+        },
+        onFilter = {
+            filter = it
+            settings.setFilter(rom.system, it)
+            holder.setFilter(it)
+        },
+        onScreenshot = {
+            val frame = holder.capture()
+            frame != null && withContext(Dispatchers.IO) { ScreenshotSaver(context).save(frame, rom.displayTitle) }
+        },
+        onReset = { holder.reset() },
+        onExit = onExit,
+        slots = { holder.slots() },
+        onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
+    )
+    val toggleFastForward = {
+        val next = if (speed == FastForwardSpeed.Normal) settings.fastForwardSpeed else FastForwardSpeed.Normal
+        speed = next
+        holder.setFastForward(next)
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val current = state) {
             is GameUiState.Preparing -> CenterStatus(stringResource(R.string.game_downloading_core), current.progress)
             GameUiState.Loading -> CenterStatus(stringResource(R.string.game_loading), null)
             is GameUiState.Failed -> FailureView(current, onExit)
-            is GameUiState.Running -> RunningLayout(holder, current.videoInfo.aspectRatio)
+            is GameUiState.Running -> {
+                RunningLayout(holder, current.videoInfo.aspectRatio)
+                GameOverlayButtons(
+                    fastForward = speed != FastForwardSpeed.Normal,
+                    onMenu = { menuOpen = true },
+                    onFastForward = toggleFastForward,
+                )
+                if (menuOpen) {
+                    GameMenu(title = rom.displayTitle, speed = speed, filter = filter, actions = actions)
+                }
+            }
         }
     }
 }
@@ -128,6 +191,8 @@ private suspend fun startGame(
     rom: RomEntry,
     paths: AppPaths,
     holder: GameHolder,
+    store: StateStore,
+    filter: VideoFilter,
     onState: (GameUiState) -> Unit,
 ): GameUiState {
     val descriptor = CoreRegistry.defaultFor(rom.system)
@@ -156,7 +221,7 @@ private suspend fun startGame(
         if (!loaded || info == null) {
             return GameUiState.Failed(GameFailure.LoadFailed, rom.file.name)
         }
-        holder.attach(core)
+        holder.attach(core, store, filter)
         attached = true
         return GameUiState.Running(info)
     } finally {

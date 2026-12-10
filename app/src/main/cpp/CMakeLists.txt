@@ -22,6 +22,8 @@ target_include_directories(omega_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/li
 target_link_libraries(omega_libretro
     chdr-static
     android
+    EGL
+    GLESv2
     aaudio
     log
     dl

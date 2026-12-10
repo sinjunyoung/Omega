@@ -30,5 +30,15 @@ interface EmulatorCore {
 
     fun loadState(data: ByteArray): Boolean
 
+    fun setFilter(filter: VideoFilter)
+
+    fun setFastForward(enabled: Boolean)
+
+    fun redraw()
+
+    fun releaseRenderer()
+
+    fun captureFrame(): CapturedFrame?
+
     fun unload()
 }

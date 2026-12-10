@@ -74,8 +74,29 @@ adb exec-out screencap -p > "$OUT/landscape.png"
 adb shell settings put system user_rotation 0
 sleep 2
 adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb exec-out screencap -p > "$OUT/menu.png"
+adb shell input keyevent KEYCODE_DPAD_RIGHT
+sleep 0.5
+adb shell input keyevent KEYCODE_DPAD_CENTER
+sleep 2
+adb exec-out screencap -p > "$OUT/menu-save.png"
+adb shell input keyevent KEYCODE_DPAD_CENTER
+sleep 3
+adb shell input keyevent KEYCODE_DPAD_DOWN
+sleep 0.5
+adb shell input keyevent KEYCODE_DPAD_RIGHT
+adb shell input keyevent KEYCODE_DPAD_RIGHT
+adb shell input keyevent KEYCODE_DPAD_RIGHT
+sleep 0.5
+adb exec-out screencap -p > "$OUT/menu-exit.png"
+adb shell input keyevent KEYCODE_DPAD_CENTER
 sleep 4
 adb exec-out screencap -p > "$OUT/library.png"
+states=$(adb shell run-as "$PACKAGE" find files/states -name '*.state' 2>/dev/null)
+echo "states: $states"
+echo "$states" | grep -q "slot1.state" || fail "save state was not written"
+echo "$states" | grep -q "auto.state" || fail "auto save state was not written"
 
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
@@ -139,7 +160,7 @@ sleep 3
 adb exec-out screencap -p > "$OUT/folder-open.png"
 grep -q "Omega Folder Test (J).gba: code=OMEG" "$OUT/logcat-folder.txt" || fail "sub folder ROM not identified by header"
 
-python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/library.png" "$OUT/library-folder.png" "$OUT/library-boxart.png" "$OUT/folder-open.png"
+python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/menu.png" "$OUT/menu-save.png" "$OUT/menu-exit.png" "$OUT/library.png" "$OUT/library-folder.png" "$OUT/library-boxart.png" "$OUT/folder-open.png"
 python3 test/screenshot-check.py white "$OUT/running-1.png" || fail "box not white before input"
 grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py yellow "$OUT"/button-a-*.png || fail "gamepad A did not reach the core"

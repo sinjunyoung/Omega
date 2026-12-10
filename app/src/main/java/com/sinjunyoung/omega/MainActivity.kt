@@ -2,13 +2,16 @@ package com.sinjunyoung.omega
 
 import android.os.Bundle
 import android.util.Log
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.input.GamepadInput
+import com.sinjunyoung.omega.input.GamepadMapper
 import com.sinjunyoung.omega.thumbnail.ThumbnailWorker
 import com.sinjunyoung.omega.ui.OmegaApp
 import com.sinjunyoung.omega.ui.theme.OmegaTheme
@@ -37,6 +40,16 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (GamepadInput.suspended) {
+            val remapped = when (GamepadMapper.buttonFor(event.keyCode)) {
+                EmulatorButton.A, EmulatorButton.Start -> KeyEvent.KEYCODE_DPAD_CENTER
+                EmulatorButton.B -> KeyEvent.KEYCODE_BACK
+                else -> null
+            }
+            if (remapped != null) {
+                return super.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action, remapped, event.repeatCount, event.metaState, event.deviceId, 0, event.flags, InputDevice.SOURCE_KEYBOARD))
+            }
+        }
         val handled = GamepadInput.handleKey(event)
         Log.d(INPUT_TAG, "key code=${event.keyCode} action=${event.action} source=0x${Integer.toHexString(event.source)} handled=$handled")
         return handled || super.dispatchKeyEvent(event)

@@ -12,6 +12,8 @@ object GamepadInput {
         fun onButton(button: EmulatorButton, pressed: Boolean)
 
         fun onAnalog(stick: Int, x: Float, y: Float)
+
+        fun onMenuRequested()
     }
 
     private const val DIGITAL_THRESHOLD = 0.5f
@@ -22,6 +24,10 @@ object GamepadInput {
     private val emitted = BooleanArray(buttons.size)
 
     private var sink: Sink? = null
+
+    @Volatile
+    var suspended = false
+        private set
 
     fun attach(sink: Sink) {
         this.sink = sink
@@ -34,8 +40,24 @@ object GamepadInput {
         }
     }
 
+    fun setSuspended(value: Boolean) {
+        if (value && !suspended) {
+            releaseAll()
+        }
+        suspended = value
+    }
+
     fun handleKey(event: KeyEvent): Boolean {
         val target = sink ?: return false
+        if (suspended) {
+            return false
+        }
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                target.onMenuRequested()
+            }
+            return true
+        }
         val button = GamepadMapper.buttonFor(event.keyCode) ?: return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> keyPressed[button.ordinal] = true
@@ -48,6 +70,9 @@ object GamepadInput {
 
     fun handleMotion(event: MotionEvent): Boolean {
         val target = sink ?: return false
+        if (suspended) {
+            return false
+        }
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) {
             return false
         }
@@ -82,6 +107,20 @@ object GamepadInput {
     }
 
     private fun publish(target: Sink) {
+        val select = keyPressed[EmulatorButton.Select.ordinal]
+        val start = keyPressed[EmulatorButton.Start.ordinal]
+        if (select && start) {
+            keyPressed.fill(false)
+            axisPressed.fill(false)
+            for (button in buttons) {
+                if (emitted[button.ordinal]) {
+                    emitted[button.ordinal] = false
+                    target.onButton(button, false)
+                }
+            }
+            target.onMenuRequested()
+            return
+        }
         for (button in buttons) {
             val index = button.ordinal
             val pressed = keyPressed[index] || axisPressed[index]

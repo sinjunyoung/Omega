@@ -1,10 +1,12 @@
 package com.sinjunyoung.omega.core.libretro
 
 import android.view.Surface
+import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.CoreDescriptor
 import com.sinjunyoung.omega.core.CoreVideoInfo
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
+import com.sinjunyoung.omega.core.VideoFilter
 import java.io.File
 
 class LibretroCore(
@@ -86,6 +88,43 @@ class LibretroCore(
     override fun saveState(): ByteArray? = if (loaded) LibretroNative.serialize() else null
 
     override fun loadState(data: ByteArray): Boolean = loaded && LibretroNative.unserialize(data)
+
+    override fun setFilter(filter: VideoFilter) {
+        if (loaded) {
+            LibretroNative.setFilter(filter.ordinal)
+        }
+    }
+
+    override fun setFastForward(enabled: Boolean) {
+        if (loaded) {
+            LibretroNative.setFastForward(enabled)
+        }
+    }
+
+    override fun redraw() {
+        if (loaded) {
+            LibretroNative.redraw()
+        }
+    }
+
+    override fun releaseRenderer() {
+        if (loaded) {
+            LibretroNative.releaseRenderer()
+        }
+    }
+
+    override fun captureFrame(): CapturedFrame? {
+        if (!loaded) {
+            return null
+        }
+        val data = LibretroNative.captureFrame() ?: return null
+        val width = data[0]
+        val height = data[1]
+        if (width <= 0 || height <= 0) {
+            return null
+        }
+        return CapturedFrame(width, height, data.copyOfRange(2, data.size))
+    }
 
     override fun unload() {
         if (loaded) {

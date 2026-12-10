@@ -1,0 +1,56 @@
+package com.sinjunyoung.omega.ui.game
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sinjunyoung.omega.R
+
+@Composable
+fun GameOverlayButtons(fastForward: Boolean, onMenu: () -> Unit, onFastForward: () -> Unit) {
+    val menuLabel = stringResource(R.string.game_menu_open)
+    val fastForwardLabel = stringResource(R.string.game_menu_fast_forward)
+    Box(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.align(Alignment.TopEnd),
+        ) {
+            OverlayButton("»", fastForward, fastForwardLabel, onFastForward)
+            OverlayButton("≡", false, menuLabel, onMenu)
+        }
+    }
+}
+
+@Composable
+private fun OverlayButton(glyph: String, active: Boolean, label: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(if (active) colors.primary.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.35f))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+    ) {
+        Text(glyph, fontSize = 20.sp, color = if (active) colors.onPrimary else Color.White.copy(alpha = 0.8f))
+    }
+}

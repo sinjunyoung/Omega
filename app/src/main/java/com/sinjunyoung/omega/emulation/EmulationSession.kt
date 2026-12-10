@@ -2,7 +2,11 @@ package com.sinjunyoung.omega.emulation
 
 import com.sinjunyoung.omega.core.EmulatorCore
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.LockSupport
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 class EmulationSession(private val core: EmulatorCore) {
     @Volatile
@@ -10,6 +14,16 @@ class EmulationSession(private val core: EmulatorCore) {
 
     @Volatile
     var paused = false
+
+    @Volatile
+    var speed: FastForwardSpeed = FastForwardSpeed.Normal
+
+    @Volatile
+    private var redrawRequested = false
+
+    @Volatile
+    var framesRun = 0L
+        private set
 
     private val tasks = ConcurrentLinkedQueue<() -> Unit>()
     private var thread: Thread? = null
@@ -30,6 +44,28 @@ class EmulationSession(private val core: EmulatorCore) {
         tasks.add(task)
     }
 
+    suspend fun <T> call(task: () -> T): T = suspendCoroutine { continuation ->
+        post { continuation.resume(task()) }
+    }
+
+    fun <T> callBlocking(timeoutMillis: Long, task: () -> T): T? {
+        if (!running) {
+            return null
+        }
+        val latch = CountDownLatch(1)
+        var result: T? = null
+        post {
+            result = task()
+            latch.countDown()
+        }
+        latch.await(timeoutMillis, TimeUnit.MILLISECONDS)
+        return result
+    }
+
+    fun requestRedraw() {
+        redrawRequested = true
+    }
+
     fun stop() {
         running = false
         thread?.join()
@@ -39,6 +75,7 @@ class EmulationSession(private val core: EmulatorCore) {
 
     private fun loop(frameNanos: Long) {
         var appliedPaused = false
+        var appliedSpeed = FastForwardSpeed.Normal
         var next = System.nanoTime()
         while (running) {
             drainTasks()
@@ -48,15 +85,29 @@ class EmulationSession(private val core: EmulatorCore) {
                 core.setPaused(shouldPause)
                 appliedPaused = shouldPause
             }
+            val currentSpeed = speed
+            if (currentSpeed != appliedSpeed) {
+                core.setFastForward(currentSpeed != FastForwardSpeed.Normal)
+                appliedSpeed = currentSpeed
+            }
             if (shouldPause) {
+                if (redrawRequested) {
+                    redrawRequested = false
+                    core.redraw()
+                }
                 Thread.sleep(16)
                 next = System.nanoTime()
                 continue
             }
 
             core.runFrame()
+            framesRun++
 
-            next += frameNanos
+            if (currentSpeed == FastForwardSpeed.Max) {
+                next = System.nanoTime()
+                continue
+            }
+            next += frameNanos / currentSpeed.multiplier
             val remaining = next - System.nanoTime()
             if (remaining > 0) {
                 LockSupport.parkNanos(remaining)
@@ -64,6 +115,7 @@ class EmulationSession(private val core: EmulatorCore) {
                 next = System.nanoTime()
             }
         }
+        core.releaseRenderer()
     }
 
     private fun drainTasks() {
