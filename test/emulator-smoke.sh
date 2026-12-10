@@ -42,6 +42,19 @@ adb exec-out screencap -p > "$OUT/running-1.png"
 sleep 1
 adb exec-out screencap -p > "$OUT/running-2.png"
 
+adb shell "input gamepad keyevent --duration 5000 KEYCODE_BUTTON_B" &
+PRESS_PID=$!
+sleep 2
+adb exec-out screencap -p > "$OUT/button-a.png"
+wait "$PRESS_PID"
+sleep 1
+adb exec-out screencap -p > "$OUT/button-released.png"
+
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 4
+adb exec-out screencap -p > "$OUT/landscape.png"
+
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
 
@@ -49,5 +62,8 @@ echo "::group::Omni log"
 grep -E "OmniLibretro|OmniCore|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
 
-python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png"
+python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png"
+python3 test/screenshot-check.py "$OUT/running-1.png" white || fail "box not white before input"
+python3 test/screenshot-check.py "$OUT/button-a.png" yellow || fail "gamepad A did not reach the core"
+python3 test/screenshot-check.py "$OUT/button-released.png" white || fail "gamepad A stuck"
 echo "SMOKE PASS"

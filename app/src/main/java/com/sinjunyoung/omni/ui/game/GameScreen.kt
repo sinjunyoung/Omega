@@ -1,5 +1,6 @@
 package com.sinjunyoung.omni.ui.game
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,6 +42,7 @@ import com.sinjunyoung.omni.core.CoreFactory
 import com.sinjunyoung.omni.core.CoreRegistry
 import com.sinjunyoung.omni.core.EmulatorCore
 import com.sinjunyoung.omni.core.UnsupportedCoreException
+import com.sinjunyoung.omni.input.rememberGamepadConnected
 import com.sinjunyoung.omni.library.RomEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -73,19 +77,45 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     }
 
     BackHandler(onBack = onExit)
+    ImmersiveMode()
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val current = state) {
             is GameUiState.Preparing -> CenterStatus(stringResource(R.string.game_downloading_core), current.progress)
             GameUiState.Loading -> CenterStatus(stringResource(R.string.game_loading), null)
             is GameUiState.Failed -> FailureView(current, onExit)
-            is GameUiState.Running -> Column(modifier = Modifier.fillMaxSize()) {
-                GameSurface(
-                    holder = holder,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(current.videoInfo.aspectRatio),
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                TemporaryController(onButton = holder::setButton)
+            is GameUiState.Running -> RunningLayout(holder, current.videoInfo.aspectRatio)
+        }
+    }
+}
+
+@Composable
+private fun RunningLayout(holder: GameHolder, aspectRatio: Float) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val showTouch = !rememberGamepadConnected()
+
+    if (landscape) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            GameSurface(
+                holder = holder,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxHeight()
+                    .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true),
+            )
+            if (showTouch) {
+                LandscapeTouchControls(onButton = holder::setButton)
+            }
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+            GameSurface(
+                holder = holder,
+                modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (showTouch) {
+                PortraitTouchControls(onButton = holder::setButton)
             }
         }
     }
