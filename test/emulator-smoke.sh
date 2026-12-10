@@ -42,11 +42,18 @@ adb exec-out screencap -p > "$OUT/running-1.png"
 sleep 1
 adb exec-out screencap -p > "$OUT/running-2.png"
 
-adb shell "input gamepad keyevent --duration 5000 KEYCODE_BUTTON_B" &
+(
+    for _ in $(seq 1 12); do
+        adb shell input gamepad keyevent --longpress KEYCODE_BUTTON_B
+    done
+) > "$OUT/input.txt" 2>&1 &
 PRESS_PID=$!
 sleep 2
 adb exec-out screencap -p > "$OUT/button-a.png"
 wait "$PRESS_PID"
+echo "::group::input command output"
+cat "$OUT/input.txt"
+echo "::endgroup::"
 sleep 1
 adb exec-out screencap -p > "$OUT/button-released.png"
 
@@ -59,11 +66,12 @@ adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
 
 echo "::group::Omni log"
-grep -E "OmniLibretro|OmniCore|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
+grep -E "OmniLibretro|OmniCore|OmniInput|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
 
 python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png"
 python3 test/screenshot-check.py "$OUT/running-1.png" white || fail "box not white before input"
+grep -E "OmniInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py "$OUT/button-a.png" yellow || fail "gamepad A did not reach the core"
 python3 test/screenshot-check.py "$OUT/button-released.png" white || fail "gamepad A stuck"
 echo "SMOKE PASS"

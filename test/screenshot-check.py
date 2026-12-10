@@ -10,7 +10,7 @@ COLORS = {
 path, expected = sys.argv[1], sys.argv[2]
 image = Image.open(path).convert("RGB")
 counts = {name: 0 for name in COLORS}
-for r, g, b in image.getdata():
+for r, g, b in image.get_flattened_data() if hasattr(image, "get_flattened_data") else image.getdata():
     for name, match in COLORS.items():
         if match(r, g, b):
             counts[name] += 1
