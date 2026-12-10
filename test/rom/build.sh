@@ -15,3 +15,4 @@ while len(data) % 0x100:
 open("omni_test.gba", "wb").write(data)
 PY
 rm -f crt0.o main.o omni_test.elf
+python3 -c "import zipfile; z = zipfile.ZipFile('omni_test.zip', 'w', zipfile.ZIP_DEFLATED); z.write('omni_test.gba'); z.close()"

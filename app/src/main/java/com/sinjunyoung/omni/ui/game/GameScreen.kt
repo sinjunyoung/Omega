@@ -45,6 +45,7 @@ import com.sinjunyoung.omni.core.EmulatorCore
 import com.sinjunyoung.omni.core.UnsupportedCoreException
 import com.sinjunyoung.omni.input.rememberGamepadConnected
 import com.sinjunyoung.omni.library.RomEntry
+import com.sinjunyoung.omni.library.RomPreparer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -147,7 +148,10 @@ private suspend fun startGame(
     var attached = false
     try {
         onState(GameUiState.Loading)
-        val loaded = withContext(Dispatchers.IO) { core.load(rom.file, paths.system, paths.saves) }
+        val loaded = withContext(Dispatchers.IO) {
+            val playable = RomPreparer(paths).prepare(rom)
+            core.load(playable, paths.system, paths.saves)
+        }
         val info = core.videoInfo
         if (!loaded || info == null) {
             return GameUiState.Failed(GameFailure.LoadFailed, rom.file.name)

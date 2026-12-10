@@ -4,6 +4,8 @@ object CoreRegistry {
     val all: List<CoreDescriptor> = listOf(
         CoreDescriptor("fceumm", "FCEUmm", GameSystem.NES, CoreSource.Libretro("fceumm_libretro_android.so")),
         CoreDescriptor("snes9x", "Snes9x", GameSystem.SNES, CoreSource.Libretro("snes9x_libretro_android.so")),
+        CoreDescriptor("sameboy-gb", "SameBoy", GameSystem.GB, CoreSource.Libretro("sameboy_libretro_android.so")),
+        CoreDescriptor("sameboy-gbc", "SameBoy", GameSystem.GBC, CoreSource.Libretro("sameboy_libretro_android.so")),
         CoreDescriptor("gambatte-gb", "Gambatte", GameSystem.GB, CoreSource.Libretro("gambatte_libretro_android.so")),
         CoreDescriptor("gambatte-gbc", "Gambatte", GameSystem.GBC, CoreSource.Libretro("gambatte_libretro_android.so")),
         CoreDescriptor("mgba", "mGBA", GameSystem.GBA, CoreSource.Libretro("mgba_libretro_android.so")),

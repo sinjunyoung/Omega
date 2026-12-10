@@ -3,7 +3,7 @@ set -u
 
 PACKAGE=com.sinjunyoung.omni
 APK=app/build/outputs/apk/debug/app-debug.apk
-ROM=test/rom/omni_test.gba
+ROM=test/rom/omni_test.zip
 OUT=test-output
 mkdir -p "$OUT"
 
@@ -17,12 +17,12 @@ fail() {
 }
 
 adb install -r "$APK" || fail "install"
-adb push "$ROM" /data/local/tmp/omni_test.gba || fail "push rom"
+adb push "$ROM" /data/local/tmp/omni_test.zip || fail "push rom"
 adb shell "run-as $PACKAGE mkdir -p files/roms" || fail "mkdir roms"
-adb shell "cat /data/local/tmp/omni_test.gba | run-as $PACKAGE sh -c 'cat > files/roms/omni_test.gba'" || fail "copy rom"
+adb shell "cat /data/local/tmp/omni_test.zip | run-as $PACKAGE sh -c 'cat > files/roms/omni_test.zip'" || fail "copy rom"
 
 adb logcat -c
-adb shell am start -n "$PACKAGE/.MainActivity" --es omni.autoplay omni_test.gba || fail "start activity"
+adb shell am start -n "$PACKAGE/.MainActivity" --es omni.autoplay omni_test.zip || fail "start activity"
 
 loaded=0
 for _ in $(seq 1 150); do

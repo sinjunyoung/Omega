@@ -13,20 +13,23 @@ import java.io.IOException
 class RomLibrary(private val context: Context, private val paths: AppPaths) {
     suspend fun list(): List<RomEntry> = withContext(Dispatchers.IO) {
         paths.roms.listFiles().orEmpty()
-            .filter { it.isFile }
-            .mapNotNull { file -> GameSystem.fromExtension(file.extension)?.let { RomEntry(file, it) } }
+            .mapNotNull { RomResolver.resolve(it) }
             .sortedWith(compareBy({ it.system.ordinal }, { it.title.lowercase() }))
     }
 
     suspend fun import(uri: Uri): RomEntry = withContext(Dispatchers.IO) {
         val name = displayName(uri) ?: throw IOException("Unknown file name")
-        val system = GameSystem.fromExtension(name.substringAfterLast('.', ""))
-            ?: throw UnsupportedRomException(name)
+        if (!RomArchive.isArchiveName(name) && GameSystem.fromExtension(name.substringAfterLast('.', "")) == null) {
+            throw UnsupportedRomException(name)
+        }
         val target = File(paths.roms, name)
         context.contentResolver.openInputStream(uri)?.use { input ->
             target.outputStream().use { input.copyTo(it) }
         } ?: throw IOException("Cannot open $uri")
-        RomEntry(target, system)
+        RomResolver.resolve(target) ?: run {
+            target.delete()
+            throw UnsupportedRomException(name)
+        }
     }
 
     private fun displayName(uri: Uri): String? =
