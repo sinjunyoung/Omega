@@ -9,7 +9,10 @@ data class RomEntry(
     val system: GameSystem,
     val archiveEntry: String? = null,
     val info: GameInfo? = null,
+    val gameCode: String? = null,
 ) {
+    val identified: Boolean get() = info != null
+
     val title: String get() = file.nameWithoutExtension
 
     val displayTitle: String get() = info?.displayTitle ?: title

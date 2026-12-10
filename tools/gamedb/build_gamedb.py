@@ -54,6 +54,24 @@ def normalize_serial(serial):
     return re.sub(r"[^A-Z0-9]", "", serial.upper())
 
 
+def load_korean_titles(source):
+    path = source / "korean_titles.xlsx"
+    titles = {}
+    if not path.exists():
+        return titles
+    sheets = {"PSP": "PSP", "Nintendo DS": "NDS", "PlayStation": "PS1"}
+    workbook = openpyxl.load_workbook(path, read_only=True)
+    for sheet in workbook.worksheets:
+        system = sheets.get(sheet.title)
+        if not system:
+            continue
+        for row in list(sheet.iter_rows(values_only=True))[1:]:
+            code, name = row[0], row[1]
+            if code and name and HANGUL.search(str(name)):
+                titles[(system, normalize_serial(str(code)))] = str(name).strip()
+    return titles
+
+
 def build(source, output):
     output.unlink(missing_ok=True)
     db = sqlite3.connect(output)
@@ -118,6 +136,11 @@ def build(source, output):
                 if serial:
                     rows.append(("PSP", serial, None, names[0], names[1] if len(names) > 1 else None, row.get("Region") or None, 3))
 
+    korean = load_korean_titles(source)
+    rows = [
+        (system, code, crc, title, korean.get((system, code), local) if code else local, region, priority)
+        for system, code, crc, title, local, region, priority in rows
+    ]
     db.executemany("INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
     db.executescript(
         """

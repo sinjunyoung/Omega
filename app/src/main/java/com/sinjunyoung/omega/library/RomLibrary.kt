@@ -19,13 +19,9 @@ class RomLibrary(private val context: Context, private val paths: AppPaths) {
         val roms = paths.roms.listFiles().orEmpty()
             .mapNotNull { RomResolver.resolve(it) }
             .map { rom ->
-                val cached = store.get(rom.file)
-                val info = if (cached != null) {
-                    cached.info
-                } else {
-                    identifier.identify(rom).also { store.put(rom.file, it) }
-                }
-                rom.copy(info = info)
+                val identification = store.get(rom.file)?.identification
+                    ?: identifier.identify(rom).also { store.put(rom.file, it) }
+                rom.copy(info = identification.info, gameCode = identification.code)
             }
         store.retainOnly(roms.map { it.file.name }.toSet())
         store.save()

@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.gamedb.GameInfo
+import com.sinjunyoung.omega.gamedb.Identification
 import org.json.JSONObject
 import java.io.File
 
@@ -13,6 +14,7 @@ class RomMetadataStore(directory: File) {
         if (entry.optInt("version") != VERSION || entry.optLong("size") != rom.length() || entry.optLong("modified") != rom.lastModified()) {
             return null
         }
+        val code = entry.optString("code").takeIf { it.isNotEmpty() }
         val info = if (entry.has("title")) {
             GameInfo(
                 title = entry.getString("title"),
@@ -22,14 +24,16 @@ class RomMetadataStore(directory: File) {
         } else {
             null
         }
-        return CachedInfo(info)
+        return CachedInfo(Identification(code, info))
     }
 
-    fun put(rom: File, info: GameInfo?) {
+    fun put(rom: File, identification: Identification) {
+        val info = identification.info
         val entry = JSONObject()
             .put("version", VERSION)
             .put("size", rom.length())
             .put("modified", rom.lastModified())
+            .put("code", identification.code ?: "")
         if (info != null) {
             entry.put("title", info.title)
             entry.put("local", info.localTitle ?: "")
@@ -54,9 +58,9 @@ class RomMetadataStore(directory: File) {
         JSONObject()
     }
 
-    data class CachedInfo(val info: GameInfo?)
+    data class CachedInfo(val identification: Identification)
 
     private companion object {
-        const val VERSION = 2
+        const val VERSION = 3
     }
 }

@@ -22,6 +22,9 @@
     <string name="home_delete_title">Delete ROM</string>
     <string name="home_group_by_system">Organize by system now</string>
     <string name="home_import_done">Added %1$d file(s)</string>
+    <string name="home_match_found">Identified by game code %1$s</string>
+    <string name="home_match_missing">Not identified (no game code in the header)</string>
+    <string name="home_match_missing_code">Not in the database (game code %1$s)</string>
     <string name="home_move_hint">Move with the D-pad, confirm with A</string>
     <string name="home_new_folder">New folder</string>
     <string name="home_new_folder_name">Folder</string>

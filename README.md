@@ -44,3 +44,5 @@ Debug builds are signed with the committed `keystore/debug.keystore` so updates 
 | NDS | `nds_dstdb.xlsx` | header game code |
 | PS1 | `ps1.csv` | disc serial |
 | PSP | `redump_psp.csv` | UMD serial |
+
+Korean titles come from `korean_titles.xlsx` (PSP, NDS, PS1 sheets) and override the local title for the matching game code.

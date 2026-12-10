@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,16 +60,30 @@ fun TileView(tile: HomeTile, highlighted: Boolean, modifier: Modifier = Modifier
 @Composable
 private fun GameIcon(entry: RomEntry?, border: Modifier) {
     val color = entry?.system?.tileColor() ?: Color.Gray
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(IconSize).then(border).clip(IconShape).background(color),
-    ) {
-        Text(
-            text = entry?.system?.shortName ?: "?",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-        )
+    Box(modifier = Modifier.size(IconSize)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize().then(border).clip(IconShape).background(color),
+        ) {
+            Text(
+                text = entry?.system?.shortName ?: "?",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+            )
+        }
+        if (entry != null && !entry.identified) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.error),
+            ) {
+                Text("?", color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
     }
 }
 

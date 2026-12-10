@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,13 +24,16 @@ import com.sinjunyoung.omega.R
 data class MenuAction(val label: String, val onClick: () -> Unit)
 
 @Composable
-fun ActionMenuDialog(title: String, actions: List<MenuAction>, onDismiss: () -> Unit) {
+fun ActionMenuDialog(title: String, actions: List<MenuAction>, subtitle: String? = null, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 actions.forEachIndexed { index, action ->
                     TextButton(
                         onClick = {

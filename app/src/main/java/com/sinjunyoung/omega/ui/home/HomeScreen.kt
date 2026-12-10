@@ -215,7 +215,14 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit) {
                 actions += MenuAction(moveLabel) { movingKey = tile.key }
             }
             actions += MenuAction(deleteLabel) { dialog = HomeDialog.Delete(tile.rom, title) }
-            ActionMenuDialog(title, actions) { if (dialog === current) dialog = null }
+            val entry = tile.entry
+            val status = when {
+                entry == null -> null
+                entry.identified -> stringResource(R.string.home_match_found, entry.gameCode ?: "CRC")
+                entry.gameCode != null -> stringResource(R.string.home_match_missing_code, entry.gameCode)
+                else -> stringResource(R.string.home_match_missing)
+            }
+            ActionMenuDialog(title, actions, subtitle = status) { if (dialog === current) dialog = null }
         }
         is HomeDialog.FolderMenu -> {
             val folder = current.tile.folder
