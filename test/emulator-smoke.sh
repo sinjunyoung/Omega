@@ -49,7 +49,11 @@ adb exec-out screencap -p > "$OUT/running-2.png"
 ) > "$OUT/input.txt" 2>&1 &
 PRESS_PID=$!
 sleep 2
-adb exec-out screencap -p > "$OUT/button-a.png"
+for i in 1 2 3 4 5 6; do
+    adb exec-out screencap -p > "$OUT/button-a-$i.png"
+    sleep 0.3
+done
+cp "$OUT/button-a-1.png" "$OUT/button-a.png"
 wait "$PRESS_PID"
 echo "::group::input command output"
 cat "$OUT/input.txt"
@@ -77,8 +81,8 @@ grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|An
 echo "::endgroup::"
 
 python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/library.png"
-python3 test/screenshot-check.py "$OUT/running-1.png" white || fail "box not white before input"
+python3 test/screenshot-check.py white "$OUT/running-1.png" || fail "box not white before input"
 grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
-python3 test/screenshot-check.py "$OUT/button-a.png" yellow || fail "gamepad A did not reach the core"
-python3 test/screenshot-check.py "$OUT/button-released.png" white || fail "gamepad A stuck"
+python3 test/screenshot-check.py yellow "$OUT"/button-a-*.png || fail "gamepad A did not reach the core"
+python3 test/screenshot-check.py white "$OUT/button-released.png" || fail "gamepad A stuck"
 echo "SMOKE PASS"

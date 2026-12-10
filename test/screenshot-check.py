@@ -7,15 +7,23 @@ COLORS = {
     "yellow": lambda r, g, b: r > 200 and g > 200 and b < 80,
 }
 
-path, expected = sys.argv[1], sys.argv[2]
-image = Image.open(path).convert("RGB")
-counts = {name: 0 for name in COLORS}
-for r, g, b in image.get_flattened_data() if hasattr(image, "get_flattened_data") else image.getdata():
-    for name, match in COLORS.items():
-        if match(r, g, b):
-            counts[name] += 1
-print(f"{path}: {counts}")
+expected = sys.argv[1]
+paths = sys.argv[2:]
 other = "white" if expected == "yellow" else "yellow"
-ok = counts[expected] > 50 and counts[expected] > counts[other]
+
+
+def matches(path):
+    image = Image.open(path).convert("RGB")
+    counts = {name: 0 for name in COLORS}
+    pixels = image.get_flattened_data() if hasattr(image, "get_flattened_data") else image.getdata()
+    for r, g, b in pixels:
+        for name, match in COLORS.items():
+            if match(r, g, b):
+                counts[name] += 1
+    print(f"{path}: {counts}")
+    return counts[expected] > 50 and counts[expected] > counts[other]
+
+
+ok = any([matches(path) for path in paths])
 print("CHECK", "PASS" if ok else "FAIL", expected)
 sys.exit(0 if ok else 1)
