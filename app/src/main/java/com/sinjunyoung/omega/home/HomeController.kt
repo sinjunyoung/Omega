@@ -103,8 +103,15 @@ class HomeController(private val context: Context) {
         val base = if (loaded) layout else withContext(Dispatchers.IO) { store.load() }
         loaded = true
         roms = list.associateBy { it.key }
-        update(base.sync(refs(list), autoSystemFolders, ::folderNameFor, ::newId))
+        update(relabelSystemFolders(base.sync(refs(list), autoSystemFolders, ::folderNameFor, ::newId)))
     }
+
+    private fun relabelSystemFolders(source: HomeLayout): HomeLayout = HomeLayout(
+        source.items.map { item ->
+            val system = (item as? HomeItem.Folder)?.system
+            if (item is HomeItem.Folder && system != null) item.copy(name = folderNameFor(system)) else item
+        },
+    )
 
     suspend fun import(uris: List<Uri>): ImportResult {
         var imported = 0

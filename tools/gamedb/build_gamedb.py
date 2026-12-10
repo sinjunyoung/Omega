@@ -141,6 +141,20 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv"}
+
+
+def load_title_file(path):
+    titles = {}
+    if not path.exists():
+        return titles
+    with open(path, encoding="utf-8") as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            if row["title"] and row["title_ko"]:
+                titles[row["title"]] = row["title_ko"].strip()
+    return titles
+
+
 def load_gb_korean(source):
     titles = {}
     path = source / "ko_titles_gb.tsv"
@@ -241,10 +255,12 @@ def load_disc_and_ds(source, builder, korean):
             builder.game(game_id)["title_ko"] = title
 
 
-def apply_gb_korean_by_name(builder, gb_korean):
+def apply_korean_by_name(source, builder):
+    files = {name: load_title_file(source / name) for name in set(KOREAN_TITLE_FILES.values())}
     for game in builder.games:
-        if game["system"] in {"GB", "GBC", "GBA"}:
-            builder.set_korean(game["id"], gb_korean.get(game["title"]))
+        name = KOREAN_TITLE_FILES.get(game["system"])
+        if name:
+            builder.set_korean(game["id"], files[name].get(game["title"]))
 
 
 def build(source, output):
@@ -252,7 +268,7 @@ def build(source, output):
     load_dat(source, builder)
     gb_korean = load_gb_korean(source)
     load_game_boy_sheet(source, builder, gb_korean)
-    apply_gb_korean_by_name(builder, gb_korean)
+    apply_korean_by_name(source, builder)
     load_disc_and_ds(source, builder, load_korean_codes(source))
     fill_thumbnails(builder)
     for game in builder.games:
