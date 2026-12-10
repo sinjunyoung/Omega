@@ -12,7 +12,11 @@ fail() {
     adb logcat -d > "$OUT/logcat.txt"
     grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
     adb exec-out screencap -p > "$OUT/failure.png" || true
-    python3 test/screenshot-report.py "$OUT/failure.png" || true
+    shots="$OUT/failure.png"
+    for extra in menu.png menu-save.png menu-exit.png library.png; do
+        [ -f "$OUT/$extra" ] && shots="$shots $OUT/$extra"
+    done
+    python3 test/screenshot-report.py $shots || true
     exit 1
 }
 
@@ -93,7 +97,7 @@ adb exec-out screencap -p > "$OUT/menu-exit.png"
 adb shell input keyevent KEYCODE_DPAD_CENTER
 sleep 4
 adb exec-out screencap -p > "$OUT/library.png"
-states=$(adb shell run-as "$PACKAGE" find files/states -name '*.state' 2>/dev/null)
+states=$(adb shell run-as "$PACKAGE" ls -R files/states 2>&1)
 echo "states: $states"
 echo "$states" | grep -q "slot1.state" || fail "save state was not written"
 echo "$states" | grep -q "auto.state" || fail "auto save state was not written"

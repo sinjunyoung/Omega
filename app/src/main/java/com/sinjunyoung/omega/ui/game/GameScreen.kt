@@ -73,6 +73,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     }
 
     LaunchedEffect(menuOpen) {
+        Log.i(GAME_TAG, "Menu open: $menuOpen")
         holder.setMenuOpen(menuOpen)
     }
 
@@ -106,8 +107,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
 
     val actions = GameMenuActions(
         onResume = { menuOpen = false },
-        onSave = { holder.saveState(it) },
-        onLoad = { holder.loadState(it) },
+        onSave = { slot -> holder.saveState(slot).also { Log.i(GAME_TAG, "Save state slot ${slot.index}: $it") } },
+        onLoad = { slot -> holder.loadState(slot).also { Log.i(GAME_TAG, "Load state slot ${slot.index}: $it") } },
         onSpeed = {
             speed = it
             if (it != FastForwardSpeed.Normal) {
