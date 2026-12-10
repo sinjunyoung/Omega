@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -e
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$HERE/../.."
+CORE="${1:?usage: run.sh <libretro core .so> [rom]}"
+ROM="${2:-$ROOT/test/rom/omni_test.gba}"
+JNI_INCLUDE="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(which java)")")")}/include"
+SRC="$ROOT/app/src/main/cpp"
+WORK="$(mktemp -d)"
+mkdir -p "$WORK/sys" "$WORK/save"
+g++ -std=c++17 -O1 -g -I"$HERE/stubs" -I"$JNI_INCLUDE" -I"$JNI_INCLUDE/linux" -I"$SRC/libretro" \
+    "$SRC/libretro_host.cpp" "$SRC/audio_output.cpp" "$SRC/video_output.cpp" \
+    "$HERE/android_stubs.cpp" "$HERE/harness.cpp" -ldl -o "$WORK/harness"
+cd "$WORK"
+"$WORK/harness" "$CORE" "$ROM"

@@ -4,6 +4,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val omniAbis = (findProperty("omni.abis") as String?)
+    ?.split(",")
+    ?.map { it.trim() }
+    ?.filter { it.isNotEmpty() }
+    ?: listOf("arm64-v8a")
+
 android {
     namespace = "com.sinjunyoung.omni"
     compileSdk = 35
@@ -16,7 +22,7 @@ android {
         versionName = "0.1.0"
 
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += omniAbis
         }
     }
 

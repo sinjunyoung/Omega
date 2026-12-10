@@ -1,5 +1,6 @@
 package com.sinjunyoung.omni.core.download
 
+import android.os.Build
 import com.sinjunyoung.omni.AppPaths
 import com.sinjunyoung.omni.core.CoreSource
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,7 @@ class CoreDownloader(private val paths: AppPaths) {
     }
 
     private suspend fun download(source: CoreSource.Libretro, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
-        val url = URL("$BUILDBOT_URL${source.libraryName}.zip")
+        val url = URL("$BUILDBOT_URL$deviceAbi/${source.libraryName}.zip")
         val archive = File(paths.cores, "${source.libraryName}.zip.part")
         val extracted = File(paths.cores, "${source.libraryName}.new")
 
@@ -149,6 +150,10 @@ class CoreDownloader(private val paths: AppPaths) {
     private fun manifestFile(source: CoreSource.Libretro): File = File(paths.cores, "${source.libraryName}.json")
 
     companion object {
-        private const val BUILDBOT_URL = "https://buildbot.libretro.com/nightly/android/latest/arm64-v8a/"
+        private const val BUILDBOT_URL = "https://buildbot.libretro.com/nightly/android/latest/"
+        private val SUPPORTED_ABIS = listOf("arm64-v8a", "x86_64")
+
+        private val deviceAbi: String
+            get() = Build.SUPPORTED_ABIS.firstOrNull { it in SUPPORTED_ABIS } ?: SUPPORTED_ABIS.first()
     }
 }

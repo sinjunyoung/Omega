@@ -11,10 +11,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val autoplay = if (savedInstanceState == null) intent.getStringExtra(EXTRA_AUTOPLAY) else null
         setContent {
             OmniTheme {
-                OmniApp()
+                OmniApp(autoplayRomName = autoplay)
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_AUTOPLAY = "omni.autoplay"
     }
 }
