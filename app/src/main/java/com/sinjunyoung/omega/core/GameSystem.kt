@@ -25,6 +25,8 @@ enum class GameSystem(
 
     val isDualScreen: Boolean get() = bottomScreen != null
 
+    val hasAnalogStick: Boolean get() = this == N64 || this == PSP || this == N3DS
+
     companion object {
         fun fromExtension(extension: String): GameSystem? {
             val ext = extension.lowercase()

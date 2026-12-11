@@ -51,6 +51,7 @@ import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
+import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
 import com.sinjunyoung.omega.game.StateStore
@@ -80,6 +81,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     var discs by remember { mutableStateOf<DiscState?>(null) }
     val dualCapable = rom.system.isDualScreen
     rom.system.bottomScreen?.let { holder.bottomScreen = it }
+    GamepadInput.stickAsDpad = !rom.system.hasAnalogStick
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
     val graphicsChoices = GraphicsMode.choicesFor(rom.system)
     var graphics by remember { mutableStateOf(settings.graphicsFor(rom.system)) }

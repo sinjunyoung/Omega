@@ -26,6 +26,8 @@ object GamepadInput {
     private var sink: Sink? = null
 
     @Volatile
+    var stickAsDpad = true
+
     var suspended = false
         private set
 
@@ -89,10 +91,12 @@ object GamepadInput {
         target.onAnalog(0, leftX, leftY)
         target.onAnalog(1, rightX, rightY)
 
-        axisPressed[EmulatorButton.Up.ordinal] = hatY < -DIGITAL_THRESHOLD || leftY < -DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.Down.ordinal] = hatY > DIGITAL_THRESHOLD || leftY > DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.Left.ordinal] = hatX < -DIGITAL_THRESHOLD || leftX < -DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.Right.ordinal] = hatX > DIGITAL_THRESHOLD || leftX > DIGITAL_THRESHOLD
+        val stickX = if (stickAsDpad) leftX else 0f
+        val stickY = if (stickAsDpad) leftY else 0f
+        axisPressed[EmulatorButton.Up.ordinal] = hatY < -DIGITAL_THRESHOLD || stickY < -DIGITAL_THRESHOLD
+        axisPressed[EmulatorButton.Down.ordinal] = hatY > DIGITAL_THRESHOLD || stickY > DIGITAL_THRESHOLD
+        axisPressed[EmulatorButton.Left.ordinal] = hatX < -DIGITAL_THRESHOLD || stickX < -DIGITAL_THRESHOLD
+        axisPressed[EmulatorButton.Right.ordinal] = hatX > DIGITAL_THRESHOLD || stickX > DIGITAL_THRESHOLD
         axisPressed[EmulatorButton.L2.ordinal] = leftTrigger > DIGITAL_THRESHOLD
         axisPressed[EmulatorButton.R2.ordinal] = rightTrigger > DIGITAL_THRESHOLD
 
