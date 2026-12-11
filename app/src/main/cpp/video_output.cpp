@@ -1,5 +1,6 @@
 #include "video_output.h"
 
+#include <GLES2/gl2ext.h>
 #include <dlfcn.h>
 
 #include <algorithm>
@@ -200,6 +201,16 @@ void VideoOutput::setWindow(ANativeWindow* window) {
 }
 
 bool VideoOutput::setHardware(retro_hw_render_callback* callback) {
+    if (callback->context_type == RETRO_HW_CONTEXT_VULKAN) {
+        hw_ = *callback;
+        hw_.bottom_left_origin = false;
+        hardware_ = true;
+        vulkan_ = true;
+        glesMajor_ = 3;
+        g_active = this;
+        LOGI("Hardware rendering with Vulkan");
+        return true;
+    }
     int major = 0;
     switch (callback->context_type) {
         case RETRO_HW_CONTEXT_OPENGLES2:
@@ -252,6 +263,18 @@ bool VideoOutput::beginFrame(unsigned maxWidth, unsigned maxHeight) {
     }
     if (!makeCurrent()) {
         return false;
+    }
+    if (vulkan_) {
+        if (!hardwareReady_) {
+            if (!vulkanBridge_.initialize()) {
+                return false;
+            }
+            hardwareReady_ = true;
+            if (hw_.context_reset != nullptr) {
+                hw_.context_reset();
+            }
+        }
+        return true;
     }
     if (!ensureFramebuffer(std::max(maxWidth, 1u), std::max(maxHeight, 1u))) {
         return false;
@@ -382,7 +405,13 @@ void VideoOutput::setFilter(int filter) {
 }
 
 void VideoOutput::present(const void* data, unsigned width, unsigned height, size_t pitch) {
-    if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+    if (data == RETRO_HW_FRAME_BUFFER_VALID && vulkan_) {
+        if (width != 0 && height != 0 && vulkanBridge_.copyFrame(width, height) && makeCurrent() && importVulkanFrame()) {
+            hardwareWidth_ = width;
+            hardwareHeight_ = height;
+            hardwareFrame_ = true;
+        }
+    } else if (data == RETRO_HW_FRAME_BUFFER_VALID) {
         if (hardware_ && width != 0 && height != 0) {
             hardwareWidth_ = std::min(width, framebufferWidth_);
             hardwareHeight_ = std::min(height, framebufferHeight_);
@@ -607,6 +636,10 @@ void VideoOutput::destroyContext() {
     if (hardwareReady_) {
         if (makeCurrent() && hw_.context_destroy != nullptr) {
             hw_.context_destroy();
+        }
+        if (vulkan_) {
+            vulkanBridge_.destroy();
+            destroyVulkanImage();
         }
         destroyFramebuffer();
         hardwareReady_ = false;
@@ -877,4 +910,79 @@ void VideoOutput::render() {
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
+}
+
+void VideoOutput::setVulkanNegotiation(const retro_hw_render_context_negotiation_interface_vulkan* negotiation) {
+    vulkanBridge_.setNegotiation(negotiation);
+}
+
+const retro_hw_render_interface_vulkan* VideoOutput::vulkanInterface() const {
+    return vulkanBridge_.interface();
+}
+
+bool VideoOutput::importVulkanFrame() {
+    unsigned width = vulkanBridge_.width();
+    unsigned height = vulkanBridge_.height();
+    if (width == 0 || height == 0) {
+        return false;
+    }
+    if (framebufferTexture_ == 0) {
+        glGenTextures(1, &framebufferTexture_);
+    }
+    glBindTexture(GL_TEXTURE_2D, framebufferTexture_);
+    if (vulkanBridge_.sharedMemory()) {
+        static auto clientBuffer = reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
+        static auto createImage = reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
+        static auto targetTexture = reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(eglGetProcAddress("glEGLImageTargetTexture2DOES"));
+        if (clientBuffer == nullptr || createImage == nullptr || targetTexture == nullptr) {
+            LOGE("EGL image functions are missing");
+            return false;
+        }
+        if (vulkanImage_ == EGL_NO_IMAGE_KHR || vulkanGeneration_ != vulkanBridge_.generation()) {
+            destroyVulkanImage();
+            EGLClientBuffer buffer = clientBuffer(vulkanBridge_.hardwareBuffer());
+            const EGLint attributes[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
+            vulkanImage_ = createImage(display_, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, buffer, attributes);
+            if (vulkanImage_ == EGL_NO_IMAGE_KHR) {
+                LOGE("eglCreateImageKHR failed: 0x%x", eglGetError());
+                return false;
+            }
+            vulkanGeneration_ = vulkanBridge_.generation();
+        }
+        targetTexture(GL_TEXTURE_2D, static_cast<GLeglImageOES>(vulkanImage_));
+    } else {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        if (vulkanTextureWidth_ != width || vulkanTextureHeight_ != height) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, vulkanBridge_.pixels().data());
+            vulkanTextureWidth_ = width;
+            vulkanTextureHeight_ = height;
+        } else {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, vulkanBridge_.pixels().data());
+        }
+    }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    if (framebuffer_ == 0) {
+        glGenFramebuffers(1, &framebuffer_);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, framebufferTexture_, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    framebufferWidth_ = width;
+    framebufferHeight_ = height;
+    return true;
+}
+
+void VideoOutput::destroyVulkanImage() {
+    if (vulkanImage_ != EGL_NO_IMAGE_KHR && display_ != EGL_NO_DISPLAY) {
+        static auto destroyImage = reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(eglGetProcAddress("eglDestroyImageKHR"));
+        if (destroyImage != nullptr) {
+            destroyImage(display_, vulkanImage_);
+        }
+    }
+    vulkanImage_ = EGL_NO_IMAGE_KHR;
+    vulkanGeneration_ = 0;
+    vulkanTextureWidth_ = 0;
+    vulkanTextureHeight_ = 0;
 }

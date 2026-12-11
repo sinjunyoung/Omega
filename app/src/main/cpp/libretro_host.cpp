@@ -75,6 +75,8 @@ struct HostState {
     bool optionsChanged = false;
 };
 
+constexpr const char* kHardwareApiKey = "omega_hw_api";
+
 HostState* g_host = nullptr;
 
 void coreLog(retro_log_level level, const char* fmt, ...) {
@@ -209,9 +211,36 @@ bool environment(unsigned cmd, void* data) {
         }
         case RETRO_ENVIRONMENT_SET_HW_RENDER:
             return data != nullptr && g_host->video.setHardware(static_cast<retro_hw_render_callback*>(data));
-        case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
-            *static_cast<unsigned*>(data) = RETRO_HW_CONTEXT_OPENGLES3;
+        case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER: {
+            auto api = g_host->overrides.find(kHardwareApiKey);
+            bool vulkan = api != g_host->overrides.end() && api->second == "vulkan";
+            *static_cast<unsigned*>(data) = vulkan ? RETRO_HW_CONTEXT_VULKAN : RETRO_HW_CONTEXT_OPENGLES3;
             return true;
+        }
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_SUPPORT: {
+            auto* support = static_cast<retro_hw_render_context_negotiation_interface*>(data);
+            if (support == nullptr) {
+                return false;
+            }
+            support->interface_version = support->interface_type == RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN ? 1 : 0;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE: {
+            const auto* negotiation = static_cast<const retro_hw_render_context_negotiation_interface*>(data);
+            if (negotiation == nullptr || negotiation->interface_type != RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN) {
+                return false;
+            }
+            g_host->video.setVulkanNegotiation(reinterpret_cast<const retro_hw_render_context_negotiation_interface_vulkan*>(negotiation));
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE: {
+            const auto* vulkanInterface = g_host->video.vulkanInterface();
+            if (vulkanInterface == nullptr || data == nullptr) {
+                return false;
+            }
+            *static_cast<const retro_hw_render_interface**>(data) = reinterpret_cast<const retro_hw_render_interface*>(vulkanInterface);
+            return true;
+        }
         case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
             *static_cast<unsigned*>(data) = 1;
             return true;

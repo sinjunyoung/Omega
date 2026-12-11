@@ -29,6 +29,15 @@ class GameSettings(context: Context) {
         return GraphicsMode.entries.firstOrNull { it.name == stored && it in GraphicsMode.choicesFor(system) } ?: GraphicsMode.Auto
     }
 
+    fun rendererFor(system: GameSystem): RendererMode {
+        val stored = preferences.getString(rendererKey(system), null)
+        return RendererMode.entries.firstOrNull { it.name == stored } ?: RendererMode.Vulkan
+    }
+
+    fun setRenderer(system: GameSystem, mode: RendererMode) {
+        preferences.edit().putString(rendererKey(system), mode.name).apply()
+    }
+
     fun setGraphics(system: GameSystem, mode: GraphicsMode) {
         preferences.edit().putString(graphicsKey(system), mode.name).apply()
     }
@@ -54,6 +63,8 @@ class GameSettings(context: Context) {
     private fun filterKey(system: GameSystem): String = "filter_${system.name}"
 
     private fun graphicsKey(system: GameSystem): String = "graphics_${system.name}"
+
+    private fun rendererKey(system: GameSystem): String = "renderer_${system.name}"
 
     private fun defaultFilter(system: GameSystem): VideoFilter = when (system) {
         GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> VideoFilter.Lcd

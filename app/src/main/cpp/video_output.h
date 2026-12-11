@@ -1,6 +1,7 @@
 #pragma once
 
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES3/gl3.h>
 #include <android/native_window.h>
 #include <atomic>
@@ -10,6 +11,8 @@
 #include <vector>
 
 #include "libretro.h"
+#include "libretro_vulkan.h"
+#include "vulkan_bridge.h"
 
 enum class VideoFilter : int {
     Nearest = 0,
@@ -36,6 +39,8 @@ public:
     void redraw();
     void releaseRenderer();
     bool capture(std::vector<uint32_t>& pixels, unsigned& width, unsigned& height);
+    void setVulkanNegotiation(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
+    const retro_hw_render_interface_vulkan* vulkanInterface() const;
 
 private:
     void convert(const void* data, unsigned width, unsigned height, size_t pitch);
@@ -55,6 +60,8 @@ private:
     bool captureHardware(std::vector<uint32_t>& pixels, unsigned& width, unsigned& height);
     static uintptr_t currentFramebuffer();
     static retro_proc_address_t procAddress(const char* symbol);
+    bool importVulkanFrame();
+    void destroyVulkanImage();
 
     std::mutex windowMutex_;
     ANativeWindow* pendingWindow_ = nullptr;
@@ -93,6 +100,12 @@ private:
     unsigned hardwareHeight_ = 0;
     bool hardwareFrame_ = false;
     bool offscreenPresent_ = false;
+    bool vulkan_ = false;
+    VulkanBridge vulkanBridge_;
+    EGLImageKHR vulkanImage_ = EGL_NO_IMAGE_KHR;
+    uint64_t vulkanGeneration_ = 0;
+    unsigned vulkanTextureWidth_ = 0;
+    unsigned vulkanTextureHeight_ = 0;
 
     ANativeWindow* secondaryPending_ = nullptr;
     bool secondaryChanged_ = false;

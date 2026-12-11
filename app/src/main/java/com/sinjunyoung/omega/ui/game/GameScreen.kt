@@ -55,6 +55,7 @@ import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
+import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.game.GameSettings
@@ -91,6 +92,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
     val graphicsChoices = GraphicsMode.choicesFor(rom.system)
     var graphics by remember { mutableStateOf(settings.graphicsFor(rom.system)) }
+    val rendererChoices = RendererMode.choicesFor(rom.system)
+    var renderer by remember { mutableStateOf(settings.rendererFor(rom.system)) }
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
 
     var dualScreenEnabled by remember { mutableStateOf(settings.dsDualScreen) }
@@ -124,7 +127,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         val graphicsOptions = graphics.options(context, rom.system).also {
             Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
         }
-        val options = layoutOptions + graphicsOptions
+        val options = layoutOptions + graphicsOptions + renderer.options(rom.system)
         state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         val auto = store.slot(StateSlot.AUTO_SLOT)
@@ -189,6 +192,11 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                 Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
             }
         },
+        onRenderer = {
+            renderer = it
+            settings.setRenderer(rom.system, it)
+            Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
+        },
         onDualScreen = {
             dualScreenEnabled = !dualScreenEnabled
             settings.dsDualScreen = dualScreenEnabled
@@ -249,6 +257,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                         layout = if (dualCapable && !holder.dualScreen) dsLayout else null,
                         graphics = graphics.takeIf { graphicsChoices.isNotEmpty() },
                         graphicsChoices = graphicsChoices,
+                        renderer = renderer.takeIf { rendererChoices.isNotEmpty() },
+                        rendererChoices = rendererChoices,
                         dualScreen = if (dualCapable && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,
                         actions = actions,
                     )

@@ -19,7 +19,10 @@ add_library(omega_libretro SHARED
     chd_reader.c
     chd_jni.cpp
     zstd_jni.cpp
+    vulkan_bridge.cpp
 )
+
+target_compile_definitions(omega_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR)
 
 target_include_directories(omega_libretro PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/libretro
@@ -32,6 +35,8 @@ target_link_libraries(omega_libretro
     android
     EGL
     GLESv3
+    vulkan
+    nativewindow
     aaudio
     log
     dl

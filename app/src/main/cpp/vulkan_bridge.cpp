@@ -1,0 +1,609 @@
+#include "vulkan_bridge.h"
+
+#include <cstring>
+
+#include "log.h"
+
+namespace {
+
+const char* const kSharedExtensions[] = {
+    VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME,
+    VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME,
+    VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
+    VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME,
+    VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME,
+    VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME,
+    VK_KHR_MAINTENANCE1_EXTENSION_NAME,
+    VK_KHR_BIND_MEMORY_2_EXTENSION_NAME,
+};
+
+const char* const kInstanceExtensions[] = {
+    VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME,
+    VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME,
+};
+
+VulkanBridge* self(void* handle) {
+    return static_cast<VulkanBridge*>(handle);
+}
+
+}
+
+VulkanBridge::~VulkanBridge() {
+    destroy();
+}
+
+void VulkanBridge::setNegotiation(const retro_hw_render_context_negotiation_interface_vulkan* negotiation) {
+    negotiation_ = negotiation;
+}
+
+bool VulkanBridge::initialize() {
+    if (ready()) {
+        return true;
+    }
+    if (!createInstance() || !createDevice()) {
+        destroy();
+        return false;
+    }
+    VkCommandPoolCreateInfo poolInfo{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    poolInfo.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    poolInfo.queueFamilyIndex = queueFamily_;
+    if (vkCreateCommandPool(device_, &poolInfo, nullptr, &pool_) != VK_SUCCESS) {
+        destroy();
+        return false;
+    }
+    VkCommandBufferAllocateInfo commandInfo{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    commandInfo.commandPool = pool_;
+    commandInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    commandInfo.commandBufferCount = 1;
+    VkFenceCreateInfo fenceInfo{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    if (vkAllocateCommandBuffers(device_, &commandInfo, &command_) != VK_SUCCESS ||
+        vkCreateFence(device_, &fenceInfo, nullptr, &fence_) != VK_SUCCESS) {
+        destroy();
+        return false;
+    }
+
+    interface_ = {};
+    interface_.interface_type = RETRO_HW_RENDER_INTERFACE_VULKAN;
+    interface_.interface_version = RETRO_HW_RENDER_INTERFACE_VULKAN_VERSION;
+    interface_.handle = this;
+    interface_.instance = instance_;
+    interface_.gpu = gpu_;
+    interface_.device = device_;
+    interface_.get_device_proc_addr = vkGetDeviceProcAddr;
+    interface_.get_instance_proc_addr = vkGetInstanceProcAddr;
+    interface_.queue = queue_;
+    interface_.queue_index = queueFamily_;
+    interface_.set_image = setImage;
+    interface_.get_sync_index = syncIndex;
+    interface_.get_sync_index_mask = syncIndexMask;
+    interface_.set_command_buffers = setCommandBuffers;
+    interface_.wait_sync_index = waitSyncIndex;
+    interface_.lock_queue = lockQueue;
+    interface_.unlock_queue = unlockQueue;
+    interface_.set_signal_semaphore = setSignalSemaphore;
+    LOGI("Vulkan ready (queue family %u, shared memory %d)", queueFamily_, sharedSupported_ ? 1 : 0);
+    return true;
+}
+
+bool VulkanBridge::createInstance() {
+    VkApplicationInfo fallback{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+    fallback.pApplicationName = "Omega";
+    fallback.pEngineName = "Omega";
+    fallback.apiVersion = VK_API_VERSION_1_1;
+    const VkApplicationInfo* requested = negotiation_ != nullptr && negotiation_->get_application_info != nullptr
+        ? negotiation_->get_application_info()
+        : nullptr;
+    VkApplicationInfo application = requested != nullptr ? *requested : fallback;
+
+    uint32_t loaderVersion = VK_API_VERSION_1_0;
+    auto enumerateVersion = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion"));
+    if (enumerateVersion != nullptr) {
+        enumerateVersion(&loaderVersion);
+    }
+    if (application.apiVersion < VK_API_VERSION_1_1 && loaderVersion >= VK_API_VERSION_1_1) {
+        application.apiVersion = VK_API_VERSION_1_1;
+    }
+
+    uint32_t count = 0;
+    vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
+    std::vector<VkExtensionProperties> available(count);
+    vkEnumerateInstanceExtensionProperties(nullptr, &count, available.data());
+    std::vector<const char*> enabled;
+    for (const char* name : kInstanceExtensions) {
+        for (const auto& extension : available) {
+            if (std::strcmp(extension.extensionName, name) == 0) {
+                enabled.push_back(name);
+                break;
+            }
+        }
+    }
+
+    VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+    info.pApplicationInfo = &application;
+    info.enabledExtensionCount = static_cast<uint32_t>(enabled.size());
+    info.ppEnabledExtensionNames = enabled.data();
+    VkResult result = vkCreateInstance(&info, nullptr, &instance_);
+    if (result != VK_SUCCESS) {
+        LOGE("vkCreateInstance failed: %d", result);
+        instance_ = VK_NULL_HANDLE;
+        return false;
+    }
+    return true;
+}
+
+bool VulkanBridge::createDevice() {
+    uint32_t count = 0;
+    vkEnumeratePhysicalDevices(instance_, &count, nullptr);
+    if (count == 0) {
+        LOGE("No Vulkan device");
+        return false;
+    }
+    std::vector<VkPhysicalDevice> devices(count);
+    vkEnumeratePhysicalDevices(instance_, &count, devices.data());
+    gpu_ = devices[0];
+
+    uint32_t extensionCount = 0;
+    vkEnumerateDeviceExtensionProperties(gpu_, nullptr, &extensionCount, nullptr);
+    deviceExtensions_.resize(extensionCount);
+    vkEnumerateDeviceExtensionProperties(gpu_, nullptr, &extensionCount, deviceExtensions_.data());
+
+    sharedSupported_ = true;
+    std::vector<const char*> required;
+    for (const char* name : kSharedExtensions) {
+        if (hasDeviceExtension(name)) {
+            required.push_back(name);
+        } else if (std::strcmp(name, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME) == 0 ||
+                   std::strcmp(name, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME) == 0) {
+            sharedSupported_ = false;
+        }
+    }
+    if (!sharedSupported_) {
+        required.clear();
+    }
+    foreignQueue_ = sharedSupported_;
+
+    if (negotiation_ != nullptr && negotiation_->create_device != nullptr) {
+        retro_vulkan_context context{};
+        if (!negotiation_->create_device(&context, instance_, gpu_, VK_NULL_HANDLE, vkGetInstanceProcAddr,
+                                         required.data(), static_cast<unsigned>(required.size()), nullptr, 0, nullptr)) {
+            LOGE("Core could not create the Vulkan device");
+            return false;
+        }
+        gpu_ = context.gpu != VK_NULL_HANDLE ? context.gpu : gpu_;
+        device_ = context.device;
+        queue_ = context.queue;
+        queueFamily_ = context.queue_family_index;
+    } else {
+        uint32_t familyCount = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(gpu_, &familyCount, nullptr);
+        std::vector<VkQueueFamilyProperties> families(familyCount);
+        vkGetPhysicalDeviceQueueFamilyProperties(gpu_, &familyCount, families.data());
+        bool found = false;
+        for (uint32_t i = 0; i < familyCount; ++i) {
+            if (families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
+                queueFamily_ = i;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            LOGE("No Vulkan graphics queue");
+            return false;
+        }
+        float priority = 1.0f;
+        VkDeviceQueueCreateInfo queueInfo{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+        queueInfo.queueFamilyIndex = queueFamily_;
+        queueInfo.queueCount = 1;
+        queueInfo.pQueuePriorities = &priority;
+        VkDeviceCreateInfo info{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+        info.queueCreateInfoCount = 1;
+        info.pQueueCreateInfos = &queueInfo;
+        info.enabledExtensionCount = static_cast<uint32_t>(required.size());
+        info.ppEnabledExtensionNames = required.data();
+        VkResult result = vkCreateDevice(gpu_, &info, nullptr, &device_);
+        if (result != VK_SUCCESS) {
+            LOGE("vkCreateDevice failed: %d", result);
+            device_ = VK_NULL_HANDLE;
+            return false;
+        }
+        vkGetDeviceQueue(device_, queueFamily_, 0, &queue_);
+    }
+    if (device_ == VK_NULL_HANDLE || queue_ == VK_NULL_HANDLE) {
+        LOGE("Vulkan device or queue missing");
+        return false;
+    }
+    if (sharedSupported_) {
+        getBufferProperties_ = reinterpret_cast<PFN_vkGetAndroidHardwareBufferPropertiesANDROID>(
+            vkGetDeviceProcAddr(device_, "vkGetAndroidHardwareBufferPropertiesANDROID"));
+        sharedSupported_ = getBufferProperties_ != nullptr;
+    }
+    return true;
+}
+
+bool VulkanBridge::hasDeviceExtension(const char* name) const {
+    for (const auto& extension : deviceExtensions_) {
+        if (std::strcmp(extension.extensionName, name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+uint32_t VulkanBridge::memoryType(uint32_t bits, VkMemoryPropertyFlags flags) const {
+    VkPhysicalDeviceMemoryProperties properties{};
+    vkGetPhysicalDeviceMemoryProperties(gpu_, &properties);
+    for (uint32_t i = 0; i < properties.memoryTypeCount; ++i) {
+        if ((bits & (1u << i)) != 0 && (properties.memoryTypes[i].propertyFlags & flags) == flags) {
+            return i;
+        }
+    }
+    return UINT32_MAX;
+}
+
+bool VulkanBridge::ensureTarget(unsigned width, unsigned height) {
+    if (target_ != VK_NULL_HANDLE && width == targetWidth_ && height == targetHeight_) {
+        return true;
+    }
+    destroyTarget();
+    if (sharedSupported_ && createSharedTarget(width, height)) {
+        LOGI("Vulkan frame shared through a hardware buffer (%ux%u)", width, height);
+    } else {
+        destroyTarget();
+        if (!createLocalTarget(width, height)) {
+            destroyTarget();
+            return false;
+        }
+        LOGI("Vulkan frame copied through memory (%ux%u)", width, height);
+    }
+    targetWidth_ = width;
+    targetHeight_ = height;
+    ++generation_;
+    return true;
+}
+
+bool VulkanBridge::createSharedTarget(unsigned width, unsigned height) {
+    AHardwareBuffer_Desc desc{};
+    desc.width = width;
+    desc.height = height;
+    desc.layers = 1;
+    desc.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
+    desc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT;
+    if (AHardwareBuffer_allocate(&desc, &hardwareBuffer_) != 0) {
+        hardwareBuffer_ = nullptr;
+        return false;
+    }
+    VkAndroidHardwareBufferFormatPropertiesANDROID format{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID};
+    VkAndroidHardwareBufferPropertiesANDROID properties{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
+    properties.pNext = &format;
+    if (getBufferProperties_(device_, hardwareBuffer_, &properties) != VK_SUCCESS || format.format == VK_FORMAT_UNDEFINED ||
+        (format.formatFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) == 0) {
+        return false;
+    }
+    VkExternalMemoryImageCreateInfo external{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
+    external.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
+    VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    info.pNext = &external;
+    info.imageType = VK_IMAGE_TYPE_2D;
+    info.format = format.format;
+    info.extent = {width, height, 1};
+    info.mipLevels = 1;
+    info.arrayLayers = 1;
+    info.samples = VK_SAMPLE_COUNT_1_BIT;
+    info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (vkCreateImage(device_, &info, nullptr, &target_) != VK_SUCCESS) {
+        target_ = VK_NULL_HANDLE;
+        return false;
+    }
+    VkImportAndroidHardwareBufferInfoANDROID import{VK_STRUCTURE_TYPE_IMPORT_ANDROID_HARDWARE_BUFFER_INFO_ANDROID};
+    import.buffer = hardwareBuffer_;
+    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+    dedicated.pNext = &import;
+    dedicated.image = target_;
+    VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    allocation.pNext = &dedicated;
+    allocation.allocationSize = properties.allocationSize;
+    allocation.memoryTypeIndex = memoryType(properties.memoryTypeBits, 0);
+    if (allocation.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(device_, &allocation, nullptr, &targetMemory_) != VK_SUCCESS) {
+        targetMemory_ = VK_NULL_HANDLE;
+        return false;
+    }
+    return vkBindImageMemory(device_, target_, targetMemory_, 0) == VK_SUCCESS;
+}
+
+bool VulkanBridge::createLocalTarget(unsigned width, unsigned height) {
+    VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    info.imageType = VK_IMAGE_TYPE_2D;
+    info.format = VK_FORMAT_R8G8B8A8_UNORM;
+    info.extent = {width, height, 1};
+    info.mipLevels = 1;
+    info.arrayLayers = 1;
+    info.samples = VK_SAMPLE_COUNT_1_BIT;
+    info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (vkCreateImage(device_, &info, nullptr, &target_) != VK_SUCCESS) {
+        target_ = VK_NULL_HANDLE;
+        return false;
+    }
+    VkMemoryRequirements imageRequirements{};
+    vkGetImageMemoryRequirements(device_, target_, &imageRequirements);
+    VkMemoryAllocateInfo imageAllocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    imageAllocation.allocationSize = imageRequirements.size;
+    imageAllocation.memoryTypeIndex = memoryType(imageRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (imageAllocation.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(device_, &imageAllocation, nullptr, &targetMemory_) != VK_SUCCESS) {
+        targetMemory_ = VK_NULL_HANDLE;
+        return false;
+    }
+    vkBindImageMemory(device_, target_, targetMemory_, 0);
+
+    VkDeviceSize size = static_cast<VkDeviceSize>(width) * height * 4;
+    VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    bufferInfo.size = size;
+    bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (vkCreateBuffer(device_, &bufferInfo, nullptr, &readback_) != VK_SUCCESS) {
+        readback_ = VK_NULL_HANDLE;
+        return false;
+    }
+    VkMemoryRequirements bufferRequirements{};
+    vkGetBufferMemoryRequirements(device_, readback_, &bufferRequirements);
+    VkMemoryAllocateInfo bufferAllocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    bufferAllocation.allocationSize = bufferRequirements.size;
+    bufferAllocation.memoryTypeIndex = memoryType(bufferRequirements.memoryTypeBits,
+                                                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (bufferAllocation.memoryTypeIndex == UINT32_MAX ||
+        vkAllocateMemory(device_, &bufferAllocation, nullptr, &readbackMemory_) != VK_SUCCESS) {
+        readbackMemory_ = VK_NULL_HANDLE;
+        return false;
+    }
+    vkBindBufferMemory(device_, readback_, readbackMemory_, 0);
+    if (vkMapMemory(device_, readbackMemory_, 0, size, 0, &readbackMapped_) != VK_SUCCESS) {
+        readbackMapped_ = nullptr;
+        return false;
+    }
+    pixels_.resize(static_cast<size_t>(size));
+    return true;
+}
+
+void VulkanBridge::destroyTarget() {
+    if (device_ != VK_NULL_HANDLE) {
+        if (readbackMapped_ != nullptr) {
+            vkUnmapMemory(device_, readbackMemory_);
+        }
+        if (readback_ != VK_NULL_HANDLE) {
+            vkDestroyBuffer(device_, readback_, nullptr);
+        }
+        if (readbackMemory_ != VK_NULL_HANDLE) {
+            vkFreeMemory(device_, readbackMemory_, nullptr);
+        }
+        if (target_ != VK_NULL_HANDLE) {
+            vkDestroyImage(device_, target_, nullptr);
+        }
+        if (targetMemory_ != VK_NULL_HANDLE) {
+            vkFreeMemory(device_, targetMemory_, nullptr);
+        }
+    }
+    readbackMapped_ = nullptr;
+    readback_ = VK_NULL_HANDLE;
+    readbackMemory_ = VK_NULL_HANDLE;
+    target_ = VK_NULL_HANDLE;
+    targetMemory_ = VK_NULL_HANDLE;
+    if (hardwareBuffer_ != nullptr) {
+        AHardwareBuffer_release(hardwareBuffer_);
+        hardwareBuffer_ = nullptr;
+    }
+    pixels_.clear();
+    targetWidth_ = 0;
+    targetHeight_ = 0;
+}
+
+bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
+    if (!ready() || !hasImage_ || width == 0 || height == 0) {
+        return false;
+    }
+    if (!ensureTarget(width, height)) {
+        return false;
+    }
+    const VkImage source = image_.create_info.image;
+    VkImageSubresourceRange range = image_.create_info.subresourceRange;
+    range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    range.levelCount = 1;
+    range.layerCount = 1;
+    const VkImageLayout sourceLayout = image_.image_layout;
+
+    vkResetCommandBuffer(command_, 0);
+    VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vkBeginCommandBuffer(command_, &begin);
+
+    VkImageMemoryBarrier before[2]{};
+    before[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    before[0].srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    before[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    before[0].oldLayout = sourceLayout;
+    before[0].newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    before[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    before[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    before[0].image = source;
+    before[0].subresourceRange = range;
+    before[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    before[1].srcAccessMask = 0;
+    before[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    before[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    before[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    before[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    before[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    before[1].image = target_;
+    before[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkCmdPipelineBarrier(command_, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+                         0, nullptr, 0, nullptr, 2, before);
+
+    VkImageBlit blit{};
+    blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, range.baseMipLevel, range.baseArrayLayer, 1};
+    blit.srcOffsets[1] = {static_cast<int32_t>(width), static_cast<int32_t>(height), 1};
+    blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    blit.dstOffsets[1] = {static_cast<int32_t>(width), static_cast<int32_t>(height), 1};
+    vkCmdBlitImage(command_, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   1, &blit, VK_FILTER_NEAREST);
+
+    VkImageMemoryBarrier after[2]{};
+    after[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    after[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    after[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    after[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    after[0].newLayout = sourceLayout;
+    after[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    after[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    after[0].image = source;
+    after[0].subresourceRange = range;
+    after[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    after[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    after[1].image = target_;
+    after[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    after[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    if (sharedMemory()) {
+        after[1].dstAccessMask = 0;
+        after[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        after[1].srcQueueFamilyIndex = foreignQueue_ ? queueFamily_ : VK_QUEUE_FAMILY_IGNORED;
+        after[1].dstQueueFamilyIndex = foreignQueue_ ? VK_QUEUE_FAMILY_FOREIGN_EXT : VK_QUEUE_FAMILY_IGNORED;
+    } else {
+        after[1].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        after[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        after[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        after[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    }
+    vkCmdPipelineBarrier(command_, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                         0, nullptr, 0, nullptr, 2, after);
+
+    if (!sharedMemory()) {
+        VkBufferImageCopy copy{};
+        copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        copy.imageExtent = {width, height, 1};
+        vkCmdCopyImageToBuffer(command_, target_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback_, 1, &copy);
+        VkBufferMemoryBarrier host{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+        host.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        host.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+        host.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        host.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        host.buffer = readback_;
+        host.size = VK_WHOLE_SIZE;
+        vkCmdPipelineBarrier(command_, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0,
+                             0, nullptr, 1, &host, 0, nullptr);
+    }
+    vkEndCommandBuffer(command_);
+
+    std::vector<VkCommandBuffer> commands = coreCommands_;
+    commands.push_back(command_);
+    VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    submit.waitSemaphoreCount = static_cast<uint32_t>(waitSemaphores_.size());
+    submit.pWaitSemaphores = waitSemaphores_.data();
+    submit.pWaitDstStageMask = waitStages_.data();
+    submit.commandBufferCount = static_cast<uint32_t>(commands.size());
+    submit.pCommandBuffers = commands.data();
+    if (signalSemaphore_ != VK_NULL_HANDLE) {
+        submit.signalSemaphoreCount = 1;
+        submit.pSignalSemaphores = &signalSemaphore_;
+    }
+    VkResult result;
+    {
+        std::lock_guard<std::mutex> lock(queueMutex_);
+        result = vkQueueSubmit(queue_, 1, &submit, fence_);
+    }
+    waitSemaphores_.clear();
+    waitStages_.clear();
+    coreCommands_.clear();
+    signalSemaphore_ = VK_NULL_HANDLE;
+    if (result != VK_SUCCESS) {
+        LOGE("vkQueueSubmit failed: %d", result);
+        return false;
+    }
+    vkWaitForFences(device_, 1, &fence_, VK_TRUE, UINT64_MAX);
+    vkResetFences(device_, 1, &fence_);
+    if (!sharedMemory() && readbackMapped_ != nullptr) {
+        std::memcpy(pixels_.data(), readbackMapped_, pixels_.size());
+    }
+    return true;
+}
+
+void VulkanBridge::destroy() {
+    if (device_ != VK_NULL_HANDLE) {
+        {
+            std::lock_guard<std::mutex> lock(queueMutex_);
+            vkDeviceWaitIdle(device_);
+        }
+        destroyTarget();
+        if (fence_ != VK_NULL_HANDLE) {
+            vkDestroyFence(device_, fence_, nullptr);
+        }
+        if (pool_ != VK_NULL_HANDLE) {
+            vkDestroyCommandPool(device_, pool_, nullptr);
+        }
+        if (negotiation_ != nullptr && negotiation_->destroy_device != nullptr) {
+            negotiation_->destroy_device();
+        }
+        vkDestroyDevice(device_, nullptr);
+    }
+    fence_ = VK_NULL_HANDLE;
+    pool_ = VK_NULL_HANDLE;
+    command_ = VK_NULL_HANDLE;
+    device_ = VK_NULL_HANDLE;
+    queue_ = VK_NULL_HANDLE;
+    if (instance_ != VK_NULL_HANDLE) {
+        vkDestroyInstance(instance_, nullptr);
+        instance_ = VK_NULL_HANDLE;
+    }
+    gpu_ = VK_NULL_HANDLE;
+    hasImage_ = false;
+    waitSemaphores_.clear();
+    waitStages_.clear();
+    coreCommands_.clear();
+    signalSemaphore_ = VK_NULL_HANDLE;
+    interface_ = {};
+}
+
+void VulkanBridge::setImage(void* handle, const retro_vulkan_image* image, uint32_t count, const VkSemaphore* semaphores, uint32_t) {
+    VulkanBridge* bridge = self(handle);
+    if (image == nullptr) {
+        bridge->hasImage_ = false;
+        return;
+    }
+    bridge->image_ = *image;
+    bridge->hasImage_ = true;
+    for (uint32_t i = 0; i < count; ++i) {
+        bridge->waitSemaphores_.push_back(semaphores[i]);
+        bridge->waitStages_.push_back(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+    }
+}
+
+uint32_t VulkanBridge::syncIndex(void*) {
+    return 0;
+}
+
+uint32_t VulkanBridge::syncIndexMask(void*) {
+    return 1;
+}
+
+void VulkanBridge::setCommandBuffers(void* handle, uint32_t count, const VkCommandBuffer* buffers) {
+    VulkanBridge* bridge = self(handle);
+    bridge->coreCommands_.assign(buffers, buffers + count);
+}
+
+void VulkanBridge::waitSyncIndex(void*) {}
+
+void VulkanBridge::lockQueue(void* handle) {
+    self(handle)->queueMutex_.lock();
+}
+
+void VulkanBridge::unlockQueue(void* handle) {
+    self(handle)->queueMutex_.unlock();
+}
+
+void VulkanBridge::setSignalSemaphore(void* handle, VkSemaphore semaphore) {
+    self(handle)->signalSemaphore_ = semaphore;
+}

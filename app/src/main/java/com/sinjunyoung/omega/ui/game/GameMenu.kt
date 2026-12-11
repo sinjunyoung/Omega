@@ -71,6 +71,7 @@ import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
+import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,6 +87,7 @@ enum class MenuPage {
     Disc,
     Layout,
     Graphics,
+    Renderer,
 }
 
 class GameMenuActions(
@@ -97,6 +99,7 @@ class GameMenuActions(
     val onDisc: suspend (Int) -> Boolean,
     val onLayout: (DsLayout) -> Unit,
     val onGraphics: (GraphicsMode) -> Unit,
+    val onRenderer: (RendererMode) -> Unit,
     val onDualScreen: () -> Unit,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
@@ -114,6 +117,8 @@ fun GameMenu(
     layout: DsLayout?,
     graphics: GraphicsMode?,
     graphicsChoices: List<GraphicsMode>,
+    renderer: RendererMode?,
+    rendererChoices: List<RendererMode>,
     dualScreen: Boolean?,
     actions: GameMenuActions,
 ) {
@@ -155,6 +160,7 @@ fun GameMenu(
                         MenuPage.Disc -> stringResource(R.string.game_menu_disc)
                         MenuPage.Layout -> stringResource(R.string.game_menu_layout)
                         MenuPage.Graphics -> stringResource(R.string.game_menu_graphics)
+                        MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -164,7 +170,7 @@ fun GameMenu(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
-                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, dualScreen, actions) { page = it }
+                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, renderer, dualScreen, actions) { page = it }
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { page = MenuPage.Main }
                     MenuPage.Speed -> ChoicePage(
@@ -190,6 +196,16 @@ fun GameMenu(
                             label = { stringResource(it.labelRes) },
                         ) {
                             actions.onGraphics(it)
+                            page = MenuPage.Main
+                        }
+                    }
+                    MenuPage.Renderer -> if (renderer != null) {
+                        ChoicePage(
+                            options = rendererChoices,
+                            selected = renderer,
+                            label = { stringResource(it.labelRes) },
+                        ) {
+                            actions.onRenderer(it)
                             page = MenuPage.Main
                         }
                     }
@@ -229,6 +245,7 @@ private fun MainPage(
     discs: DiscState?,
     layout: DsLayout?,
     graphics: GraphicsMode?,
+    renderer: RendererMode?,
     dualScreen: Boolean?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
@@ -245,6 +262,7 @@ private fun MainPage(
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), discLabel(it, it.current)) { onPage(MenuPage.Disc) } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
         graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
+        renderer?.let { MenuItem("▣", stringResource(R.string.game_menu_renderer), stringResource(it.labelRes)) { onPage(MenuPage.Renderer) } },
         dualScreen?.let {
             MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
                 actions.onDualScreen()
