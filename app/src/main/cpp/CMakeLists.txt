@@ -29,3 +29,22 @@ target_link_libraries(omega_libretro
     log
     dl
 )
+
+set(BUILD_QT_SDL OFF CACHE BOOL "" FORCE)
+set(ENABLE_GDBSTUB OFF CACHE BOOL "" FORCE)
+set(ENABLE_OGLRENDERER OFF CACHE BOOL "" FORCE)
+set(ENABLE_LTO_RELEASE OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/melonDS-android-lib EXCLUDE_FROM_ALL)
+
+add_library(omega_melonds SHARED
+    melonds/omega_melonds.cpp
+    melonds/platform.cpp
+)
+
+target_include_directories(omega_melonds PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/libretro
+    ${CMAKE_CURRENT_SOURCE_DIR}/melonds
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/melonDS-android-lib/src
+)
+
+target_link_libraries(omega_melonds core log)
