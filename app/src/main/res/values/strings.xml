@@ -138,4 +138,7 @@
     <string name="core_recommended">%1$s (recommended)</string>
     <string name="core_needs_bios">%1$s · BIOS needed</string>
     <string name="core_bios_missing">No BIOS found, so %1$s is used.</string>
+    <string name="home_add_bios">Add BIOS</string>
+    <string name="home_bios_done">BIOS added: %1$s</string>
+    <string name="home_bios_none">No known BIOS found in the selected files</string>
 </resources>

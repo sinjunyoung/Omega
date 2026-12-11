@@ -1,7 +1,8 @@
 package com.sinjunyoung.omega.core
 
 object CoreRegistry {
-    private val ps1Bios = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin", "scph101.bin")
+    private val beetleBios = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin")
+    private val ps1Bios = beetleBios + listOf("scph1001.bin", "scph7001.bin", "scph101.bin")
 
     val all: List<CoreDescriptor> = listOf(
         CoreDescriptor("mesen", "Mesen", GameSystem.NES, CoreSource.Libretro("mesen_libretro_android.so")),
@@ -15,7 +16,14 @@ object CoreRegistry {
         CoreDescriptor("mgba", "mGBA", GameSystem.GBA, CoreSource.Libretro("mgba_libretro_android.so")),
         CoreDescriptor("mupen64plus-next", "Mupen64Plus-Next", GameSystem.N64, CoreSource.Libretro("mupen64plus_next_gles3_libretro_android.so")),
         CoreDescriptor("genesis-plus-gx", "Genesis Plus GX", GameSystem.GENESIS, CoreSource.Libretro("genesis_plus_gx_libretro_android.so")),
-        CoreDescriptor("beetle-psx-hw", "Beetle PSX HW", GameSystem.PS1, CoreSource.Libretro("mednafen_psx_hw_libretro_android.so"), ps1Bios),
+        CoreDescriptor(
+            "beetle-psx-hw",
+            "Beetle PSX HW",
+            GameSystem.PS1,
+            CoreSource.Libretro("mednafen_psx_hw_libretro_android.so"),
+            requiredSystemFiles = beetleBios,
+            regionalSystemFiles = mapOf(Region.JAPAN to "scph5500.bin", Region.AMERICA to "scph5501.bin", Region.EUROPE to "scph5502.bin"),
+        ),
         CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so"), ps1Bios),
         CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so")),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),

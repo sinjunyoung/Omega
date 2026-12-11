@@ -138,4 +138,7 @@
     <string name="core_recommended">%1$s (추천)</string>
     <string name="core_needs_bios">%1$s · BIOS 필요</string>
     <string name="core_bios_missing">BIOS가 없어서 %1$s로 실행해요.</string>
+    <string name="home_add_bios">BIOS 추가</string>
+    <string name="home_bios_done">BIOS를 추가했어요: %1$s</string>
+    <string name="home_bios_none">고른 파일 중에 아는 BIOS가 없어요</string>
 </resources>

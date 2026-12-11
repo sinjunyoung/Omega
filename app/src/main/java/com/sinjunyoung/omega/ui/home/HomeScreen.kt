@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.BiosImporter
 import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.GameSystem
@@ -128,6 +129,18 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
+    val biosDone = stringResource(R.string.home_bios_done)
+    val biosNone = stringResource(R.string.home_bios_none)
+    val biosPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) {
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val names = BiosImporter.import(context.contentResolver, uris, AppPaths(context).system)
+            val message = if (names.isEmpty()) biosNone else biosDone.format(names.joinToString(", "))
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val path = uri?.let(StorageAccess::pathOf) ?: return@rememberLauncherForActivityResult
         scope.launch { controller.addFolder(path) }
@@ -196,6 +209,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     onClick = {
                                         addExpanded = false
                                         filePicker.launch(arrayOf("*/*"))
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_add_bios)) },
+                                    onClick = {
+                                        addExpanded = false
+                                        biosPicker.launch(arrayOf("*/*"))
                                     },
                                 )
                             }

@@ -39,10 +39,10 @@ fun SystemCorePickerDialog(choices: CoreChoices, system: GameSystem, onDismiss: 
 @Composable
 fun GameCorePickerDialog(choices: CoreChoices, rom: RomEntry, title: String, onDismiss: () -> Unit) {
     val chosen = choices.gameChoice(rom)
-    val fallback = choices.systemDefault(rom.system)
+    val fallback = choices.systemDefault(rom.system, rom)
     val defaultLabel = mark(chosen == null, stringResource(R.string.core_system_default, fallback?.displayName.orEmpty()))
     val actions = listOf(MenuAction(defaultLabel) { choices.setGameChoice(rom, null) }) +
-        coreActions(choices, rom.system, chosen) { choices.setGameChoice(rom, it) }
+        coreActions(choices, rom.system, chosen, rom) { choices.setGameChoice(rom, it) }
     ActionMenuDialog(title = title, actions = actions, subtitle = stringResource(R.string.home_core_pick), onDismiss = onDismiss)
 }
 
@@ -51,6 +51,7 @@ private fun coreActions(
     choices: CoreChoices,
     system: GameSystem,
     chosen: CoreDescriptor?,
+    rom: RomEntry? = null,
     onPick: (CoreDescriptor) -> Unit,
 ): List<MenuAction> {
     val recommended = CoreRegistry.recommendedFor(system)
@@ -59,7 +60,7 @@ private fun coreActions(
         if (core == recommended) {
             label = stringResource(R.string.core_recommended, label)
         }
-        if (!choices.isUsable(core)) {
+        if (!choices.isUsable(core, rom)) {
             label = stringResource(R.string.core_needs_bios, label)
         }
         MenuAction(mark(core == chosen, label)) { onPick(core) }

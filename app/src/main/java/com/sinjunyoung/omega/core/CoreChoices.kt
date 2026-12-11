@@ -26,19 +26,41 @@ class CoreChoices(context: Context, private val paths: AppPaths) {
         }.apply()
     }
 
-    fun automatic(system: GameSystem): CoreDescriptor? {
+    fun automatic(system: GameSystem, rom: RomEntry? = null): CoreDescriptor? {
         val cores = CoreRegistry.coresFor(system)
-        return cores.firstOrNull(::isUsable) ?: cores.firstOrNull()
+        return cores.firstOrNull { isUsable(it, rom) } ?: cores.firstOrNull()
     }
 
-    fun systemDefault(system: GameSystem): CoreDescriptor? = systemChoice(system) ?: automatic(system)
+    fun systemDefault(system: GameSystem, rom: RomEntry? = null): CoreDescriptor? = systemChoice(system) ?: automatic(system, rom)
 
-    fun resolve(rom: RomEntry): CoreDescriptor? = gameChoice(rom) ?: systemDefault(rom.system)
+    fun resolve(rom: RomEntry): CoreDescriptor? = gameChoice(rom) ?: systemDefault(rom.system, rom)
 
-    fun isUsable(core: CoreDescriptor): Boolean =
-        core.requiredSystemFiles.isEmpty() || core.requiredSystemFiles.any { File(paths.system, it).isFile }
+    fun isUsable(core: CoreDescriptor, rom: RomEntry? = null): Boolean {
+        if (core.requiredSystemFiles.isEmpty()) {
+            return true
+        }
+        val regional = core.regionalSystemFiles[rom?.gameCode?.let(::regionOf)]
+        val candidates = regional?.let(::listOf) ?: core.requiredSystemFiles
+        return candidates.any { File(paths.system, it).isFile }
+    }
+
+    private fun regionOf(code: String): Region? {
+        val prefix = code.uppercase().take(4)
+        return when {
+            prefix in JAPAN -> Region.JAPAN
+            prefix in AMERICA -> Region.AMERICA
+            prefix in EUROPE -> Region.EUROPE
+            else -> null
+        }
+    }
 
     private fun systemKey(system: GameSystem): String = "system_${system.name}"
 
     private fun gameKey(rom: String): String = "game_$rom"
+
+    private companion object {
+        val JAPAN = setOf("SLPS", "SLPM", "SCPS", "SCPM", "SIPS", "PAPX", "SLKA", "SCAJ", "SLAJ")
+        val AMERICA = setOf("SLUS", "SCUS", "PAPU")
+        val EUROPE = setOf("SLES", "SCES", "SCED", "SLED")
+    }
 }
