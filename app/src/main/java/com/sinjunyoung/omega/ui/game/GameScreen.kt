@@ -92,9 +92,10 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     rom.system.bottomScreen?.let { holder.bottomScreen = it }
     GamepadInput.stickAsDpad = !rom.system.hasAnalogStick
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
-    val graphicsChoices = GraphicsMode.choicesFor(rom.system)
+    var coreId by remember { mutableStateOf<String?>(null) }
+    val graphicsChoices = GraphicsMode.choicesFor(rom.system, coreId)
     var graphics by remember { mutableStateOf(settings.graphicsFor(rom.system)) }
-    val rendererChoices = RendererMode.choicesFor(rom.system)
+    val rendererChoices = RendererMode.choicesFor(rom.system, coreId)
     var renderer by remember { mutableStateOf(settings.rendererFor(rom.system)) }
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
 
@@ -103,7 +104,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     val dualScreenShown = stringResource(R.string.game_dual_screen_shown)
     DualScreenEffect(enabled = dualCapable && dualScreenEnabled, holder = holder) { display ->
         secondaryName = display?.name
-        holder.setOptions((if (display != null) DsLayout.TopBottom else dsLayout).options(rom.system))
+        holder.setOptions((if (display != null) DsLayout.TopBottom else dsLayout).options(rom.system, coreId))
         if (display != null) {
             Toast.makeText(context, dualScreenShown.format(display.name), Toast.LENGTH_SHORT).show()
         }
@@ -124,13 +125,14 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             state = GameUiState.Failed(GameFailure.NoCore, rom.system.name)
             return@LaunchedEffect
         }
+        coreId = descriptor.id
         val store = StateStore(paths.states, rom, descriptor.id)
         val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
-        val layoutOptions = if (dualCapable) layout.options(rom.system) else emptyMap()
-        val graphicsOptions = graphics.options(context, rom.system).also {
+        val layoutOptions = if (dualCapable) layout.options(rom.system, descriptor.id) else emptyMap()
+        val graphicsOptions = graphics.options(context, rom.system, descriptor.id).also {
             Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
         }
-        val options = layoutOptions + graphicsOptions + renderer.options(rom.system)
+        val options = layoutOptions + graphicsOptions + renderer.options(rom.system, descriptor.id)
         state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         val auto = store.slot(StateSlot.AUTO_SLOT)
@@ -190,7 +192,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             graphics = it
             settings.setGraphics(rom.system, it)
             if (GraphicsMode.appliesLive(rom.system)) {
-                holder.setOptions(it.options(context, rom.system))
+                holder.setOptions(it.options(context, rom.system, coreId))
             } else {
                 Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
             }
@@ -207,7 +209,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         onLayout = {
             dsLayout = it
             settings.dsLayout = it
-            holder.setOptions(it.options(rom.system))
+            holder.setOptions(it.options(rom.system, coreId))
         },
         onScreenshot = {
             val frame = holder.capture()
@@ -257,7 +259,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                         speed = speed,
                         filter = filter,
                         discs = discs,
-                        layout = if (dualCapable && !holder.dualScreen) dsLayout else null,
+                        layout = if (dualCapable && !holder.dualScreen && DsLayout.supported(coreId)) dsLayout else null,
                         graphics = graphics.takeIf { graphicsChoices.isNotEmpty() },
                         graphicsChoices = graphicsChoices,
                         renderer = renderer.takeIf { rendererChoices.isNotEmpty() },

@@ -29,6 +29,20 @@ object CoreRegistry {
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),
         CoreDescriptor("melonds-ds", "melonDS DS", GameSystem.NDS, CoreSource.Libretro("melondsds_libretro_android.so")),
         CoreDescriptor("azahar", "Azahar", GameSystem.N3DS, CoreSource.Omega("libomega_azahar.so")),
+        CoreDescriptor(
+            "citra",
+            "Citra",
+            GameSystem.N3DS,
+            CoreSource.Libretro("citra_libretro_android.so"),
+            extensions = setOf("3ds", "3dsx", "cci", "cxi"),
+        ),
+        CoreDescriptor(
+            "panda3ds",
+            "Panda3DS",
+            GameSystem.N3DS,
+            CoreSource.Libretro("panda3ds_libretro_android.so"),
+            extensions = setOf("3ds", "3dsx", "cci", "cxi"),
+        ),
         CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Omega("libomega_ppsspp.so")),
         CoreDescriptor("fbneo", "FinalBurn Neo", GameSystem.ARCADE, CoreSource.Libretro("fbneo_libretro_android.so")),
     )

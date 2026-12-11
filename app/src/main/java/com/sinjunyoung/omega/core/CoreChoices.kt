@@ -33,7 +33,17 @@ class CoreChoices(context: Context, private val paths: AppPaths) {
 
     fun systemDefault(system: GameSystem, rom: RomEntry? = null): CoreDescriptor? = systemChoice(system) ?: automatic(system, rom)
 
-    fun resolve(rom: RomEntry): CoreDescriptor? = gameChoice(rom) ?: systemDefault(rom.system, rom)
+    fun resolve(rom: RomEntry): CoreDescriptor? {
+        val chosen = gameChoice(rom) ?: systemDefault(rom.system, rom)
+        val extension = extensionOf(rom)
+        if (chosen == null || chosen.supports(extension)) {
+            return chosen
+        }
+        return CoreRegistry.coresFor(rom.system).firstOrNull { it.supports(extension) && isUsable(it, rom) } ?: chosen
+    }
+
+    private fun extensionOf(rom: RomEntry): String =
+        (rom.archiveEntry?.substringAfterLast('/') ?: rom.file.name).substringAfterLast('.', "")
 
     fun isUsable(core: CoreDescriptor, rom: RomEntry? = null): Boolean {
         if (core.requiredSystemFiles.isEmpty()) {

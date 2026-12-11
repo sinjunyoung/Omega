@@ -9,7 +9,9 @@ enum class RendererMode(@StringRes val labelRes: Int, private val hostValue: Str
     OpenGL(R.string.game_renderer_opengl, "opengl"),
     ;
 
-    fun options(system: GameSystem): Map<String, String> = when (system) {
+    fun options(system: GameSystem, coreId: String?): Map<String, String> = if (coreId == CITRA || coreId == PANDA) {
+        mapOf(HOST_KEY to OpenGL.hostValue)
+    } else when (system) {
         GameSystem.N3DS -> mapOf(
             HOST_KEY to hostValue,
             AZAHAR_KEY to if (this == Vulkan) "Vulkan" else "OpenGL",
@@ -26,8 +28,12 @@ enum class RendererMode(@StringRes val labelRes: Int, private val hostValue: Str
         private const val AZAHAR_KEY = "citra_graphics_api"
         private const val PPSSPP_KEY = "ppsspp_backend"
 
-        fun choicesFor(system: GameSystem): List<RendererMode> = when (system) {
-            GameSystem.N3DS, GameSystem.PSP -> entries
+        private const val CITRA = "citra"
+        private const val PANDA = "panda3ds"
+
+        fun choicesFor(system: GameSystem, coreId: String?): List<RendererMode> = when {
+            coreId == CITRA || coreId == PANDA -> emptyList()
+            system == GameSystem.N3DS || system == GameSystem.PSP -> entries
             else -> emptyList()
         }
     }

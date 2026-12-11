@@ -30,9 +30,15 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         }
     }
 
-    fun options(context: Context, system: GameSystem): Map<String, String> {
+    fun options(context: Context, system: GameSystem, coreId: String?): Map<String, String> {
         val resolved = resolve(context, system)
         val scale = resolved.scale.coerceAtLeast(1)
+        if (coreId == CITRA) {
+            return mapOf(AZAHAR_RESOLUTION_KEY to if (scale == 1) "1x (Native)" else "${scale}x")
+        }
+        if (coreId == PANDA) {
+            return emptyMap()
+        }
         return when (system) {
             GameSystem.NDS -> mapOf(
                 MELONDS_RENDERER_KEY to (resolved.renderer ?: "opengl"),
@@ -55,7 +61,10 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val PSP_HEIGHT = 272
         private const val LOW_END_GB = 7.0
 
-        fun choicesFor(system: GameSystem): List<GraphicsMode> = when (system) {
+        private const val CITRA = "citra"
+        private const val PANDA = "panda3ds"
+
+        fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA) emptyList() else when (system) {
             GameSystem.NDS -> entries
             GameSystem.PSP, GameSystem.N3DS -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
             else -> emptyList()

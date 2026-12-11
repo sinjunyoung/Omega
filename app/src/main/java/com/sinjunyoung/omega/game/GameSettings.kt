@@ -26,7 +26,7 @@ class GameSettings(context: Context) {
     fun graphicsFor(system: GameSystem): GraphicsMode {
         val stored = preferences.getString(graphicsKey(system), null)
             ?: if (system == GameSystem.NDS) preferences.getString(KEY_DS_GRAPHICS, null) else null
-        return GraphicsMode.entries.firstOrNull { it.name == stored && it in GraphicsMode.choicesFor(system) } ?: GraphicsMode.Auto
+        return GraphicsMode.entries.firstOrNull { it.name == stored && it in GraphicsMode.choicesFor(system, null) } ?: GraphicsMode.Auto
     }
 
     fun rendererFor(system: GameSystem): RendererMode {
