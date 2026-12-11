@@ -1,3 +1,6 @@
 [submodule "cores/melonds/melonDS-android-lib"]
 	path = cores/melonds/melonDS-android-lib
 	url = https://github.com/rafaelvcaetano/melonDS-android-lib.git
+[submodule "cores/ppsspp/ppsspp"]
+	path = cores/ppsspp/ppsspp
+	url = https://github.com/hrydgard/ppsspp.git

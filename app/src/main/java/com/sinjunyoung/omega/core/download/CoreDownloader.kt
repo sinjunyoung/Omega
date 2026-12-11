@@ -132,17 +132,35 @@ class CoreDownloader(private val paths: AppPaths) {
     }
 
     private fun extract(archive: File, libraryName: String, destination: File) {
+        var found = false
+        val systemRoot = paths.system.canonicalFile
         ZipInputStream(archive.inputStream().buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                val name = entry.name.substringAfterLast('/')
-                if (!entry.isDirectory && (name == libraryName || name.endsWith(".so"))) {
-                    destination.outputStream().use { zip.copyTo(it) }
-                    return
+                if (entry.isDirectory) {
+                    continue
+                }
+                val path = entry.name.replace('\\', '/')
+                val name = path.substringAfterLast('/')
+                when {
+                    path.startsWith(SYSTEM_PREFIX) -> {
+                        val target = File(systemRoot, path.removePrefix(SYSTEM_PREFIX)).canonicalFile
+                        if (!target.path.startsWith(systemRoot.path + File.separator)) {
+                            throw IOException("Invalid entry ${entry.name}")
+                        }
+                        target.parentFile?.mkdirs()
+                        target.outputStream().use { zip.copyTo(it) }
+                    }
+                    !found && (name == libraryName || name.endsWith(".so")) -> {
+                        destination.outputStream().use { zip.copyTo(it) }
+                        found = true
+                    }
                 }
             }
         }
-        throw IOException("$libraryName not found in archive")
+        if (!found) {
+            throw IOException("$libraryName not found in archive")
+        }
     }
 
     private fun writeManifest(source: CoreSource, sha256: String, origin: String) {
@@ -182,6 +200,7 @@ class CoreDownloader(private val paths: AppPaths) {
     companion object {
         private const val TAG = "OmegaCores"
         private val locks = ConcurrentHashMap<String, Mutex>()
+        private const val SYSTEM_PREFIX = "system/"
         private const val MAX_ATTEMPTS = 3
         private const val RETRY_DELAY_MS = 2_000L
         private const val BUILDBOT_URL = "https://buildbot.libretro.com/nightly/android/latest/"
