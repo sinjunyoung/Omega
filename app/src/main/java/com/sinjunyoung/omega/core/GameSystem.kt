@@ -17,7 +17,7 @@ enum class GameSystem(
     GBA(R.string.system_gba, R.string.system_gba_short, setOf("gba"), "Nintendo - Game Boy Advance"),
     N64(R.string.system_n64, R.string.system_n64_short, setOf("n64", "z64", "v64"), "Nintendo - Nintendo 64"),
     NDS(R.string.system_nds, R.string.system_nds_short, setOf("nds"), "Nintendo - Nintendo DS", 0f..1f),
-    N3DS(R.string.system_3ds, R.string.system_3ds_short, setOf("3ds", "cci", "cxi", "3dsx", "zcci", "zcxi", "z3dsx"), "Nintendo - Nintendo 3DS", 0.1f..0.9f),
+    N3DS(R.string.system_3ds, R.string.system_3ds_short, setOf("3ds", "cci", "cxi", "bcci", "bcxi", "3dsx", "zcci", "zcxi", "z3dsx"), "Nintendo - Nintendo 3DS", 0.1f..0.9f),
     GENESIS(R.string.system_genesis, R.string.system_genesis_short, setOf("md", "gen", "smd"), "Sega - Mega Drive - Genesis"),
     PS1(R.string.system_ps1, R.string.system_ps1_short, emptySet(), "Sony - PlayStation"),
     PSP(R.string.system_psp, R.string.system_psp_short, setOf("cso"), "Sony - PlayStation Portable"),
