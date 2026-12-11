@@ -153,6 +153,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     BackHandler(enabled = movingKey != null) { movingKey = null }
 
     val folderOpen = openFolderId != null
+    var returnFocusKey by remember { mutableStateOf<String?>(null) }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.graphicsLayer { alpha = if (folderOpen) 0f else 1f },
@@ -163,7 +164,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     title = { Text(stringResource(R.string.app_name), style = WallpaperTextStyle) },
                     actions = {
                         Box {
-                            IconButton(onClick = { addExpanded = true }) {
+                            IconButton(onClick = { addExpanded = true }, enabled = !folderOpen) {
                                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.library_add_rom))
                             }
                             DropdownMenu(expanded = addExpanded, onDismissRequest = { addExpanded = false }) {
@@ -184,7 +185,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                             }
                         }
                         Box {
-                            IconButton(onClick = { menuExpanded = true }) {
+                            IconButton(onClick = { menuExpanded = true }, enabled = !folderOpen) {
                                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_settings))
                             }
                             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -283,7 +284,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         onOpen = { tile ->
                             when (tile) {
                                 is HomeTile.Game -> play(tile.rom)
-                                is HomeTile.Folder -> openFolderId = tile.folder.id
+                                is HomeTile.Folder -> {
+                                    returnFocusKey = null
+                                    openFolderId = tile.folder.id
+                                }
                             }
                         },
                         onMenu = { tile ->
@@ -313,6 +317,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         images = images,
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                        focusEnabled = !folderOpen,
+                        focusKey = returnFocusKey,
                     )
                 }
             }
@@ -326,7 +332,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 tileSize = controller.tileSize,
                 images = images,
                 onVisible = ::prioritize,
-                onClose = { openFolderId = null },
+                onClose = {
+                    returnFocusKey = folder.key
+                    openFolderId = null
+                },
                 onPlay = ::play,
                 onRename = { dialog = HomeDialog.Rename(folder) },
                 onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
@@ -506,6 +515,7 @@ private fun FolderOverlay(
                 images = images,
                 onVisible = onVisible,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                focusKey = tiles.firstOrNull()?.key,
             )
         }
     }

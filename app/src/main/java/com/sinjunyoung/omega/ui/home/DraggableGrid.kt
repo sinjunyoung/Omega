@@ -19,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,8 +74,26 @@ fun DraggableGrid(
     images: TileImages,
     onVisible: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
+    focusEnabled: Boolean = true,
+    focusKey: String? = null,
 ) {
     val gridState = rememberLazyGridState()
+    val focusRequesters = remember { HashMap<String, FocusRequester>() }
+    LaunchedEffect(focusKey, focusEnabled) {
+        val key = focusKey ?: return@LaunchedEffect
+        if (!focusEnabled) {
+            return@LaunchedEffect
+        }
+        val index = tiles.indexOfFirst { it.key == key }
+        if (index < 0) {
+            return@LaunchedEffect
+        }
+        if (gridState.layoutInfo.visibleItemsInfo.none { it.key == key }) {
+            gridState.scrollToItem(index)
+        }
+        withFrameNanos { }
+        runCatching { focusRequesters[key]?.requestFocus() }
+    }
     val currentOnVisible by rememberUpdatedState(onVisible)
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key as String } }
@@ -229,6 +251,8 @@ fun DraggableGrid(
                         .animateItem()
                         .alpha(if (tile.key == dragKey) 0.25f else 1f)
                         .clip(RoundedCornerShape(12.dp))
+                        .focusRequester(focusRequesters.getOrPut(tile.key) { FocusRequester() })
+                        .focusProperties { canFocus = focusEnabled }
                         .onPreviewKeyEvent { event ->
                             if (currentMovingKey != null || event.type != KeyEventType.KeyUp) {
                                 return@onPreviewKeyEvent false

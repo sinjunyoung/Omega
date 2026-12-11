@@ -47,11 +47,21 @@ static double g_fps = 60.0;
 static size_t g_audioSamples = 0;
 static size_t g_audioNonZero = 0;
 
+static int g_speed = 1;
+static size_t g_ffSamples = 0;
+static size_t g_ffDistinct = 0;
+static int16_t g_ffLast = 0;
+
 static void drainAudio() {
-    auto frames = static_cast<int32_t>(48000.0 / g_fps);
+    auto frames = static_cast<int32_t>(48000.0 / g_fps / g_speed);
     std::vector<int16_t> out(static_cast<size_t>(frames) * 2);
     g_stream.cb(&g_stream, g_stream.ud, out.data(), frames);
     for (int16_t sample : out) {
+        if (g_speed > 1) {
+            g_ffSamples++;
+            if (sample != g_ffLast) g_ffDistinct++;
+            g_ffLast = sample;
+        }
         g_audioSamples++;
         if (sample != 0) g_audioNonZero++;
     }
@@ -191,7 +201,11 @@ int main(int argc, char** argv) {
     }
 
     Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(g_env, nullptr, 2);
+    g_speed = 2;
     run(240);
+    g_speed = 1;
+    printf("fast forward audio changing samples %zu/%zu\n", g_ffDistinct, g_ffSamples);
+    check(g_ffDistinct > g_ffSamples / 4, "fast forward audio plays");
     Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(g_env, nullptr, 1);
     run(60);
     check(true, "fast forward toggled");

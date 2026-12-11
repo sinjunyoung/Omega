@@ -74,7 +74,7 @@ jobs:
           git push -f origin refs/tags/nightly
           if gh release view nightly >/dev/null 2>&1; then
             gh release upload nightly omega-debug.apk --clobber
-            gh release edit nightly --notes "$notes" --prerelease
+            gh release edit nightly --notes "$notes" --prerelease --draft=false --tag nightly
           else
             gh release create nightly omega-debug.apk --prerelease --title "Nightly" --notes "$notes" --verify-tag
           fi
