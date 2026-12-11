@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.gamedb.ArcadeKind
 import com.sinjunyoung.omega.probe.CartridgeHeaders
 import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.ZipEntrySource
@@ -12,7 +13,12 @@ object RomClassifier {
     private val discExtensions = setOf("cue", "iso", "pbp", "m3u", "chd")
     private val cartridgeExtensions = GameSystem.entries.flatMap { it.extensions }.toSet()
 
-    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + setOf("zip", "bin")
+    private val arcadeExtensions = setOf("zip", "7z")
+
+    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + arcadeExtensions + setOf("bin")
+
+    @Volatile
+    var arcade: ((String) -> ArcadeKind?)? = null
 
     data class Result(val system: GameSystem, val archiveEntry: String?)
 
@@ -20,7 +26,11 @@ object RomClassifier {
 
     fun classify(file: File): Result? = try {
         val extension = file.extension.lowercase()
+        val arcadeKind = if (extension in arcadeExtensions) arcade?.invoke(file.nameWithoutExtension) else null
         when {
+            arcadeKind == ArcadeKind.BIOS -> null
+            arcadeKind == ArcadeKind.GAME -> Result(GameSystem.ARCADE, null)
+            extension == "7z" -> null
             extension == "zip" -> zip(file)
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }

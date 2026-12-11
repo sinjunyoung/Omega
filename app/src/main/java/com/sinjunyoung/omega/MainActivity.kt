@@ -9,9 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.sinjunyoung.omega.core.EmulatorButton
+import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.input.GamepadMapper
+import com.sinjunyoung.omega.library.RomClassifier
 import com.sinjunyoung.omega.thumbnail.ThumbnailWorker
 import com.sinjunyoung.omega.ui.OmegaApp
 import com.sinjunyoung.omega.ui.theme.OmegaTheme
@@ -19,6 +21,8 @@ import com.sinjunyoung.omega.ui.theme.OmegaTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val appContext = applicationContext
+        RomClassifier.arcade = { GameDatabase.get(appContext).arcadeKind(it) }
         enableEdgeToEdge()
         val autoplay = if (savedInstanceState == null) intent.getStringExtra(EXTRA_AUTOPLAY) else null
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null

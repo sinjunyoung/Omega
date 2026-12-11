@@ -1,6 +1,6 @@
 import csv
-import re
 import hashlib
+import re
 import sqlite3
 import sys
 import unicodedata
@@ -125,6 +125,43 @@ def load_dat(source, builder):
                     builder.add_id(system, "id", serial, game_id)
                 for crc in row["crcs"].split():
                     builder.by_crc[(system, crc)].append(game_id)
+
+
+ARCADE_DAT = "FBNeo - Arcade Games.tsv"
+ARCADE_THUMBS = "FBNeo_-_Arcade_Games"
+ARCADE_REGION = re.compile(r"\b(World|USA|US|Japan|Europe|Euro|Asia|Korea|Taiwan|China|Hong Kong|Brazil)\b")
+
+
+def arcade_thumb_key(text):
+    return name_key(text.split(" (")[0])
+
+
+def load_arcade(source, builder):
+    path = source / "arcade" / ARCADE_DAT
+    if not path.exists():
+        return
+    thumbs = (source / "thumbs" / f"{ARCADE_THUMBS}.txt").read_text(encoding="utf-8").splitlines()
+    exact = set(thumbs)
+    by_title = defaultdict(list)
+    for thumb in thumbs:
+        by_title[arcade_thumb_key(thumb)].append(thumb)
+    with open(path, encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    for row in rows:
+        description = row["description"] or row["romset"]
+        thumb = thumb_name(description)
+        if thumb not in exact:
+            candidates = by_title.get(arcade_thumb_key(description), [])
+            thumb = candidates[0] if candidates else None
+        region_match = ARCADE_REGION.search(description)
+        region = {"US": "USA", "Euro": "Europe"}.get(region_match.group(1), region_match.group(1)) if region_match else None
+        game_id = builder.add_game("ARCADE", description, region, thumb=thumb)
+        game = builder.game(game_id)
+        game["priority"] = 200 if not row["parent"] else 100
+        kind = "bios" if row["bios"] == "1" else "id"
+        builder.add_id("ARCADE", kind, row["romset"].upper() if kind == "id" else row["romset"].lower(), game_id, row["parent"])
+        if kind == "id":
+            builder.add_name("ARCADE", description, game_id)
 
 
 def fill_thumbnails(builder):
@@ -271,6 +308,7 @@ def build(source, output):
     load_game_boy_sheet(source, builder, gb_korean)
     apply_korean_by_name(source, builder)
     load_disc_and_ds(source, builder, load_korean_codes(source))
+    load_arcade(source, builder)
     fill_thumbnails(builder)
     for game in builder.games:
         if game["title_ko"]:

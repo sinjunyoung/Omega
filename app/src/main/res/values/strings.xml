@@ -83,6 +83,8 @@
     <string name="library_empty">No games yet. Add a ROM to get started.</string>
     <string name="library_import_failed">Failed to import the file.</string>
     <string name="library_unsupported_rom">Unsupported file: %1$s</string>
+    <string name="system_arcade">Arcade</string>
+    <string name="system_arcade_short">ARC</string>
     <string name="system_gb">Game Boy</string>
     <string name="system_gb_short">GB</string>
     <string name="system_gba">Game Boy Advance</string>

@@ -18,7 +18,8 @@ enum class GameSystem(
     NDS(R.string.system_nds, R.string.system_nds_short, setOf("nds"), "Nintendo - Nintendo DS"),
     GENESIS(R.string.system_genesis, R.string.system_genesis_short, setOf("md", "gen", "smd"), "Sega - Mega Drive - Genesis"),
     PS1(R.string.system_ps1, R.string.system_ps1_short, emptySet(), "Sony - PlayStation"),
-    PSP(R.string.system_psp, R.string.system_psp_short, setOf("cso"), "Sony - PlayStation Portable");
+    PSP(R.string.system_psp, R.string.system_psp_short, setOf("cso"), "Sony - PlayStation Portable"),
+    ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games");
 
     companion object {
         fun fromExtension(extension: String): GameSystem? {

@@ -18,7 +18,9 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
         var embeddedTitle: String? = null
         var hasIcon = false
         try {
-            if (rom.system == GameSystem.PS1 || rom.system == GameSystem.PSP) {
+            if (rom.system == GameSystem.ARCADE) {
+                header = CartridgeHeader(code = rom.file.nameWithoutExtension)
+            } else if (rom.system == GameSystem.PS1 || rom.system == GameSystem.PSP) {
                 DiscProbe.probe(rom.file)?.let { disc ->
                     header = CartridgeHeader(code = disc.serial)
                     embeddedTitle = disc.title

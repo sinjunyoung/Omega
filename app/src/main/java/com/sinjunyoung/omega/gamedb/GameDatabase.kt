@@ -22,6 +22,22 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         return lookup("game_ids", "i.kind = 'header' AND i.value = ?", system, arrayOf(header), "(i.extra = ?) DESC,", regionHint, arrayOf(version))
     }
 
+    fun arcadeKind(romset: String): ArcadeKind? {
+        val name = romset.trim()
+        if (name.isEmpty()) {
+            return null
+        }
+        database.rawQuery(
+            "SELECT kind FROM game_ids WHERE system = ? AND ((kind = 'id' AND value = ?) OR (kind = 'bios' AND value = ?)) LIMIT 1",
+            arrayOf(GameSystem.ARCADE.name, name.uppercase(), name.lowercase()),
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) {
+                return null
+            }
+            return if (cursor.getString(0) == "bios") ArcadeKind.BIOS else ArcadeKind.GAME
+        }
+    }
+
     fun findByName(system: GameSystem, text: String, regionHint: String?): GameInfo? {
         val key = NameKey.of(text)
         if (key.length < 2) {

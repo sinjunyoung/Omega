@@ -14,4 +14,5 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.GENESIS -> Color(0xFF212121)
     GameSystem.PS1 -> Color(0xFF455A64)
     GameSystem.PSP -> Color(0xFF263238)
+    GameSystem.ARCADE -> Color(0xFF6A1B9A)
 }

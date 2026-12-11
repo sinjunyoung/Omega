@@ -16,6 +16,7 @@ object CoreRegistry {
         CoreDescriptor("beetle-psx-hw", "Beetle PSX HW", GameSystem.PS1, CoreSource.Libretro("mednafen_psx_hw_libretro_android.so")),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Bundled("omega_melonds")),
         CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Bundled("omega_ppsspp")),
+        CoreDescriptor("fbneo", "FinalBurn Neo", GameSystem.ARCADE, CoreSource.Libretro("fbneo_libretro_android.so")),
     )
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }
