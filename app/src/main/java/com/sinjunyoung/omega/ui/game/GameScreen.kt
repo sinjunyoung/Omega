@@ -125,6 +125,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> holder.setPaused(true)
                 Lifecycle.Event.ON_RESUME -> holder.setPaused(false)
+                Lifecycle.Event.ON_STOP -> Thread { holder.saveAutoState() }.start()
                 else -> Unit
             }
         }

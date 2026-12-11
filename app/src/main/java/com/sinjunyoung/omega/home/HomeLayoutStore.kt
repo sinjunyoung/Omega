@@ -11,8 +11,10 @@ class HomeLayoutStore(directory: File, private val romsDirectory: File) {
         if (!file.isFile) {
             HomeLayout()
         } else {
-            val array = JSONObject(file.readText()).getJSONArray("items")
-            HomeLayout((0 until array.length()).map { parse(array.getJSONObject(it)) })
+            val json = JSONObject(file.readText())
+            val array = json.getJSONArray("items")
+            val layout = HomeLayout((0 until array.length()).mapNotNull { parse(array.getJSONObject(it)) })
+            if (json.optInt("version", 1) < VERSION) layout.sortedByName() else layout
         }
     } catch (e: Exception) {
         HomeLayout()
@@ -22,11 +24,12 @@ class HomeLayoutStore(directory: File, private val romsDirectory: File) {
         val array = JSONArray()
         layout.items.forEach { array.put(serialize(it)) }
         val temp = File(file.parentFile, "${file.name}.tmp")
-        temp.writeText(JSONObject().put("items", array).toString())
+        temp.writeText(JSONObject().put("version", VERSION).put("items", array).toString())
         temp.renameTo(file)
     }
 
-    private fun parse(json: JSONObject): HomeItem = when (json.getString("type")) {
+    private fun parse(json: JSONObject): HomeItem? = when (json.getString("type")) {
+        "collection" -> CollectionKind.ofId(json.getString("kind"))?.let { HomeItem.Collection(it) }
         "folder" -> {
             val games = json.getJSONArray("games")
             HomeItem.Folder(
@@ -49,5 +52,10 @@ class HomeLayoutStore(directory: File, private val romsDirectory: File) {
             .put("name", item.name)
             .put("games", JSONArray(item.games))
             .put("system", item.system ?: "")
+        is HomeItem.Collection -> JSONObject().put("type", "collection").put("kind", item.kind.id)
+    }
+
+    private companion object {
+        const val VERSION = 2
     }
 }

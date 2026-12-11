@@ -57,7 +57,7 @@ object ThumbnailManager {
     fun enqueue(roms: List<RomEntry>) {
         val target = store ?: return
         synchronized(queue) {
-            roms.filter { it.info?.thumb != null && it.key !in queue && target.needsDownload(it) }.forEach { queue[it.key] = it }
+            roms.filter { it.info?.thumb != null && !it.prefersIcon && it.key !in queue && target.needsDownload(it) }.forEach { queue[it.key] = it }
         }
         wake.trySend(Unit)
     }
@@ -65,7 +65,7 @@ object ThumbnailManager {
     fun prioritize(roms: List<RomEntry>) {
         val target = store ?: return
         synchronized(queue) {
-            val front = roms.filter { it.info?.thumb != null && target.needsDownload(it) }
+            val front = roms.filter { it.info?.thumb != null && !it.prefersIcon && target.needsDownload(it) }
             if (front.isEmpty()) {
                 return
             }

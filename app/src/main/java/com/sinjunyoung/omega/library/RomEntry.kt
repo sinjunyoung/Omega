@@ -11,6 +11,7 @@ data class RomEntry(
     val system: GameSystem,
     val archiveEntry: String? = null,
     val identification: Identification? = null,
+    val customTitle: String? = null,
 ) {
     val key: String get() = file.path
 
@@ -20,9 +21,13 @@ data class RomEntry(
 
     val identified: Boolean get() = info != null
 
+    val prefersIcon: Boolean get() = system == GameSystem.NDS && identification?.hasIcon == true
+
     val title: String get() = file.nameWithoutExtension
 
-    val displayTitle: String
+    val displayTitle: String get() = customTitle ?: defaultTitle
+
+    val defaultTitle: String
         get() {
             val embedded = identification?.embeddedTitle
             return info?.koreanTitle

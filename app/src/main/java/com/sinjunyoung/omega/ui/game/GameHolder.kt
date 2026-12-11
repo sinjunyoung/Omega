@@ -215,7 +215,8 @@ class GameHolder : GamepadInput.Sink {
         store = null
     }
 
-    private fun saveAutoState() {
+    @Synchronized
+    fun saveAutoState() {
         val target = core ?: return
         val running = session ?: return
         val stateStore = store ?: return

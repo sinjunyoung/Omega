@@ -252,7 +252,7 @@ fun DraggableGrid(
                     modifier = Modifier
                         .animateItem()
                         .alpha(if (tile.key == dragKey) 0.25f else 1f)
-                        .rainbowBorder(focused && focusEnabled)
+                        .focusBorder(focused && focusEnabled)
                         .clip(RoundedCornerShape(12.dp))
                         .focusRequester(focusRequesters.getOrPut(tile.key) { FocusRequester() })
                         .focusProperties { canFocus = focusEnabled }

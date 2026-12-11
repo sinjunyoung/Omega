@@ -12,10 +12,14 @@ class HomeLayoutTest {
 
     private fun games(vararg names: String) = HomeLayout(names.map { HomeItem.Game(it) })
 
+    private val collections = CollectionKind.entries.map { HomeItem.Collection(it) }
+
+    private fun HomeLayout.content() = items.filter { it !is HomeItem.Collection }
+
     @Test
     fun syncAppendsNewRomsWithoutAutoFolders() {
         val layout = HomeLayout().sync(listOf(RomRef("a.gba", "GBA"), RomRef("b.gb", "GB")), false, name, newId)
-        assertEquals(listOf(HomeItem.Game("a.gba"), HomeItem.Game("b.gb")), layout.items)
+        assertEquals(collections + listOf(HomeItem.Game("a.gba"), HomeItem.Game("b.gb")), layout.items)
     }
 
     @Test
@@ -26,21 +30,22 @@ class HomeLayoutTest {
             name,
             newId,
         )
-        assertEquals(2, layout.items.size)
-        val gba = layout.items[0] as HomeItem.Folder
+        val content = layout.content()
+        assertEquals(2, content.size)
+        assertEquals(listOf("b.gb"), (content[0] as HomeItem.Folder).games)
+        val gba = content[1] as HomeItem.Folder
         assertEquals("GBA", gba.name)
         assertEquals(listOf("a.gba", "c.gba"), gba.games)
-        assertEquals(listOf("b.gb"), (layout.items[1] as HomeItem.Folder).games)
     }
 
     @Test
     fun syncKeepsRenamedSystemFolderOutOfAutoMatching() {
         val start = HomeLayout().sync(listOf(RomRef("a.gba", "GBA")), true, name, newId)
-        val renamed = start.rename((start.items[0] as HomeItem.Folder).id, "My games")
-        val layout = renamed.sync(listOf(RomRef("a.gba", "GBA"), RomRef("b.gba", "GBA")), true, name, newId)
-        assertEquals(2, layout.items.size)
-        assertEquals("My games", (layout.items[0] as HomeItem.Folder).name)
-        assertEquals(listOf("b.gba"), (layout.items[1] as HomeItem.Folder).games)
+        val renamed = start.rename((start.content()[0] as HomeItem.Folder).id, "My games")
+        val layout = renamed.sync(listOf(RomRef("a.gba", "GBA"), RomRef("b.gba", "GBA")), true, name, newId).content()
+        assertEquals(2, layout.size)
+        assertEquals("My games", (layout[0] as HomeItem.Folder).name)
+        assertEquals(listOf("b.gba"), (layout[1] as HomeItem.Folder).games)
     }
 
     @Test
@@ -51,8 +56,8 @@ class HomeLayoutTest {
             name,
             newId,
         )
-        assertEquals(listOf("a"), (layout.items[0] as HomeItem.Folder).games)
-        assertEquals(HomeItem.Game("c"), layout.items[1])
+        assertEquals(listOf("a"), (layout.content()[0] as HomeItem.Folder).games)
+        assertEquals(HomeItem.Game("c"), layout.content()[1])
     }
 
     @Test
@@ -63,7 +68,7 @@ class HomeLayoutTest {
             name,
             newId,
         )
-        assertEquals(listOf(HomeItem.Game("c")), layout.items)
+        assertEquals(listOf(HomeItem.Game("c")), layout.content())
     }
 
     @Test
@@ -112,9 +117,27 @@ class HomeLayoutTest {
     @Test
     fun groupBySystemBuildsOneFolderPerSystemKeepingOrder() {
         val roms = listOf(RomRef("a", "GBA"), RomRef("b", "GB"), RomRef("c", "GBA"))
-        val layout = games("c", "b", "a").groupBySystem(roms, listOf("GB", "GBA"), name)
-        assertEquals(listOf("GB", "GBA"), layout.items.map { (it as HomeItem.Folder).name })
-        assertEquals(listOf("c", "a"), (layout.items[1] as HomeItem.Folder).games)
+        val layout = games("c", "b", "a").groupBySystem(roms, name)
+        assertEquals(collections, layout.items.take(2))
+        assertEquals(listOf("GB", "GBA"), layout.content().map { (it as HomeItem.Folder).name })
+        assertEquals(listOf("c", "a"), (layout.content()[1] as HomeItem.Folder).games)
+    }
+
+    @Test
+    fun newSystemFoldersAreInsertedAlphabetically() {
+        val start = HomeLayout().sync(listOf(RomRef("a", "SFC"), RomRef("b", "FC")), true, name, newId)
+        val moved = start.move(start.content()[1].key, 0)
+        val layout = moved.sync(listOf(RomRef("a", "SFC"), RomRef("b", "FC"), RomRef("c", "GBA")), true, name, newId)
+        assertEquals(listOf("SFC", "FC", "GBA"), layout.items.filterIsInstance<HomeItem.Folder>().map { it.name })
+    }
+
+    @Test
+    fun collectionsSurviveMovesAndSync() {
+        val start = HomeLayout().sync(listOf(RomRef("a", "FC")), true, name, newId)
+        val moved = start.move(HomeItem.Collection(CollectionKind.HISTORY).key, 2)
+        val layout = moved.sync(listOf(RomRef("a", "FC")), true, name, newId)
+        assertEquals(HomeItem.Collection(CollectionKind.HISTORY), layout.items[2])
+        assertEquals(3, layout.items.size)
     }
 
     @Test

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomLibrary
@@ -23,12 +24,17 @@ class HomeController(private val context: Context) {
     private val library = RomLibrary(context, paths, sources)
     private val store = HomeLayoutStore(paths.root, paths.roms)
     private val settings = HomeSettings(context)
+    private val marksStore = GameMarksStore(paths.root)
+    private var scanned: List<RomEntry> = emptyList()
     private var loaded = false
 
     var layout by mutableStateOf(HomeLayout())
         private set
 
     var roms by mutableStateOf<Map<String, RomEntry>>(emptyMap())
+        private set
+
+    var marks by mutableStateOf(marksStore.load())
         private set
 
     var scan by mutableStateOf<ScanProgress?>(null)
@@ -79,7 +85,8 @@ class HomeController(private val context: Context) {
     private suspend fun show(list: List<RomEntry>) {
         val base = if (loaded) layout else withContext(Dispatchers.IO) { store.load() }
         loaded = true
-        roms = list.associateBy { it.key }
+        scanned = list
+        applyTitles()
         update(relabelSystemFolders(base.sync(refs(list), autoSystemFolders, ::folderNameFor, ::newId)))
     }
 
@@ -129,6 +136,7 @@ class HomeController(private val context: Context) {
             }
         }
         update(layout.remove(rom))
+        updateMarks(marks.forget(rom))
         refresh()
     }
 
@@ -156,24 +164,86 @@ class HomeController(private val context: Context) {
     fun retryThumbnails() = ThumbnailManager.retryMissing(roms.values.toList())
 
     fun groupBySystem() {
-        update(layout.groupBySystem(refs(roms.values.toList()), GameSystem.entries.map { it.name }, ::folderNameFor))
+        update(layout.groupBySystem(refs(roms.values.toList()), ::folderNameFor))
     }
 
     fun move(key: String, index: Int) = update(layout.move(key, index))
 
     fun merge(dragged: String, target: String, folderName: String) = update(layout.merge(dragged, target, folderName, newId()))
 
-    fun addToFolder(rom: String, folderId: String) = update(layout.addToFolder(rom, folderId))
+    fun addToFolder(rom: String, folderId: String) {
+        when (CollectionKind.ofFolderId(folderId)) {
+            CollectionKind.FAVORITES -> updateMarks(marks.addFavorite(rom))
+            CollectionKind.HISTORY -> Unit
+            null -> update(layout.addToFolder(rom, folderId))
+        }
+    }
+
+    fun removeFromCollection(rom: String, kind: CollectionKind) = updateMarks(
+        when (kind) {
+            CollectionKind.FAVORITES -> marks.toggleFavorite(rom)
+            CollectionKind.HISTORY -> marks.removeHistory(rom)
+        },
+    )
+
+    fun toggleFavorite(rom: String) = updateMarks(marks.toggleFavorite(rom))
+
+    fun retitle(rom: String, title: String?) {
+        val default = roms[rom]?.defaultTitle
+        updateMarks(marks.retitle(rom, title?.takeIf { it.trim() != default }))
+        applyTitles()
+    }
+
+    fun played(rom: String) = updateMarks(marks.played(rom))
+
+    fun resolve(item: HomeItem): HomeItem = when (item) {
+        is HomeItem.Collection -> HomeItem.Folder(
+            id = item.kind.folderId,
+            name = collectionName(item.kind),
+            games = marks.games(item.kind).filter { it in roms },
+        )
+        else -> item
+    }
+
+    fun folder(id: String): HomeItem.Folder? = CollectionKind.ofFolderId(id)
+        ?.let { resolve(HomeItem.Collection(it)) as HomeItem.Folder }
+        ?: layout.folder(id)
 
     fun newFolderWith(rom: String, name: String) = update(layout.newFolderWith(rom, name, newId()))
 
     fun removeFromFolder(rom: String) = update(layout.removeFromFolder(rom))
 
-    fun reorderInFolder(folderId: String, rom: String, index: Int) = update(layout.reorderInFolder(folderId, rom, index))
+    fun reorderInFolder(folderId: String, rom: String, index: Int) {
+        when (CollectionKind.ofFolderId(folderId)) {
+            CollectionKind.FAVORITES -> {
+                val others = marks.favorites - rom
+                val target = others.filter { it in roms }.getOrNull(index)
+                updateMarks(marks.moveFavorite(rom, target?.let { others.indexOf(it) } ?: others.size))
+            }
+            CollectionKind.HISTORY -> Unit
+            null -> update(layout.reorderInFolder(folderId, rom, index))
+        }
+    }
 
     fun rename(folderId: String, name: String) = update(layout.rename(folderId, name))
 
     fun ungroup(folderId: String) = update(layout.ungroup(folderId))
+
+    private fun applyTitles() {
+        roms = scanned.map { entry -> marks.titles[entry.key]?.let { entry.copy(customTitle = it) } ?: entry }.associateBy { it.key }
+    }
+
+    private fun updateMarks(newMarks: GameMarks) {
+        marks = newMarks
+        marksStore.save(newMarks)
+    }
+
+    private fun collectionName(kind: CollectionKind): String = context.getString(
+        when (kind) {
+            CollectionKind.FAVORITES -> R.string.home_favorites
+            CollectionKind.HISTORY -> R.string.home_history
+        },
+    )
 
     private fun update(newLayout: HomeLayout) {
         layout = newLayout

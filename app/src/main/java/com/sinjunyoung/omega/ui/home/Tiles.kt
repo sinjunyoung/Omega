@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
@@ -64,8 +65,9 @@ private fun rememberRomImage(entry: RomEntry?, images: TileImages): LoadedImage?
             return@produceState
         }
         value = withContext(Dispatchers.IO) {
-            images.thumbnail(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, false) } }
-                ?: images.icon(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, true) } }
+            val thumbnail = { images.thumbnail(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, false) } } }
+            val icon = { images.icon(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, true) } } }
+            if (entry.prefersIcon) icon() ?: thumbnail() else thumbnail() ?: icon()
         }
     }
     return result
@@ -90,7 +92,7 @@ fun TileView(tile: HomeTile, highlighted: Boolean, cell: Dp, images: TileImages,
         val border = if (highlighted) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
         when (tile) {
             is HomeTile.Game -> GameIcon(tile.entry, border, iconSize, shape, images)
-            is HomeTile.Folder -> FolderIcon(tile.previews, border, iconSize, shape, images)
+            is HomeTile.Folder -> FolderIcon(tile.previews, tile.folder.collection?.glyph, border, iconSize, shape, images)
         }
         Spacer(modifier = Modifier.height(cell * 0.05f))
         Text(
@@ -165,9 +167,18 @@ private fun GameIcon(entry: RomEntry?, border: Modifier, size: Dp, shape: Rounde
 }
 
 @Composable
-private fun FolderIcon(previews: List<RomEntry>, border: Modifier, size: Dp, shape: RoundedCornerShape, images: TileImages) {
+private fun FolderIcon(previews: List<RomEntry>, glyph: String?, border: Modifier, size: Dp, shape: RoundedCornerShape, images: TileImages) {
     val gap = size * 0.05f
     val cellSize = (size - size * 0.2f - gap) / 2
+    if (glyph != null && previews.isEmpty()) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(size).then(border).clip(shape).background(Color.White.copy(alpha = 0.28f)),
+        ) {
+            Text(glyph, color = Color.White, fontSize = (size.value * 0.38f).sp, style = WallpaperTextStyle)
+        }
+        return
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -192,5 +203,23 @@ private fun FolderIcon(previews: List<RomEntry>, border: Modifier, size: Dp, sha
                 }
             }
         }
+        if (glyph != null) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(size * 0.3f)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)),
+            ) {
+                Text(glyph, color = Color.White, fontSize = (size.value * 0.15f).sp)
+            }
+        }
     }
 }
+
+private val CollectionKind.glyph: String
+    get() = when (this) {
+        CollectionKind.FAVORITES -> "★"
+        CollectionKind.HISTORY -> "↺"
+    }

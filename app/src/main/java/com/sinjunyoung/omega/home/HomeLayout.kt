@@ -1,5 +1,7 @@
 package com.sinjunyoung.omega.home
 
+import java.text.Collator
+
 data class RomRef(val name: String, val system: String)
 
 data class HomeLayout(val items: List<HomeItem> = emptyList()) {
@@ -7,6 +9,7 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         when (it) {
             is HomeItem.Game -> listOf(it.rom)
             is HomeItem.Folder -> it.games
+            is HomeItem.Collection -> emptyList()
         }
     }
 
@@ -27,9 +30,10 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
                 when (item) {
                     is HomeItem.Game -> item.takeIf { it.rom in names }
                     is HomeItem.Folder -> item.copy(games = item.games.filter { it in names })
+                    is HomeItem.Collection -> item
                 }
             },
-        ).normalized()
+        ).normalized().withCollections()
 
         val known = result.allGames().toSet()
         for (rom in available.filter { it.name !in known }) {
@@ -124,15 +128,31 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
 
     fun remove(rom: String): HomeLayout = detach(rom).normalized()
 
-    fun groupBySystem(available: List<RomRef>, systemOrder: List<String>, folderName: (String) -> String): HomeLayout {
+    fun groupBySystem(available: List<RomRef>, folderName: (String) -> String): HomeLayout {
         val order = allGames()
         val bySystem = available
             .sortedBy { order.indexOf(it.name).let { index -> if (index < 0) Int.MAX_VALUE else index } }
             .groupBy { it.system }
-        val folders = systemOrder.mapNotNull { system ->
-            bySystem[system]?.let { roms -> HomeItem.Folder("system-$system", folderName(system), roms.map { it.name }, system) }
+        val folders = bySystem.map { (system, roms) -> HomeItem.Folder("system-$system", folderName(system), roms.map { it.name }, system) }
+            .sortedWith(compareBy(collator) { it.name })
+        return HomeLayout(CollectionKind.entries.map { HomeItem.Collection(it) } + folders).normalized()
+    }
+
+    fun sortedByName(): HomeLayout {
+        val collections = CollectionKind.entries.map { HomeItem.Collection(it) }
+        val folders = items.filterIsInstance<HomeItem.Folder>().sortedWith(compareBy(collator) { it.name })
+        val games = items.filterIsInstance<HomeItem.Game>()
+        return HomeLayout(collections + folders + games)
+    }
+
+    fun withCollections(): HomeLayout {
+        val list = items.toMutableList()
+        for (kind in CollectionKind.entries) {
+            if (list.none { it is HomeItem.Collection && it.kind == kind }) {
+                list.add(kind.ordinal.coerceAtMost(list.size), HomeItem.Collection(kind))
+            }
         }
-        return HomeLayout(folders).normalized()
+        return HomeLayout(list)
     }
 
     private fun append(rom: String): HomeLayout = HomeLayout(items + HomeItem.Game(rom))
@@ -142,7 +162,17 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         if (existing != null) {
             return HomeLayout(items.map { if (it === existing) existing.copy(games = existing.games + rom.name) else it })
         }
-        return HomeLayout(items + HomeItem.Folder(newId(), name, listOf(rom.name), rom.system))
+        val folder = HomeItem.Folder(newId(), name, listOf(rom.name), rom.system)
+        val isSystemFolder = { item: HomeItem -> item is HomeItem.Folder && item.system != null }
+        val before = items.indexOfLast { isSystemFolder(it) && collator.compare((it as HomeItem.Folder).name, name) < 0 }
+        val position = when {
+            before >= 0 -> before + 1
+            items.any(isSystemFolder) -> items.indexOfFirst(isSystemFolder)
+            else -> items.indexOfLast { it !is HomeItem.Game } + 1
+        }
+        val list = items.toMutableList()
+        list.add(position, folder)
+        return HomeLayout(list)
     }
 
     private fun detach(rom: String): HomeLayout = HomeLayout(
@@ -157,6 +187,7 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
                         if (remaining.size == 1 && item.system == null) HomeItem.Game(remaining.single()) else item.copy(games = remaining)
                     }
                 }
+                is HomeItem.Collection -> item
             }
         },
     )
@@ -164,4 +195,8 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
     private fun normalized(): HomeLayout = HomeLayout(
         items.filter { it !is HomeItem.Folder || it.games.isNotEmpty() },
     )
+
+    private companion object {
+        val collator: Collator = Collator.getInstance()
+    }
 }

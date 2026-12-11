@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -132,14 +133,14 @@ fun GameMenu(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
             modifier = Modifier
                 .padding(16.dp)
-                .widthIn(max = 640.dp)
+                .widthIn(max = 600.dp)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text(
                     text = when (page) {
                         MenuPage.Main -> title
@@ -151,12 +152,13 @@ fun GameMenu(
                         MenuPage.Layout -> stringResource(R.string.game_menu_layout)
                         MenuPage.Graphics -> stringResource(R.string.game_menu_ds_graphics)
                     },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
                     MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, dualScreen, actions) { page = it }
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
@@ -259,45 +261,63 @@ private fun MainPage(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(4),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        columns = GridCells.Fixed(2),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         itemsIndexed(items) { index, item ->
-            MenuTile(item, if (index == 0) Modifier.focusRequester(focus) else Modifier)
+            MenuRow(item, if (index == 0) Modifier.focusRequester(focus) else Modifier)
         }
     }
 }
 
+@Composable
+private fun menuBackground(focused: Boolean): Color {
+    val colors = MaterialTheme.colorScheme
+    return if (focused) colors.onSurface.copy(alpha = 0.16f) else colors.onSurface.copy(alpha = 0.05f)
+}
+
+@Composable
+private fun menuBorder(focused: Boolean): Color =
+    if (focused) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f) else Color.Transparent
+
 private class MenuItem(val glyph: String, val label: String, val detail: String?, val onClick: () -> Unit)
 
 @Composable
-private fun MenuTile(item: MenuItem, modifier: Modifier = Modifier) {
+private fun MenuRow(item: MenuItem, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
-            .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(16.dp))
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(menuBackground(focused))
+            .border(1.5.dp, menuBorder(focused), RoundedCornerShape(10.dp))
             .menuClickable(interaction, item.onClick)
-            .padding(6.dp),
+            .padding(horizontal = 12.dp),
     ) {
-        Text(item.glyph, fontSize = 26.sp, color = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            item.glyph,
+            fontSize = 16.sp,
+            textAlign = TextAlign.Center,
+            color = colors.onSurface.copy(alpha = 0.8f),
+            modifier = Modifier.widthIn(min = 22.dp),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             item.label,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            color = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f),
         )
         item.detail?.let {
-            Text(it, fontSize = 10.sp, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(it, fontSize = 12.sp, color = colors.onSurface.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -315,11 +335,10 @@ private fun SlotPage(saving: Boolean, actions: GameMenuActions, onBack: () -> Un
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(140.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(bottom = 4.dp),
-        modifier = Modifier.height(360.dp),
+        columns = GridCells.Fixed(5),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(bottom = 2.dp),
     ) {
         itemsIndexed(slots, key = { _, slot -> slot.index }) { index, slot ->
             val enabled = saving || slot.exists
@@ -358,28 +377,28 @@ private fun SlotTile(slot: StateSlot, revision: Int, enabled: Boolean, modifier:
             slot.thumbnailFile.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
         }
     }
-    val name = if (slot.isAuto) stringResource(R.string.game_state_auto) else stringResource(R.string.game_state_slot, slot.index)
+    val name = if (slot.isAuto) stringResource(R.string.game_state_auto, slot.index) else stringResource(R.string.game_state_slot, slot.index)
     val time = if (slot.exists) {
         val date = Date(slot.savedAt)
-        "${DateFormat.getMediumDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
+        "${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
     } else {
         stringResource(R.string.game_state_empty)
     }
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
-            .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(menuBackground(focused))
+            .border(1.5.dp, menuBorder(focused), RoundedCornerShape(10.dp))
             .menuClickable(interaction, onClick)
-            .padding(8.dp),
+            .padding(5.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(4f / 3f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(Color.Black),
         ) {
             val image = thumbnail
@@ -395,16 +414,15 @@ private fun SlotTile(slot: StateSlot, revision: Int, enabled: Boolean, modifier:
                 Text("—", color = Color.Gray)
             }
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                name,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                color = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.5f),
-            )
-        }
-        Text(time, fontSize = 11.sp, color = colors.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            name,
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            maxLines = 1,
+            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.45f),
+        )
+        Text(time, fontSize = 10.sp, color = colors.onSurface.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -412,7 +430,7 @@ private fun SlotTile(slot: StateSlot, revision: Int, enabled: Boolean, modifier:
 private fun <T> ChoicePage(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { option ->
             val interaction = remember { MutableInteractionSource() }
             val focused by interaction.collectIsFocusedAsState()
@@ -423,13 +441,14 @@ private fun <T> ChoicePage(options: List<T>, selected: T, label: @Composable (T)
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (isSelected) Modifier.focusRequester(focus) else Modifier)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (focused) colors.primaryContainer else colors.surfaceVariant)
-                    .border(2.dp, if (focused) colors.primary else Color.Transparent, RoundedCornerShape(12.dp))
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(menuBackground(focused))
+                    .border(1.5.dp, menuBorder(focused), RoundedCornerShape(10.dp))
                     .menuClickable(interaction) { onSelect(option) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 14.dp),
             ) {
-                Text(label(option), modifier = Modifier.weight(1f), color = colors.onSurfaceVariant)
+                Text(label(option), fontSize = 14.sp, modifier = Modifier.weight(1f), color = colors.onSurface)
                 if (isSelected) {
                     Text("✓", color = colors.primary, fontWeight = FontWeight.Bold)
                 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.gamedb.MatchKind
+import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
@@ -65,6 +66,8 @@ private sealed interface HomeDialog {
     data class NewFolder(val rom: String) : HomeDialog
 
     data class Rename(val folder: HomeItem.Folder) : HomeDialog
+
+    data class RenameGame(val rom: String, val title: String) : HomeDialog
 
     data class Delete(val rom: String, val title: String, val imported: Boolean) : HomeDialog
 
@@ -133,14 +136,16 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     }
 
     fun play(rom: String) {
-        controller.roms[rom]?.let(onPlay)
+        val entry = controller.roms[rom] ?: return
+        controller.played(rom)
+        onPlay(entry)
     }
 
     fun prioritize(keys: List<String>) {
         val visible = keys.flatMap { key ->
             when {
                 key.startsWith("g:") -> listOfNotNull(controller.roms[key.removePrefix("g:")])
-                key.startsWith("f:") -> controller.layout.folder(key.removePrefix("f:"))?.games?.take(4)?.mapNotNull { controller.roms[it] }.orEmpty()
+                key.startsWith("f:") -> controller.folder(key.removePrefix("f:"))?.games?.take(4)?.mapNotNull { controller.roms[it] }.orEmpty()
                 else -> emptyList()
             }
         }
@@ -148,7 +153,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     }
 
     val newFolderName = stringResource(R.string.home_new_folder_name)
-    val tiles = controller.layout.items.map { it.toTile(controller.roms) }
+    val tiles = controller.layout.items.map { controller.resolve(it).toTile(controller.roms) }
 
     BackHandler(enabled = movingKey != null) { movingKey = null }
 
@@ -324,7 +329,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             }
         }
 
-        val folder = openFolderId?.let { controller.layout.folder(it) }
+        val folder = openFolderId?.let { controller.folder(it) }
         if (folder != null) {
             FolderOverlay(
                 folder = folder,
@@ -337,7 +342,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     openFolderId = null
                 },
                 onPlay = ::play,
-                onRename = { dialog = HomeDialog.Rename(folder) },
+                onRename = { if (folder.collection == null) dialog = HomeDialog.Rename(folder) },
                 onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
                 onReorder = { rom, index -> controller.reorderInFolder(folder.id, rom, index) },
             )
@@ -357,29 +362,44 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val removeLabel = stringResource(R.string.home_action_remove_from_folder)
             val moveLabel = stringResource(R.string.home_action_move)
             val deleteLabel = stringResource(if (imported) R.string.home_action_delete else R.string.home_action_hide)
+            val favoriteLabel = stringResource(
+                if (controller.marks.isFavorite(tile.rom)) R.string.home_action_unfavorite else R.string.home_action_favorite,
+            )
+            val renameLabel = stringResource(R.string.home_action_rename)
+            val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
+            val collection = current.folderId?.let { CollectionKind.ofFolderId(it) }
             val actions = mutableListOf(
                 MenuAction(playLabel) { play(tile.rom) },
+                MenuAction(favoriteLabel) { controller.toggleFavorite(tile.rom) },
+                MenuAction(renameLabel) { dialog = HomeDialog.RenameGame(tile.rom, title) },
                 MenuAction(addLabel) { dialog = HomeDialog.PickFolder(tile.rom) },
             )
-            if (current.folderId != null) {
-                actions += MenuAction(removeLabel) { controller.removeFromFolder(tile.rom) }
-            } else {
-                actions += MenuAction(moveLabel) { movingKey = tile.key }
+            when {
+                collection == CollectionKind.HISTORY -> actions += MenuAction(historyRemoveLabel) {
+                    controller.removeFromCollection(tile.rom, CollectionKind.HISTORY)
+                }
+                collection == CollectionKind.FAVORITES -> Unit
+                current.folderId != null -> actions += MenuAction(removeLabel) { controller.removeFromFolder(tile.rom) }
+                else -> actions += MenuAction(moveLabel) { movingKey = tile.key }
             }
             actions += MenuAction(deleteLabel) { dialog = HomeDialog.Delete(tile.rom, title, imported) }
             ActionMenuDialog(title, actions, subtitle = matchStatus(tile.entry)) { if (dialog === current) dialog = null }
         }
         is HomeDialog.FolderMenu -> {
             val target = current.tile.folder
-            ActionMenuDialog(
-                target.name,
+            val open = MenuAction(stringResource(R.string.home_action_open)) { openFolderId = target.id }
+            val move = MenuAction(stringResource(R.string.home_action_move)) { movingKey = target.key }
+            val actions = if (target.collection != null) {
+                listOf(open, move)
+            } else {
                 listOf(
-                    MenuAction(stringResource(R.string.home_action_open)) { openFolderId = target.id },
+                    open,
                     MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) },
-                    MenuAction(stringResource(R.string.home_action_move)) { movingKey = target.key },
+                    move,
                     MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) },
-                ),
-            ) { if (dialog === current) dialog = null }
+                )
+            }
+            ActionMenuDialog(target.name, actions) { if (dialog === current) dialog = null }
         }
         is HomeDialog.PickFolder -> {
             val currentFolder = controller.layout.folderOf(current.rom)?.id
@@ -405,6 +425,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             initial = current.folder.name,
             onConfirm = { controller.rename(current.folder.id, it) },
             onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.RenameGame -> TextInputDialog(
+            title = stringResource(R.string.home_rename_game),
+            initial = current.title,
+            onConfirm = { controller.retitle(current.rom, it) },
+            onDismiss = { if (dialog === current) dialog = null },
+            onReset = { controller.retitle(current.rom, null) },
         )
         is HomeDialog.Delete -> ConfirmDialog(
             title = stringResource(if (current.imported) R.string.home_delete_title else R.string.home_hide_title),

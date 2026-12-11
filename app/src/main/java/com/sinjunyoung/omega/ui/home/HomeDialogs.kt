@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.ui.home
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,7 +57,13 @@ fun ActionMenuDialog(title: String, actions: List<MenuAction>, subtitle: String?
 }
 
 @Composable
-fun TextInputDialog(title: String, initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+fun TextInputDialog(
+    title: String,
+    initial: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onReset: (() -> Unit)? = null,
+) {
     var value by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -74,7 +81,17 @@ fun TextInputDialog(title: String, initial: String, onConfirm: (String) -> Unit,
             ) { Text(stringResource(R.string.common_ok)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+            Row {
+                if (onReset != null) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onReset()
+                        },
+                    ) { Text(stringResource(R.string.common_reset)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+            }
         },
     )
 }

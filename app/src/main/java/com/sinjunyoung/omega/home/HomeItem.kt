@@ -19,8 +19,28 @@ sealed interface HomeItem {
     ) : HomeItem {
         override val key: String get() = keyOf(id)
 
+        val collection: CollectionKind? get() = CollectionKind.ofFolderId(id)
+
         companion object {
             fun keyOf(id: String): String = "f:$id"
         }
+    }
+
+    data class Collection(val kind: CollectionKind) : HomeItem {
+        override val key: String get() = Folder.keyOf(kind.folderId)
+    }
+}
+
+enum class CollectionKind(val id: String) {
+    FAVORITES("favorites"),
+    HISTORY("history"),
+    ;
+
+    val folderId: String get() = "@$id"
+
+    companion object {
+        fun ofFolderId(folderId: String): CollectionKind? = entries.firstOrNull { it.folderId == folderId }
+
+        fun ofId(id: String): CollectionKind? = entries.firstOrNull { it.id == id }
     }
 }
