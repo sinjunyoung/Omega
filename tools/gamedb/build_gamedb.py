@@ -156,12 +156,17 @@ def load_arcade(source, builder):
     korean = load_title_file(source / "arcade" / "ko_titles_arcade.tsv")
     descriptions = {row["romset"]: row["description"] or row["romset"] for row in rows}
     parents = {row["romset"]: row["parent"] for row in rows}
+    thumbs_by_set = {}
     for row in rows:
         description = row["description"] or row["romset"]
         thumb = thumb_name(description)
         if thumb not in exact:
             candidates = by_title.get(arcade_thumb_key(description), [])
             thumb = candidates[0] if candidates else None
+        thumbs_by_set[row["romset"]] = thumb
+    for row in rows:
+        description = row["description"] or row["romset"]
+        thumb = thumbs_by_set[row["romset"]] or thumbs_by_set.get(row["parent"])
         region_match = ARCADE_REGION.search(description)
         region = {"US": "USA", "Euro": "Europe"}.get(region_match.group(1), region_match.group(1)) if region_match else None
         game_id = builder.add_game("ARCADE", description, region, thumb=thumb)

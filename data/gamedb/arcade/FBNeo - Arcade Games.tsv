@@ -181,6 +181,7 @@ airbustrj	airbustr	0	Air Buster: Trouble Specialty Raid Unit (Japan)	1990	Kaneko
 airco22b		0	Air Combat 22 (Japan, ACS1 Ver.B)	1995	Namco
 airduel		0	Air Duel (World, M82 hardware)	1990	Irem
 airdueljm72	airduel	0	Air Duel (Japan, M72 hardware)	1990	Irem
+airduelk	airduel	0	Air Duel (Korean Translation, M82 hardware)	2026	Irem
 airduelm72	airduel	0	Air Duel (World, M72 hardware)	1990	Irem
 airduelu	airduel	0	Air Duel (US location test, M82 hardware)	1990	Irem America
 airwlkrs		0	Air Walkers	1997	Data East Corporation
@@ -188,6 +189,7 @@ airwolf		0	Airwolf	1987	Kyugo
 airwolfa	airwolf	0	Airwolf (US)	1987	Kyugo (United Amusements license)
 ajax		0	Ajax	1987	Konami
 ajaxj	ajax	0	Ajax (Japan)	1987	Konami
+akamaru		0	Panel & Variety Akamaru Q Joushou Dont-R	1996	Dynax (Nakanihon license)
 akatana		0	Akai Katana (Japan, 2010/ 8/13 MASTER VER.)	2010	Cave
 akazukin		0	Akazukin (Japan)	1983	Sigma
 akiss		0	Mahjong Angel Kiss (ver 1.0)	1995	Jaleco
@@ -279,19 +281,27 @@ androdun		0	Andro Dunos (NGM-049 ~ NGH-049)	1992	Visco
 androidp		0	Android (prototype, later build)	1987	Nasco
 androidpo	androidp	0	Android (prototype, early build)	198?	Nasco
 angelkds		0	Angel Kids (Japan)	1988	Sega / Nasco?
+animaljr		0	Exciting Animal Land Jr. (USA, Canada, Mexico)	1993	Nakanihon / East Technology (Taito license)
+animaljrj	animaljr	0	Waiwai Animal Land Jr. (Japan)	1993	Nakanihon / East Technology (Taito license)
+animaljrs	animaljr	0	Animalandia Jr. (Spanish)	1993	Nakanihon / East Technology (Taito license)
 anteater		0	Anteater	1982	Tago Electronics
 anteaterg	anteater	0	Ameisenbaer (German)	1982	Tago Electronics (TV-Tuning license from Free Enterprise Games)
 anteateruk	anteater	0	The Anteater (UK)	1982	Tago Electronics (Free Enterprise Games license)
 aodk		0	Aggressors of Dark Kombat / Tsuukai GANGAN Koushinkyoku (ADM-008 ~ ADH-008)	1994	ADK / SNK
+aodkr	aodk	0	Aggressors of Dark Kombat / Tsuukai GANGAN Koushinkyoku (Korean Translation)	2026	ADK / SNK
 aof		0	Art of Fighting / Ryuuko no Ken (NGM-044 ~ NGH-044)	1992	SNK
 aof2		0	Art of Fighting 2 / Ryuuko no Ken 2 (NGM-056)	1994	SNK
 aof2a	aof2	0	Art of Fighting 2 / Ryuuko no Ken 2 (NGH-056)	1994	SNK
 aof2bh	aof2	0	Art of Fighting 2 / Ryuuko no Ken 2 (Enable hidden characters V2)	1994	Yumeji
 aof2bhs	aof2	0	Art of Fighting 2 / Ryuuko no Ken 2 (Boss With Simple Attack Edition, Hack)	2018	hack
+aof2k	aof2	0	Art of Fighting 2 / Ryuuko no Ken 2 (Korean Translation)	2026	SNK
 aof3		0	Art of Fighting 3 - The Path of the Warrior / Art of Fighting - Ryuuko no Ken Gaiden	1996	SNK
 aof3bh	aof3	0	Art of Fighting 3 - The Path of the Warrior / Art of Fighting - Ryuuko no Ken Gaiden (Enable Hidden Characters V2)	1996	Yumeji
 aof3k	aof3	0	Art of Fighting 3 - The Path of the Warrior (Korean release)	1996	SNK
+aof3kr	aof3	0	Art of Fighting 3 - The Path of the Warrior / Art of Fighting - Ryuuko no Ken Gaiden (Korean Translation)	1996	SNK
+aof3uh	aof3	0	Art of Fighting 3 - The Path of the Warrior / Art of Fighting - Ryuuko no Ken Gaiden (AES Uncensored Hack)	2024	SNK
 aofbr	aof	0	Art of Fighting / Ryuuko no Ken (Portuguese edition v1.0, Hack)	2016	hack (NeoGeo BR Team)
+aofk	aof	0	Art of Fighting / Ryuuko no Ken (Korean Translation)	2016	SNK
 aoh		0	Age Of Heroes - Silkroad 2 (v0.63 - 2001/02/07)	2001	Unico
 apb		0	APB - All Points Bulletin (rev 7)	1987	Atari Games
 apb1	apb	0	APB - All Points Bulletin (rev 1)	1987	Atari Games
@@ -302,6 +312,7 @@ apb5	apb	0	APB - All Points Bulletin (rev 5)	1987	Atari Games
 apb6	apb	0	APB - All Points Bulletin (rev 6)	1987	Atari Games
 apbf	apb	0	APB - All Points Bulletin (French)	1987	Atari Games
 apbg	apb	0	APB - All Points Bulletin (German)	1987	Atari Games
+aplarail		0	Attack Pla Rail (Japan, AP1/VER.A)	1998	Namco / Tomy
 aponow	rescue	0	Apocaljpse Now (bootleg of Rescue)	1982	bootleg
 appoooh		0	Appoooh	1984	Sanritsu / Sega
 aquajack		0	Aqua Jack (World)	1990	Taito Corporation Japan
@@ -311,6 +322,7 @@ aquajet		0	Aqua Jet (World, AJ2 Ver.B)	1996	Namco
 aquario		0	Clockwork Aquario (prototype)	2021	Sega / Westone
 aquarium		0	Aquarium (US)	1996	Excellent System
 aquariumj	aquarium	0	Aquarium (Japan)	1996	Excellent System
+aquarush		0	Aqua Rush (Japan, AQ1/VER.A1)	1999	Namco
 arabfgt		0	Arabian Fight (World)	1991	Sega
 arabfgtj	arabfgt	0	Arabian Fight (Japan)	1991	Sega
 arabfgtu	arabfgt	0	Arabian Fight (US)	1991	Sega
@@ -327,6 +339,8 @@ archrivl		0	Arch Rivals (rev 4.0 6/29/89)	1989	Bally Midway
 archrivla	archrivl	0	Arch Rivals (rev 2.0 5/03/89)	1989	Bally Midway
 archrivlb	archrivl	0	Arch Rivals (rev 2.0 5/03/89, 8-way joystick bootleg)	1989	bootleg
 area88	unsquad	0	Area 88 (Japan)	1989	Daipro (Capcom license)
+area88ka	unsquad	0	Area 88 (Korean Translation, Type A)	2023	Daipro / Capcom
+area88kb	unsquad	0	Area 88 (Korean Translation, Type B)	2023	Daipro / Capcom
 area88r	unsquad	0	Area 88 (Japan Resale Ver.)	1989	Daipro (Capcom license)
 arena2		0	Arena 2 (HB)	2026	delarfab
 arescue		0	Air Rescue (World)	1992	Sega
@@ -489,6 +503,7 @@ avspd	avsp	0	Alien vs. Predator (Europe 940520 Phoenix Edition) (bootleg)	1994	b
 avsph	avsp	0	Alien vs. Predator (Hispanic 940520)	1994	Capcom
 avspirit		0	Avenging Spirit	1991	Jaleco
 avspj	avsp	0	Alien vs. Predator (Japan 940520)	1994	Capcom
+avspk	avsp	0	Alien vs. Predator (Korean Translation 940520)	2022	Capcom
 avspu	avsp	0	Alien vs. Predator (USA 940520)	1994	Capcom
 aztarac		0	Aztarac	1983	Centuri
 azurian		0	Azurian Attack	1982	Rait Electronics Ltd
@@ -501,6 +516,7 @@ backfirt		0	Back Fire (Tecmo)	1988	Tecmo
 backfirtb	backfirt	0	Back Fire (Tecmo, bootleg)	1988	bootleg
 badapple		0	Bad Apple (HB, Tech-Demo)	2017	Hpman
 baddudes		0	Bad Dudes vs. Dragonninja (US, revision 1)	1988	Data East USA
+baddudesk	baddudes	0	Bad Dudes vs. Dragonninja (Korean Translation, revision 1)	2026	Data East USA
 badlands		0	Bad Lands	1989	Atari Games
 bagman		0	Bagman	1982	Valadon Automation
 bagmanf	bagman	0	Le Bagnard (bootleg on Crazy Kong hardware)	1982	bootleg
@@ -683,6 +699,7 @@ birdtryb	birdtry	0	Birdie Try (Japan, sample version)	1988	Data East Corporation
 bishi		0	Bishi Bashi Champ Mini Game Senshuken (ver JAA, 3 Players)	1996	Konami
 bjourney		0	Blue's Journey / Raguy (ALM-001 ~ ALH-001)	1990	Alpha Denshi Co.
 bjourneyh	bjourney	0	Blue's Journey / Raguy (ALH-001)	1990	Alpha Denshi Co.
+bjourneyk	bjourney	0	Blue's Journey / Raguy (Korean Translation)	2026	Alpha Denshi Co.
 bjtwin		0	Bombjack Twin (set 1)	1993	NMK
 bjtwina	bjtwin	0	Bombjack Twin (set 2)	1993	NMK
 bjtwinp	bjtwin	0	Bombjack Twin (prototype? with adult pictures, set 1)	1993	NMK
@@ -706,6 +723,7 @@ blazer		0	Blazer (Japan)	1987	Namco
 blazstar		0	Blazing Star	1998	Yumekobo
 blazstarcm	blazstar	0	Blazing Star (Stage Select Hack)	2020	Clear Paper, NeoCverA, JustinG
 blkbustr	mrjong	0	BlockBuster	1983	Kiwako (ECI license)
+blkdrgnk	blktiger	0	Black Dragon (Korean Translation)	1987	Capcom
 blkdrgon	blktiger	0	Black Dragon (Japan)	1987	Capcom
 blkdrgonb	blktiger	0	Black Dragon (bootleg)	1987	bootleg
 blkheart		0	Black Heart	1991	UPL
@@ -993,6 +1011,8 @@ cadashi	cadash	0	Cadash (Italy)	1989	Taito
 cadashj	cadash	0	Cadash (Japan, rev 2)	1989	Taito
 cadashj1	cadash	0	Cadash (Japan, rev 1)	1989	Taito
 cadashjo	cadash	0	Cadash (Japan)	1989	Taito
+cadashk1	cadash	0	Cadash (Korean Translation, rev 1)	2026	Taito
+cadashk1a	cadash	0	Cadash - Arranged (Korean Translation, rev 1)	2026	Taito
 cadashp	cadash	0	Cadash (World, prototype)	1989	Taito
 cadashs	cadash	0	Cadash (Spain, rev 1)	1989	Taito
 cadashso	cadash	0	Cadash (Spain)	1989	Taito
@@ -1054,6 +1074,7 @@ captcommb3	captcomm	0	Captain Commando (bootleg with YM2151 + 2xMSM5205)	1991	bo
 captcommc	captcomm	0	Captain Commando (hack, Chinese Translation)	1991	hack
 captcommj	captcomm	0	Captain Commando (Japan 911202)	1991	Capcom
 captcommjr1	captcomm	0	Captain Commando (Japan 910928)	1991	Capcom
+captcommk	captcomm	0	Captain Commando (Korean Translation 911202)	2023	Capcom
 captcommr1	captcomm	0	Captain Commando (World 911014)	1991	Capcom
 captcommu	captcomm	0	Captain Commando (USA 910928)	1991	Capcom
 captre	captcomm	0	Captain Commando Readjusted (Hack, v1.2)	2023	GameHackFan
@@ -1261,6 +1282,8 @@ cobracomj	cobracom	0	Cobra-Command (Japan)	1988	Data East Corporation
 cobracomjbl	cobracom	0	Cobra-Command (Japan, bootleg)	1988	bootleg
 cocean1a		0	Ocean to Ocean (Medal) (DECO Cassette MD) (No.10/Ver.1,Japan)	1981	Data East Corporation
 cocean6b	cocean1a	0	Ocean to Ocean (Medal) (DECO Cassette MD) (No.10/Ver.6,US)	1981	Data East Corporation
+coh1000c		1	Capcom ZN-1	1995	Capcom
+coh3002c		1	Capcom ZN-2	1997	Capcom
 colision	headon	0	Colision (bootleg of Head On)	1979	bootleg (ASSA)
 colony7		0	Colony 7 (set 1)	1981	Taito
 colony7a	colony7	0	Colony 7 (set 2)	1981	Taito
@@ -1391,6 +1414,7 @@ crswd2bl		0	Crossed Swords 2 (bootleg of CD version)	1996	bootleg (Razoola)
 crswd2blp	crswd2bl	0	Crossed Swords 2 (bootleg of CD version, full CD audio v2)	2026	bootleg (pierpa86)
 crswd2rcm	crswd2bl	0	Crossed Swords 2 (Hack, Reconstructed Cartridge Music)	2026	Neo-Alec
 crsword		0	Crossed Swords (ALM-002 ~ ALH-002)	1991	Alpha Denshi Co.
+crswordk	crsword	0	Crossed Swords (Korean Translation)	2025	Alpha Denshi Co.
 cruisin	citycon	0	Cruisin	1985	Jaleco (Kitkorp license)
 crush		0	Crush Roller (set 1)	1981	Alpha Denshi Co. / Kural Samno Electric, Ltd.
 crush2	crush	0	Crush Roller (set 2)	1981	Alpha Denshi Co. / Kural Esco Electric, Ltd.
@@ -1415,6 +1439,7 @@ cscluba	csclub	0	Capcom Sports Club (Asia 970722)	1997	Capcom
 csclubh	csclub	0	Capcom Sports Club (Hispanic 970722)	1997	Capcom
 csclubj	csclub	0	Capcom Sports Club (Japan 970722)	1997	Capcom
 csclubjy	csclub	0	Capcom Sports Club (Japan 970722, yellow case)	1997	Capcom
+csclubk	csclub	0	Capcom Sports Club (Korean Translation 970722)	2022	Capcom
 cscrtry		0	Scrum Try (DECO Cassette) (US) (set 1)	1984	Data East Corporation
 cscrtry2	cscrtry	0	Scrum Try (DECO Cassette) (US) (set 2)	1984	Data East Corporation
 csdtenis		0	Super Doubles Tennis (DECO Cassette) (Japan)	1983	Data East Corporation
@@ -1456,6 +1481,11 @@ cuebrick		0	Cue Brick (World, version D)	1989	Konami
 cuebrickj	cuebrick	0	Cue Brick (Japan)	1989	Konami
 cultures		0	Jibun wo Migaku Culture School Mahjong Hen	1994	Face
 cupfinal		0	Taito Cup Finals (Ver 1.0O 1993/02/28)	1993	Taito Corporation Japan
+cupsoc		0	Seibu Cup Soccer (set 1)	1992	Seibu Kaihatsu
+cupsoca	cupsoc	0	Seibu Cup Soccer (set 2)	1992	Seibu Kaihatsu
+cupsocb	cupsoc	0	Seibu Cup Soccer (set 3)	1992	Seibu Kaihatsu
+cupsocs	cupsoc	0	Seibu Cup Soccer :Selection: (set 1)	1992	Seibu Kaihatsu
+cupsocs2	cupsoc	0	Seibu Cup Soccer :Selection: (set 2)	1992	Seibu Kaihatsu
 curvebal		0	Curve Ball	1984	Mylstar
 cutefght		0	Cute Fighter	1998	SemiCom
 cutieq		0	Cutie Q	1979	Namco
@@ -1465,6 +1495,7 @@ cworld2ja	cworld2j	0	Adventure Quiz Capcom World 2 (Japan 920611, B-Board 90629B
 cworld2jb	cworld2j	0	Adventure Quiz Capcom World 2 (Japan 920611, B-Board 91634B-2)	1992	Capcom
 cybattlr		0	Cybattler	1993	Jaleco
 cyberlip		0	Cyber-Lip (NGM-010)	1990	SNK
+cyberlipk	cyberlip	0	Cyber-Lip (Korean Translation)	2026	SNK
 cybertnk		0	Cyber Tank (v1.4)	1988	Coreland
 cyborgforce		0	Cyborg Force (HB)	2023	Neo Byte Force
 cybots		0	Cyberbots: Fullmetal Madness (Europe 950424)	1995	Capcom
@@ -1489,25 +1520,34 @@ cyvernj	cyvern	0	Cyvern - The Dragon Weapons (Japan)	1998	Kaneko
 czeroize		0	Zeroize (DECO Cassette) (US)	1983	Data East Corporation
 dacholer		0	Dacholer	1983	Nichibutsu
 dadandrn	mmaulers	0	Kyukyoku Sentai Dadandarn (ver JAA)	1993	Konami
+daichuka		0	Mahjong Dai Chuuka Ken (Japan, P830 006A-005)	2002	Techno-Top
+daichukaa	daichuka	0	Mahjong Dai Chuuka Ken (Japan, P830-004A-004)	2002	Techno-Top
 daikaiju		0	Daikaiju no Gyakushu (rev 1)	1986	Taito
 daimakai	ghouls	0	Daimakaimura (Japan)	1988	Capcom
 daimakaib	ghouls	0	Daimakaimura (bootleg)	1988	Capcom
+daimakaik	ghouls	0	Dai Makai-Mura (Korean Translation)	2021	Capcom
 daimakaiknight	ghouls	0	Daimakaimura - Knight Artoria Edition (Japan)	2026	hack (GoodLuckTrying)
 daimakaimaiden	ghouls	0	Daimakaimura - Maiden Artoria Edition (Japan)	2026	hack (GoodLuckTrying)
 daimakair	ghouls	0	Daimakaimura (Japan Resale Ver.)	1988	Capcom
+daimyojn		0	Mahjong Daimyojin (Japan, T017-PB-00)	2002	Dynax / Techno-Top / Techno-Planning
 daioh		0	Daioh	1993	Athena
 daioha	daioh	0	Daioh (earlier)	1993	Athena
 daiohc	daioh	0	Daioh (93111A PCB conversion)	1993	Athena
 daiohp	daioh	0	Daioh (prototype)	1993	Athena
 daiohp2	daioh	0	Daioh (prototype, earlier)	1993	Athena
+daireach		0	Mahjong Dai-Reach (Japan, TSM012-C01)	2001	Techno-Top
 dairesya	ironhors	0	Dai Ressya Goutou (Japan, version K)	1986	Konami (Kawakusu license)
 daisenpu	twinhawk	0	Daisenpu (Japan)	1989	Taito Corporation
 daiskiss		0	Daisu-Kiss (ver JAA)	1996	Konami
+daiskissk	daiskiss	0	Daisu-Kiss (ver JAA, Korean Translation)	2026	Konami
 daitorid		0	Daitoride (Japan)	1995	Metro
 daitorida	daitorid	0	Daitoride (Japan, YMF278B version)	1996	Metro
 dambustr		0	Dambusters (US, set 1)	1981	South West Research
 dambustra	dambustr	0	Dambusters (US, set 2)	1981	South West Research
 dambustruk	dambustr	0	Dambusters (UK)	1981	South West Research
+danceyes		0	Dancing Eyes (World, DC2/VER.B)	1996	Namco
+danceyesj	danceyes	0	Dancing Eyes (Japan, DC1/VER.A)	1996	Namco
+danceyesu	danceyes	0	Dancing Eyes (US, DC3/VER.C)	1996	Namco
 dangar		0	Ufo Robo Dangar (4/09/1987)	1986	Nichibutsu
 dangara	dangar	0	Ufo Robo Dangar (12/1/1986)	1986	Nichibutsu
 dangarb	dangar	0	Ufo Robo Dangar (9/26/1986, bootleg set 1)	1986	bootleg
@@ -1538,7 +1578,9 @@ darkplnt		0	Dark Planet	1982	Stern Electronics
 darkseal		0	Dark Seal (World revision 3)	1990	Data East Corporation
 darkseal1	darkseal	0	Dark Seal (World revision 1)	1990	Data East Corporation
 darkseal2	wizdfire	0	Dark Seal 2 (Japan v2.1)	1992	Data East Corporation
+darkseal2k	wizdfire	0	Dark Seal 2 (Korean Translation v2.1)	2026	Data East Corporation
 darksealj	darkseal	0	Dark Seal (Japan revision 4)	1990	Data East Corporation
+darksealk	darkseal	0	Dark Seal (Korean Translation revision 4)	2026	Data East Corporation
 darktowr		0	Dark Tower	1992	The Game Room
 darthvdr	invaders	0	Darth Vader (bootleg of Space Invaders)	1978	bootleg
 darwin	evolution	0	Darwin 4078 (Japan)	1986	Data East Corporation
@@ -1590,6 +1632,10 @@ ddcrewj2d	ddcrew	0	D. D. Crew (Japan, 2 Players) (bootleg of FD1094 317-0182 set
 ddcrewjd	ddcrew	0	D. D. Crew (Japan, 4 Players) (bootleg of FD1094 317-0185 set)	1991	bootleg
 ddcrewu	ddcrew	0	D. D. Crew (US, 4 Players) (FD1094 317-0186)	1991	Sega
 ddcrewud	ddcrew	0	D. D. Crew (US, 4 Players) (bootleg of FD1094 317-0186 set)	1991	bootleg
+ddenlovj		0	Don Den Lover Vol. 1 - Shiro Kuro Tsukeyo! (Japan)	1995	Dynax
+ddenlovr	ddenlovj	0	Don Den Lover Vol. 1 (Hong Kong)	1996	Dynax
+ddenlovrb	ddenlovj	0	Don Den Lover Vol. 1 - Heukbaeg-euro Jeonghaja (Korea, bootleg)	1995	bootleg
+ddenlovrk	ddenlovj	0	Don Den Lover Vol. 1 - Heukbaeg-euro Jeonghaja (Korea)	1995	Dynax
 dderby		0	Death Derby	2003	David Widel
 ddonpach		0	DoDonPachi (World, 1997 2/ 5 Master Ver.)	1997	Cave (Atlus license)
 ddonpacha	ddonpach	0	DoDonPachi (2012/02/12 Arrange Ver. 1.1) (hack)	2012	hack (trap15)
@@ -1659,6 +1705,8 @@ ddsomj	ddsom	0	Dungeons & Dragons: Shadow over Mystara (Japan 960619)	1996	Capco
 ddsomjc	ddsom	0	Dungeons & Dragons: Shadow over Mystara (T-Chi)	2015	hack
 ddsomjr1	ddsom	0	Dungeons & Dragons: Shadow over Mystara (Japan 960223)	1996	Capcom
 ddsomjr2	ddsom	0	Dungeons & Dragons: Shadow over Mystara (Japan 960206)	1996	Capcom
+ddsomk	ddsom	0	Dungeons & Dragons: Shadow Over Mystara (Korean Translation 960619)	2023	Capcom
+ddsomkd	ddsom	0	Dungeons & Dragons: Shadow Over Mystara (Korean Translation 960619 Phoenix Edition) (bootleg)	2022	bootleg
 ddsomr1	ddsom	0	Dungeons & Dragons: Shadow over Mystara (Europe 960223)	1996	Capcom
 ddsomr2	ddsom	0	Dungeons & Dragons: Shadow over Mystara (Europe 960209)	1996	Capcom
 ddsomr3	ddsom	0	Dungeons & Dragons: Shadow over Mystara (Europe 960208)	1996	Capcom
@@ -1677,6 +1725,7 @@ ddtodhr2	ddtod	0	Dungeons & Dragons: Tower of Doom (Hispanic 940113)	1993	Capcom
 ddtodj	ddtod	0	Dungeons & Dragons: Tower of Doom (Japan 940412)	1993	Capcom
 ddtodjr1	ddtod	0	Dungeons & Dragons: Tower of Doom (Japan 940125)	1993	Capcom
 ddtodjr2	ddtod	0	Dungeons & Dragons: Tower of Doom (Japan 940113)	1993	Capcom
+ddtodk	ddtod	0	Dungeons & Dragons: Tower of Doom (Korean Translation 940412)	2023	Capcom
 ddtodr1	ddtod	0	Dungeons & Dragons: Tower of Doom (Europe 940113)	1993	Capcom
 ddtodu	ddtod	0	Dungeons & Dragons: Tower of Doom (USA 940125)	1993	Capcom
 ddtodur1	ddtod	0	Dungeons & Dragons: Tower of Doom (USA 940113)	1993	Capcom
@@ -1691,6 +1740,7 @@ dduxjd	ddux	0	Dynamite Dux (set 2, Japan) (bootleg of FD1094 317-0094 set)	1988	
 deadang		0	Dead Angle	1988	Seibu Kaihatsu
 deadconx		0	Dead Connection (World)	1992	Taito Corporation Japan
 deadconxj	deadconx	0	Dead Connection (Japan)	1992	Taito Corporation
+deadconxk	deadconx	0	Dead Connection (Korean Translation)	2026	Taito Corporation
 dealer		0	The Dealer	1984	Epos Corporation
 deathbrd	mutantf	0	Death Brade (Japan ver JM-3)	1991	Data East Corporation
 deathsml		0	Deathsmiles (Japan, 2007/10/09 MASTER VER)	2007	Cave (AMI license)
@@ -1798,6 +1848,7 @@ dinohunt	dino	0	Dinosaur Hunter (Chinese bootleg of Cadillacs and Dinosaurs)	199
 dinoj	dino	0	Cadillacs: Kyouryuu Shin Seiki (Japan 930201)	1993	Capcom
 dinojd	dino	0	Cadillacs and Dinosaurs (GOTVG 10th Anniversary, Hack)	2024	hack
 dinojj	dino	0	Cadillacs and Dinosaurs (Contest, Hack)	2019	hack
+dinok	dino	0	Cadillacs and Dinosaurs (Korean Translation 930223)	2023	Capcom
 dinokr	dino	0	Cadillacs and Dinosaurs (Crazy BBQ, Hack)	2024	hack
 dinoly	dino	0	Cadillacs and Dinosaurs (Purgatory, Hack)	2019	hack
 dinopic	dino	0	Cadillacs and Dinosaurs (bootleg with PIC16C57, set 1)	1993	bootleg
@@ -1933,6 +1984,7 @@ dogyuunb	dogyuun	0	Dogyuun (oldest set)	1992	Toaplan
 dogyuunt	dogyuun	0	Dogyuun (10/9/1992 location test)	1992	Toaplan
 dokaben		0	Dokaben (Japan)	1989	Capcom
 dokaben2		0	Dokaben 2 (Japan)	1989	Capcom
+dokabenk	dokaben	0	Dokaben (Korean Translation)	2026	Capcom
 dolmen		0	Dolmen	1995	Afega
 dolmenk	dolmen	0	Goindol (Afega)	1995	Afega
 domino		0	Domino Man (set 1)	1982	Bally Midway
@@ -1968,6 +2020,7 @@ doubled1ed	doubled1	0	Double Dragon One (HB, Early Demo)	2025	OzzyOuzo
 doubledp	doubledr	0	Double Dragon (Plus, Hack)	2015	hack
 doubledr		0	Double Dragon (Neo-Geo)	1995	Technos Japan
 doubledrbh	doubledr	0	Double Dragon (Boss hack)	1995	hack
+doubledrk	doubledr	0	Double Dragon (Korean Translation)	2026	Technos Japan
 doubledt	doubledr	0	Double Dragon (Optimized, Hack)	2014	hack
 douni	docastle	0	Mr. Do! vs. Unicorns (Japan)	1983	Universal
 dowild		0	Mr. Do's Wild Ride	1984	Universal
@@ -2052,8 +2105,6 @@ dspirit2	dspirit	0	Dragon Spirit (DS2)	1987	Namco
 dstlk		0	Darkstalkers: The Night Warriors (Europe 940705)	1994	Capcom
 dstlka	dstlk	0	Darkstalkers: The Night Warriors (Asia 940705)	1994	Capcom
 dstlkb	dstlk	0	Darkstalkers: The Night Warriors (Brazil 940818)	1994	Capcom
-dstlkcex	vsav2	0	Darkstalkers Chronicle EX (Hack, USA RC1)	2026	Strygo
-dstlkcexj	vsav2	0	Vampire Chronicle EX (Hack, Japan RC1)	2026	Strygo
 dstlkex	dstlk	0	Darkstalkers: The Night Warriors EX (Hack, USA RC1)	2026	Strygo
 dstlkexj	dstlk	0	Vampire: The Night Warriors EX (Hack, Japan RC1)	2026	Strygo
 dstlkh	dstlk	0	Darkstalkers: The Night Warriors (Hispanic 940818)	1994	Capcom
@@ -2061,11 +2112,14 @@ dstlku	dstlk	0	Darkstalkers: The Night Warriors (USA 940818)	1994	Capcom
 dstlku1d	dstlk	0	Darkstalkers: The Night Warriors (USA 940705 Phoenix Edition) (bootleg)	1994	bootleg
 dstlkur1	dstlk	0	Darkstalkers: The Night Warriors (USA 940705)	1994	Capcom
 dtfamily		0	Diet Family	2001	SemiCom
+dtoyoken		0	Mahjong Dai Touyouken (Japan)	1996	Dynax / Sigma
 dualaslt	liberate	0	Dual Assault	1984	Data East USA
 ducki		0	Duck Tales (FMV Demo)	2009	Sergi
 dumpmtmt	bodyslam	0	Dump Matsumoto (Japan, 8751 317-0011a)	1986	Sega
 dungeonm	lightbr	0	Dungeon Magic (Ver 2.1O 1994/02/18)	1993	Taito Corporation Japan
 dungeonmu	lightbr	0	Dungeon Magic (Ver 2.1A 1994/02/18)	1993	Taito America Corporation
+dunkmnia		0	Dunk Mania (World, DM2/VER.C)	1995	Namco
+dunkmniajc	dunkmnia	0	Dunk Mania (Japan, DM1/VER.C)	1995	Namco
 dunkshot		0	Dunk Shot (Rev C, FD1089A 317-0022)	1987	Sega
 dunkshota	dunkshot	0	Dunk Shot (Rev A, FD1089A 317-0022)	1987	Sega
 dunkshoto	dunkshot	0	Dunk Shot (FD1089A 317-0022)	1986	Sega
@@ -2098,6 +2152,7 @@ dynwar		0	Dynasty Wars (USA, B-Board 89624B-?)	1989	Capcom
 dynwara	dynwar	0	Dynasty Wars (USA, B-Board 88622B-3)	1989	Capcom
 dynwarj	dynwar	0	Tenchi wo Kurau (Japan)	1989	Capcom
 dynwarjr	dynwar	0	Tenchi wo Kurau (Japan Resale Ver.)	1989	Capcom
+dynwark	dynwar	0	Tenchi wo Kurau (Korean Translation)	2026	Capcom
 eagle	mooncrst	0	Eagle (set 1)	1980	Nichibutsu (Centuri license)
 eagle2	mooncrst	0	Eagle (set 2)	1980	Nichibutsu (Centuri license)
 eagle3	mooncrst	0	Eagle (set 3)	1980	Nichibutsu (Centuri license)
@@ -2130,6 +2185,9 @@ efdt		0	El Fin Del Tiempo	1981	Niemer
 egghunt		0	Egg Hunt	1995	Invi Image
 eggor		0	Eggor	1983	Telko
 eggs	scregg	0	Eggs (USA)	1983	Technos Japan (Universal USA license)
+ehrgeiz		0	Ehrgeiz (World, EG2/VER.A)	1998	Square / Namco
+ehrgeizja	ehrgeiz	0	Ehrgeiz (Japan, EG1/VER.A)	1998	Square / Namco
+ehrgeizua	ehrgeiz	0	Ehrgeiz (US, EG3/VER.A)	1998	Square / Namco
 eightfrc		0	Eight Forces	1994	Tecmo
 eightman		0	Eight Man (NGM-025 ~ NGH-025)	1991	SNK / Pallas
 einning		0	Extra Inning / Ball Park II	1978	Midway / Taito
@@ -2149,6 +2207,7 @@ elim4p	elim2	0	Eliminator (4 Players, prototype)	1981	Gremlin
 elvact2u	elvactr	0	Elevator Action II (Ver 2.2A 1995/02/20)	1994	Taito America Corporation
 elvactr		0	Elevator Action Returns (Ver 2.2O 1995/02/20)	1994	Taito Corporation Japan
 elvactrj	elvactr	0	Elevator Action Returns (Ver 2.2J 1995/02/20)	1994	Taito Corporation
+elvactrk	elvactr	0	Elevator Action Returns (Korean Translation Ver 2.2K 1995/02/20)	2026	Taito Corporation
 emeralda		0	Emeraldia (World)	1993	Namco
 emeraldah	emeralda	0	Emeraldia (Bankbank New Rotate Hack)	2022	Namco
 emeraldaj	emeralda	0	Emeraldia (Japan)	1993	Namco
@@ -2270,6 +2329,7 @@ fa	fghtatck	0	F/A (Japan)	1992	Namco
 faceoff		0	Face Off (Japan 2 Players)	1988	Namco
 falcon	phoenix	0	Falcon (bootleg of Phoenix) (8085A CPU)	1980	bootleg
 falconz	phoenix	0	Falcon (bootleg of Phoenix) (Z80 CPU)	1980	bootleg (Digimatic)
+fambowl		0	Family Bowl (Japan, FB1/VER.A V1.00)	1997	Namco
 fantasia		0	Fantasia (940429 PCB, set 1)	1994	Comad & New Japan System
 fantasiaa	fantasia	0	Fantasia (940307 PCB)	1994	Comad & New Japan System
 fantasiab	fantasia	0	Fantasia (940429 PCB, set 2)	1994	Comad & New Japan System
@@ -2307,11 +2367,15 @@ fastfred	flyboy	0	Fast Freddie	1982	Kaneko (Atari license)
 fastlane		0	Fast Lane	1987	Konami
 fatfursp		0	Fatal Fury Special / Garou Densetsu Special (NGM-058 ~ NGH-058, set 1)	1993	SNK
 fatfurspa	fatfursp	0	Fatal Fury Special / Garou Densetsu Special (NGM-058 ~ NGH-058, set 2)	1993	SNK
+fatfurspk	fatfursp	0	Fatal Fury Special / Garou Densetsu Special (Korean Translation)	2026	SNK
 fatfury1		0	Fatal Fury - King of Fighters / Garou Densetsu - Shukumei no Tatakai (NGM-033 ~ NGH-033)	1991	SNK
+fatfury1k	fatfury1	0	Fatal Fury - King of Fighters / Garou Densetsu - Shukumei no Tatakai (Korean Translation)	2025	SNK
 fatfury2		0	Fatal Fury 2 / Garou Densetsu 2 - Arata-naru Tatakai (NGM-047 ~ NGH-047)	1992	SNK
 fatfury2a	fatfury2	0	Fatal Fury 2 / Garou Densetsu 2 - arata-naru tatakai (NGM-047)	1992	SNK
+fatfury2k	fatfury2	0	Fatal Fury 2 / Garou Densetsu 2 - Arata-naru Tatakai (Korean Translation)	2025	SNK
 fatfury3		0	Fatal Fury 3 - Road to the Final Victory / Garou Densetsu 3 - Haruka-naru Tatakai (NGM-069 ~ NGH-069)	1995	SNK
 fatfury3a	fatfury3	0	Fatal Fury 3 - Road to the Final Victory / Garou Densetsu 3 - haruka-naru tatakai (NGM-069 ~ NGH-069) (alternate set)	1995	SNK
+fatfury3k	fatfury3	0	Fatal Fury 3 - Road to the Final Victory / Garou Densetsu 3 - Haruka-naru Tatakai (Korean Translation)	2026	SNK
 fax		0	FAX	1983	Exidy
 fax2	fax	0	FAX 2	1983	Exidy
 fball		0	Fire Ball (FM Work)	1992	FM Work
@@ -2335,6 +2399,8 @@ ffighta	ffight	0	Final Fight (World, set 2)	1989	Capcom
 ffightae	ffight	0	Final Fight 30th Anniversary Edition (World, hack)	2019	hack
 ffightaec2		0	Final Fight: Anniversary Edition (CPS2 hardware)	2022	bootleg
 ffightaec2ds	ffightaec2	0	Final Fight: Anniversary Edition (Deadly Streets, Hack)(CPS2 Hardware)	2023	ZombieMaster
+ffightaec2k	ffightaec2	0	Final Fight: Anniversary Edition (CPS2 hardware, Korean Translation)	2022	bootleg
+ffightaek	ffight	0	Final Fight 30th Anniversary Edition (Korean Translation)	2021	hack
 ffightaemgc	ffight	0	Final Fight 30th Anniversary Edition (Mad Gear's City Hack)	2022	ZombieMaster
 ffightbl	ffight	0	Final Fight (bootleg)	1990	bootleg
 ffightbla	ffight	0	Final Fight (bootleg on Final Crash PCB)	1990	bootleg
@@ -2347,6 +2413,7 @@ ffightj3	ffight	0	Final Fight (Japan 900405)	1989	Capcom
 ffightj4	ffight	0	Final Fight (Japan 900613)	1989	Capcom
 ffightjh	ffight	0	Street Smart / Final Fight (Japan, hack)	1989	bootleg
 ffightjs01	ffight	0	Final Fight EX (Japan, Backport RC4)	2026	Strygo
+ffightk4	ffight	0	Final Fight (Korean Translation 900613)	2021	Capcom
 ffightu	ffight	0	Final Fight (USA, set 1)	1989	Capcom
 ffightu1	ffight	0	Final Fight (USA, set 2)	1989	Capcom
 ffightu2	ffight	0	Final Fight (USA, set 3)	1989	Capcom
@@ -2372,6 +2439,8 @@ fghthistu	fghthist	0	Fighter's History (US Version 42-09, DE-0396-0 PCB)	1993	Da
 fghthistua	fghthist	0	Fighter's History (US Version 42-06, DE-0395-1 PCB)	1993	Data East Corporation
 fghthistub	fghthist	0	Fighter's History (US Version 42-05, DE-0395-1 PCB)	1993	Data East Corporation
 fghthistuc	fghthist	0	Fighter's History (US Version 42-03, DE-0380-2 PCB)	1993	Data East Corporation
+fgtlayer		0	Fighting Layer (Asia, FTL3/VER.A)	1998	Arika / Namco
+fgtlayerja	fgtlayer	0	Fighting Layer (Japan, FTL0/VER.A)	1998	Arika / Namco
 fhawk		0	Fighting Hawk (World)	1988	Taito
 fhawkj	fhawk	0	Fighting Hawk (Japan)	1988	Taito
 fightfev		0	Fight Fever / Wang Jung Wang (set 1)	1994	Viccom
@@ -2450,6 +2519,7 @@ flickyup	flicky	0	Flicky (64k Version, on Up'n Down boardset, set 1)	1984	Sega
 flickyupa	flicky	0	Flicky (64k Version, on Up'n Down boardset, set 2)	1984	bootleg
 flipjack		0	Flipper Jack	1983?	Jackson Co., Ltd.
 flipshot		0	Battle Flip Shot	1998	Visco
+flipshotk	flipshot	0	Battle Flip Shot (Korean Translation)	2005	Visco
 flipull	plotting	0	Flipull (Japan)	1989	Taito
 flkatck	mx5000	0	Flak Attack (Japan, version P)	1987	Konami
 flkatcka	mx5000	0	Flak Attack (Japan, version P, PWB 450593 sub-board)	1987	Konami
@@ -2539,6 +2609,8 @@ fswords	samsho3	0	Fighters Swords (Korean release of Samurai Shodown III)	1995	S
 fullthrl	topspeed	0	Full Throttle (Japan)	1987	Taito Corporation
 funkybee		0	Funky Bee	1982	Orca
 funkybeeb	funkybee	0	Funky Bee (bootleg, harder)	1982	bootleg
+funkyfig		0	The First Funky Fighter (USA, Canada, Mexico / Japan, set 1)	1993	Nakanihon / East Technology (Taito license)
+funkyfiga	funkyfig	0	The First Funky Fighter (USA, Canada, Mexico / Japan, set 2)	1993	Nakanihon / East Technology (Taito license)
 funkyjet		0	Funky Jet (World, rev 1)	1992	Mitchell
 funkyjeta	funkyjet	0	Funky Jet (World)	1992	Mitchell
 funkyjeta2	funkyjet	0	Funky Jet (Korea, prototype?)	1992	Mitchell
@@ -2556,6 +2628,7 @@ fvipers		0	Fighting Vipers (Revision D)	1995	Sega
 fvipersa	fvipers	0	Fighting Vipers (Revision A)	1995	Sega
 fvipersb	fvipers	0	Fighting Vipers (Revision B)	1995	Sega
 fx	srdmissn	0	F-X (bootleg of S.R.D. Mission)	1986	bootleg
+g13knd		0	Golgo 13 Kiseki no Dandou (Japan, GLS1/VER.A)	2000	Eighting / Raizing / Namco
 ga2		0	Golden Axe: The Revenge of Death Adder (World, Rev B)	1992	Sega
 ga2j	ga2	0	Golden Axe: The Revenge of Death Adder (Japan)	1992	Sega
 ga2u	ga2	0	Golden Axe: The Revenge of Death Adder (US, Rev A)	1992	Sega
@@ -2563,6 +2636,7 @@ gaia		0	Gaia Crusaders	1999	Noise Factory
 gaialast		0	Gaia - The Last Choice of Earth	1999	SemiCom / XESS
 gaiapols		0	Gaiapolis (ver EAF)	1993	Konami
 gaiapolsj	gaiapols	0	Gaiapolis (ver JAF)	1993	Konami
+gaiapolsk	gaiapols	0	Gaiapolis (Korean Translation)	2026	Konami
 gaiapolsu	gaiapols	0	Gaiapolis (ver UAF)	1993	Konami
 gaiden	shadoww	0	Ninja Gaiden (US)	1988	Tecmo
 galactic		0	Galactica - Batalha Espacial	1980?	Taito do Brasil
@@ -2674,6 +2748,7 @@ gangwarsb	gangwars	0	Gang Wars (bootleg)	1989	bootleg
 gangwarsj	gangwars	0	Gang Wars (Japan)	1989	Alpha Denshi Co.
 gangwarsu	gangwars	0	Gang Wars (US)	1989	Alpha Denshi Co.
 ganryu		0	Ganryu / Musashi Ganryuki	1999	Visco
+ganryuk	ganryu	0	Ganryu / Musashi Ganryuki (Korean Translation)	2026	Visco
 gaplus		0	Gaplus (GP2 rev. B)	1984	Namco
 gaplusa	gaplus	0	Gaplus (GP2)	1984	Namco
 gaplusd	gaplus	0	Gaplus (GP2 rev D, alternate hardware)	1984	Namco
@@ -2688,6 +2763,7 @@ garoubl	garou	0	Garou - Mark of the Wolves (bootleg)	1999	bootleg
 garoubs	garou	0	Garou - Mark of the Wolves (Enable hidden characters, Hack)	1999	Ydmis
 garouh	garou	0	Garou - Mark of the Wolves (NGM-2530 ~ NGH-2530)	1999	SNK
 garouha	garou	0	Garou - Mark of the Wolves (NGH-2530)	1999	SNK
+garouhk	garou	0	Garou - Mark of the Wolves (Korean Translation)	2026	SNK
 garoujq	garou	0	Garou - Mark of the Wolves (Enhanced, Hack)	2023	hack
 garoup	garou	0	Garou - Mark of the Wolves (prototype)	1999	SNK
 garuka	devstors	0	Garuka (Japan ver. W)	1988	Konami
@@ -2741,6 +2817,7 @@ genpeitd		0	Genpei ToumaDen	1986	Namco
 gensitou	prehisle	0	Genshitou 1930's (Japan)	1989	SNK
 geostorm	gunforc2	0	Geo Storm (Japan, 014 sound CPU)	1994	Irem
 geostorma	gunforc2	0	Geo Storm (Japan, 026 sound CPU)	1994	Irem
+geostormk	gunforc2	0	Geo Storm (Korean Translation)	2026	Irem
 getstarb1	grdian	0	Get Star (bootleg set 1)	1986	bootleg
 getstarb2	grdian	0	Get Star (bootleg set 2)	1986	bootleg
 getstarj	grdian	0	Get Star (Japan)	1986	Toaplan / Taito
@@ -2752,6 +2829,7 @@ gforce2sd	gforce2	0	Galaxy Force 2 (Super Deluxe unit)	1988	Sega
 ggreats2	opengolf	0	Golfing Greats 2 (ver JAC)	1994	Konami
 gground		0	Gain Ground (World, 3 Players, Floppy Based, FD1094 317-0058-03d Rev A)	1988	Sega
 ggroundj	gground	0	Gain Ground (Japan, 2 Players, Floppy Based, FD1094 317-0058-03b)	1988	Sega
+ghlpanic		0	Ghoul Panic (World, OB2/VER.A)	1999	Eighting / Raizing / Namco
 ghostb		0	The Real Ghostbusters (US 2 Players, revision 2)	1987	Data East USA
 ghostb2a	ghostb	0	The Real Ghostbusters (US 2 Players)	1987	Data East USA
 ghostb3	ghostb	0	The Real Ghostbusters (US 3 Players, revision 3B?)	1987	Data East USA
@@ -2789,10 +2867,12 @@ gijoea	gijoe	0	G.I. Joe (Asia, AAB)	1992	Konami
 gijoeaa	gijoe	0	G.I. Joe (Asia, AA)	1992	Konami
 gijoeea	gijoe	0	G.I. Joe (World, EB8, prototype?)	1992	Konami
 gijoej	gijoe	0	G.I. Joe (Japan, JAA)	1992	Konami
+gijoek	gijoe	0	G.I. Joe (Korean Translation)	2026	Konami
 gijoeu	gijoe	0	G.I. Joe (US, UAB)	1992	Konami
 gijoeua	gijoe	0	G.I. Joe (US, UAA)	1992	Konami
 ginganin		0	Ginga Ninkyouden (set 1)	1987	Jaleco
 ginganina	ginganin	0	Ginga Ninkyouden (set 2)	1987	Jaleco
+ginganink	ginganin	0	Ginga Ninkyouden (Korean Translation)	1987	Jaleco
 ginkun		0	Ganbare Ginkun	1995	Tecmo
 gladiatr		0	Gladiator (US)	1986	Allumer / Taito America
 gladmort		0	GladMort (HB)	2025	PixelHeart
@@ -2813,6 +2893,8 @@ glocj	gloc	0	G-LOC Air Battle (Japan)	1990	Sega
 glocr360	gloc	0	G-LOC R360 (World)	1990	Sega
 glocr360j	gloc	0	G-LOC R360 (Japan)	1990	Sega
 glocu	gloc	0	G-LOC Air Battle (US)	1990	Sega
+glpracr		0	Gallop Racer (English Ver 10.17.K)	1996	Tecmo
+glpracrj	glpracr	0	Gallop Racer (Japanese Ver 9.01.12)	1996	Tecmo
 gmahou	dimahoo	0	Great Mahou Daisakusen (Japan 000121)	2000	Eighting / Raizing (Capcom license)
 gmgalax		0	Ghostmuncher Galaxian (bootleg)	1981	bootleg
 gmissile		0	Guided Missile	1977	Midway
@@ -2855,6 +2937,7 @@ goldnaxejd	goldnaxe	0	Golden Axe (set 4, Japan) (bootleg of FD1094 317-0121 set)
 goldnaxeng		0	Golden Axe Neo Geo (HB)	2025	h0ffman
 goldnaxeu	goldnaxe	0	Golden Axe (set 5, US) (FD1094 317-0122)	1989	Sega
 goldnaxeud	goldnaxe	0	Golden Axe (set 5, US) (bootleg of FD1094 317-0122 set)	1989	bootleg
+golgo13		0	Golgo 13 (Japan, GLG1/VER.A)	1999	Eighting / Raizing / Namco
 gollygho		0	Golly! Ghost!	1990	Namco
 gondo		0	Gondomania (World)	1987	Data East Corporation
 gondou	gondo	0	Gondomania (US)	1987	Data East USA
@@ -2903,6 +2986,7 @@ grdians		0	Guardians / Denjin Makai II (P-FG01-1 PCB)	1995	Winkysoft (Banpresto 
 grdiansa	grdians	0	Guardians / Denjin Makai II (P0-113A PCB)	1995	Winkysoft (Banpresto license)
 grdiansbl	grdians	0	Guardians / Denjin Makai II (bootleg)	1998	bootleg (Intac Japan)
 grdiansds	grdians	0	Guardians / Denjin Makai II (Pro, Hack)	2024	hack
+grdiansk	grdians	0	Guardians / Denjin Makai II (Korean Translation)	2026	Winkysoft (Banpresto license)
 grdianske	grdians	0	Guardians / Denjin Makai II (Reverie, Hack)	2022	hack
 grdiansl	grdians	0	Guardians / Denjin Makai II (LBS, Hack)	2026	hack
 grdiansls	grdians	0	Guardians / Denjin Makai II (LBS Super, Hack)	2021	hack
@@ -3016,11 +3100,17 @@ gulfwar2a	gulfwar2	0	Gulf War II (set 2)	1991	Comad
 gulunpa		0	Gulun.Pa! (Japan 931220 L) (prototype)	1993	Capcom
 gumbo		0	Gumbo	1994	Min Corp.
 gunball	nitrobal	0	Gun Ball (Japan)	1992	Data East Corporation
+gunbarl	ptblank2	0	Gunbarl (Japan, GNB4/VER.A)	1999	Namco
+gunbarla	ptblank2	0	Gunbarl (Japan, GNB1/VER.A)	1999	Namco
 gunbird		0	Gunbird (World)	1994	Psikyo
 gunbird2		0	Gunbird 2 (set 1)	1998	Psikyo
 gunbird2a	gunbird2	0	Gunbird 2 (set 2)	1998	Psikyo
+gunbird2k	gunbird2	0	Gunbird 2 (Korean Translation)	2026	Psikyo
+gunbird2m	gunbird2	0	Gunbird 2 Makai (Morrigan Backport)	2026	Psikyo
+gunbird2mk	gunbird2	0	Gunbird 2 Makai (Morrigan Backport, Korean Translation)	2026	Psikyo
 gunbirdj	gunbird	0	Gunbird (Japan)	1994	Psikyo
 gunbirdk	gunbird	0	Gunbird (Korea)	1994	Psikyo
+gunbirdka	gunbird	0	Gunbird (Korean Translation)	2022	Psikyo
 gunblade		0	Gunblade NY (Revision A)	1995	Sega
 gunbuletj	ptblank	0	Gun Bullet (Japan, GN1)	1994	Namco
 gunbuletw	ptblank	0	Gun Bullet (World, GN3 Rev B)	1994	Namco
@@ -3092,6 +3182,7 @@ halleyscjp	halleysc	0	Halley's Comet (Japan, prototype)	1985	Taito Corporation
 halozero		0	Halo Zero (HB, Demo)	2025	earok - misentropy
 hamaway		0	Hammer Away (Japan, prototype)	1991	Sega / Santos
 hamboy		0	Hammer Boy	1990	Dinamic / Inder
+hanakanz		0	Hana Kanzashi (Japan)	1996	Dynax
 hangly	puckman	0	Hangly-Man (set 1)	1981	hack (Igleck)
 hangly2	puckman	0	Hangly-Man (set 2)	1981	hack (Igleck)
 hangly3	puckman	0	Hangly-Man (set 3)	1981	hack (Igleck)
@@ -3170,7 +3261,13 @@ hexion		0	Hexion (Japan ver JAB)	1992	Konami
 hexionb	hexion	0	Hexion (Asia ver AAA, bootleg)	1992	bootleg (Impeuropex Corp.)
 hexpool	racknrol	0	Hex Pool (Shinkai)	1986	Senko Industries (Shinkai Inc. license)
 hexpoola	racknrol	0	Hex Pool (Senko)	1985	Senko Industries
+hginga		0	Hanafuda Hana Ginga (Japan, ver 1.00, rev 1)	1994	Dynax
+hgingaa	hginga	0	Hanafuda Hana Ginga (Japan, ver 1.00)	1994	Dynax
 hgkairak		0	Taisen Hot Gimmick Kairakuten (Japan)	1998	Psikyo
+hgkairakr	hgkairak	0	Taisen Hot Gimmick Kairakuten (Korean Translation)	2026	Psikyo
+hgokbang	hgokou	0	Hanafuda Hana Gokou Bangaihen (Japan)	1995	Dynax
+hgokou		0	Hanafuda Hana Gokou (Japan, ver. B)	1995	Dynax (Alba license)
+hgokoua	hgokou	0	Hanafuda Hana Gokou (Japan, ver. A)	1995	Dynax (Alba license)
 hharry		0	Hammerin' Harry (World, M81 hardware)	1990	Irem
 hharryb	hharry	0	Hammerin' Harry (World, M84 hardware bootleg)	1990	bootleg
 hharryu	hharry	0	Hammerin' Harry (US, M84 hardware)	1990	Irem America
@@ -3198,7 +3295,9 @@ hiticej	hitice	0	Hit the Ice (Japan)	1990	Taito Corporation (licensed from Midwa
 hiticerb	hitice	0	Hit the Ice (US, with riser board)	1990	Taito Corporation (Williams license)
 hitnmiss		0	Hit 'n Miss (version 3.0)	1987	Exidy
 hitnmiss2	hitnmiss	0	Hit 'n Miss (version 2.0)	1987	Exidy
+hkagerou		0	Hana Kagerou (Japan)	1997	Nakanihon / Dynax
 hncholms	huncholy	0	Hunchback Olympic (Scramble hardware)	1984	Seatongrove UK, Ltd.
+hnrose		0	Hanafuda Night Rose (Japan, TSM008-04)	2000	Techno-Top
 hoccer		0	Hoccer (newer)	1983	Eastern Micro Electronics, Inc.
 hoccer2	hoccer	0	Hoccer (earlier)	1983	Eastern Micro Electronics, Inc.
 hocrash	headon	0	Crash (bootleg of Head On)	1979	bootleg (Fraber)
@@ -3221,6 +3320,7 @@ hookhd2	hook	0	Hook (Pirate Wars II, Hack)	2024	hack
 hookj	hook	0	Hook (Japan)	1992	Irem
 hookjy	hook	0	Hook (Elite, Hack)	2024	hack
 hookjyds	hook	0	Hook (Elite Competition, Hack)	2025	hack
+hookk	hook	0	Hook (Korean Translation)	1992	Irem
 hooknx	hook	0	Hook (Hook's Reversal, Hack)	2022	hack
 hooknx2	hook	0	Hook (Hook's Reversal II, Hack)	2022	hack
 hookpj	hook	0	Hook (POK KAI, Hack)	2024	hack
@@ -3253,6 +3353,7 @@ hotgm4ev		0	Taisen Hot Gimmick 4 Ever (Japan)	2000	Psikyo
 hotgmck		0	Taisen Hot Gimmick (Japan)	1997	Psikyo
 hotgmck3		0	Taisen Hot Gimmick 3 Digital Surfing (Japan)	1999	Psikyo
 hotgmcki		0	Mahjong Hot Gimmick Integral (Japan)	2001	Psikyo
+hotgmckr	hotgmck	0	Taisen Hot Gimmick (Korean Translation)	2026	Psikyo
 hotmemry	pairs	0	Hot Memory (V1.2, Germany, 12/28/94)	1994	Incredible Technologies (Tuning license)
 hotmemry11	pairs	0	Hot Memory (V1.1, Germany, 11/30/94)	1994	Incredible Technologies (Tuning license)
 hotmind		0	Hot Mind (Hard Times hardware, set 1)	1995	Playmark
@@ -3269,6 +3370,7 @@ hotshock		0	Hot Shocker	1982	E.G. Felaco (Domino license)
 hotshockb	hotshock	0	Hot Shocker (early revision?)	1982	E.G. Felaco
 hotsmash		0	Vs. Hot Smash	1987	Kaneko / Taito
 hovvbovv		0	Hovver Bovver	2026	Lambco
+hparadis		0	Super Hana Paradise (Japan)	1994	Dynax
 hpolym84	hyperspt	0	Hyper Olympic '84	1984	Konami
 hpuncher	fround	0	Hard Puncher (Japan)	1988	Konami
 hpyagu98		0	Hanguk Pro Yagu 98	1998	Deniam
@@ -3286,11 +3388,13 @@ hsf2j	hsf2	0	Hyper Street Fighter II: The Anniversary Edition (Japan 040202)	200
 hsf2j1	hsf2	0	Hyper Street Fighter II: The Anniversary Edition (Japan 040123)	2004	Capcom
 hsf2j2	hsf2	0	Hyper Street Fighter II: The Anniversary Edition (Japan 031222)	2004	Capcom
 hsf2jpp	hsf2	0	Hyper Street Fighter II Plus Plus (Japan ver.170625 Hack by yumeji)	2017	hack
+hsf2k	hsf2	0	Hyper Street Fighter II: The Anniversary Edition (Korean Translation 040202)	2026	Capcom
 hsf2pp	hsf2	0	Hyper Street Fighter II Plus Plus (USA ver.170625 Hack by yumeji)	2017	hack
 hsf2re	hsf2	0	Hyper Street Fighter II: The Anniversary Edition (Hack, English Restoration RC3)	2026	Strygo
 hstennis		0	Hot Shots Tennis (v1.1)	1990	Strata / Incredible Technologies
 hstennis10	hstennis	0	Hot Shots Tennis (v1.0)	1990	Strata / Incredible Technologies
 htchctch		0	Hatch Catch	1995	SemiCom
+htengoku		0	Hanafuda Hana Tengoku (Japan)	1992	Dynax
 hthero93	cupfinal	0	Hat Trick Hero '93 (Ver 1.0J 1993/02/28)	1993	Taito Corporation
 hthero93u	cupfinal	0	Hat Trick Hero '93 (Ver 1.0A 1993/02/28)	1993	Taito Corporation
 hthero94	intcup94	0	Hat Trick Hero '94 (Ver 2.2A 1994/05/26)	1994	Taito America Corporation
@@ -3299,6 +3403,7 @@ hthero95a	pwrgoal	0	Hat Trick Hero '95 (Ver 2.6Asia 1994/11/17)	1994	Taito Corpo
 hthero95u	pwrgoal	0	Hat Trick Hero '95 (Ver 2.5A 1994/11/03)	1994	Taito America Corporation
 htheroj	footchmp	0	Hat Trick Hero (Japan)	1990	Taito Corporation
 htherou	footchmp	0	Hat Trick Hero (US)	1990	Taito Corporation
+htsubaki		0	Hanafuda Hana Tsubaki (Japan)	1999	Dynax
 hunchbak		0	Hunchback (set 1)	1983	Century Electronics
 hunchbkg	hunchbak	0	Hunchback (Galaxian hardware)	1983	Century Electronics
 hunchbks	hunchbak	0	Hunchback (Scramble hardware)	1983	Century Electronics
@@ -3457,6 +3562,7 @@ jammin		0	Jammin' (prototype)	1985	Atari Games
 janjans1		0	Lovely Pop Mahjong JangJang Shimasho (Japan)	1996	Visco
 janjans2		0	Lovely Pop Mahjong JangJang Shimasho 2 (Japan)	2000	Visco
 janshin		0	Janshin Densetsu - Quest of Jongmaster	1994	Aicom
+janshinp		0	Mahjong Janshin Plus (Japan)	1996	Dynax / Sigma
 jchan		0	Jackie Chan - The Kung-Fu Master (rev 4?)	1995	Kaneko
 jchan2		0	Jackie Chan in Fists of Fire	1995	Kaneko
 jchana	jchan	0	Jackie Chan - The Kung-Fu Master (rev 3?)	1995	Kaneko
@@ -3465,6 +3571,8 @@ jcrossa	jcross	0	Jumping Cross (set 2)	1984	SNK
 jdreddp		0	Judge Dredd (rev TA1 7/12/92, location test)	1993	Midway
 jedi		0	Return of the Jedi	1984	Atari
 jetpac		0	Jetpac (HB)	2026	Tardis Remakes
+jgakuen	rvschool	0	Shiritsu Justice Gakuen: Legion of Heroes (Japan 971216)	1997	Capcom
+jgakuen1	rvschool	0	Shiritsu Justice Gakuen: Legion of Heroes (Japan 971117)	1997	Capcom
 jigkmgri	bonzeadv	0	Jigoku Meguri (Japan, rev 1)	1988	Taito
 jigkmgria	bonzeadv	0	Jigoku Meguri (Japan)	1988	Taito
 jin		0	Jin	1982	Falcon
@@ -3499,6 +3607,7 @@ jojobaner1	jojoba	0	JoJo's Bizarre Adventure (Europe 990927, NO CD)	1999	Capcom
 jojobaner2	jojoba	0	JoJo's Bizarre Adventure (Europe 990913, NO CD)	1999	Capcom
 jojobanr1	jojoba	0	JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 990927, NO CD)	1999	Capcom
 jojobanr2	jojoba	0	JoJo no Kimyou na Bouken: Mirai e no Isan (Japan 990913, NO CD)	1999	Capcom
+jojobanr2k	jojoba	0	JoJo no Kimyou na Bouken: Mirai e no Isan (Korean Translation 990913, NO CD)	2026	Capcom
 jojobanrb	jojoba	0	JoJo's Bizarre Adventure (Rainbow Edition v1.0.1 2021)	2021	hack
 jojobar1	jojoba	0	JoJo's Bizarre Adventure (Europe 990927)	1999	Capcom
 jojobar2	jojoba	0	JoJo's Bizarre Adventure (Europe 990913)	1999	Capcom
@@ -3514,7 +3623,10 @@ jojou	jojo	0	JoJo's Venture (USA 990128)	1998	Capcom
 jojour1	jojo	0	JoJo's Venture (USA 990108)	1998	Capcom
 jojour2	jojo	0	JoJo's Venture (USA 981202)	1998	Capcom
 jollyjgr		0	Jolly Jogger	1982	Taito Corporation
+jongoh		0	Mahjong Jongoh (Japan, TTL800-03-04)	2000	Techno-Top
 jongpute		0	Jongputer	1981	Alpha Denshi Co.
+jongtei		0	Mahjong Jong-Tei (Japan, NM532-01)	1999	Dynax
+jongteia	jongtei	0	Mahjong Jong-Tei (Japan, Techno-Top license)	2000	Dynax (Techno-Top license)
 journey		0	Journey	1983	Bally Midway
 joust		0	Joust (Green label)	1982	Williams
 joust2		0	Joust 2 - Survival of the Fittest (revision 2)	1986	Williams
@@ -3570,6 +3682,7 @@ jyangoku		0	Jyangokushi: Haoh no Saihai (Japan 990527)	1999	Capcom
 kabukijq	kabukikl	0	Far East of Eden - Kabuki Klash / Tengai Makyou - Shin Den (Enhanced, Hack)	2023	hack
 kabukikl		0	Far East of Eden - Kabuki Klash / Tengai Makyou - Shin Den	1995	Hudson
 kabukiklb	kabukikl	0	Far East of Eden - Kabuki Klash / Tengai Makyou - Shin Den (Add hidden characters)	2008	Ydmis / Creamymami[EGCG]
+kabukiklk	kabukikl	0	Far East of Eden - Kabuki Klash / Tengai Makyou - Shin Den (Korean Translation)	2026	Hudson
 kabukiz		0	Kabuki-Z (World)	1988	Kaneko / Taito Corporation Japan
 kabukizj	kabukiz	0	Kabuki-Z (Japan)	1988	Kaneko / Taito Corporation
 kageki		0	Kageki (World)	1988	Kaneko / Taito Corporation
@@ -3580,7 +3693,9 @@ kaiserkn		0	Kaiser Knuckle (Ver 2.1O 1994/07/29)	1994	Taito Corporation Japan
 kaiserknj	kaiserkn	0	Kaiser Knuckle (Ver 2.1J 1994/07/29)	1994	Taito Corporation
 kaitei		0	Kaitei Takara Sagashi	1980	K.K. Tokki
 kaiteids	inthunt	0	Kaitei Daisensou (Japan)	1993	Irem
+kaiteidsk	inthunt	0	Kaitei Daisensou (Korean Translation)	2026	Irem
 kaitein	kaitei	0	Kaitei Takara Sagashi (Namco license)	1980	K.K. Tokki (Namco license)
+kaiunqz		0	Kaiun Quiz (Japan, KW1/VER.A)	1999	Namco
 kamakazi3	galaxian	0	Kamakazi III (hack of 'Super Galaxians')	1979	hack
 kamenrid		0	Masked Riders Club Battle Race / Kamen Rider Club Battle Racer	1993	Banpresto
 kamikazesp	scramble	0	Kamikaze (Euromatic S.A., Spanish bootleg of Scramble)	1981	bootleg (Euromatic S.A.)
@@ -3608,6 +3723,8 @@ karnovj	karnov	0	Karnov (Japan)	1987	Data East Corporation
 karnovng		0	Karnov Neo Geo (HB)	2025	iq_132
 karnovr		0	Karnov's Revenge / Fighter's History Dynamite	1994	Data East Corporation
 karnovre	karnovr	0	Karnov's Revenge / Fighter's History Dynamite - Revolution (Hack, v0.2)	2024	GameHackFan
+kartduel		0	Kart Duel (World, KTD2/VER.A)	2000	Gaps / Namco
+kartduelja	kartduel	0	Kart Duel (Japan, KTD1/VER.A)	2000	Gaps / Namco
 kazan		0	Ninja Kazan (World)	1988	Jaleco
 kbash		0	Knuckle Bash	1993	Toaplan / Atari
 kbash2		0	Knuckle Bash 2 (bootleg)	1999	bootleg
@@ -3685,6 +3802,7 @@ kickoff		0	Kick Off: Jaleco Cup (Japan)	1988	Jaleco
 kickridr		0	Kick Rider	1984	Universal
 kidniki		0	Kid Niki - Radical Ninja (World)	1986	Irem
 kidnikiu	kidniki	0	Kid Niki - Radical Ninja (US)	1986	Irem (Data East USA license)
+kikaioh	techromn	0	Choukou Senki Kikaioh (Japan 980914)	1998	Capcom
 kikcubic		0	Meikyu Jima (Japan)	1988	Irem
 kikcubicb	kikcubic	0	Kickle Cubele	1988	bootleg
 kikikai		0	KiKi KaiKai	1986	Taito Corporation
@@ -3737,6 +3855,7 @@ knightsh	knights	0	Knights of the Round (hack)	1991	hack
 knightsh2	knights	0	Knights of the Round (bootleg, World 911127 alt)	1991	bootleg
 knightsj	knights	0	Knights of the Round (Japan 911127, B-Board 91634B-2)	1991	Capcom
 knightsja	knights	0	Knights of the Round (Japan 911127, B-Board 89625B-1)	1991	Capcom
+knightsk	knights	0	Knights of the Round (Korean Translation 911127, B-Board 91634B-2)	2023	Capcom
 knightsp	knights	0	Knights of the Round (Plus, Hack)	2016	hack
 knightsu	knights	0	Knights of the Round (USA 911127)	1991	Capcom
 knockout	triplep	0	Knock Out!! (bootleg, set 1)	1982	bootleg? (KKK)
@@ -3749,6 +3868,7 @@ koddw	kod	0	The King of Dragons (Warriors, Hack)	2015	hack
 kodh	kod	0	The King of Dragons (hack)	2002	Capcom
 kodj	kod	0	The King of Dragons (Japan 910805, B-Board 90629B-3)	1991	Capcom
 kodja	kod	0	The King of Dragons (Japan 910805, B-Board 89625B-1)	1991	Capcom
+kodk	kod	0	The King of Dragons (Korean Translation 910805, B-Board 90629B-3)	2023	Capcom
 kodly	kod	0	The King of Dragons (Tough Plus, Hack)	2025	hack
 kodlys	kod	0	The King of Dragons (Dragonslayer, Hack)	2023	hack
 kodr1	kod	0	The King of Dragons (World 910711)	1991	Capcom
@@ -3772,11 +3892,14 @@ kof2002um		0	The King of Fighters - Fuchou Zhi Lu (Chinese/English)	2009	SNK Pla
 kof2002umj	kof2002um	0	The King of Fighters 2002 - Unlimited Match (Japanese/English)	2009	SNK Playmore
 kof2003		0	The King of Fighters 2003 (NGM-2710, Export)	2003	SNK Playmore
 kof2003h	kof2003	0	The King of Fighters 2003 (NGH-2710)	2003	SNK Playmore
+kof2003k	kof2003	0	The King of Fighters 2003 (Korean Translation)	2026	SNK Playmore
 kof2003t	kof2003	0	The King of Fighters 2003 (Plus, Hack)	2014	SNK Playmore
+kof2003u	kof2003	0	The King of Fighters 2003 (AES Uncensored Hack)	2024	SNK Playmore
 kof2k1bs	kof2001	0	The King of Fighters 2001 (Boss, Hack)	2010	hack
 kof2k1fd	kof2001	0	The King of Fighters 2001 (Fully Decrypted)	2001	Eolith / SNK
 kof2k1rp	kof2001	0	The King of Fighters 2001 (Remix Pro v1.02 Final, Hack)	2004	hack
 kof2k1ru	kof2001	0	The King of Fighters 2001 (Remix Ultra 2.3, Hack)	2004	hack
+kof2k1uh	kof2001	0	The King of Fighters 2001 (AES Uncensored Hack)	2024	Eolith / SNK
 kof2k2br	kof2002	0	The King of Fighters 2002 (Portuguese edition v2.0, Hack)	2005	hack (NeoGeo BR Team)
 kof2k2fd	kof2002	0	The King of Fighters 2002 (Fully Decrypted)	2002	Eolith / Playmore
 kof2k2jq	kof2002	0	The King of Fighters 2002 (Infinite Energy, Hack)	2022	hack
@@ -3787,37 +3910,45 @@ kof2k2omg9	kof2002	0	The King of Fighters 2002 (Omega v0.9)	2012	hack
 kof2k2omg9b	kof2002	0	The King of Fighters 2002 (Omega v0.9 beta)	2011	hack
 kof2k2ru	kof2002	0	The King of Fighters 2002 (Remix Ultra 3.5, Hack)	2006	hack
 kof2k2ts	kof2002	0	The King of Fighters 2002 (Battle with Orochi, Hack)	2021	hack
+kof2k2uh	kof2002	0	The King of Fighters 2002 (AES Uncensored Hack)	2024	Eolith / Playmore
 kof2k3br	kof2003	0	The King of Fighters 2003 (Portuguese edition v1.0, Hack)	2005	hack (NeoGeo BR Team)
 kof2k3fd	kof2003	0	The King of Fighters 2003 (Fully Decrypted)	2003	SNK Playmore
 kof2k4se	kof2002	0	The King of Fighters Special Edition 2004 (bootleg of The King of Fighters 2002)	2004	bootleg
 kof2kfd	kof2000	0	The King of Fighters 2000 (Fully Decrypted)	2000	SNK
+kof2kkr	kof2000	0	The King of Fighters 2000 (Korean Translation)	2010	SNK
 kof2kotc	kof2000	0	The King of Fighters 2000 (OTC, Hack)	2022-2023	hack
 kof2kpls	kof2000	0	The King of Fighters 2000 (Plus Blue, Hack)	2018	hack
 kof2kps2	kof2000	0	The King of Fighters 2000 (Playstation 2, Hack)	2013	hack
 kof2ksp	kof2000	0	The King of Fighters 2000 (Special, Hack)	2023	hack
+kof2kuh	kof2000	0	The King of Fighters 2000 (AES Uncensored Hack)	2024	SNK
 kof2kxxx	kof2000	0	The King of Fighters 2000 SP XXX (Hack, Ver. 2016-01-04)	2016	hack
 kof94		0	The King of Fighters '94 (NGM-055 ~ NGH-055)	1994	SNK
 kof94br	kof94	0	The King of Fighters '94 (Portuguese edition, Hack)	2006	SNK
 kof94bs	kof94	0	The King of Fighters '94 (Boss, Hack)	2015	hack
+kof94kr	kof94	0	The King of Fighters '94 (Korean Translation)	2006	SNK
 kof94nr2	kof94	0	The King of Fighters '94 (New Remix 2018 Rev.2, Hack)	2018	hack
 kof94rz	kof94	0	The King of Fighters '94 (Hack Boss Remixed)	1994	ZKW
 kof94te	kof94	0	The King of Fighters '94 (Team Edit Edition: KOF95 style portraits v1.4.2, Hack)	2024	hack (Matt Greer)
 kof94tea	kof94	0	The King of Fighters '94 (Team Edit Edition: KOF94 style portraits v1.4.2, Hack)	2024	hack (Matt Greer)
+kof94uh	kof94	0	The King of Fighters '94 (AES Uncensored Hack)	2024	SNK
 kof95		0	The King of Fighters '95 (NGM-084)	1995	SNK
 kof95a	kof95	0	The King of Fighters '95 (NGM-084, alt board)	1995	SNK
 kof95b	kof95	0	The King of Fighters '95 (Enable Hidden Characters V.[?])	1995	Ydmis & Creamymami[EGCG]
 kof95bs	kof95	0	The King of Fighters '95 (Boss, Hack)	2022	hack
 kof95h	kof95	0	The King of Fighters '95 (NGH-084)	1995	SNK
 kof95jq	kof95	0	The King of Fighters '95 (Infinite Energy, Hack)	2023	hack
+kof95kr	kof95	0	The King of Fighters '95 (Korean Translation)	2005	SNK
 kof95sp	kof95	0	The King of Fighters '95 (Special 2017, Hack)	2020	hack
 kof95sr3	kof95	0	The King of Fighters '95 (Super Remix V3, Hack)	2018	hack
 kof95t	kof95	0	The King of Fighters '95 (Optimized, Hack)	2024	hack
+kof95uh	kof95	0	The King of Fighters '95 (AES Uncensored Hack)	2024	SNK
 kof96		0	The King of Fighters '96 (NGM-214)	1996	SNK
 kof96a	kof96	0	The King of Fighters '96 (bug fix revision)	1996	SNK
 kof96ae	kof96	0	The King of Fighters '96 (Anniversary, Hack)	2007-2020	hack
 kof96cn	kof96	0	The King of Fighters '96 (Chinese Edition, ver 1.0, Hack)	200?	hack
 kof96ep	kof96	0	The King of Fighters '96 (bootleg / hack)	1996	bootleg
 kof96h	kof96	0	The King of Fighters '96 (NGH-214)	1996	SNK
+kof96kr	kof96	0	The King of Fighters '96 (Korean Translation)	2006	SNK
 kof96pls	kof96	0	The King of Fighters '96 (Plus, Hack)	2003	hack
 kof96r	kof96	0	The King of Fighters '96 (Revised, Hack)	2008	hack
 kof96rp	kof96	0	The King of Fighters '96 (Remix Plus 08 SP, Hack)	2008	hack
@@ -3837,6 +3968,7 @@ kof97evn	kof97	0	The King of Fighters '97 (Evolution New, Hack)	200?	hack
 kof97h	kof97	0	The King of Fighters '97 (NGH-2320)	1997	SNK
 kof97inv	kof97	0	The King of Fighters '97 (Invincible Plus!, B2.1.2107, Hack)	2021	hack
 kof97k	kof97	0	The King of Fighters '97 (Korean release)	1997	SNK
+kof97kr	kof97	0	The King of Fighters '97 (Korean Translation)	2005	SNK
 kof97m	kof97	0	The King of Fighters '97 (Dream Back, Hack)	2013	hack
 kof97oro	kof97	0	The King of Fighters '97 Chongchu Jianghu Plus 2003 (bootleg, set 1)	1997	bootleg
 kof97pla	kof97	0	The King of Fighters '97 Chongchu Jianghu Plus 2003 (bootleg, set 2)	2003	bootleg
@@ -3852,6 +3984,7 @@ kof97st	kof97	0	The King of Fighters '97 (Strengthen Innovation, Hack)	2023	hack
 kof97t	kof97	0	The King of Fighters '97 (Optimized, Hack)	2014-2020	hack
 kof97ts	kof97	0	The King of Fighters '97 (Battle with Orochi, v1.2, Hack)	2019	hack
 kof97ubp	kof97	0	The King of Fighters '97 (Ultimate Battle Plus, Hack)	2020	hack
+kof97uh	kof97	0	The King of Fighters '97 (AES Uncensored Hack)	2024	SNK
 kof97xt	kof97	0	The King of Fighters '97 (Final Battle, Hack)	2007	hack
 kof98		0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (NGM-2420)	1998	SNK
 kof98a	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (NGM-2420, alt board)	1998	SNK
@@ -3866,10 +3999,12 @@ kof98evo	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 
 kof98h	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (NGH-2420)	1998	SNK
 kof98k	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (Korean board, set 1)	1998	SNK
 kof98ka	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (Korean board, set 2)	1998	SNK
+kof98kr	kof98	0	The King of Fighters '98 (Korean Translation)	2006	SNK
 kof98mix	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (Unlimited, Hack)	2011-2015	hack
 kof98pfe	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (Plus Final Edition, Hack)	2019	hack
 kof98plc	kof98	0	King of Fighters '98 - Dream Match Never Ends (Plus Chinese Edition, Hack)	2023	hack
 kof98rat	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (Ratio, Hack)	2021	hack (bankbank)
+kof98uh	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (AES Uncensored Hack)	2024	SNK
 kof98ult	kof98	0	The King of Fighters '98 - The Slugfest / King of Fighters '98 - Dream Match Never Ends (Ultimate Match, Hack)	2020	hack
 kof98umh		0	The King of Fighters '98: Ultimate Match HERO (China, V100, 09-08-23)	2009	IGS / SNK Playmore / New Channel
 kof98umhd	kof98umh	0	The King of Fighters '98: Ultimate Match HERO (V100, Decrypted)	2009	IGS / SNK Playmore / New Channel
@@ -3884,12 +4019,14 @@ kof99jh	kof99	0	The King of Fighters '99 - Millennium Battle (Evolution, Hack)	2
 kof99jq	kof99	0	The King of Fighters '99 - Millennium Battle (Infinite Energy, Hack)	2024	hack
 kof99k	kof99	0	The King of Fighters '99 - Millennium Battle (Korean release)	1999	SNK
 kof99ka	kof99	0	The King of Fighters '99 - Millennium Battle (Korean release, non-encrypted program)	1999	SNK
+kof99kr	kof99	0	The King of Fighters '99 - Millennium Battle (Korean Translation)	2006	SNK
 kof99p	kof99	0	The King of Fighters '99 - Millennium Battle (prototype)	1999	SNK
 kof99pls	kof99	0	The King of Fighters '99 - Millennium Battle (Plus, Hack)	2024	hack
 kof99rp	kof99	0	The King of Fighters '99 - Millennium Battle (Remix Pro v2.01 Final, Hack)	2022	hack
 kof99sk	kof99	0	The King of Fighters '99 - Millennium Battle (LC+SK, Hack)	2025	LIY
 kof99sr	kof99	0	The King of Fighters '99 - Millennium Battle (Summer Revolution, Hack)	2007	hack
 kof99t	kof99	0	The King of Fighters '99 - Millennium Battle (Optimized, Hack)	2014-2024	hack
+kof99uh	kof99	0	The King of Fighters '99 - Millennium Battle (AES Uncensored Hack)	2024	SNK
 kog	kof97	0	King of Gladiator (bootleg of The King of Fighters '97)	1997	bootleg
 kogplus	kof97	0	King of Gladiator Plus (The King of Fighters '97 bootleg)	1997	bootleg
 koikois2		0	Koi Koi Shimasho 2 - Super Real Hanafuda (Japan)	1997	Visco
@@ -3908,11 +4045,16 @@ koroleva		0	Snezhnaja Koroleva	198?	Terminal
 korosuke	crush	0	Korosuke Roller (Japan)	1981	Alpha Denshi Co. / Kural Electric, Ltd.
 koshien		0	Ah Eikou no Koshien (Japan)	1990	Taito Corporation
 kot		0	Kot-Rybolov (Terminal)	198?	Terminal
+kotbinsp		0	Kkotbinyeo Special (Korea)	1997	Dynax / Shinwhajin
+kotbinyo	hanakanz	0	Kkotbinyeo (Korea)	1997	Dynax / Shinwhajin
+kotbinyosu	hanakanz	0	Speed Up / Kkotbinyeo (Korea)	1997	Dynax / Shinwhajin
 kotm		0	King of the Monsters (set 1)	1991	SNK
 kotm2		0	King of the Monsters 2 - The Next Thing (NGM-039 ~ NGH-039)	1992	SNK
 kotm2a	kotm2	0	King of the Monsters 2 - The Next Thing (older)	1992	SNK
+kotm2k	kotm2	0	King of the Monsters 2 - The Next Thing (Korean Translation)	2025	SNK
 kotm2p	kotm2	0	King of the Monsters 2 - The Next Thing (prototype)	1992	SNK
 kotmh	kotm	0	King of the Monsters (set 2)	1991	SNK
+kotmk	kotm	0	King of the Monsters (Korean Translation)	2026	SNK
 kouyakyu		0	Koukou Yakyuu, The (Japan)	1985	Alpha Denshi Co.
 kov		0	Knights of Valour / San Guo Zhan Ji / Sangoku Senki (ver. 117, Hong Kong)	1999	IGS
 kov111	kov	0	Knights of Valour / San Guo Zhan Ji / Sangoku Senki (ver. 111, Japanese Board)	1999	IGS
@@ -4076,7 +4218,10 @@ lastbd2t	lastbld2	0	The Last Blade 2 / Bakumatsu Roman - Dai Ni Maku Gekka no Ke
 lastblad		0	The Last Blade / Bakumatsu Roman - Gekka no Kenshi (NGM-2340)	1997	SNK
 lastblada	lastblad	0	The Last Blade / Bakumatsu Roman - Gekka no Kenshi (NGM-2340, alt board)	1997	SNK
 lastbladh	lastblad	0	The Last Blade / Bakumatsu Roman - Gekka no Kenshi (NGH-2340)	1997	SNK
+lastbladk	lastblad	0	The Last Blade / Bakumatsu Roman - Gekka no Kenshi (Korean Translation)	2026	SNK
 lastbld2		0	The Last Blade 2 / Bakumatsu Roman - Dai Ni Maku Gekka no Kenshi (NGM-2430 ~ NGH-2430)	1998	SNK
+lastbld2k	lastbld2	0	The Last Blade 2 / Bakumatsu Roman - Dai Ni Maku Gekka no Kenshi (Korean Translation)	2026	SNK
+lastbld2uh	lastbld2	0	The Last Blade 2 / Bakumatsu Roman - Dai Ni Maku Gekka no Kenshi (AES Uncensored Hack)	2024	SNK
 lastbldi	lastblad	0	The Last Blade / Bakumatsu Roman - Gekka no Kenshi (Infinite Energy, Hack)	2023	hack
 lastbldp	lastblad	0	The Last Blade / Bakumatsu Roman - Gekka no Kenshi (Plus, Hack)	2014	hack
 lastblsp	lastblad	0	The Last Blade / Bakumatsu Roman - Gekka no Kenshi (Special 2017 v2.5 FINAL, Hack)	2025	GSC2007
@@ -4088,6 +4233,7 @@ lastdaya	lastday	0	The Last Day (set 2)	1990	Dooyong
 lastduel		0	Last Duel (US New Ver.)	1988	Capcom
 lastduelb	lastduel	0	Last Duel (bootleg)	1988	bootleg
 lastduelj	lastduel	0	Last Duel (Japan)	1988	Capcom
+lastduelk	lastduel	0	Last Duel (Korean Translation)	2026	Capcom
 lastduelo	lastduel	0	Last Duel (US Old Ver.)	1988	Capcom
 lastfort		0	Last Fortress - Toride (Japan, VG420 PCB)	1994	Metro
 lastforte	lastfort	0	Last Fortress - Toride (China, Rev C)	1994	Metro
@@ -4107,6 +4253,7 @@ lastsold	lastblad	0	The Last Soldier (Korean release of The Last Blade)	1997	SNK
 lastsurv		0	Last Survivor (Japan) (FD1094 317-0083)	1989	Sega
 lastsurvd	lastsurv	0	Last Survivor (Japan) (bootleg of FD1094 317-0083 set)	1989	bootleg
 lazybug		0	Lazy Bug	1981	David Widel
+lbgrande		0	Libero Grande (World, LG2/VER.A)	1997	Namco
 lbowling		0	League Bowling (NGM-019 ~ NGH-019)	1990	SNK
 ldrun		0	Lode Runner (set 1)	1984	Irem (licensed from Broderbund)
 ldrun2		0	Lode Runner II - The Bungeling Strikes Back	1984	Irem (licensed from Broderbund)
@@ -4119,6 +4266,7 @@ le2		0	Lethal Enforcers II: Gun Fighters (ver EAA)	1994	Konami
 le2j	le2	0	Lethal Enforcers II: The Western (ver JAA)	1994	Konami
 le2u	le2	0	Lethal Enforcers II: Gun Fighters (ver UAA)	1994	Konami
 leadang	deadang	0	Lead Angle (Japan)	1988	Seibu Kaihatsu
+leaguemk	nbbatman	0	Yakyuu Kakutou League-Man (Korean Translation)	2021	Irem
 leaguemn	nbbatman	0	Yakyuu Kakutou League-Man (Japan, set 1)	1993	Irem
 leaguemna	nbbatman	0	Yakyuu Kakutou League-Man (Japan, set 2)	1993	Irem
 leds2011		0	Led Storm Rally 2011 (World)	1988	Capcom
@@ -4128,12 +4276,14 @@ legend		0	Legend	1986	Kyugo / Sega
 legendb	legend	0	Legion (bootleg of Legend)	1986	bootleg
 legendoh		0	Legend of Heroes	2000	Limenko
 legendos		0	Legend of Success Joe / Ashita no Joe Densetsu	1991	SNK / Wave
+legendosk	legendos	0	Legend of Success Joe / Ashita no Joe Densetsu (Korean Translation)	2026	SNK / Wave
 legion		0	Legion - Spinner-87 (World ver 2.03)	1987	Nichibutsu
 legionj	legion	0	Chouji Meikyuu Legion (Japan ver 1.05, set 1)	1987	Nichibutsu
 legionj2	legion	0	Chouji Meikyuu Legion (Japan ver 1.05, set 2)	1987	Nichibutsu
 legionjb	legion	0	Chouji Meikyuu Legion (Japan ver 1.05, bootleg set 1)	1987	bootleg
 legionna		0	Legionnaire (World)	1992	TAD Corporation
 legionnaj	legionna	0	Legionnaire (Japan)	1992	TAD Corporation
+legionnak	legionna	0	Legionnaire (Korean Translation)	2026	TAD Corporation
 legionnau	legionna	0	Legionnaire (US)	1992	TAD Corporation (Fabtek license)
 legofair	chopper	0	Koukuu Kihei Monogatari - The Legend of Air Cavalry (Japan)	1988	SNK
 lemmings		0	Lemmings (US prototype)	1991	Data East USA
@@ -4162,6 +4312,7 @@ lifefrce	salamand	0	Lifeforce (US)	1986	Konami
 lifefrcej	salamand	0	Lifeforce (Japan)	1987	Konami
 lightbr		0	Light Bringer (Ver 2.2O 1994/04/08)	1993	Taito Corporation Japan
 lightbrj	lightbr	0	Light Bringer (Ver 2.1J 1994/02/18)	1993	Taito Corporation
+lightbrk	lightbr	0	Light Bringer (Korean Translation Ver 2.1K 1994/02/18)	2026	Taito Corporation
 linkypip		0	Linky Pipe	1998	Eolith
 liquidk		0	Liquid Kids (World)	1990	Taito Corporation Japan
 liquidku	liquidk	0	Liquid Kids (US)	1990	Taito America Corporation
@@ -4285,6 +4436,7 @@ maglord		0	Magician Lord (NGM-005)	1990	Alpha Denshi Co.
 maglordacfh	maglord	0	Magician Lord - Again Changes from Hell (Hack, English v1.0.0)	2025	Boomchil
 maglordfacfh	maglord	0	Magician Lord - Again Changes from Hell (Hack, French v1.0.0)	2025	Boomchil
 maglordh	maglord	0	Magician Lord (NGH-005)	1990	Alpha Denshi Co.
+maglordk	maglord	0	Magician Lord (Korean Translation)	2025	Alpha Denshi Co.
 magmax		0	Mag Max (set 1)	1985	Nichibutsu
 magmaxa	magmax	0	Mag Max (set 2)	1985	Nichibutsu
 magspot		0	Magical Spot	1980	Universal
@@ -4293,6 +4445,8 @@ mahmajn		0	Tokoro San no MahMahjan (Japan, ROM Based)	1992	Sega
 mahmajn2		0	Tokoro San no MahMahjan 2 (Japan, ROM Based)	1994	Sega
 mahoudai	sstriker	0	Mahou Daisakusen (Japan)	1993	Raizing (Able license)
 mahretsu		0	Mahjong Kyo Retsuden (NGM-004 ~ NGH-004)	1990	SNK
+mahretsuk	mahretsu	0	Mahjong Kyo Retsuden (Korean Translation)	2026	SNK
+mahretsuuh	mahretsu	0	Mahjong Kyo Retsuden (Uncensored Hack)	2026	SNK
 mainevt		0	The Main Event (4 Players ver. Y)	1988	Konami
 mainevt2p	mainevt	0	The Main Event (2 Players ver. X)	1988	Konami
 mainevto	mainevt	0	The Main Event (4 Players ver. F)	1988	Konami
@@ -4385,6 +4539,7 @@ matmania		0	Mat Mania	1985	Technos Japan (Taito America license)
 matrim		0	Matrimelee / Shin Gouketsuji Ichizoku Toukon (NGM-2660 ~ NGH-2660)	2003	Noise Factory / Atlus
 matrimbh	matrim	0	Matrimelee ~ Shin Gouketsuji Ichizoku Toukon (Hack, Enable Hidden Characters V2)	20??	Creamymami[EGCG]
 matrimbl	matrim	0	Matrimelee / Shin Gouketsuji Ichizoku Toukon (bootleg)	2003	bootleg
+matrimk	matrim	0	Matrimelee / Shin Gouketsuji Ichizoku Toukon (Korean Translation)	2026	Noise Factory / Atlus
 matsuri15		0	Mushihime-Sama Matsuri Ver 1.5 (Japan, 2011/5/23 CAVEMATSURI VER1.5)	2011	Cave (AMI license)
 maxrpm		0	Max RPM (ver 2)	1986	Bally Midway
 mayday		0	Mayday (set 1)	1980	Hoei
@@ -4405,6 +4560,7 @@ mcatadvj	mcatadv	0	Magical Cat Adventure (Japan)	1993	Wintechno
 mchampdx		0	Multi Champ Deluxe (ver. 0106, 06/01/2000)	2000	ESD
 mchampdxa	mchampdx	0	Multi Champ Deluxe (ver. 1126, 26/11/1999)	1999	ESD
 mchampdxb	mchampdx	0	Multi Champ Deluxe (ver. 1114, 14/11/1999)	1999	ESD
+mdhorse		0	Derby Quiz My Dream Horse (Japan, MDH1/VER.A2)	1998	MOSS / Namco
 mechatt		0	Mechanized Attack (World)	1989	SNK
 mechattj	mechatt	0	Mechanized Attack (Japan)	1989	SNK
 mechattu	mechatt	0	Mechanized Attack (US)	1989	SNK
@@ -4519,14 +4675,37 @@ missw96b	missw96	0	Miss World '96 (Nude) (C-3000A PCB, set 3)	1996	Comad
 missw96c	missw96	0	Miss World '96 (Nude) (C-3000B PCB)	1996	Comad
 mizubaku	liquidk	0	Mizubaku Daibouken (Japan)	1990	Taito Corporation
 mj4simai		0	Wakakusamonogatari Mahjong Yonshimai (Japan)	1996	Maboroshi Ware
+mjchuuka		0	Maque Zhonghua Ernu (Taiwan)	1998	Dynax
+mjdchuka		0	Maque Da Zhonghua Quan (Taiwan, D111)	1995	Dynax
+mjflove		0	Mahjong Fantasic Love (Japan)	1996	Nakanihon
+mjgnight		0	Mahjong Gorgeous Night (Japan, TSM003-01)	2000	Techno-Top
 mjgtaste		0	Mahjong G-Taste	2002	Psikyo
 mjkjidai		0	Mahjong Kyou Jidai (Japan)	1986	Sanritsu
+mjkokryu		0	Mahjong Kokuryu (Japan, T040-RB-03)	2008	Techno-Top
 mjleague		0	Major League	1985	Sega
+mjmyorn2		0	Mahjong The Mysterious Orient Part 2 ~ Exotic Dream ~ (Japan, v1.00)	1993	Dynax
+mjmyornt	mjmyorn2	0	Mahjong The Mysterious Orient (Japan, v1.00)	1992	Dynax
+mjmyorntr		0	Mahjong The Mysterious Orient Returns (Japan, v1.00)	1997	Dynax
+mjmyster		0	Mahjong The Mysterious World (Japan, set 1)	1994	Dynax
+mjmysterr		0	Mahjong The Mysterious World Returns (Japan)	1997	Dynax
+mjmyuniv		0	Mahjong The Mysterious Universe (Japan, D85)	1994	Dynax
+mjmyunivh	mjmyuniv	0	Maa Zoek Lung Hing Fu Dai (Hong Kong, D106T)	1995	Dynax
+mjmywrld	mjmyster	0	Mahjong The Mysterious World (Japan, set 2)	1994	Dynax
+mjmywrldt	mjmyster	0	Maque Caihui Ying (Taiwan, ver 2.20)	1996	Dynax
+mjnigiri		0	Mahjong Nigiri Itcho!! (Japan, T038-PB-002)	2007	Techno-Top
 mjnquest		0	Mahjong Quest (Japan)	1990	Taito Corporation
 mjnquestb	mjnquest	0	Mahjong Quest (Japan, No Nudity)	1990	Taito Corporation
+mjreach1		0	Mahjong Reach Ippatsu (Japan, NM526-NSI)	1998	Nihon System
+mjreach1a	mjreach1	0	Mahjong Reach Ippatsu (Japan, NM526-01)	1998	Nihon System
+mjschuka		0	Mahjong Super Dai Chuuka Ken (Japan, D115)	1995	Dynax
+mjswacad		0	Mahjong Sweet Academy (Japan, TSM010-002)	2000	Techno-Top
+mjswacads		0	Mahjong Sweet Academy Special (Japan, P010B-Y05)	2002	Techno-Top / Long Stone
+mjtenho		0	Mahjong Tenho (Japan, P016B-000)	2002	Techno-Top
+mjxysl		0	Majiang Xingyun Shenlong (China, D121)	1996	Dynax
 mk		0	Mortal Kombat (rev 5.0 T-Unit 03/19/93)	1992	Midway
 mk2		0	Mortal Kombat II (rev L3.1)	1993	Midway
 mk2chal	mk2	0	Mortal Kombat II Challenger (hack)	1993	hack
+mk2k	mk2	0	Mortal Kombat II (Korean Translation)	2026	Midway
 mk2p	mk2	0	Mortal Kombat II Plus (Beta 2, Hack)	1993	hack
 mk2r11	mk2	0	Mortal Kombat II (rev L1.1)	1993	Midway
 mk2r14	mk2	0	Mortal Kombat II (rev L1.4)	1993	Midway
@@ -4540,9 +4719,11 @@ mk2r91	mk2	0	Mortal Kombat II (rev L9.1, hack)	1993	hack
 mk2rev4	mk2	0	Mortal Kombat II (rev 4.0)	2026	Midway (recompiled from source)
 mk2ute	mk2	0	Mortal Kombat II Ultimate Tournament Edition (hack, V5.0.053)	2014	hack
 mk3		0	Mortal Kombat 3 (rev 2.1)	1994	Midway
+mk3k	mk3	0	Mortal Kombat 3 (Korean Translation, rev 2.1)	2026	Midway
 mk3p40	mk3	0	Mortal Kombat 3 (rev 1 chip label p4.0)	1994	Midway
 mk3r10	mk3	0	Mortal Kombat 3 (rev 1.0)	1994	Midway
 mk3r20	mk3	0	Mortal Kombat 3 (rev 2.0)	1994	Midway
+mkk	mk	0	Mortal Kombat (Korean Translation)	2026	Midway
 mkla1	mk	0	Mortal Kombat (rev 1.0 08/09/92)	1992	Midway
 mkla2	mk	0	Mortal Kombat (rev 2.0 08/18/92)	1992	Midway
 mkla3	mk	0	Mortal Kombat (rev 3.0 08/31/92)	1992	Midway
@@ -4581,6 +4762,7 @@ mmaze		0	Marchen Maze (Japan)	1988	Namco
 mmaze2	mmaze	0	Marchen Maze (Japan, hack?)	1988	Namco
 mmonkey		0	Minky Monkey	1982	Technos Japan / Roller Tron
 mmonkeyj	mmonkey	0	Minky Monkey (Japan)	1982	Technos Japan / Roller Tron
+mmpanic		0	Monkey Mole Panic (USA)	1992	Nakanihon / East Technology (Taito license)
 mmpork		0	Muchi Muchi Pork! (Japan, 2007/ 4/17 MASTER VER.)	2007	Cave (AMI license)
 mnchmobl	joyfulr	0	Munch Mobile (US)	1983	SNK (Centuri license)
 mnight		0	Mutant Night	1987	UPL
@@ -4595,6 +4777,7 @@ mole		0	Mole Attack	1982	Yachiyo Electronics
 momoko		0	Momoko 120% (Japanese text)	1986	Jaleco
 momokob	momoko	0	Momoko 120% (bootleg)	1986	bootleg
 momokoe	momoko	0	Momoko 120% (English text)	1986	Jaleco
+momotaro		0	Mahjong Momotarou (Japan, T027-RB-01)	2004	Techno-Top
 monkelf	avspirit	0	Monky Elf (Korean bootleg of Avenging Spirit)	1990	bootleg
 monkeyd	ckong	0	Monkey Donkey	1981	bootleg
 monsterb		0	Monster Bash	1982	Sega
@@ -4673,6 +4856,8 @@ mrdofabr	mrdo	0	Mr. Do! (Fabremar bootleg)	1982	bootleg (Fabremar)
 mrdofix	mrdo	0	Mr. Do! (bugfixed)	1982	Universal (Taito license)
 mrdot	mrdo	0	Mr. Do! (Taito)	1982	Universal (Taito license)
 mrdoy	mrdo	0	Mr. Do! (prototype)	1982	Universal
+mrdrillr		0	Mr. Driller (US, DRI3/VER.A2)	1999	Namco
+mrdrillrja2	mrdrillr	0	Mr. Driller (Japan, DRI1/VER.A2)	1999	Namco
 mrdu	mrdo	0	Mr. Du!	1982	bootleg
 mrflea		0	The Amazing Adventures of Mr. F. Lea	1982	Pacific Novelty
 mrgoemon		0	Mr. Goemon (Japan)	1986	Konami
@@ -4716,6 +4901,7 @@ mshexj	msh	0	Marvel Super Heroes EX (Hack, Japan RC2)	2026	Strygo
 mshh	msh	0	Marvel Super Heroes (Hispanic 951117)	1995	Capcom
 mshj	msh	0	Marvel Super Heroes (Japan 951117)	1995	Capcom
 mshjr1	msh	0	Marvel Super Heroes (Japan 951024)	1995	Capcom
+mshk	msh	0	Marvel Super Heroes (Korean Translation 951117)	2026	Capcom
 mshrest	msh	0	Marvel Super Heroes (Hack, English Restoration RC1)	2026	Strygo
 mshtag	msh	0	Marvel Super Heroes (Hack, Tag v1.2)	2026	Morphus56K
 mshu	msh	0	Marvel Super Heroes (USA 951024)	1995	Capcom
@@ -4739,6 +4925,7 @@ mshvsfh	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (Hispanic 970625)	1997	C
 mshvsfj	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (Japan 970707)	1997	Capcom
 mshvsfj1	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (Japan 970702)	1997	Capcom
 mshvsfj2	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (Japan 970625)	1997	Capcom
+mshvsfk	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (Korean Translation 970707)	2026	Capcom
 mshvsfre	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (USA, Restoration RC1)	2026	Strygo
 mshvsfrej	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (Japan, Restoration RC1)	2026	Strygo
 mshvsfu	mshvsf	0	Marvel Super Heroes Vs. Street Fighter (USA 970827)	1997	Capcom
@@ -4757,6 +4944,7 @@ mslug2fm	mslug2	0	Metal Slug 2 - Super Vehicle-001/II (Friendly Fire FC2, Hack)	
 mslug2p	mslug2	0	Metal Slug 2 - Super Vehicle-001/II (Weapon Storage, Hack)	2015	hack
 mslug2r	mslug2	0	Metal Slug 2 - Super Vehicle-001/II (Enemy Remix, Hack)	2014	hack
 mslug2t	mslug2	0	Metal Slug 2 Turbo (NGM-9410) (hack)	2015	hack (trap15)
+mslug2uh	mslug2	0	Metal Slug 2 - Super Vehicle-001/II (AES Uncensored Hack)	2024	SNK
 mslug2unity	mslug2	0	Metal Slug 2 - Super Vehicle-001/II Unity (Added Timer Ver. 2021-01-22)	2021	hack
 mslug3		0	Metal Slug 3 (NGM-2560)	2000	SNK
 mslug3a	mslug3	0	Metal Slug 3 (NGM-2560, earlier)	2000	SNK
@@ -4779,6 +4967,7 @@ mslug3ps	mslug3	0	Metal Slug 3 (Pigeon Slug, Hack)	2023	hack
 mslug3sc	mslug3	0	Metal Slug 3 (Survival, Hack)	2023	hack
 mslug3sd	mslug3	0	Metal Slug 3 (Shop, Hack)	2017	hack
 mslug3se	mslug3	0	Metal Slug 3 (Special, Hack)	2022	hack
+mslug3uh	mslug3	0	Metal Slug 3 (AES Uncensored Hack)	2024	SNK
 mslug3unity	mslug3	0	Metal Slug 3 Unity (Added Timer Ver. 2021-02-13)	2021	hack
 mslug3v	mslug3	0	Metal Slug 3 (Enhanced Violence, Hack)	2012	hack
 mslug3x		0	Metal Slug 3X - Complete Collection (Hack)	2022	WillNie
@@ -4796,6 +4985,7 @@ mslug4ki	mslug4	0	Metal Slug 4 (Komorebi, Hack)	2022	hack
 mslug4lq	mslug4	0	Metal Slug 4 (Last Bullet Remix - Without body armor, Hack)	2023	hack
 mslug4lw	mslug4	0	Metal Slug 4 (Last Bullet Remix, Hack)	2023	hack
 mslug4q	mslug4	0	Metal Slug 4 (The Longest Battle, Hack)	2022	hack
+mslug4uh	mslug4	0	Metal Slug 4 (AES Uncensored Hack)	2024	Mega / Noise Factory / Playmore
 mslug4unity	mslug4	0	Metal Slug 4 Unity (Added Timer Ver. 2021-01-30)	2021	hack
 mslug5		0	Metal Slug 5 (NGM-2680)	2003	SNK Playmore
 mslug5ae	mslug5	0	Metal Slug 5 (20th Anniversary, Hack)	2024	hack
@@ -4818,6 +5008,7 @@ mslug5mg	mslug5	0	Metal Slug 5 (Devil Enemy Remix, Hack)	2019	hack
 mslug5nd	mslug5	0	Metal Slug 5 (Not Encrypted)	2003	SNK Playmore
 mslug5sc	mslug5	0	Metal Slug 5 (Survival, Hack)	2023	hack
 mslug5sg	mslug5	0	Metal Slug 5 (Stone Turtle, Hack)	2024	hack
+mslug5uh	mslug5	0	Metal Slug 5 (AES Uncensored Hack)	2024	SNK Playmore
 mslug5unity	mslug5	0	Metal Slug 5 Unity (Added Timer Ver. 2021-04-23)	2021	hack
 mslug5w	mslug5	0	Metal Slug 5 (New Battle, Hack)	2015	hack
 mslug5x	mslug5	0	Metal Slug 5 (X, Hack)	2022	hack
@@ -4827,7 +5018,9 @@ mslugdyf2	mslug	0	Metal Slug - Super Vehicle-001 (Origins Item Random v2, Hack)	
 mslugfc1	mslug	0	Metal Slug - Super Vehicle-001 (Random Item, Hack)	2024	Alice
 mslugfc2	mslug	0	Metal Slug - Super Vehicle-001 (Random Item & Powerful Enemy Defense, Hack)	2024	Alice
 mslugfs	mslug	0	Metal Slug - Super Vehicle-001 (Firepower Showdown, Hack)	2024	hack
+mslugk	mslug	0	Metal Slug - Super Vehicle-001 (Korean Translation)	2026	Nazca
 mslugqy	mslug	0	Metal Slug - Super Vehicle-001 (Origins, Hack)	2025	AKS & Sakura
+msluguh	mslug	0	Metal Slug - Super Vehicle-001 (AES Uncensored Hack)	2024	Nazca
 mslugunity	mslug	0	Metal Slug Unity (Added Timer Ver. 2021-02-05)	2021	hack
 mslugx		0	Metal Slug X - Super Vehicle-001 (NGM-2500 ~ NGH-2500)	1999	SNK
 mslugx2r	mslugx	0	Metal Slug X - Super Vehicle-001 (2R, Hack)	2020	hack
@@ -4842,6 +5035,7 @@ mslugxif	mslugx	0	Metal Slug X - Super Vehicle-001 (Infinite Firepower, Hack)	20
 mslugxlb	mslugx	0	Metal Slug X - Super Vehicle-001 (Extreme Space, Hack)	2015	hack
 mslugxsc	mslugx	0	Metal Slug X - Super Vehicle-001 (Survival, Hack)	2023	hack
 mslugxsv	mslugx	0	Metal Slug X - Super Vehicle-001 (Unbounded, Hack)	2021	hack
+mslugxuh	mslugx	0	Metal Slug X - Super Vehicle-001 (AES Uncensored Hack)	2024	SNK
 mslugxunity	mslugx	0	Metal Slug X - Super Vehicle-001 Unity (Added Timer Ver. 2021-01-23)	2021	hack
 mslugxxb	mslugx	0	Metal Slug X - Super Vehicle-001 (Soldier Version, Hack)	2025	hack
 mslugxxr	mslugx	0	Metal Slug X - Super Vehicle-001 (Warriors, Hack)	2021	hack
@@ -4947,6 +5141,7 @@ mvschr	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (Hack, Heroes Reborn V0.3
 mvscj	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (Japan 980123)	1998	Capcom
 mvscjr1	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (Japan 980112)	1998	Capcom
 mvscjsing	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (Japan 980123) (Single PCB)	1998	Capcom
+mvsck	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (Korean Translation 980123)	2026	Capcom
 mvscr1	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (Europe 980112)	1998	Capcom
 mvscu	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (USA 980123)	1998	Capcom
 mvscud	mvsc	0	Marvel Vs. Capcom: Clash of Super Heroes (USA 980123 Phoenix Edition) (bootleg)	1998	bootleg
@@ -4956,6 +5151,7 @@ mwalkbl2	mwalk	0	Michael Jackson's Moonwalker (bootleg)	1990	bootleg
 mwalkd	mwalk	0	Michael Jackson's Moonwalker (World) (bootleg of FD1094/8751 317-0159 set)	1990	bootleg
 mwalkj	mwalk	0	Michael Jackson's Moonwalker (Japan) (FD1094/8751 317-0157)	1990	Sega
 mwalkjd	mwalk	0	Michael Jackson's Moonwalker (Japan) (bootleg of FD1094/8751 317-0157 set)	1990	bootleg
+mwalkk	mwalk	0	Michael Jackson's Moonwalker (Korean Translation)	2026	Sega
 mwalku	mwalk	0	Michael Jackson's Moonwalker (US) (FD1094/8751 317-0158)	1990	Sega
 mwalkud	mwalk	0	Michael Jackson's Moonwalker (US) (bootleg of FD1094/8751 317-0158 set)	1990	bootleg
 mwarr		0	Mighty Warriors (24/1)	199?	Elettronica Video-Games
@@ -4963,6 +5159,7 @@ mx5000		0	MX5000 (version U)	1987	Konami
 mx5000r	mx5000	0	MX5000 (version R)	1987	Konami
 myangel		0	Kosodate Quiz My Angel (Japan)	1996	MOSS / Namco
 myangel2		0	Kosodate Quiz My Angel 2 (Japan)	1997	MOSS / Namco
+myangel3		0	Kosodate Quiz My Angel 3 (Japan, KQT1/VER.A)	1998	MOSS / Namco
 myhero		0	My Hero (US, not encrypted)	1985	Coreland / Sega
 myherobl	myhero	0	My Hero (bootleg, 315-5132 encryption)	1985	bootleg
 myherok	myhero	0	Cheongchun Ilbeonji (Korea)	1985	Coreland / Sega
@@ -4980,9 +5177,11 @@ mystwarraa	mystwarr	0	Mystic Warriors (ver AAA)	1993	Konami
 mystwarrj	mystwarr	0	Mystic Warriors (ver JAA)	1993	Konami
 mystwarru	mystwarr	0	Mystic Warriors (ver UAA)	1993	Konami
 nam1975		0	NAM-1975 (NGM-001 ~ NGH-001)	1990	SNK
+nam1975k	nam1975	0	NAM-1975 (Korean Translation)	2026	SNK
 namcoc69		1	Namco C69 (M37702) (Bios)	1994	Namco
 namcoc70		1	Namco C70 (M37702) (Bios)	1994	Namco
 namcoc75		1	Namco C75 (M37702) (Bios)	1994	Namco
+namcoc76		1	Namco C76 (M37702) (Bios)	1994	Namco
 namenayo		0	Namennayo (Japan)	1982	Cat's
 naname		0	Naname de Magic! (Japan)	1994	Atlus
 narc		0	Narc (rev 7.00)	1988	Williams
@@ -5040,7 +5239,9 @@ nbbatmx2	nbbatman	0	Ninja Baseball Batman (X2, Hack)	2018	hack
 nblktiger		0	Neo Black Tiger (HB, Demo)	2020	OzzyOuzo
 ncombat		0	Ninja Combat (NGM-009)	1990	Alpha Denshi Co.
 ncombath	ncombat	0	Ninja Combat (NGH-009)	1990	Alpha Denshi Co.
+ncombatk	ncombat	0	Ninja Combat (Korean Translation)	2026	Alpha Denshi Co.
 ncommand		0	Ninja Commando	1992	Alpha Denshi Co.
+ncommandk	ncommand	0	Ninja Commando (Korean Translation)	2025	Alpha Denshi Co.
 nebulbee	galaga	0	Nebulous Bee	1981	bootleg
 nebulray		0	Nebulas Ray (World, NR2)	1994	Namco
 nebulrayj	nebulray	0	Nebulas Ray (Japan, NR1)	1994	Namco
@@ -5057,9 +5258,11 @@ neo2500		0	Neo 2500 Demo	2004	blastar@gmx.net
 neo3ddmo		0	NeoGeo 3D! (HB, Demo)	2012	Oxygene
 neobattl		0	SD Gundam Neo Battling (Japan)	1992	Banpresto
 neobombe		0	Neo Bomberman	1997	Hudson
+neobombek	neobombe	0	Neo Bomberman (Korean Translation)	2026	Hudson
 neocdz		1	Neo Geo CDZ system	1996	SNK
 neocstlv		0	Neo CastleVania (HB, Demo)	2004	Barf/BarfHappy
 neocup98		0	Neo-Geo Cup '98 - The Road to the Victory	1998	SNK
+neocup98k	neocup98	0	Neo-Geo Cup '98 - The Road to the Victory (Korean Translation)	2006	SNK
 neodemo		0	Chaos Demo (Neo Geo)	2002	Chaos
 neodrift		0	Neo Drift Out - New Technology	1996	Visco
 neogalag		0	Galaga Demo (HB, set 1)	2013	Cristiano Bei/www.iocerom.com
@@ -5076,6 +5279,7 @@ neothndr		0	Neo Thunder (HB)	2012	Sebastian Mihai
 neotris		0	NeoTRIS (HB, Free Beta 2, ver. 202009)	2020	Chipsonsteroids
 neoww2		0	WW2 - Arcade Development Project (HB, Demo)	2012	Charles DOTY/RasterSoft
 netmerc		0	Sega NetMerc	1993	Sega
+nettoqc		0	Nettoh Quiz Champion (Japan)	1995	Nakanihon
 netwars		0	Net Wars	1983	Orca (Esco Trading Co license)
 newapunk	bbmanw	0	New Atomic Punk - Global Quest (US)	1992	Irem America
 newfant		0	New Fantasia (1995 copyright)	1995	Comad & New Japan System
@@ -5120,6 +5324,7 @@ ninjaku	ninjak	0	The Ninja Kids (US)	1990	Taito America Corporation
 ninjakun		0	Ninjakun Majou no Bouken	1984	UPL (Taito license)
 ninjamas		0	Ninja Master's - Haoh-ninpo-cho	1996	ADK / SNK
 ninjamasha	ninjamas	0	Ninja Master's - Haoh-ninpo-cho (Plus)	1996	007325
+ninjamask	ninjamas	0	Ninja Master's - Haoh-ninpo-cho (Korean Translation)	2026	ADK / SNK
 ninjaw		0	The Ninja Warriors (World, later version)	1987	Taito Corporation Japan
 ninjaw1	ninjaw	0	The Ninja Warriors (World, earlier version)	1987	Taito Corporation Japan
 ninjawj	ninjaw	0	The Ninja Warriors (Japan)	1987	Taito Corporation
@@ -5134,6 +5339,7 @@ nitrobalb	nitrobal	0	Nitro Ball (World, set 3)	1992	Data East Corporation
 nkdodge	spdodgeb	0	Nekketsu Koukou Dodgeball Bu (Japan)	1987	Technos Japan
 nkdodgeb	spdodgeb	0	Nekketsu Koukou Dodgeball Bu (Japan, bootleg)	1987	bootleg
 nmaster	metmqstr	0	Oni - The Ninja Master (Japan)	1995	Banpresto / Pandorabox
+nmasterk	metmqstr	0	Oni - The Ninja Master (Korean Translation)	1995	Banpresto / Pandorabox
 nmg5		0	Multi 5 / New Multi Game 5 (set 1)	1998	Yun Sung
 nmg5a	nmg5	0	Multi 5 / New Multi Game 5 (set 2, censored)	1998	Yun Sung
 nmg5e	nmg5	0	Multi 5 / New Multi Game 5 (set 3, earlier)	1997	Yun Sung
@@ -5193,6 +5399,7 @@ offroad3	offroad	0	Ironman Ivan Stewart's Super Off-Road (rev 3)	1989	Leland Cor
 offroadt		0	Ironman Ivan Stewart's Super Off-Road Track-Pak (rev 4?)	1989	Leland Corporation
 offroadt2p	offroadt	0	Ironman Ivan Stewart's Super Off-Road Track-Pak (rev 4, 2 players)	1989	Leland Corporation
 ogonsiro	gladiatr	0	Ougon no Shiro (Japan)	1986	Allumer / Taito
+ohbakyuun	ghlpanic	0	Oh! Bakyuuun (Japan, OB1/VER.A)	1999	Eighting / Raizing / Namco
 ohmygod		0	Oh My God! (Japan)	1993	Atlus
 oisipuzl		0	Oishii Puzzle Ha Irimasenka	1993	Sunsoft / Atlus
 olds		0	Oriental Legend Super / Xiyou Shi E Zhuan Super (ver. 101, Korean Board)	1998	IGS
@@ -5207,6 +5414,9 @@ oldsplusnr	oldsplus	0	Xiyou Shi E Zhuan Xin Qunmo Luanwu (Hack)	2020-2024	hack
 oldsplusok	oldsplus	0	Oriental Legend 2 (One Key Edition, Hack)	2021	Hack
 olibochu		0	Oli-Boo-Chu (USA)	1981	Irem (GDI license)
 olibug	jumpbug	0	Oli Bug (bootleg of Jump Bug)	1982	bootleg
+olysoc92	cupsoc	0	Olympic Soccer '92 (set 1)	1992	Seibu Kaihatsu
+olysoc92a	cupsoc	0	Olympic Soccer '92 (set 2)	1992	Seibu Kaihatsu
+olysoc92b	cupsoc	0	Olympic Soccer '92 (set 3)	1992	Seibu Kaihatsu
 omega		0	Omega	1986	Nihon System
 omegaa	omega	0	Omega (earlier)	1986	Nihon System
 omegab	theend	0	Omega (bootleg?)	19??	bootleg?
@@ -5292,6 +5502,7 @@ outfxies		0	The Outfoxies (World, OU2)	1994	Namco
 outfxiesa	outfxies	0	The Outfoxies (Korea?)	1994	Namco
 outfxiesj	outfxies	0	The Outfoxies (Japan, OU1)	1994	Namco
 outfxiesja	outfxies	0	The Outfoxies (Japan, OU1, alternate GFX ROMs)	1994	Namco
+outfxiesk	outfxies	0	The Outfoxies (Korean Translation, OU1)	2026	Namco
 outrun		0	Out Run (sitdown/upright, Rev B)	1986	Sega
 outrunb	outrun	0	Out Run (bootleg)	1986	bootleg
 outrundx	outrun	0	Out Run (deluxe sitdown)	1986	Sega
@@ -5326,6 +5537,9 @@ p47aces		0	P-47 Aces (ver 1.1)	1995	Jaleco
 p47acesa	p47aces	0	P-47 Aces (ver 1.0)	1995	Jaleco
 p47j	p47	0	P-47: The Freedom Fighter (Japan)	1988	Jaleco
 p47je	p47	0	P-47: The Freedom Fighter (Japan, Export)	1988	Jaleco
+pacapp		0	Paca Paca Passion (Japan, PPP1/VER.A2)	1998	Produce / Namco
+pacapp2		0	Paca Paca Passion 2 (Japan, PKS1/VER.A)	1999	Produce / Namco
+pacappsp		0	Paca Paca Passion Special (Japan, PSP1/VER.A)	1999	Produce / Namco
 pacgal	mspacman	0	Pac-Gal (set 1)	1981	hack
 pacheart	puckman	0	Pac-Man (Hearts)	1981	hack
 packbang		0	Pack'n Bang Bang	1994	Kaneko
@@ -5464,6 +5678,7 @@ pcktgal2	pcktgal	0	Pocket Gal 2 (English)	1989	Data East Corporation
 pcktgal2j	pcktgal	0	Pocket Gal 2 (Japanese)	1989	Data East Corporation
 pcktgalb	pcktgal	0	Pocket Gal (Yada East bootleg)	1987	bootleg
 pcktgalba	pcktgal	0	Pocket Gal / unknown card game	1987	bootleg
+pcktgalk	pcktgal	0	Pocket Gal (Korean Translation)	1987	Data East Corporation
 pclubys		0	Puzzle Club (Yun Sung, set 1)	2000	Yun Sung
 pclubysa	pclubys	0	Puzzle Club (Yun Sung, set 2)	2000	Yun Sung
 pdrift		0	Power Drift (World, Rev A)	1988	Sega
@@ -5477,6 +5692,7 @@ peekaboou	peekaboo	0	Peek-a-Boo! (North America, ver 1.0)	1993	Jaleco
 peggle		0	Peggle (Joystick, v1.0)	1991	Strata / Incredible Technologies
 pegglet	peggle	0	Peggle (Trackball, v1.0)	1991	Strata / Incredible Technologies
 penbros		0	Penguin Brothers (Japan)	2000	Subsino
+penbrosk	penbros	0	Penguin Brothers (Korean Translation)	2026	Subsino
 penfan		0	Penfan Girls - Step1. Mild Mind (set 1)	1999	Eolith
 penfana	penfan	0	Penfan Girls - Step1. Mild Mind (set 2)	1999	Eolith
 pengadvb		0	Penguin Adventure (bootleg of MSX version, encrypted)	1988	bootleg (Screen)
@@ -5500,6 +5716,7 @@ pestplce	mario	0	Pest Place	1983	bootleg
 peterpak		0	Peter Pack Rat	1984	Atari Games
 pettanp	banbam	0	Pettan Pyuu (Japan)	1984	Sun Electronics
 pfghtj	sgemf	0	Pocket Fighter (Japan 970904)	1997	Capcom
+pfghtk	sgemf	0	Pocket Fighter (Korean Translation 970904)	2023	Capcom
 pfghtsc	sgemf	0	Pocket Fighter (Simplified Chinese plot translation, Hack)	2025	killme
 pgalvip		0	Pocket Gals V.I.P (set 1)	1996	ACE International / Afega
 pgalvipa	pgalvip	0	Pocket Gals V.I.P (set 2)	1997	<unknown>
@@ -5619,6 +5836,8 @@ plotting		0	Plotting (World set 1)	1989	Taito
 plottinga	plotting	0	Plotting (World set 2, protected)	1989	Taito
 plottingb	plotting	0	Plotting (World set 3, earliest version)	1989	Taito
 plottingu	plotting	0	Plotting (US)	1989	Taito America
+plsmaswd		0	Plasma Sword: Nightmare of Bilstein (USA 980316)	1998	Capcom
+plsmaswda	plsmaswd	0	Plasma Sword: Nightmare of Bilstein (Asia 980316)	1998	Capcom
 pltkids		0	Pilot Kids (Model 2B, Revision A)	1998	Psikyo
 pltkidsa	pltkids	0	Pilot Kids (Model 2A)	1998	Psikyo
 plumppop		0	Plump Pop (Japan)	1987	Taito Corporation
@@ -5627,6 +5846,7 @@ pnc	lnc	0	Pac'n'Chase (Hack)	1981	Data East Corporation
 pnickj		0	Pnickies (Japan 940608)	1994	Compile (Capcom license)
 pnyaa		0	Pochi and Nyaa (Ver 2.02)	2003	Aiky / Taito
 pnyaaa	pnyaa	0	Pochi and Nyaa (Ver 2.00)	2003	Aiky / Taito
+pocketrc		0	Pocket Racer (Japan, PKR1/VER.B)	1996	Namco
 poitto		0	Poitto! (Japan, revision D)	1993	Metro / Able Corp.
 poittoc	poitto	0	Poitto! (revision C)	1993	Metro / Able Corp.
 poknight		0	Poker Night (HB)	199?	Jeff Kurtz
@@ -5711,6 +5931,7 @@ prehislek	prehisle	0	Wonsido 1930's (Korea)	1989	SNK (Victor license)
 prehisleu	prehisle	0	Prehistoric Isle in 1930 (US)	1989	SNK
 preisle2		0	Prehistoric Isle 2	1999	Yumekobo / Saurus
 primella	gundl94	0	Primella (Japan, NTC license)	1994	Dooyong (NTC license)
+primglex		0	Prime Goal EX (Japan, PG1/VER.A)	1996	Namco
 prmrsocr		0	Premier Soccer (ver EAB)	1993	Konami
 prmrsocrj	prmrsocr	0	Premier Soccer (ver JAB)	1993	Konami
 prmtmfgt	trstar	0	Prime Time Fighter (Ver 2.1A 1993/05/21) (New Version)	1993	Taito America Corporation
@@ -5746,7 +5967,13 @@ psychic5		0	Psychic 5 (World)	1987	Jaleco / NMK
 psychic5j	psychic5	0	Psychic 5 (Japan)	1987	Jaleco / NMK
 psychos		0	Psycho Soldier (US)	1987	SNK
 psychosj	psychos	0	Psycho Soldier (Japan)	1987	SNK
+psychosk	psychos	0	Psycho Soldier (Korean Translation)	2026	SNK
 ptblank		0	Point Blank (World, GN2 Rev B, set 1)	1994	Namco
+ptblank2		0	Point Blank 2 (World, GNB5/VER.A)	1999	Namco
+ptblank2a	ptblank2	0	Point Blank 2 (World, GNB2/VER.A)	1999	Namco
+ptblank2b	ptblank2	0	Point Blank 2 (World, GNB2/VER.A alt)	1999	Namco
+ptblank2c	ptblank2	0	Point Blank 2 (World, unknown version)	1999	Namco
+ptblank2ua	ptblank2	0	Point Blank 2 (US, GNB3/VER.A)	1999	Namco
 ptblanka	ptblank	0	Point Blank (World, GN2 Rev B, set 2)	1994	Namco
 pturn		0	Parallel Turn	1984	Jaleco
 pubball		0	Power Up Baseball (prototype)	1996	Midway / Incredible Technologies
@@ -5782,6 +6009,7 @@ punisherb	punisher	0	The Punisher (bootleg)	1993	bootleg
 punisherbz	punisher	0	Biaofeng Zhanjing (Chinese bootleg of The Punisher)	2002	bootleg
 punisherh	punisher	0	The Punisher (Hispanic 930422)	1993	Capcom
 punisherj	punisher	0	The Punisher (Japan 930422)	1993	Capcom
+punisherk	punisher	0	The Punisher (Korean Translation 930422)	2021	Capcom
 punisheru	punisher	0	The Punisher (USA 930422)	1993	Capcom
 punishfw	punisher	0	The Punisher (Framework 2020, Hack)	2020	hack
 punishhr	punisher	0	The Punisher (1vs2 Invincible, Hack)	2018	hack
@@ -5811,7 +6039,9 @@ puzldama	crzcross	0	Taisen Puzzle-dama (ver JAA)	1994	Konami
 puzlstar		0	Puzzle Star / Mohuan Xingzuo (ver. 100MG, 09/30/99 build)	1999	IGS (Metro license)
 puzlstara	puzlstar	0	Puzzle Star / Mohuan Xingzuo (ver. 100MG, 09/20/99 build)	1999	IGS (Metro license)
 puzzldpr		0	Puzzle De Pon! R!	1997	Visco
+puzzldprk	puzzldpr	0	Puzzle De Pon! R! (Korean Translation)	2006	Taito (Visco license)
 puzzledp		0	Puzzle De Pon!	1995	Visco
+puzzledpk	puzzledp	0	Puzzle De Pon! (Korean Translation)	2006	Taito (Visco license)
 puzzlekg		0	Puzzle King (Dance & Puzzle)	1998	Eolith
 puzzli		0	Puzzli (Japan, revision B)	1995	Metro / Banpresto
 puzzli2		0	Puzzli 2 / Pao Pao Yu (ver. 100)	1999	IGS (Metro license)
@@ -5851,6 +6081,7 @@ pzloop2jp	pzloop2	0	Puzz Loop 2 (Japan 010201 Publicity)	2001	Mitchell (Capcom l
 pzloop2jr1	pzloop2	0	Puzz Loop 2 (Japan 010205)	2001	Mitchell (Capcom license)
 qad		0	Quiz & Dragons: Capcom Quiz Game (USA 920701)	1992	Capcom
 qadjr	qad	0	Quiz & Dragons: Capcom Quiz Game (Japan Resale Ver. 940921)	1994	Capcom
+qadjrk	qad	0	Quiz & Dragons: Capcom Quiz Game (Korean Translation Resale Ver. 940921)	2026	Capcom
 qb3		0	QB-3 (prototype)	1982	Rock-Ola
 qbert		0	Q*bert (US set 1)	1982	Gottlieb
 qberta	qbert	0	Q*bert (US set 2)	1982	Gottlieb
@@ -5868,8 +6099,10 @@ qixb	qix	0	Qix (set 2, larger roms)	1981	Taito America Corporation
 qixo	qix	0	Qix (set 3, earlier)	1981	Taito America Corporation
 qjinsei		0	Quiz Jinsei Gekijoh (Japan)	1992	Taito Corporation
 qndream		0	Quiz Nanairo Dreams: Nijiirochou no Kiseki (Japan 960826)	1996	Capcom
+qndreamk	qndream	0	Quiz Nanairo Dreams: Nijiirochou no Kiseki (Korean Translation 960826)	2026	Capcom
 qrouka		0	Quiz Rouka Ni Tattenasai (Japan, ROM Based)	1991	Sega
 qsangoku		0	Quiz Sangokushi (Japan)	1991	Capcom
+qsangokuk	qsangoku	0	Quiz Sangokushi (Korean Translation)	2026	Capcom
 qsww		0	Quiz Syukudai wo Wasuremashita (Japan, Floppy Based, FD1094 317-0058-08b)	1991	Sega
 qtheater		0	Quiz Theater - 3tsu no Monogatari (Ver 2.3J 1994/11/10)	1994	Taito Corporation
 qtono1		0	Quiz Tonosama no Yabou (Japan)	1991	Capcom
@@ -5890,6 +6123,11 @@ quester		0	Quester (Japan)	1987	Namco
 questers	quester	0	Quester Special Edition (Japan)	1987	Namco
 quickshts	targeth	0	Quick Shots (ver 1.0, checksum AD0C)	1994	Zero / Gaelco
 quiz18k		0	Miyasu Nonki no Quiz 18-Kin	1992	EIM
+quiz365		0	Quiz 365 (Japan)	1994	Nakanihon
+quiz365t	quiz365	0	Quiz 365 (Hong Kong & Taiwan)	1994	Nakanihon / Taito
+quizchq		0	Quiz Channel Question (Japan, Ver 1.00)	1993	Nakanihon
+quizchqk	quizchq	0	Quiz Channel Question (Korea, Ver 1.10)	1993	KM Korea Co, Ltd (official license)
+quizchql	quizchq	0	Quiz Channel Question (Taiwan?, Ver 1.23)	1993	Nakanihon (Laxan license)
 quizdai2		0	Quiz Meitantei Neo & Geo - Quiz Daisousa Sen part 2 (NGM-042 ~ NGH-042)	1992	SNK
 quizdais		0	Quiz Daisousa Sen - The Last Count Down (NGM-023 ~ NGH-023)	1991	SNK
 quizdaisk	quizdais	0	Quiz Salibtamjeong - The Last Count Down (Korean localized Quiz Daisousa Sen)	1995	SNK / Viccom
@@ -5900,6 +6138,7 @@ quizkof		0	Quiz King of Fighters (SAM-080 ~ SAH-080)	1995	Saurus (SNK license)
 quizkofk	quizkof	0	Quiz King of Fighters (Korea)	1996	Saurus / Viccom (SNK license)
 quizmeku		0	Quiz Mekurumeku Story (Japan, ROM Based)	1992	Sega
 quizmoon		0	Quiz Bishoujo Senshi Sailor Moon - Chiryoku Tairyoku Toki no Un	1997	Banpresto
+quizmoonk	quizmoon	0	Quiz Bishoujo Senshi Sailor Moon - Chiryoku Tairyoku Toki no Un (Korean Translation)	2026	Banpresto
 quizo		0	Quiz Olympic (set 1)	1985	Seoul Coin Corp.
 quizoa	quizo	0	Quiz Olympic (set 2)	1985	Seoul Coin Corp.
 quiztou		0	Nettou! Gekitou! Quiztou!! (Japan)	1993	Namco
@@ -6033,13 +6272,20 @@ rbff1		0	Real Bout Fatal Fury / Real Bout Garou Densetsu (NGM-095 ~ NGH-095)	199
 rbff1a	rbff1	0	Real Bout Fatal Fury / Real Bout Garou Densetsu (bug fix revision)	1995	SNK
 rbff1k	rbff1	0	Real Bout Fatal Fury / Real Bout Garou Densetsu (Korean release)	1995	SNK
 rbff1ka	rbff1	0	Real Bout Fatal Fury / Real Bout Garou Densetsu (Korean release, bug fix revision)	1995	SNK
+rbff1kr	rbff1	0	Real Bout Fatal Fury / Real Bout Garou Densetsu (Korean Translation)	2025	SNK
+rbff1kra	rbff1	0	Real Bout Fatal Fury / Real Bout Garou Densetsu (Korean Translation, bug fix revision)	2025	SNK
+rbff1uh	rbff1	0	Real Bout Fatal Fury / Real Bout Garou Densetsu (AES Uncensored Hack)	2024	SNK
 rbff2		0	Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2 - The Newcomers (NGM-2400)	1998	SNK
 rbff2bs	rbff2	0	Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2 - The Newcomers (Secret Character, Hack)	1998	hack
 rbff2h	rbff2	0	Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2 - The Newcomers (NGH-2400)	1998	SNK
 rbff2k	rbff2	0	Real Bout Fatal Fury 2 - The Newcomers (Korean release)	1998	SNK
+rbff2kr	rbff2	0	Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2 - The Newcomers (Korean Translation)	2026	SNK
+rbff2uh	rbff2	0	Real Bout Fatal Fury 2 - The Newcomers / Real Bout Garou Densetsu 2 - The Newcomers (AES Uncensored Hack)	2024	SNK
 rbffspbs	rbffspec	0	Real Bout Fatal Fury Special / Real Bout Garou Densetsu Special (Boss, Hack)	1996	hack
 rbffspec		0	Real Bout Fatal Fury Special / Real Bout Garou Densetsu Special	1996	SNK
 rbffspeck	rbffspec	0	Real Bout Fatal Fury Special / Real Bout Garou Densetsu Special (Korean release)	1996	SNK
+rbffspeckr	rbffspec	0	Real Bout Fatal Fury Special / Real Bout Garou Densetsu Special (Korean Translation)	1996	SNK
+rbffspecuh	rbffspec	0	Real Bout Fatal Fury Special / Real Bout Garou Densetsu Special (AES Uncensored Hack)	2024	SNK
 rbisland		0	Rainbow Islands (rev 1)	1987	Taito Corporation
 rbislande		0	Rainbow Islands - Extra Version	1988	Taito Corporation
 rbislando	rbisland	0	Rainbow Islands	1987	Taito Corporation
@@ -6120,6 +6366,8 @@ relief3	relief	0	Relief Pitcher (Rev B, 10 Apr 1992 / 08 Apr 1992)	1992	Atari Ga
 reliefs1		0	Relief Pitcher (System 1, prototype)	1986	Atari Games
 renegade		0	Renegade (US)	1986	Technos Japan (Taito America license)
 renegadeb	renegade	0	Renegade (US bootleg)	1986	bootleg
+renju		0	Renju Kizoku - Kira Kira Gomoku Narabe (ver. 1.0)	1994	Visco
+renjuk	renju	0	Renju Kizoku - Kira Kira Gomoku Narabe (Korean Translation)	1994	Visco
 repulse		0	Repulse	1985	Crux / Sega
 resclunar	lrescue	0	Rescate Lunar (Spanish bootleg of Lunar Rescue)	1980	bootleg (Niemer S.A.)
 rescue		0	Rescue	1982	Stern Electronics
@@ -6193,6 +6441,7 @@ riskchal		0	Risky Challenge	1993	Irem
 rittam	rodland	0	R&T (Rod-Land prototype)	1990	Jaleco
 rjammer		0	Roller Jammer	1984	Nichibutsu / Alice
 rmancp2j	megaman	0	Rockman: The Power Battle (CPS2, Japan 950922)	1995	Capcom
+rmancp2k	megaman	0	Rockman: The Power Battle (Korean Translation 950922)	2022	Capcom
 rmpgwt		0	Rampage: World Tour (rev 1.3)	1997	Midway
 rmpgwt11	rmpgwt	0	Rampage: World Tour (rev 1.1)	1997	Midway
 roadblst		0	Road Blasters (upright, rev 4)	1987	Atari Games
@@ -6216,6 +6465,7 @@ roadrunn2	roadrunn	0	Road Runner (rev 1+)	1985	Atari Games
 robby		0	The Adventures of Robby Roto! - Roto to the Rescue!	1981	Dave Nutting Associates / Bally Midway
 roboarmy		0	Robo Army	1991	SNK
 roboarmya	roboarmy	0	Robo Army (NGM-032 ~ NGH-032)	1991	SNK
+roboarmyk	roboarmy	0	Robo Army (Korean Translation)	2026	SNK
 robocop		0	Robocop (World, revision 4)	1988	Data East Corporation
 robocop2		0	Robocop 2 (Euro/Asia v0.10)	1991	Data East Corporation
 robocop2j	robocop2	0	Robocop 2 (Japan v0.11)	1991	Data East Corporation
@@ -6245,7 +6495,9 @@ robowres		0	Robo Wres 2001	1986	Sanritsu / Sega
 rockclim		0	Rock Climber	1981	Taito
 rockduck		0	Rock Duck (prototype?)	1983	Datel SAS
 rockman2j	megaman2	0	Rockman 2: The Power Fighters (Japan 960708)	1996	Capcom
+rockman2k	megaman2	0	Rockman 2: The Power Fighters (Korean Translation 960708)	2022	Capcom
 rockmanj	megaman	0	Rockman: The Power Battle (CPS1, Japan 950922)	1995	Capcom
+rockmank	megaman	0	Rockman: The Power Battle (CPS1, Korean Translation 950922)	2023	Capcom
 rockn		0	Rock'n Tread (Japan)	1999	Jaleco
 rockn2		0	Rock'n Tread 2 (Japan)	1999	Jaleco
 rockn3		0	Rock'n 3 (Japan)	1999	Jaleco
@@ -6282,6 +6534,9 @@ rollergj	rollerg	0	Rollergames (Japan)	1991	Konami
 rollingc		0	Rolling Crash / Moon Base	1979	Nichibutsu
 rompers		0	Rompers (Japan, new version (Rev B))	1989	Namco
 romperso	rompers	0	Rompers (Japan, old version)	1989	Namco
+rongrong		0	Puzzle Game Rong Rong (Europe)	1994	Nakanihon (Activision license)
+rongrongg	rongrong	0	Puzzle Game Rong Rong (Germany)	1994	Nakanihon (Activision license)
+rongrongj	rongrong	0	Puzzle Game Rong Rong (Japan)	1994	Nakanihon (Activision license)
 ropeman	rocnrope	0	Ropeman (bootleg of Roc'n Rope)	1983	bootleg
 rotd		0	Rage of the Dragons (NGM-2640?)	2002	Evoga / Playmore
 rotdbr	rotd	0	Rage of the Dragons (Portuguese edition v2.0, Hack)	2005	hack (NeoGeo BR Team)
@@ -6304,6 +6559,7 @@ rpatroln	rpatrol	0	River Patrol (Japan, unprotected)	1981	Orca
 rpunch	rabiolep	0	Rabbit Punch (US)	1987	V-System Co. (Bally/Midway/Sente license)
 rranger	sranger	0	Rough Ranger (v2.0)	1988	SunA (Sharp Image license)
 rrangerb	sranger	0	Rough Ranger (v2.0, bootleg)	1988	bootleg
+rselect		0	Royal Selection (Japan, ver. 1.01)	1994	Dynax
 rshark		0	R-Shark (set 1)	1995	Dooyong
 rsharka	rshark	0	R-Shark (set 2)	1995	Dooyong
 rthun2		0	Rolling Thunder 2	1990	Namco
@@ -6329,11 +6585,24 @@ rugrats	wiping	0	Rug Rats	1983	Nichibutsu
 rumba		0	Rumba Lumber (rev 1)	1984	Taito
 runark	growl	0	Runark (Japan)	1990	Taito Corporation
 rundeep	thedeep	0	Run Deep	1988	Cream Co., Ltd.
+rungun		0	Run and Gun (ver EAA 1993 10.8)	1993	Konami
 rungun2		0	Run and Gun 2 (ver UAA)	1996	Konami
+runguna	rungun	0	Run and Gun (ver EAA 1993 10.4)	1993	Konami
+rungunad	rungun	0	Run and Gun (ver EAA 1993 10.4) (dual screen with demux adapter)	1993	Konami
+rungunb	rungun	0	Run and Gun (ver EAA 1993 9.10, prototype?)	1993	Konami
+rungunbd	rungun	0	Run and Gun (ver EAA 1993 9.10, prototype?) (dual screen with demux adapter)	1993	Konami
+rungund	rungun	0	Run and Gun (ver EAA 1993 10.8) (dual screen with demux adapter)	1993	Konami
+rungunuaad	rungun	0	Run and Gun (ver UAB 1993 9.10, dedicated twin cabinet)	1993	Konami
+rungunuabd	rungun	0	Run and Gun (ver UAB 1993 10.12, dedicated twin cabinet)	1993	Konami
+rungunuba	rungun	0	Run and Gun (ver UBA 1993 10.8)	1993	Konami
+rungunubad	rungun	0	Run and Gun (ver UBA 1993 10.8) (dual screen with demux adapter)	1993	Konami
 runrun	dorunrun	0	Run Run (Do! Run Run bootleg)	1984	bootleg
 rushatck	gberet	0	Rush'n Attack (US)	1985	Konami
 rushcrsh	srumbler	0	Rush & Crash (Japan)	1986	Capcom
 rushhero		0	Rushing Heroes (ver UAB)	1997	Konami
+rvschool		0	Rival Schools: United By Fate (Europe 971117)	1997	Capcom
+rvschoola	rvschool	0	Rival Schools: United By Fate (Asia 971117)	1997	Capcom
+rvschoolu	rvschool	0	Rival Schools: United By Fate (USA 971117)	1997	Capcom
 rygar		0	Rygar (US set 1)	1986	Tecmo
 rygar2	rygar	0	Rygar (US set 2)	1986	Tecmo
 rygar3	rygar	0	Rygar (US set 3 Old Version)	1986	Tecmo
@@ -6341,7 +6610,7 @@ rygarb	rygar	0	Rygar (US, bootleg)	1986	Tecmo
 rygarc	rygar	0	Argus no Senshi (Hack, Chinese)	1986	Tecmo
 rygarj	rygar	0	Argus no Senshi (Japan set 1)	1986	Tecmo
 rygarj2	rygar	0	Argus no Senshi (Japan set 2)	1986	Tecmo
-rygark	rygar	0	Argus no Senshi (Hack, Korean)	1986	Tecmo
+rygark	rygar	0	Argus no Senshi (Korean Translation)	2026	Tecmo
 ryorioh		0	Gourmet Battle Quiz Ryohrioh CooKing (Japan)	1998	Visco
 ryouran		0	VS Mahjong Otome Ryouran (revision 2)	1998	Electro Design
 ryourano	ryouran	0	VS Mahjong Otome Ryouran (revision 1)	1998	Electro Design
@@ -6405,6 +6674,7 @@ sailormnu	sailormn	0	Pretty Soldier Sailor Moon (Version 95/03/22B, USA)	1995	Ga
 saiyugou	chinagat	0	Sai Yu Gou Ma Roku (Japan)	1988	Technos Japan
 saiyugoub1	chinagat	0	Sai Yu Gou Ma Roku (Japan bootleg 1)	1988	bootleg
 saiyugoub2	chinagat	0	Sai Yu Gou Ma Roku (Japan bootleg 2)	1988	bootleg
+saiyugouk	chinagat	0	Sai Yu Gou Ma Roku (Korean Translation)	2026	Technos Japan
 salamand		0	Salamander (version D)	1986	Konami
 salamandj	salamand	0	Salamander (version J)	1986	Konami
 salamandt	salamand	0	Salamander (Tecfri license)	1986	Konami (Tecfri license)
@@ -6423,28 +6693,41 @@ samsh5bs	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (Boss, Hack)	2004	ha
 samsh5fd	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (Fully Decrypted)	2003	Yuki Enterprise / SNK Playmore
 samsh5fe	samsh5sp	0	Samurai Shodown V Special / Samurai Spirits Zero Special (NGM-272) (NGH-272) (Final Edition, location test version)	2004	Yuki Enterprise / SNK Playmore
 samsh5pf	samsh5sp	0	Samurai Shodown V Perfect / Samurai Spirits Zero Perfect (bootleg, hack)	2020	bootleg
+samsh5pfk	samsh5sp	0	Samurai Shodown V Perfect / Samurai Spirits Zero Perfect (Korean Translation)	2026	bootleg
 samsh5sp		0	Samurai Shodown V Special / Samurai Spirits Zero Special (NGM-2720)	2004	Yuki Enterprise / SNK Playmore
 samsh5sph	samsh5sp	0	Samurai Shodown V Special / Samurai Spirits Zero Special (NGH-2720, 2nd release, less censored)	2004	Yuki Enterprise / SNK Playmore
 samsh5spho	samsh5sp	0	Samurai Shodown V Special / Samurai Spirits Zero Special (NGH-2720, 1st release, censored)	2004	Yuki Enterprise / SNK Playmore
+samsh5spk	samsh5sp	0	Samurai Shodown V Special / Samurai Spirits Zero Special (Korean Translation)	2026	Yuki Enterprise / SNK Playmore
+samsh5spuh	samsh5sp	0	Samurai Shodown V Special / Samurai Spirits Zero Special (AES Uncensored Hack)	2024	Yuki Enterprise / SNK Playmore
 samsho		0	Samurai Shodown / Samurai Spirits (NGM-045)	1993	SNK
 samsho2		0	Samurai Shodown II / Shin Samurai Spirits - Haohmaru Jigokuhen (NGM-063 ~ NGH-063)	1994	SNK
 samsho2k	samsho2	0	Saulabi Spirits / Jin Saulabi Tu Hon (Korean release of Samurai Shodown II, set 1)	1994	SNK
 samsho2ka	samsho2	0	Saulabi Spirits / Jin Saulabi Tu Hon (Korean release of Samurai Shodown II, set 2)	1994	SNK
+samsho2kr	samsho2	0	Samurai Shodown II / Shin Samurai Spirits - Haohmaru Jigokuhen (Korean Translation)	2026	SNK
 samsho2pe	samsho2	0	Samurai Shodown II / Shin Samurai Spirits - Haohmaru Jigokuhen (Perfect V. 3.2, Hack)	2023-26	Bear
 samsho2t	samsho2	0	Samurai Shodown II / Shin Samurai Spirits - Haohmaru Jigokuhen (Optimized, Hack)	2020	hack
+samsho2uh	samsho2	0	Samurai Shodown II / Shin Samurai Spirits - Haohmaru Jigokuhen (AES Uncensored Hack)	2024	SNK
 samsho3		0	Samurai Shodown III / Samurai Spirits - Zankurou Musouken (NGM-087)	1995	SNK
 samsho3en	samsho3	0	Samurai Shodown III Enhanced (bootleg)	2010	bootleg
 samsho3h	samsho3	0	Samurai Shodown III / Samurai Spirits - Zankurou Musouken (NGH-087)	1995	SNK
+samsho3k	samsho3	0	Samurai Shodown III / Samurai Spirits - Zankurou Musouken (Korean Translation)	2025	SNK
+samsho3uh	samsho3	0	Samurai Shodown III / Samurai Spirits - Zankurou Musouken (AES Uncensored Hack)	2024	SNK
 samsho4		0	Samurai Shodown IV - Amakusa's Revenge / Samurai Spirits - Amakusa Kourin (NGM-222 ~ NGH-222)	1996	SNK
 samsho4k	samsho4	0	Paewang Jeonseol / Legend of a Warrior (Korean censored Samurai Shodown IV)	1996	SNK
+samsho4kr	samsho4	0	Samurai Shodown IV - Amakusa's Revenge / Samurai Spirits - Amakusa Kourin (Korean Translation)	2026	SNK
+samsho4uh	samsho4	0	Samurai Shodown IV - Amakusa's Revenge / Samurai Spirits - Amakusa Kourin (AES Uncensored Hack)	2024	SNK
 samsho5		0	Samurai Shodown V / Samurai Spirits Zero (NGM-2700, set 1)	2003	Yuki Enterprise / SNK Playmore
 samsho5a	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (NGM-2700, set 2)	2003	Yuki Enterprise / SNK Playmore
 samsho5b	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (bootleg)	2003	bootleg
 samsho5h	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (NGH-2700)	2003	Yuki Enterprise / SNK Playmore
+samsho5k	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (Korean Translation)	2026	Yuki Enterprise / SNK Playmore
+samsho5uh	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (AES Uncensored Hack)	2024	Yuki Enterprise / SNK Playmore
 samsho5x	samsho5	0	Samurai Shodown V / Samurai Spirits Zero (hack of XBOX version)	2013	hack
 samshoa	samsho	0	Samurai Shodown / Samurai Spirits (NGM-045, alt board)	1993	SNK
 samshobs	samsho	0	Samurai Shodown / Samurai Spirits (Boss, Hack)	2003	hack
 samshoh	samsho	0	Samurai Shodown / Samurai Spirits (NGH-045)	1993	SNK
+samshok	samsho	0	Samurai Shodown / Samurai Spirits (Korean Translation)	2025	SNK
+samshouh	samsho	0	Samurai Shodown / Samurai Spirits (AES Uncensored Hack)	2024	SNK
 samurai		0	Samurai (World)	1980	Sega
 samuraia		0	Samurai Aces (World)	1993	Psikyo (Banpresto license)
 samuraiak	samuraia	0	Samurai Aces (Korea?)	1993	Psikyo (Banpresto license)
@@ -6611,6 +6894,8 @@ segawski		0	Sega Water Ski (Japan, Revision A)	1997	Sega
 seicross		0	Seicross (set 1)	1984	Nichibutsu / Alice
 seicrossa	seicross	0	Seicross (set 2)	1984	Nichibutsu / Alice
 selfeena		0	Sel Feena	1991	East Technology
+seljan2		0	Return of Sel Jan II (Japan, NM557)	1996	Dynax / Face
+seljan2a	seljan2	0	Return of Sel Jan II (Japan, NM508)	1996	Dynax / Face
 semibase		0	MuHanSeungBu (SemiCom Baseball) (Korea)	1997	SemiCom / DMD
 sengekis		0	Sengeki Striker (Asia)	1997	Kaneko / Warashi
 sengekisj	sengekis	0	Sengeki Striker (Japan)	1997	Kaneko / Warashi
@@ -6623,8 +6908,10 @@ sengoku2		0	Sengoku 2 / Sengoku Denshou 2	1993	SNK
 sengoku2rb	sengoku2	0	Sengoku 2 / Sengoku Denshou 2 (Hack, Red Blood v1.18)	2026	Raphael-Boichot
 sengoku3		0	Sengoku 3 / Sengoku Densho 2001 (set 1)	2001	Noise Factory / SNK
 sengoku3a	sengoku3	0	Sengoku 3 / Sengoku Densho 2001 (set 2)	2001	Noise Factory / SNK
+sengoku3k	sengoku3	0	Sengoku 3 / Sengoku Densho 2001 (Korean Translation)	2026	Noise Factory / SNK
 sengoku3s	sengoku3	0	Sengoku 3 / Sengoku Densho 2001 (Evolution 1.0, FCHT hack)	2001	hack
 sengokuh	sengoku	0	Sengoku / Sengoku Denshou (NGH-017, US)	1991	SNK
+sengokuk	sengoku	0	Sengoku / Sengoku Denshou (Korean Translation)	2026	SNK
 senjyo		0	Senjyo	1983	Tehkan
 senknow		0	Sen-Know (Japan)	1999	Kaneko / Kouyousha
 senkyu		0	Senkyu (Japan, newer)	1995	Seibu Kaihatsu
@@ -6678,6 +6965,7 @@ sf2cejab2	sf2ce	0	Street Fighter II': Champion Edition (bootleg, Japan 920322, s
 sf2cejabl	sf2ce	0	Street Fighter II': Champion Edition (bootleg, Japan 920322, set 1)	1992	bootleg
 sf2cejb	sf2ce	0	Street Fighter II': Champion Edition (Japan 920513)	1992	Capcom
 sf2cejc	sf2ce	0	Street Fighter II': Champion Edition (Japan 920803)	1992	Capcom
+sf2cek	sf2ce	0	Street Fighter II': Champion Edition (Korean Translation 920513)	2026	Capcom
 sf2cems6a	sf2ce	0	Street Fighter II': Champion Edition (Mstreet-6, bootleg, set 1)	1992	bootleg
 sf2cet	sf2ce	0	Street Fighter II': Champion Edition (Taiwan 920313)	1992	Capcom
 sf2ceua	sf2ce	0	Street Fighter II': Champion Edition (USA 920313)	1992	Capcom
@@ -6713,6 +7001,7 @@ sf2hf		0	Street Fighter II': Hyper Fighting (World 921209)	1992	Capcom
 sf2hfj	sf2hf	0	Street Fighter II' Turbo: Hyper Fighting (Japan 921209)	1992	Capcom
 sf2hfjb	sf2hf	0	Street Fighter II' Turbo: Hyper Fighting (bootleg, set 1)	1992	Capcom
 sf2hfjb2	sf2hf	0	Street Fighter II' Turbo: Hyper Fighting (bootleg, set 2)	1992	Capcom
+sf2hfk	sf2hf	0	Street Fighter II': Hyper Fighting (Korean Translation 921209)	2026	Capcom
 sf2hfsce	sf2hf	0	Street Fighter II': Hyper Fighting (Sr. SF Champion Edition v1.4, Hack)	2023	hack
 sf2hfu	sf2hf	0	Street Fighter II': Hyper Fighting (USA 921209)	1992	Capcom
 sf2j	sf2	0	Street Fighter II: The World Warrior (Japan 911210, CPS-B-13)	1991	Capcom
@@ -6723,6 +7012,7 @@ sf2jf	sf2	0	Street Fighter II: The World Warrior (Japan 910411)	1991	Capcom
 sf2jh	sf2	0	Street Fighter II: The World Warrior (Japan 910522)	1991	Capcom
 sf2jl	sf2	0	Street Fighter II: The World Warrior (Japan 920312)	1991	Capcom
 sf2jla	sf2	0	Street Fighter II: The World Warrior (Japan 911210, Rev. L)	1991	Capcom
+sf2k	sf2	0	Street Fighter II: The World Warrior (Korean Translation 910522)	2026	Capcom
 sf2koryu	sf2ce	0	Street Fighter II': Champion Edition (Xiang Long, Chinese bootleg, set 1)	1992	bootleg
 sf2koryu2	sf2ce	0	Street Fighter II': Champion Edition (Xiang Long, Chinese bootleg, set 2)	1992	bootleg
 sf2koryu3	sf2ce	0	Street Fighter II': Champion Edition (Xiang Long, Chinese bootleg, set 3)	1992	bootleg
@@ -6815,6 +7105,25 @@ sfar3	sfa	0	Street Fighter Alpha: Warriors' Dreams (Europe 950605)	1995	Capcom
 sfare	sfa	0	Street Fighter Alpha: Warriors' Dreams Restoration (Hack, USA RC2)	2026	Strygo
 sfau	sfa	0	Street Fighter Alpha: Warriors' Dreams (USA 950627)	1995	Capcom
 sfaud	sfa	0	Street Fighter Alpha: Warriors' Dreams (USA 950727 Phoenix Edition) (bootleg)	1995	bootleg
+sfex		0	Street Fighter EX (Europe 961219)	1996	Capcom / Arika
+sfex2		0	Street Fighter EX2 (Europe 980312)	1998	Capcom / Arika
+sfex2a	sfex2	0	Street Fighter EX2 (Asia 980312)	1998	Capcom / Arika
+sfex2h	sfex2	0	Street Fighter EX2 (Hispanic 980312)	1998	Capcom / Arika
+sfex2j	sfex2	0	Street Fighter EX2 (Japan 980312)	1998	Capcom / Arika
+sfex2p		0	Street Fighter EX2 Plus (Europe 990611)	1999	Capcom / Arika
+sfex2pa	sfex2p	0	Street Fighter EX2 Plus (Asia 990611)	1999	Capcom / Arika
+sfex2ph	sfex2p	0	Street Fighter EX2 Plus (Hispanic 990611)	1999	Capcom / Arika
+sfex2pj	sfex2p	0	Street Fighter EX2 Plus (Japan 990611)	1999	Capcom / Arika
+sfex2pu	sfex2p	0	Street Fighter EX2 Plus (USA 990611)	1999	Capcom / Arika
+sfex2u	sfex2	0	Street Fighter EX2 (USA 980526)	1998	Capcom / Arika
+sfex2u1	sfex2	0	Street Fighter EX2 (USA 980312)	1998	Capcom / Arika
+sfexa	sfex	0	Street Fighter EX (Asia 961219)	1996	Capcom / Arika
+sfexj	sfex	0	Street Fighter EX (Japan 961130)	1996	Capcom / Arika
+sfexp		0	Street Fighter EX Plus (USA 970407)	1997	Capcom / Arika
+sfexpj	sfexp	0	Street Fighter EX Plus (Japan 970407)	1997	Capcom / Arika
+sfexpj1	sfexp	0	Street Fighter EX Plus (Japan 970311)	1997	Capcom / Arika
+sfexpu1	sfexp	0	Street Fighter EX Plus (USA 970311)	1997	Capcom / Arika
+sfexu	sfex	0	Street Fighter EX (USA 961219)	1996	Capcom / Arika
 sfight	schamp	0	Sonic the Fighters (Japan)	1996	Sega
 sfiii		0	Street Fighter III: New Generation (Europe 970204)	1997	Capcom
 sfiii2		0	Street Fighter III 2nd Impact: Giant Attack (USA 970930)	1997	Capcom
@@ -6822,11 +7131,13 @@ sfiii2a	sfiii2	0	Street Fighter III 2nd Impact: Giant Attack (Asia 970930)	1997	
 sfiii2bh	sfiii2	0	Street Fighter III 2nd Impact: Giant Attack (Boss Hack)	201?	Yumeji
 sfiii2h	sfiii2	0	Street Fighter III 2nd Impact: Giant Attack (Hispanic 970930)	1997	Capcom
 sfiii2j	sfiii2	0	Street Fighter III 2nd Impact: Giant Attack (Japan 970930)	1997	Capcom
+sfiii2k	sfiii2	0	Street Fighter III 2nd Impact: Giant Attack (Korean Translation 970930)	2026	Capcom
 sfiii2n	sfiii2	0	Street Fighter III 2nd Impact: Giant Attack (Asia 970930, NO CD)	1997	Capcom
 sfiii3		0	Street Fighter III 3rd Strike: Fight for the Future (Europe 990608)	1999	Capcom
 sfiii3bh	sfiii3	0	Street Fighter III 3rd Strike: Fight for the Future (Boss Hack)	201?	Yumeji
 sfiii3j	sfiii3	0	Street Fighter III 3rd Strike: Fight for the Future (Japan 990608)	1999	Capcom
 sfiii3jr1	sfiii3	0	Street Fighter III 3rd Strike: Fight for the Future (Japan 990512)	1999	Capcom
+sfiii3k	sfiii3	0	Street Fighter III 3rd Strike: Fight for the Future (Korean Translation 990608)	2026	Capcom
 sfiii3n	sfiii3	0	Street Fighter III 3rd Strike: Fight for the Future (Japan 990608, NO CD)	1999	Capcom
 sfiii3na	sfiii3	0	Street Fighter III 3rd Strike: Fight for the Future (Asia 990608, NO CD)	1999	Capcom
 sfiii3nar1	sfiii3	0	Street Fighter III 3rd Strike: Fight for the Future (Asia 990512, NO CD)	1999	Capcom
@@ -6845,11 +7156,13 @@ sfiiia	sfiii	0	Street Fighter III: New Generation (Asia 970204)	1997	Capcom
 sfiiibh	sfiii	0	Street Fighter III: New Generation (Boss Hack)	201?	Yumeji
 sfiiih	sfiii	0	Street Fighter III: New Generation (Hispanic 970204)	1997	Capcom
 sfiiij	sfiii	0	Street Fighter III: New Generation (Japan 970204)	1997	Capcom
+sfiiik	sfiii	0	Street Fighter III: New Generation (Korean Translation 970204)	2026	Capcom
 sfiiin	sfiii	0	Street Fighter III: New Generation (Asia 970204, NO CD, BIOS set 1)	1997	Capcom
 sfiiina	sfiii	0	Street Fighter III: New Generation (Asia 970204, NO CD, BIOS set 2)	1997	Capcom
 sfiiiu	sfiii	0	Street Fighter III: New Generation (USA 970204)	1997	Capcom
 sfj	sf	0	Street Fighter (Japan) (protected)	1987	Capcom
 sfjan	sf	0	Street Fighter (Japan, pneumatic buttons)	1987	Capcom
+sfk	sf	0	Street Fighter (Korean Translation, set 1)	2026	Capcom
 sformula	tail2nos	0	Super Formula (Japan, set 1)	1989	V-System Co.
 sformulaa	tail2nos	0	Super Formula (Japan, set 2)	1989	V-System Co.
 sfp	sf	0	Street Fighter (prototype)	1987	Capcom
@@ -6873,6 +7186,7 @@ sfz2ald	sfz2al	0	Street Fighter Zero 2 Alpha (Asia 960826 Phoenix Edition) (boot
 sfz2aldash	sfz2al	0	Street Fighter Zero 2 Alpha Dash / Gold (Hack, v1.2.2)	2026	Zer0-NexuS
 sfz2alh	sfz2al	0	Street Fighter Zero 2 Alpha (Hispanic 960813)	1996	Capcom
 sfz2alj	sfz2al	0	Street Fighter Zero 2 Alpha (Japan 960805)	1996	Capcom
+sfz2alk	sfz2al	0	Street Fighter Zero 2 Alpha (Korean Translation 960805)	2021	Capcom
 sfz2alr1	sfz2al	0	Street Fighter Zero 2 Alpha (Asia 960805)	1996	Capcom
 sfz2alre	sfz2al	0	Street Fighter Zero 2 Alpha (Hack, English Restoration RC2)	2026	Strygo
 sfz2b	sfa2	0	Street Fighter Zero 2 (Brazil 960531)	1996	Capcom
@@ -6884,6 +7198,7 @@ sfz2h	sfa2	0	Street Fighter Zero 2 (Hispanic 960304)	1996	Capcom
 sfz2j	sfa2	0	Street Fighter Zero 2 (Japan 960430)	1996	Capcom
 sfz2jd	sfa2	0	Street Fighter Zero 2 (Japan 960227 Phoenix Edition) (bootleg)	1996	bootleg
 sfz2jr1	sfa2	0	Street Fighter Zero 2 (Japan 960227)	1996	Capcom
+sfz2k	sfa2	0	Street Fighter Zero 2 (Korean Translation 960430)	2021	Capcom
 sfz2n	sfa2	0	Street Fighter Zero 2 (Oceania 960229)	1996	Capcom
 sfz2rea	sfa2	0	Street Fighter Zero 2 Restoration (Hack, Asia RC2)	2026	Strygo
 sfz2rej	sfa2	0	Street Fighter Zero 2 Restoration (Hack, Japan RC1)	2026	Strygo
@@ -6906,6 +7221,7 @@ sfzbch	sfzch	0	Street Fighter Zero (CPS Changer, Brazil 950727)	1995	Capcom
 sfzbr1	sfa	0	Street Fighter Zero (Brazil 950727)	1995	Capcom
 sfzch		0	Street Fighter Zero (CPS Changer, Japan 951020)	1995	Capcom
 sfzcha	sfzch	0	Street Fighter Zero (CPS Changer, Japan 040820)	2005	Capcom
+sfzchk	sfzch	0	Street Fighter Zero (CPS Changer, Korean Translation 951020)	2021	Capcom
 sfzexa	sfa	0	Street Fighter Zero EX (Hack, Asia RC4)	2026	Strygo
 sfzexj	sfa	0	Street Fighter Zero EX (Hack, Japan RC4)	2026	Strygo
 sfzh	sfa	0	Street Fighter Zero (Hispanic 950718)	1995	Capcom
@@ -6913,6 +7229,7 @@ sfzhr1	sfa	0	Street Fighter Zero (Hispanic 950627)	1995	Capcom
 sfzj	sfa	0	Street Fighter Zero (Japan 950727)	1995	Capcom
 sfzjr1	sfa	0	Street Fighter Zero (Japan 950627)	1995	Capcom
 sfzjr2	sfa	0	Street Fighter Zero (Japan 950605)	1995	Capcom
+sfzk	sfa	0	Street Fighter Zero (Korean Translation 950727)	2021	Capcom
 sfzrea	sfa	0	Street Fighter Zero Restoration (Hack, Asia RC2)	2026	Strygo
 sfzrej	sfa	0	Street Fighter Zero Restoration (Hack, Japan RC2)	2026	Strygo
 sgemf		0	Super Gem Fighter: Mini Mix (USA 970904)	1997	Capcom
@@ -6982,6 +7299,7 @@ shinobls	shinobi	0	Shinobi (Star bootleg, set 1, System 16A)	1987	bootleg (Star)
 shinobls2	shinobi	0	Shinobi (Star bootleg, set 2, System 16A)	1987	bootleg (Star)
 shinygld		0	Shiny Golds	1996	Playmark
 shippumd	kingdmgp	0	Shippu Mahou Daisakusen (Japan)	1994	Raizing / Eighting
+shiryu2	strider2	0	Strider Hiryu 2 (Japan 991213)	1999	Capcom
 shisen	matchit	0	Shisensho - Joshiryo-Hen (Japan, set 1)	1989	Tamtex
 shisen2	matchit2	0	Shisensho II	1993	Tamtex
 shisena	matchit	0	Shisensho - Joshiryo-Hen (Japan, set 2)	1989	Tamtex
@@ -6989,8 +7307,11 @@ shocking		0	Shocking	1997	Yun Sung
 shockingk	shocking	0	Shocking (Korea, set 1)	1997	Yun Sung
 shockingko	shocking	0	Shocking (Korea, set 2)	1997	Yun Sung
 shocktr2		0	Shock Troopers - 2nd Squad	1998	Saurus
+shocktr2k	shocktr2	0	Shock Troopers - 2nd Squad (Korean Translation)	2026	Saurus
 shocktro		0	Shock Troopers (set 1)	1997	Saurus
 shocktroa	shocktro	0	Shock Troopers (set 2)	1997	Saurus
+shocktroak	shocktro	0	Shock Troopers (set 2, Korean Translation)	2026	Saurus
+shocktrok	shocktro	0	Shock Troopers (set 1, Korean Translation)	2026	Saurus
 shogwarr		0	Shogun Warriors (World)	1992	Kaneko
 shogwarrk	shogwarr	0	Shogun Warriors (Korea?)	1992	Kaneko
 shogwarru	shogwarr	0	Shogun Warriors (US)	1992	Kaneko
@@ -7132,6 +7453,8 @@ slipstrm		0	Slip Stream (Brazil 950515)	1995	Capcom
 slipstrmh	slipstrm	0	Slip Stream (Hispanic 950515)	1995	Capcom
 slither		0	Slither (set 1)	1982	Century II (GDI license)
 slithera	slither	0	Slither (set 2)	1982	Century II (GDI license)
+slmdunkj	rungun	0	Slam Dunk (ver JAA 1993 10.8)	1993	Konami
+slmdunkjd	rungun	0	Slam Dunk (ver JAA 1993 10.8) (dual screen with demux adapter)	1993	Konami
 slspirit		0	Solite Spirits	1999	Promat
 slyspy	secretag	0	Sly Spy (US, revision 4)	1989	Data East USA
 slyspy2	secretag	0	Sly Spy (US, revision 2)	1989	Data East USA
@@ -7167,6 +7490,7 @@ snapjack		0	Snap Jack	1981	Universal
 snapper		0	Snapper (Korea)	1990	Philko
 sngkace	samuraia	0	Sengoku Ace (Japan, set 1)	1993	Psikyo (Banpresto license)
 sngkacea	samuraia	0	Sengoku Ace (Japan, set 2)	1993	Psikyo (Banpresto license)
+sngkacek	samuraia	0	Sengoku Ace (Korean Translation)	2026	Psikyo (Banpresto license)
 snowboar		0	Snow Board Championship (version 2.1)	1997	Gaelco / OMK
 snowboara	snowboar	0	Snow Board Championship (version 2.0)	1996	Gaelco / OMK
 snowbro2		0	Snow Bros. 2 - With New Elves / Otenki Paradise (Hanafram)	1994	Hanafram
@@ -7209,6 +7533,7 @@ sonicbomd	sonicbom	0	Sonic Boom (bootleg of FD1094 317-0053 set)	1987	bootleg
 soniccar		0	Waku Waku Sonic Patrol Car	1991	Sega
 sonicfgt		0	SegaSonic Cosmo Fighter (World)	1993	Sega
 sonicfgtj	sonicfgt	0	SegaSonic Cosmo Fighter (Japan)	1993	Sega
+sonick	sonic	0	SegaSonic The Hedgehog (Korean Translation, rev. C)	2026	Sega
 sonicp	sonic	0	SegaSonic The Hedgehog (Japan, prototype)	1992	Sega
 sonicwi	aerofgt	0	Sonic Wings (Japan)	1992	Video System Co.
 sonicwi2		0	Aero Fighters 2 / Sonic Wings 2	1994	Video System Co.
@@ -7221,6 +7546,19 @@ sosterm		0	S.O.S.	198?	Terminal
 sotsugyo		0	Sotsugyo Shousho (Japan)	1995	Mitchell (Atlus license)
 sotsugyok	sotsugyo	0	Jor-eop Jeungmyeongseo (Korea)	1996	Mitchell
 soukobdx	boxyboy	0	Souko Ban Deluxe (Japan, SB1)	1990	Namco
+soulclbr		0	Soul Calibur (World, SOC12/VER.A2)	1998	Namco
+soulclbrab	soulclbr	0	Soul Calibur (Asia, SOC14/VER.B)	1998	Namco
+soulclbrac	soulclbr	0	Soul Calibur (Asia, SOC14/VER.C)	1998	Namco
+soulclbrja2	soulclbr	0	Soul Calibur (Japan, SOC11/VER.A2)	1998	Namco
+soulclbrjb	soulclbr	0	Soul Calibur (Japan, SOC11/VER.B)	1998	Namco
+soulclbrjc	soulclbr	0	Soul Calibur (Japan, SOC11/VER.C)	1998	Namco
+soulclbrub	soulclbr	0	Soul Calibur (US, SOC13/VER.B)	1998	Namco
+soulclbruc	soulclbr	0	Soul Calibur (US, SOC13/VER.C)	1998	Namco
+souledge		0	Soul Edge Ver. II (Asia, SO4/VER.C)	1996	Namco
+souledgea	souledge	0	Soul Edge (World, SO2/VER.A)	1995	Namco
+souledgeja	souledge	0	Soul Edge (Japan, SO1/VER.A)	1995	Namco
+souledgeua	souledge	0	Soul Edge (US, SO3/VER.A)	1995	Namco
+souledgeuc	souledge	0	Soul Edge Ver. II (US, SO3/VER.C)	1995	Namco
 spacbat2	uniwars	0	Space Battle (bootleg set 2)	1980	bootleg
 spacbatt	uniwars	0	Space Battle (bootleg set 1)	1980	bootleg
 spacduel		0	Space Duel (version 2)	1980	Atari
@@ -7326,6 +7664,7 @@ spf2th	spf2t	0	Super Puzzle Fighter II Turbo (Hispanic 960531)	1996	Capcom
 spf2tu	spf2t	0	Super Puzzle Fighter II Turbo (USA 960620)	1996	Capcom
 spf2xj	spf2t	0	Super Puzzle Fighter II X (Japan 960531)	1996	Capcom
 spf2xjd	spf2t	0	Super Puzzle Fighter II X (Japan 960531 Phoenix Edition) (bootleg)	1996	bootleg
+spf2xk	spf2t	0	Super Puzzle Fighter II X (Korean Translation 960531)	2024	Capcom
 spf2xpri	spf2t	0	Super Puzzle Fighter 2 X': Balance Patch (Hack)	2021	Hack
 spidermi		0	Spiderman (FMV Demo)	2009	Sergi
 spidman		0	Spider-Man: The Videogame (World)	1991	Sega
@@ -7339,6 +7678,7 @@ spinlbrkj	spinlbrk	0	Spinal Breakers (Japan)	1990	V-System Co.
 spinlbrku	spinlbrk	0	Spinal Breakers (US)	1990	V-System Co.
 spinlbrkup	spinlbrk	0	Spinal Breakers (US, prototype)	1990	V-System Co.
 spinmast		0	Spin Master / Miracle Adventure	1993	Data East Corporation
+spinmastk	spinmast	0	Spin Master / Miracle Adventure (Korean Translation)	2025	Data East Corporation
 splash		0	Splash! (ver. 1.3, checksum E7BEF3FA, World)	1992	Gaelco / OMK Software
 splash10	splash	0	Splash! (ver. 1.0, checksum 2FC9AE1D, non North America)	1992	Gaelco / OMK Software
 splash11	splash	0	Splash! (ver. 1.1, checksum 4697D2BF, non North America)	1992	Gaelco / OMK Software
@@ -7401,6 +7741,7 @@ srmp7		0	Super Real Mahjong P7 (Japan)	1997	Seta
 srumbler		0	The Speed Rumbler (set 1)	1986	Capcom
 srumbler2	srumbler	0	The Speed Rumbler (set 2)	1986	Capcom
 srumbler3	srumbler	0	The Speed Rumbler (set 3)	1986	Capcom (Tecfri license)
+sryudens		0	Mahjong Seiryu Densetsu (Japan, NM502)	1996	Dynax / Face
 ss5spfd	samsh5sp	0	Samurai Shodown V Special / Samurai Spirits Zero Special (Fully Decrypted)	2004	Yuki Enterprise / SNK Playmore
 ssanchan	spatter	0	Sanrin San Chan (Japan, 315-5096)	1984	Sega
 sscandal	myhero	0	Seishun Scandal (315-5132, Japan)	1985	Coreland / Sega
@@ -7412,6 +7753,7 @@ ssf2h	ssf2	0	Super Street Fighter II: The New Challengers (Hispanic 930911)	1993
 ssf2j	ssf2	0	Super Street Fighter II: The New Challengers (Japan 931005)	1993	Capcom
 ssf2jr1	ssf2	0	Super Street Fighter II: The New Challengers (Japan 930911)	1993	Capcom
 ssf2jr2	ssf2	0	Super Street Fighter II: The New Challengers (Japan 930910)	1993	Capcom
+ssf2k	ssf2	0	Super Street Fighter II: The New Challengers (Korean Translation 931005)	2026	Capcom
 ssf2r1	ssf2	0	Super Street Fighter II: The New Challengers (World 930911)	1993	Capcom
 ssf2re	ssf2	0	Super Street Fighter II: The New Challengers (Hack, English Restoration RC2)	2026	Strygo
 ssf2t		0	Super Street Fighter II Turbo (World 940223)	1994	Capcom
@@ -7430,6 +7772,7 @@ ssf2td	ssf2t	0	Super Street Fighter II Turbo (World 940223 Phoenix Edition) (boo
 ssf2tdf	ssf2t	0	Super Street Fighter II Turbo (Difficulty Fix, Hack)	2024	hack
 ssf2tgmc	ssf2t	0	Super Street Fighter II Turbo: Grand Master Challenge (Hack, English Restoration RC5)	2026	Strygo
 ssf2th	ssf2t	0	Super Street Fighter II Turbo (Hispanic 940223)	1994	Capcom
+ssf2tk	ssf2t	0	Super Street Fighter II Turbo (Korean Translation 940223)	2026	Capcom
 ssf2tnl	ssf2t	0	Super Street Fighter II Turbo New Legacy v0.9 (Beta) (Hack by Born2SPD)	2024	hack
 ssf2ttag	ssf2t	0	Super Street Fighter II Turbo Tag (Hack, V3)	2026	Morphus56K
 ssf2tu	ssf2t	0	Super Street Fighter II Turbo (USA 940323)	1994	Capcom
@@ -7520,11 +7863,16 @@ starforca	starforc	0	Star Force (encrypted, set 2)	1984	Tehkan
 starforcb	starforc	0	Star Force (encrypted, bootleg)	1984	bootleg
 starforce	starforc	0	Star Force (encrypted, set 1)	1984	Tehkan
 stargate		0	Stargate	1981	Williams / Vid Kidz
+starglad		0	Star Gladiator Episode I: Final Crusade (USA 960627)	1996	Capcom
+stargladj	starglad	0	Star Gladiator Episode I: Final Crusade (Japan 960627)	1996	Capcom
+stargld2	plsmaswd	0	Star Gladiator 2: Nightmare of Bilstein (Japan 980316)	1998	Capcom
 stargrds		0	Star Guards	1987	Bally Midway
 starhawk		0	Starhawk	1979	Cinematronics
 starjack		0	Star Jacker (Sega)	1983	Sega
 starjacks	starjack	0	Star Jacker (Stern Electronics)	1983	Sega (Stern Electronics license)
 starrkr	brdrline	0	Star Raker	1981	Sega
+starswep		0	Star Sweep (World, STP2/VER.A)	1997	Axela / Namco
+starswepj	starswep	0	Star Sweep (Japan, STP1/VER.A)	1997	Axela / Namco
 startrek		0	Star Trek	1982	Sega
 startrkd	defender	0	Star Trek (bootleg of Defender)	1981	bootleg
 startrks	nostromo	0	Star Trek (Head On hardware)	198?	bootleg (Sidam)
@@ -7584,11 +7932,16 @@ streetsmw	streetsm	0	Street Smart (World version 1)	1989	SNK
 streetsmwbl	streetsm	0	Street Smart (bootleg of World version 1)	1989	bootleg
 strfbomb	scramble	0	Strafe Bomb (bootleg of Scramble)	1981	bootleg (Omni)
 strhoop		0	Street Hoop / Street Slam / Dunk Dream (DEM-004 ~ DEH-004)	1994	Data East Corporation
+strhoopk	strhoop	0	Street Hoop / Street Slam / Dunk Dream (Korean Translation)	2025	Data East Corporation
 strider		0	Strider (USA, B-Board 89624B-2)	1989	Capcom
+strider2		0	Strider 2 (Europe 991213)	1999	Capcom
+strider2a	strider2	0	Strider 2 (Asia 991213)	1999	Capcom
+strider2u	strider2	0	Strider 2 (USA 991213)	1999	Capcom
 striderfix	strider	0	Strider (USA, B-Board 89624B-2)(Graphic and music fixes, Hack)	2022	hack (NeoInvader)
 striderj	strider	0	Strider Hiryu (Japan)	1989	Capcom
 striderjr	strider	0	Strider Hiryu (Japan Resale Ver.)	1989	Capcom
 striderjs01	strider	0	Strider Hiryu EX (Japan, Backport RC1)	2026	Strygo
+striderk	strider	0	Strider Hiryu (Korean Translation)	2021	Capcom
 striderua	strider	0	Strider (USA, B-Board 89624B-3)	1989	Capcom
 strideruc	strider	0	Strider (USA, B-Board 90629B-3, buggy Street Fighter II conversion)	1989	bootleg (Capcom)
 striderus01	strider	0	Strider EX (USA, Backport RC1)	2026	Strygo
@@ -7649,6 +8002,8 @@ suprmatk	missile	0	Super Missile Attack (for rev 1)	1981	Atari / General Compute
 suprmatkd	missile	0	Super Missile Attack (not encrypted)	1981	Atari / General Computer Corporation
 suprmous		0	Super Mouse	1982	Taito Corporation
 suprridr		0	Super Rider	1983	Taito Corporation (Venture Line license)
+suprslam		0	From TV Animation Slam Dunk - Super Slams	1995	Banpresto / Toei Animation / Video System Co.
+suprslamk	suprslam	0	From TV Animation Slam Dunk - Super Slams (Korean Translation)	2023	Banpresto / Toei Animation / Video System Co.
 suprtrio		0	Super Trio	1994	Gameace
 suratk		0	Surprise Attack (World ver. K)	1990	Konami
 suratka	suratk	0	Surprise Attack (Asia ver. L)	1990	Konami
@@ -7664,12 +8019,14 @@ suzuka8hj	suzuka8h	0	Suzuka 8 Hours (Japan, Rev B)	1992	Namco
 svc		0	SNK vs. Capcom - SVC Chaos (NGM-2690 ~ NGH-2690)	2003	Playmore / Capcom
 svcboot	svc	0	SNK vs. Capcom - SVC Chaos (bootleg)	2003	bootleg
 svcfd	svc	0	SNK vs. Capcom - SVC Chaos (Fully Decrypted)	2003	Playmore / Capcom
+svck	svc	0	SNK vs. Capcom - SVC Chaos (Korean Translation)	2026	Playmore / Capcom
 svcpcb		0	SNK vs. Capcom - SVC Chaos (JAMMA PCB, NEO-MVH MVO PCB)	2003	Playmore / Capcom
 svcpcba	svcpcb	0	SNK vs. Capcom - SVC Chaos (JAMMA PCB, NEO-MVH MVOB PCB)	2003	Playmore / Capcom
 svcplus	svc	0	SNK vs. Capcom - SVC Chaos Plus (bootleg set 1)	2003	bootleg
 svcplusa	svc	0	SNK vs. Capcom - SVC Chaos Plus (bootleg set 2)	2003	bootleg
 svcsplse	svc	0	SNK vs. Capcom - SVC Chaos Super Plus (Enhanced, Hack)	2023	hack
 svcsplus	svc	0	SNK vs. Capcom - SVC Chaos Super Plus (bootleg)	2003	bootleg
+svcuh	svc	0	SNK vs. Capcom - SVC Chaos (AES Uncensored Hack)	2024	Playmore / Capcom
 svf		0	Super Visual Football: European Sega Cup (Rev A)	1994	Sega
 svfo	svf	0	Super Visual Football: European Sega Cup	1994	Sega
 svg		0	S.V.G. - Spectral vs Generation / Sheng Mo Shiji (M68k label V200) (ARM label V200, ROM 10/11/05 S.V.G V201)	2005	IGS / Idea Factory
@@ -7694,12 +8051,16 @@ swimmera	swimmer	0	Swimmer (set 2)	1982	Tehkan
 swimmerb	swimmer	0	Swimmer (set 3)	1982	Tehkan
 swipeout	invaders	0	Space Wipeout	1978	bootleg (Beyer and Brown)
 sws		0	Super World Stadium (Japan)	1992	Namco
+sws2000		0	Super World Stadium 2000 (Japan, SS01/VER.A)	2000	Namco
+sws2001		0	Super World Stadium 2001 (Japan, SS11/VER.A)	2001	Namco
 sws92		0	Super World Stadium '92 (Japan)	1992	Namco
 sws92g	sws92	0	Super World Stadium '92 Gekitouban (Japan)	1992	Namco
 sws93		0	Super World Stadium '93 (Japan)	1993	Namco
 sws95		0	Super World Stadium '95 (Japan)	1995	Namco
 sws96		0	Super World Stadium '96 (Japan)	1996	Namco
 sws97		0	Super World Stadium '97 (Japan)	1997	Namco
+sws98		0	Super World Stadium '98 (Japan, SS81/VER.A)	1998	Namco
+sws99		0	Super World Stadium '99 (Japan, SS91/VER.A3)	1999	Namco
 swsodan		0	Sword of Sodan (HB, Beta v0.5)	2026	BenDk97
 sxevious		0	Super Xevious	1984	Namco
 sxeviousj	sxevious	0	Super Xevious (Japan)	1984	Namco
@@ -7763,6 +8124,7 @@ tbowla	tbowl	0	Tecmo Bowl (World, set 2)	1987	Tecmo
 tbowlj	tbowl	0	Tecmo Bowl (Japan)	1987	Tecmo
 tbowlp	tbowl	0	Tecmo Bowl (World, prototype?)	1987	Tecmo
 tbyahhoo		0	Twin Bee Yahhoo! (ver JAA)	1995	Konami
+tbyahhook	tbyahhoo	0	Twin Bee Yahhoo! (ver JAA, Korean Translation)	2026	Konami
 tceptor		0	Thunder Ceptor	1986	Namco
 tceptor2	tceptor	0	3-D Thunder Ceptor II	1986	Namco
 tcobra2		0	Twin Cobra II (Ver 2.1O 1995/11/30)	1995	Taito Corporation Japan
@@ -7783,6 +8145,10 @@ tdragonb3	tdragon	0	Thunder Dragon (bootleg with Raiden sounds, unencrypted)	199
 teamqb		0	John Elway's Team Quarterback (rev 3)	1988	Leland Corporation
 teamqb1	teamqb	0	John Elway's Team Quarterback (rev 1)	1988	Leland Corporation
 teamqb2	teamqb	0	John Elway's Team Quarterback (rev 2)	1988	Leland Corporation
+technodr		0	Techno Drive (Japan, TH1/VER.B)	1998	Namco
+techromn		0	Tech Romancer (Europe 980914)	1998	Capcom
+techromna	techromn	0	Tech Romancer (Asia 980914)	1998	Capcom
+techromnu	techromn	0	Tech Romancer (USA 980914)	1998	Capcom
 teddybb		0	TeddyBoy Blues (315-5115, New Ver.)	1985	Sega
 teddybbo	teddybb	0	TeddyBoy Blues (315-5115, Old Ver.)	1985	Sega
 teddybboa	teddybb	0	TeddyBoy Blues (315-5111, Old Ver.)	1985	Sega
@@ -7797,6 +8163,36 @@ tehkanwcd	tehkanwc	0	Tehkan World Cup (set 4, earlier)	1985	Tehkan
 tehkanwch	tehkanwc	0	Tehkan World Cup (1986 year hack)	1986	hack
 tekipaki		0	Teki Paki	1991	Toaplan
 tekipakit	tekipaki	0	Teki Paki (location test)	1991	Toaplan
+tekken		0	Tekken (World, TE2/VER.C)	1994	Namco
+tekken2		0	Tekken 2 Ver.B (World, TES2/VER.D)	1996	Namco
+tekken2a	tekken2	0	Tekken 2 (World, TES2/VER.A)	1995	Namco
+tekken2b	tekken2	0	Tekken 2 Ver.B (World, TES2/VER.B)	1995	Namco
+tekken2jb	tekken2	0	Tekken 2 Ver.B (Japan, TES1/VER.B)	1995	Namco
+tekken2jc	tekken2	0	Tekken 2 Ver.B (Japan, TES1/VER.C)	1995	Namco
+tekken2ua	tekken2	0	Tekken 2 (US, TES3/VER.A)	1995	Namco
+tekken2ub	tekken2	0	Tekken 2 Ver.B (US, TES3/VER.B)	1995	Namco
+tekken2ud	tekken2	0	Tekken 2 Ver.B (US, TES3/VER.D)	1996	Namco
+tekken3		0	Tekken 3 (World, TET2/VER.E1)	1997	Namco
+tekken3a	tekken3	0	Tekken 3 (World, TET2/VER.A)	1997	Namco
+tekken3b	tekken3	0	Tekken 3 (World, TET2/VER.B)	1997	Namco
+tekken3c	tekken3	0	Tekken 3 (World, TET2/VER.C)	1997	Namco
+tekken3d	tekken3	0	Tekken 3 (World, TET2/VER.D)	1997	Namco
+tekken3ja	tekken3	0	Tekken 3 (Japan, TET1/VER.A)	1997	Namco
+tekken3jd	tekken3	0	Tekken 3 (Japan, TET1/VER.D)	1997	Namco
+tekken3je1	tekken3	0	Tekken 3 (Japan, TET1/VER.E1)	1997	Namco
+tekken3ua	tekken3	0	Tekken 3 (US, TET3/VER.A)	1997	Namco
+tekken3ud	tekken3	0	Tekken 3 (US, TET3/VER.D)	1997	Namco
+tekkenac	tekken	0	Tekken (Asia, TE4/VER.C)	1994	Namco
+tekkenb	tekken	0	Tekken (World, TE2/VER.B)	1994	Namco
+tekkenjb	tekken	0	Tekken (Japan, TE1/VER.B)	1994	Namco
+tektagt		0	Tekken Tag Tournament (World, TEG2/VER.C1, set 1)	1999	Namco
+tektagtc1a	tektagt	0	Tekken Tag Tournament (World, TEG2/VER.C1, set 2)	1999	Namco
+tektagtja3	tektagt	0	Tekken Tag Tournament (Japan, TEG1/VER.A3)	1999	Namco
+tektagtjb	tektagt	0	Tekken Tag Tournament (Japan, TEG1/VER.B)	1999	Namco
+tektagtjc1	tektagt	0	Tekken Tag Tournament (Japan, TEG1/VER.C1)	1999	Namco
+tektagtk	tektagt	0	Tekken Tag Tournament (Korean Translation, TEG2/VER.C1, set 1)	2026	Namco
+tektagtub	tektagt	0	Tekken Tag Tournament (US, TEG3/VER.B)	1999	Namco
+tektagtuc1	tektagt	0	Tekken Tag Tournament (US, TEG3/VER.C1)	1999	Namco
 teljan		0	Tel Jan	1999	Electro Design
 tempall	tempest	0	Tempest All Levels	2000	hack
 temped	tempest	0	TempEd	2000	hack
@@ -7809,6 +8205,9 @@ temptube	tempest	0	Tempest Tubes	1980	hack (Duncan Brown)
 temptwst	tempest	0	Tempest Twisted	2000	Twisty
 tengai		0	Tengai (World)	1996	Psikyo
 tengaij	tengai	0	Sengoku Blade: Sengoku Ace Episode II (Japan) / Tengai (World)	1996	Psikyo
+tengaik	tengai	0	Sengoku Blade - Sengoku Ace episode II (Korean Translation)	2022	Psikyo
+tenkomor		0	Tenkomori Shooting (World, TKM2/VER.A1)	1998	Namco
+tenkomorja1	tenkomor	0	Tenkomori Shooting (Japan, TKM1/VER.A1)	1998	Namco
 teot		0	The Eye of Typhoon (HB, Beta 7 Version)	2022	OzzyOuzo
 term2		0	Terminator 2 - Judgment Day (rev LA4 08/03/92)	1991	Midway
 term2la1	term2	0	Terminator 2 - Judgment Day (rev LA1 11/01/91)	1991	Midway
@@ -7854,6 +8253,7 @@ tfrceacj	tfrceac	0	Thunder Force AC (Japan)	1990	Technosoft / Sega
 tfrceacjpb	tfrceac	0	Thunder Force AC (Japan, prototype, bootleg)	1990	Technosoft / Sega
 tgm2		0	Tetris: The Absolute - The Grand Master 2	2000	Arika
 tgm2p	tgm2	0	Tetris: The Absolute - The Grand Master 2 Plus	2000	Arika
+tgmj		0	Tetris: The Grand Master (Japan 980710)	1998	Arika / Capcom
 tharrier		0	Task Force Harrier	1989	UPL
 tharrieru	tharrier	0	Task Force Harrier (US)	1989	UPL (American Sammy license)
 the26thz	alphaxz	0	The 26th Z (Japan, location test)	1986	Ed Co., Ltd. (Taito license)
@@ -8040,6 +8440,7 @@ topgunbl	jackal	0	Top Gunner (bootleg, Rotary Joystick)	1986	bootleg
 topgunr	jackal	0	Top Gunner (US, 8-way Joystick)	1986	Konami
 tophuntr		0	Top Hunter - Roddy & Cathy (NGM-046)	1994	SNK
 tophuntrh	tophuntr	0	Top Hunter - Roddy & Cathy (NGH-046)	1994	SNK
+tophuntrk	tophuntr	0	Top Hunter - Roddy & Cathy (Korean Translation)	2006	SNK
 toppyrap		0	Toppy & Rappy	1996	SemiCom
 topracer	polepos	0	Top Racer (with MB8841 + MB8842, 1984)	1984	bootleg
 topracera	polepos	0	Top Racer (with MB8841 + MB8842, 1983)	1983	bootleg
@@ -8055,6 +8456,7 @@ topskatruo	topskatr	0	Top Skater (USA)	1997	Sega
 topspeed		0	Top Speed (World, rev 1)	1987	Taito Corporation Japan
 topspeedu	topspeed	0	Top Speed (US)	1987	Taito America Corporation (Romstar license)
 toramich	tigeroad	0	Tora e no Michi (Japan)	1987	Capcom
+toramichk	tigeroad	0	Tora e no Michi (Korean Translation)	2026	Capcom
 toride2g		0	Toride II Adauchi Gaiden (Japan)	1994	Metro
 toride2gg	toride2g	0	Toride II (German)	1994	Metro
 toride2gk	toride2g	0	Toride II Bok Su Oi Jeon Adauchi Gaiden (Korea)	1994	Metro
@@ -8064,6 +8466,7 @@ tornado1	defender	0	Tornado (bootleg of Defender, set 1)	1980	bootleg (Jeutel)
 tornbase		0	Tornado Baseball / Ball Park	1976	Dave Nutting Associates / Midway / Taito
 toryumon		0	Toryumon	1994	Sega
 toryumondx	toryumon	0	Toryumon DX	2023	hack (bankbank)
+toryumonk	toryumon	0	Toryumon (Korean Translation)	2026	Sega
 totc		0	Treasure of the Caribbean	2011	FACE Corporation / N.C.I - Le Cortex
 totcarn		0	Total Carnage (rev LA1 03/10/92)	1992	Midway
 totcarnp1	totcarn	0	Total Carnage (prototype, proto v 1.0 01/25/92)	1992	Midway
@@ -8079,6 +8482,7 @@ touchgonnaa	touchgo	0	Touch and Go (non North America, checksum 056C2336)	1995	G
 touchgonnab	touchgo	0	Touch and Go (non North America, checksum 056C138F)	1995	Gaelco
 touchgonnac	touchgo	0	Touch and Go (non North America, checksum 056AA304)	1995	Gaelco
 touchgoun	touchgo	0	Touch and Go (unprotected, checksum 059CC336)	1995	Gaelco
+toukon3		0	Shin Nihon Pro Wrestling Toukon Retsuden 3 Arcade Edition (Japan, TR1/VER.A)	1997	Namco / Tomy
 toutrun		0	Turbo Out Run (Out Run upgrade) (FD1094 317-0118)	1989	Sega
 toutrun1	toutrun	0	Turbo Out Run (deluxe cockpit) (FD1094 317-0109)	1989	Sega
 toutrun3	toutrun	0	Turbo Out Run (cockpit) (FD1094 317-0107)	1989	Sega
@@ -8148,6 +8552,7 @@ trstar		0	Top Ranking Stars (Ver 2.1O 1993/05/21) (New Version)	1993	Taito Corpo
 trstarj	trstar	0	Top Ranking Stars (Ver 2.1J 1993/05/21) (New Version)	1993	Taito Corporation
 trstaro	trstar	0	Top Ranking Stars (Ver 2.1O 1993/05/21) (Old Version)	1993	Taito Corporation Japan
 trstaroj	trstar	0	Top Ranking Stars (Ver 2.1J 1993/05/21) (Old Version)	1993	Taito Corporation
+truckk		0	Truck Kyosokyoku (US?, TKK2/VER.A)	2000	Metro / Namco
 truxton		0	Truxton (Europe, US) / Tatsujin (Japan)	1988	Toaplan / Taito
 truxton2		0	Truxton II / Tatsujin Oh	1992	Toaplan
 trvgns	trvmstr	0	Trivia Genius	1985	bootleg
@@ -8156,6 +8561,11 @@ trvmstra	trvmstr	0	Trivia Master (set 2)	1985	Enerdyne Technologies Inc.
 trvmstrb	trvmstr	0	Trivia Master (set 3)	1985	Enerdyne Technologies Inc.
 trvmstrc	trvmstr	0	Trivia Master (set 4)	1985	Enerdyne Technologies Inc.
 trvmstrd	trvmstr	0	Trivia Master (set 5)	1985	Enerdyne Technologies Inc.
+ts2		0	Battle Arena Toshinden 2 (Europe 951124)	1995	Capcom / Takara
+ts2j	ts2	0	Battle Arena Toshinden 2 (Japan 951124)	1995	Capcom / Takara
+ts2ja	ts2	0	Battle Arena Toshinden 2 (Japan 951124, 32Mb mask ROMs)	1995	Capcom / Takara
+ts2u	ts2	0	Battle Arena Toshinden 2 (USA 951124)	1995	Capcom / Takara
+ts2ua	ts2	0	Battle Arena Toshinden 2 (USA 951124, 32Mb mask ROMs)	1995	Capcom / Takara
 tsamurai		0	Samurai Nihon-Ichi (rev 1)	1985	Kaneko / Taito
 tsamuraia	tsamurai	0	Samurai Nihon-Ichi	1985	Kaneko / Taito
 tsamuraih	tsamurai	0	Samurai Nihon-Ichi (bootleg, harder)	1985	bootleg
@@ -8189,6 +8599,7 @@ turbofrco	turbofrc	0	Turbo Force (World, set 2)	1991	Video System Co.
 turbofrcu	turbofrc	0	Turbo Force (US, set 1)	1991	Video System Co.
 turbofrcua	turbofrc	0	Turbo Force (US, set 2)	1991	Video System Co.
 turfmast		0	Neo Turf Masters / Big Tournament Golf	1996	Nazca
+turfmastk	turfmast	0	Neo Turf Masters / Big Tournament Golf (Korean Translation)	2026	Nazca
 turfmastplus	turfmast	0	Neo Turf Masters Plus / Big Tournament Golf Plus (Hack, v3.0)	2026	hack (TheEnemy)
 turfmastsc	turfmast	0	Neo Turf Masters / Big Tournament Golf: Scotland Course (Hack, v1.10)	2026	hack (dericmiller)
 turkhunt		0	Turkey Hunting USA V1.00	2001	Sammy USA Corporation
@@ -8233,6 +8644,7 @@ twinklea	twinkle	0	Twinkle (set 2)	1997	SemiCom / Tirano
 twinqix		0	Twin Qix (Ver 1.0A 1995/01/17, prototype)	1995	Taito America Corporation
 twinqixjh	twinqix	0	Twin Qix Japan (Ver 1.0A 1995/01/17) (Hack)	1995	hack
 twinspri		0	Twinkle Star Sprites	1996	ADK / SNK
+twinsprik	twinspri	0	Twinkle Star Sprites (Korean Translation)	2026	ADK / SNK
 twinsqua		0	Twin Squash	1991	Sega
 twocrude	cbuster	0	Two Crude (US FT revision 1)	1990	Data East USA
 twocrudea	cbuster	0	Two Crude (US FT version)	1990	Data East USA
@@ -8248,9 +8660,11 @@ uccops		0	Undercover Cops (World)	1992	Irem
 uccopsar	uccops	0	Undercover Cops Alpha: Renewal Version (World)	1992	Irem
 uccopsaru	uccops	0	Undercover Cops Alpha: Renewal Version (US)	1992	Irem America
 uccopsj	uccops	0	Undercover Cops (Japan)	1992	Irem
+uccopsk	uccops	0	Undercover Cops (Korean Translation)	2021	Irem
 uccopsu	uccops	0	Undercover Cops (US)	1992	Irem
 uecology	ecofghtr	0	Ultimate Ecology (Japan 931203)	1993	Capcom
 ufosensi		0	Ufo Senshi Yohko Chan (MC-8123, 317-0064)	1988	Sega
+ujlnow		0	Um Jammer Lammy NOW! (Japan, UL1/VER.A)	1999	Namco
 ultennis		0	Ultimate Tennis	1993	Art & Magic
 ultennisj	ultennis	0	Ultimate Tennis (v 1.4, Japan)	1993	Art & Magic (Banpresto license)
 ultracin		0	Waku Waku Ultraman Racing	1996	Sega
@@ -8258,8 +8672,11 @@ ultrainv	invaders	0	Ultra Invaders	1980	Taito / Konami
 ultraman		0	Ultraman (Japan)	1991	Banpresto / Bandai
 ultrax		0	Ultra X Weapons / Ultra Keibitai	1995	Banpresto / Tsuburaya Productions / Seta
 ultraxg	ultrax	0	Ultra X Weapons / Ultra Keibitai (Gamest review build)	1995	Banpresto / Tsuburaya Productions / Seta
+ultrchmp	nettoqc	0	Se Gye Hweng Dan Ultra Champion (Korea)	1995	Nakanihon
+ultrchmph	nettoqc	0	Cheng Ba Shi Jie - Chao Shi Kong Guan Jun (Taiwan)	1995	Nakanihon
 umanclub		0	Ultraman Club - Tatakae! Ultraman Kyoudai!!	1992	Banpresto
 umk3		0	Ultimate Mortal Kombat 3 (rev 1.2)	1994	Midway
+umk3k	umk3	0	Ultimate Mortal Kombat 3 (Korean Translation, rev 1.2)	2026	Midway
 umk3p	umk3	0	Ultimate Mortal Kombat 3 Plus (Hack, Beta 2)	2022	Midway
 umk3r10	umk3	0	Ultimate Mortal Kombat 3 (rev 1.0)	1994	Midway
 umk3r11	umk3	0	Ultimate Mortal Kombat 3 (rev 1.1)	1994	Midway
@@ -8311,6 +8728,7 @@ vampj	dstlk	0	Vampire: The Night Warriors (Japan 940705)	1994	Capcom
 vampja	dstlk	0	Vampire: The Night Warriors (Japan 940705 alt)	1994	Capcom
 vampjbh	dstlk	0	Vampire: The Night Warriors (Enable hidden characters ver. 2006-05-31, Hack)	2006	Yumeji
 vampjr1	dstlk	0	Vampire: The Night Warriors (Japan 940630)	1994	Capcom
+vampk	dstlk	0	Vampire: The Night Warriors (Korean Translation 940705)	2026	Capcom
 vamprest	dstlk	0	Darkstalkers: The Night Warriors (Hack, English Restoration RC2)	2026	Strygo
 vandyke		0	Vandyke (Japan)	1990	UPL
 vandykeb	vandyke	0	Vandyke (bootleg with PIC16c57)	1990	bootleg
@@ -8368,6 +8786,7 @@ vendetta2pu	vendetta	0	Vendetta (Asia, 2 Players, ver. U)	1991	Konami
 vendetta2pun	vendetta	0	Vendetta (World, 2 Players, ver. ?)	1991	Konami
 vendetta2pw	vendetta	0	Vendetta (World, 2 Players, ver. W)	1991	Konami
 vendettan	vendetta	0	Crime Fighters 2 (Japan, 4 Players, ver. N)	1991	Konami
+vendettank	vendetta	0	Crime Fighters 2 (Korean Translation, 4 Players, ver. N)	2026	Konami
 vendettar	vendetta	0	Vendetta (US, 4 Players, ver. R)	1991	Konami
 vendettaun	vendetta	0	Vendetta (World, 4 Players, ver. ?)	1991	Konami
 vendettaz	vendetta	0	Vendetta (Asia, 4 Players, ver. Z)	1991	Konami
@@ -8385,15 +8804,17 @@ vf2o	vf2	0	Virtua Fighter 2	1994	Sega
 vfive	grindstm	0	V-Five (Japan)	1993	Toaplan
 vformula	vr	0	Virtua Formula	1993	Sega
 vhunt2		0	Vampire Hunter 2: Darkstalkers Revenge (Japan 970929)	1997	Capcom
-vhunt2arj	vhunt2	0	Vampire Hunter 2 Arrange (Hack, Japan RC6)	2026	Strygo
-vhunt2aru	vhunt2	0	Night Warriors 2 Arrange (Hack, English RC6)	2026	Strygo
+vhunt2arj	vhunt2	0	Vampire Hunter 2 Arrange (Hack, Japan RC5)	2026	Strygo
+vhunt2aru	vhunt2	0	Night Warriors 2 Arrange (Hack, English RC5)	2026	Strygo
 vhunt2d	vhunt2	0	Vampire Hunter 2: Darkstalkers Revenge (Japan 970913 Phoenix Edition) (bootleg)	1997	bootleg
+vhunt2k	vhunt2	0	Vampire Hunter 2: Darkstalkers Revenge (Korean Translation 970929)	2026	Capcom
 vhunt2r1	vhunt2	0	Vampire Hunter 2: Darkstalkers Revenge (Japan 970913)	1997	Capcom
-vhunt2te	vhunt2	0	Night Warriors 2: Darkstalkers Revenge (Hack, English RC4)	2026	Strygo
+vhunt2te	vhunt2	0	Night Warriors 2: Darkstalkers Revenge (Hack, English RC3)	2026	Strygo
 vhuntj	nwarr	0	Vampire Hunter: Darkstalkers' Revenge (Japan 950316)	1995	Capcom
 vhuntjr1	nwarr	0	Vampire Hunter: Darkstalkers' Revenge (Japan 950307)	1995	Capcom
 vhuntjr1s	nwarr	0	Vampire Hunter: Darkstalkers' Revenge (Japan 950307 stop version)	1995	Capcom
 vhuntjr2	nwarr	0	Vampire Hunter: Darkstalkers' Revenge (Japan 950302)	1995	Capcom
+vhuntk	nwarr	0	Vampire Hunter: Darkstalkers' Revenge (Korean Translation 950316)	2026	Capcom
 victlap		0	Ace Driver: Victory Lap (World, ADV2 Ver.B)	1996	Namco
 victlapa	victlap	0	Ace Driver: Victory Lap (World, ADV2)	1996	Namco
 victlapj	victlap	0	Ace Driver: Victory Lap (Japan, ADV1 Ver.C)	1996	Namco
@@ -8477,18 +8898,20 @@ vs10yardj	10yard	0	Vs 10-Yard Fight (Japan)	1984	Irem
 vs10yardu	10yard	0	Vs 10-Yard Fight (US, Taito license)	1984	Irem (Taito license)
 vsav		0	Vampire Savior: The Lord of Vampire (Europe 970519)	1997	Capcom
 vsav2		0	Vampire Savior 2: The Lord of Vampire (Japan 970913)	1997	Capcom
-vsav2arj	vsav2	0	Vampire Savior 2 Arrange (Hack, Japan RC6)	2026	Strygo
-vsav2aru	vsav2	0	Vampire Savior 2 Arrange (Hack, English RC6)	2026	Strygo
+vsav2arj	vsav2	0	Vampire Savior 2 Arrange (Hack, Japan RC5)	2026	Strygo
+vsav2aru	vsav2	0	Vampire Savior 2 Arrange (Hack, English RC5)	2026	Strygo
 vsav2d	vsav2	0	Vampire Savior 2: The Lord of Vampire (Japan 970913 Phoenix Edition) (bootleg)	1997	bootleg
-vsav2te	vsav2	0	Vampire Savior 2: The Lord of Vampire (Hack, English RC4)	2026	Strygo
+vsav2k	vsav2	0	Vampire Savior 2: The Lord of Vampire (Korean Translation 970913)	2026	Capcom
+vsav2te	vsav2	0	Vampire Savior 2: The Lord of Vampire (Hack, English RC3)	2026	Strygo
 vsava	vsav	0	Vampire Savior: The Lord of Vampire (Asia 970519)	1997	Capcom
-vsavarj	vsav	0	Vampire Savior Arrange (Hack, Japan RC7)	2026	Strygo
-vsavaru	vsav	0	Vampire Savior Arrange (Hack, English RC7)	2026	Strygo
+vsavarj	vsav	0	Vampire Savior Arrange (Hack, Japan RC6)	2026	Strygo
+vsavaru	vsav	0	Vampire Savior Arrange (Hack, English RC6)	2026	Strygo
 vsavb	vsav	0	Vampire Savior: The Lord of Vampire (Brazil 970519)	1997	Capcom
 vsavd	vsav	0	Vampire Savior: The Lord of Vampire (Europe 970519 Phoenix Edition) (bootleg)	1997	bootleg
 vsavh	vsav	0	Vampire Savior: The Lord of Vampire (Hispanic 970519)	1997	Capcom
 vsavj	vsav	0	Vampire Savior: The Lord of Vampire (Japan 970519)	1997	Capcom
-vsavre	vsav	0	Vampire Savior: The Lord of Vampire (Hack, English Restoration RC3)	2026	Strygo
+vsavk	vsav	0	Vampire Savior: The Lord of Vampire (Korean Translation 970519)	2026	Capcom
+vsavre	vsav	0	Vampire Savior: The Lord of Vampire (Hack, English Restoration RC2)	2026	Strygo
 vsavu	vsav	0	Vampire Savior: The Lord of Vampire (USA 970519)	1997	Capcom
 vsbattlecity		0	VS. Battle City	1985	Namco
 vscastlevania		0	VS. Castlevania	1987	Konami
@@ -8543,6 +8966,7 @@ wacko		0	Wacko	1982	Bally Midway
 wakuw7jq	wakuwak7	0	Waku Waku 7 (Enhanced, Hack)	2023	hack
 wakuwak7		0	Waku Waku 7	1996	Sunsoft
 wakuwak7bh	wakuwak7	0	Waku Waku 7 (Boss Hack)	1996	hack
+wakuwak7k	wakuwak7	0	Waku Waku 7 (Korean Translation)	2025	Sunsoft
 wallc		0	Wall Crash (set 1)	1984	Midcoin
 wallca	wallc	0	Wall Crash (set 2)	1984	Midcoin
 wanted		0	Wanted	1984	Sigma Enterprises Inc.
@@ -8587,10 +9011,13 @@ wbmlb2	wbml	0	Wonder Boy: Monster Land (English bootleg set 4)	1987	bootleg
 wbmlbg	wbml	0	Wonder Boy: Monster Land (English bootleg set 2)	1987	bootleg (Galaxy Electronics)
 wbmlbge	wbml	0	Wonder Boy: Monster Land (English bootleg set 3)	1987	bootleg (Gecas)
 wbmld	wbml	0	Wonder Boy: Monster Land (decrypted bootleg of Japan New Ver., MC-8123, 317-0043)	1987	bootleg (mpatou)
+wbmldk	wbml	0	Wonder Boy: Monster Land (Korean Translation bootleg of New Ver.)	2026	bootleg (mpatou)
+wbmldka	wbml	0	Wonder Boy: Monster Land (Korean Translation bootleg of New Ver. 0.21)	2026	bootleg (mpatou)
 wbmlh	wbml	0	Wonder Boy: Monster Land (English, difficulty hack)	1987	bootleg
 wbmljb	wbml	0	Wonder Boy: Monster Land (Japan bootleg)	1987	bootleg
 wbmljo	wbml	0	Wonder Boy: Monster Land (Japan Old Ver., MC-8123, 317-0043)	1987	Sega / Westone
 wbmljod	wbml	0	Wonder Boy: Monster Land (decrypted bootleg of Japan Old Ver., MC-8123, 317-0043)	1987	bootleg (mpatou)
+wbmlkod	wbml	0	Wonder Boy: Monster Land (Korean Translation bootleg of Old Ver.)	2026	bootleg (mpatou)
 wbmlvc	wbml	0	Wonder Boy: Monster Land (English, Virtual Console)	2009	Sega
 wbmlvcd	wbml	0	Wonder Boy: Monster Land (decrypted bootleg of English, Virtual Console release)	2009	bootleg (mpatou)
 wboy		0	Wonder Boy (set 1, 315-5177)	1986	Escape (Sega license)
@@ -8639,6 +9066,7 @@ wfortunea	wfortune	0	Wheel Of Fortune (set 2)	1989	GameTek
 wh1		0	World Heroes (ALM-005)	1992	Alpha Denshi Co.
 wh1h	wh1	0	World Heroes (ALH-005)	1992	Alpha Denshi Co.
 wh1ha	wh1	0	World Heroes (set 3)	1992	Alpha Denshi Co.
+wh1k	wh1	0	World Heroes (Korean Translation)	2025	Alpha Denshi Co.
 wh2		0	World Heroes 2 (ALM-006 ~ ALH-006)	1993	ADK
 wh2es	wh2	0	World Heroes 2 (Easy Special Attacks, Hack)	1993	hack
 wh2h	wh2	0	World Heroes 2 (ALH-006)	1993	ADK
@@ -8689,6 +9117,7 @@ wizzquiz		0	Wizz Quiz (Konami version)	1985	Zilec-Zenitone (Konami license)
 wizzquiza	wizzquiz	0	Wizz Quiz (version 4)	1985	Zilec-Zenitone
 wjammeb	wjammers	0	Windjammers / Flying Power Disc - Endless Breeze (Hack, v1.2.0)	2025-26	Boomchil
 wjammers		0	Windjammers / Flying Power Disc	1994	Data East Corporation
+wjammersk	wjammers	0	Windjammers / Flying Power Disc (Korean Translation)	2005	Data East Corporation
 wldcourt		0	Pro Tennis World Court (Japan)	1988	Namco
 wlstar		0	Wonder League Star - Sok-Magicball Fighting (Korea)	1995	Mijin
 wmatch		0	Water Match (315-5064)	1984	Sega
@@ -8706,12 +9135,16 @@ wofahb	wof	0	Sangokushi II (Asia 921005, hack, set 3)	1992	hack
 wofc	wof	0	Sangokushi II (hack, Chinese Translation)	2013	hack
 wofch		0	Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Japan 921031)	1994	Capcom
 wofchdx	wofch	0	Sangokushi III Gaiden: Kakou-On's Revenge DX (hack)	2018	hack
+wofchk	wofch	0	Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Korean Translation 921031)	2023	Capcom
+wofchku	wofch	0	Tenchi wo Kurau II: Sekiheki no Tatakai (CPS Changer, Korean Translation 921031, Unlock Ura Mode)	2023	Capcom
 wofchp	wofch	0	Tenchi wo Kurau II: Sekiheki no Tatakai (PS/SS Version, Hack)	2019	hack
 wofdr	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (Master, Hack)	2022	hack
 wofdr20	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (Master 2020, Hack)	2024	hack
 wofhfh	wof	0	Huo Feng Huang (Chinese bootleg of Sangokushi II)	1999	bootleg
 wofj	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (Japan 921031)	1992	Capcom
 wofjh	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (hack, Japan 921031)	1992	hack
+wofk	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (Korean Translation 921031)	2023	Capcom
+wofk103	wof	0	Tenchi wo Kurau II: Counter Attack of Mei Sisters (Korean Translation 921031, Hack)	2023	Capcom
 wofkm3	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (Subject 3, Hack)	2023	hack
 wofmws	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (3M Warriors, Hack)	2023	hack
 wofmz1v3	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (Cavalry 1v3, Hack)	2023	hack
@@ -8736,6 +9169,7 @@ wofzl	wof	0	Tenchi wo Kurau II: Sekiheki no Tatakai (Wolf Warriors, Hack)	2022	h
 wolffang	rohga	0	Wolf Fang: Kuuga 2001 (Japan)	1991	Data East Corporation
 wolfn3d		0	Wolfenstein 3-D (HB, v1.2.0)	2026	Thibaut Lion
 wonder3	3wonders	0	Wonder 3 (Japan 910520)	1991	Capcom
+wonder3k	3wonders	0	Wonder 3 (Korean Translation 910520)	2023	Capcom
 wondl96		0	Wonder League '96 (Korea)	1996	SemiCom
 wondstck		0	Wonder Stick (set 1)	????	Yun Sung
 wondstcka	wondstck	0	Wonder Stick (set 2, censored)	????	Yun Sung
@@ -8787,6 +9221,7 @@ wwallyja	wwallyj	0	Wally wo Sagase! (rev A, Japan, 2 players) (FD1094 317-0197A)
 wwallyja3p	wwallyj	0	Wally wo Sagase! (rev A, Japan, 3 players) (FD1094 317-0198A)	1992	Sega
 wwallyjad	wwallyj	0	Wally wo Sagase! (rev A, Japan) (bootleg of FD1094 317-0197A set)	1992	bootleg
 wwallyjd	wwallyj	0	Wally wo Sagase! (rev B, Japan) (bootleg of FD1094 317-0197B set)	1992	bootleg
+wwallyk	wwallyj	0	Wally wo Sagase! (rev B, Korean Translation, 2 players) (FD1094 317-0197B)	2026	Sega
 wwanpanm		0	Waku Waku Anpanman (Rev A)	1992	Sega
 wwanpanmo	wwanpanm	0	Waku Waku Anpanman	1992	Sega
 wwestern		0	Wild Western (set 1)	1982	Taito Corporation
@@ -8820,6 +9255,9 @@ x2222o	x2222	0	X2222 (5-level prototype)	2000	Oriental Soft / Promat
 xday2		0	X-Day 2 (Japan)	1995	Namco
 xenocrisis		0	Xeno Crisis (HB)	2019	Bitmap Bureau
 xenophob		0	Xenophobe	1987	Bally Midway
+xevi3dg		0	Xevious 3D/G (World, XV32/VER.B)	1995	Namco
+xevi3dga	xevi3dg	0	Xevious 3D/G (World, XV32/VER.A)	1995	Namco
+xevi3dgj	xevi3dg	0	Xevious 3D/G (Japan, XV31/VER.A)	1995	Namco
 xevious		0	Xevious (Namco)	1982	Namco
 xeviousa	xevious	0	Xevious (Atari, harder)	1982	Namco (Atari license)
 xeviousb	xevious	0	Xevious (Atari)	1982	Namco (Atari license)
@@ -8842,6 +9280,7 @@ xmcotaj1	xmcota	0	X-Men: Children of the Atom (Japan 941222)	1994	Capcom
 xmcotaj2	xmcota	0	X-Men: Children of the Atom (Japan 941219)	1994	Capcom
 xmcotaj3	xmcota	0	X-Men: Children of the Atom (Japan 941217)	1994	Capcom
 xmcotajr	xmcota	0	X-Men: Children of the Atom (Japan 941208 rent version)	1994	Capcom
+xmcotak	xmcota	0	X-Men: Children of the Atom (Korean Translation 950331)	2026	Capcom
 xmcotar1	xmcota	0	X-Men: Children of the Atom (Europe 950105)	1994	Capcom
 xmcotar1d	xmcota	0	X-Men: Children of the Atom (Europe 950105 Phoenix Edition) (bootleg)	1994	bootleg
 xmcotatag	xmcota	0	X-Men: Children of the Atom (Hack, Tag v5.6)	2026	Morphus56K
@@ -8881,6 +9320,7 @@ xmvsfjr1	xmvsf	0	X-Men Vs. Street Fighter (Japan 961023)	1996	Capcom
 xmvsfjr2	xmvsf	0	X-Men Vs. Street Fighter (Japan 961004)	1996	Capcom
 xmvsfjr3	xmvsf	0	X-Men Vs. Street Fighter (Japan 960910)	1996	Capcom
 xmvsfjr4	xmvsf	0	X-Men Vs. Street Fighter (Japan 960909)	1996	Capcom
+xmvsfk	xmvsf	0	X-Men Vs. Street Fighter (Korean Translation 970113)	2026	Capcom
 xmvsfplus	xmvsf	0	X-Men vs Street Fighter PLUS (Europe 961004, v1.0, Hack)	2026	rob2d
 xmvsfr1	xmvsf	0	X-Men Vs. Street Fighter (Europe 960910)	1996	Capcom
 xmvsfre	xmvsf	0	X-Men Vs. Street Fighter (Hack, English Restoration RC1)	2026	Strygo
