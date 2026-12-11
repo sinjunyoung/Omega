@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source_dir="$here/fbneo"
 
 "$ANDROID_NDK_LATEST_HOME/ndk-build" -C "$source_dir/src/burner/libretro/jni" \
-    APP_ABI="$abi" APP_PLATFORM=android-21 -j"$(nproc)"
+    APP_ABI="$abi" APP_PLATFORM=android-21 GIT_VERSION=unknown -j"$(nproc)"
 
 stage="$(mktemp -d)"
 cp "$source_dir/src/burner/libretro/libs/$abi/libretro.so" "$stage/libomega_fbneo.so"
