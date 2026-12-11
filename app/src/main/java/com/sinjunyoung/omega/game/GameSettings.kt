@@ -33,6 +33,12 @@ class GameSettings(context: Context) {
         preferences.edit().putString(graphicsKey(system), mode.name).apply()
     }
 
+    var autoLoadState: Boolean
+        get() = preferences.getBoolean(KEY_AUTO_LOAD_STATE, false)
+        set(value) {
+            preferences.edit().putBoolean(KEY_AUTO_LOAD_STATE, value).apply()
+        }
+
     var dsDualScreen: Boolean
         get() = preferences.getBoolean(KEY_DS_DUAL_SCREEN, true)
         set(value) {
@@ -55,6 +61,7 @@ class GameSettings(context: Context) {
     }
 
     private companion object {
+        const val KEY_AUTO_LOAD_STATE = "auto_load_state"
         const val KEY_FAST_FORWARD = "fast_forward_speed"
         const val KEY_DS_LAYOUT = "ds_layout"
         const val KEY_DS_GRAPHICS = "ds_graphics"

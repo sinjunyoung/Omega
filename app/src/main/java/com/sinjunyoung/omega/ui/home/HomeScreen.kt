@@ -50,6 +50,7 @@ import com.sinjunyoung.omega.core.BiosImporter
 import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
@@ -98,6 +99,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val scope = rememberCoroutineScope()
     val images = remember { TileImages(controller::thumbnailFor, controller::iconFor) }
     val coreChoices = remember { CoreChoices(context, AppPaths(context)) }
+    val gameSettings = remember { GameSettings(context) }
+    var autoLoadState by remember { mutableStateOf(gameSettings.autoLoadState) }
 
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
@@ -259,6 +262,14 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     text = { Text(stringResource(R.string.home_auto_folders)) },
                                     leadingIcon = { Checkbox(checked = controller.autoSystemFolders, onCheckedChange = null) },
                                     onClick = { controller.updateAutoSystemFolders(!controller.autoSystemFolders) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_auto_load_state)) },
+                                    leadingIcon = { Checkbox(checked = autoLoadState, onCheckedChange = null) },
+                                    onClick = {
+                                        autoLoadState = !autoLoadState
+                                        gameSettings.autoLoadState = autoLoadState
+                                    },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_group_by_system)) },

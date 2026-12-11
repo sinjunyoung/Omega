@@ -55,6 +55,7 @@ import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
+import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
@@ -64,6 +65,7 @@ import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomPreparer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -125,6 +127,17 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         val options = layoutOptions + graphicsOptions
         state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
+        val auto = store.slot(StateSlot.AUTO_SLOT)
+        if (state is GameUiState.Running && settings.autoLoadState && auto.exists) {
+            repeat(AUTO_LOAD_ATTEMPTS) {
+                if (holder.loadState(auto)) {
+                    Log.i(GAME_TAG, "Auto state loaded")
+                    return@LaunchedEffect
+                }
+                delay(AUTO_LOAD_RETRY_MS)
+            }
+            Log.w(GAME_TAG, "Auto state could not be loaded")
+        }
     }
 
     DisposableEffect(holder) {
@@ -361,3 +374,6 @@ private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
 }
 
 private const val GAME_TAG = "OmegaGame"
+
+private const val AUTO_LOAD_ATTEMPTS = 10
+private const val AUTO_LOAD_RETRY_MS = 500L
