@@ -61,6 +61,7 @@
     <string name="home_match_missing">Not identified</string>
     <string name="home_match_missing_code">Not in database (code %1$s)</string>
     <string name="home_match_name">Identified by file name</string>
+    <string name="home_match_similar_name">Identified by a similar file name</string>
     <string name="home_move_hint">Move with the D-pad, confirm with A</string>
     <string name="home_new_folder">New folder</string>
     <string name="home_new_folder_name">Folder</string>

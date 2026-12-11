@@ -24,6 +24,32 @@ object NameKey {
         return invalid.replace(value, "")
     }
 
+    private val romanNumerals = listOf("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv")
+    private val word = Regex("[A-Za-z0-9]+")
+    private val leadingArticle = Regex("^\\s*(der|die|das|la|le|les|el|los|il|a|an)\\s+(.+)$", RegexOption.IGNORE_CASE)
+
+    fun variants(text: String): List<String> {
+        val base = tags.replace(text, " ")
+        val toRoman = word.replace(base) { match ->
+            match.value.toIntOrNull()?.takeIf { it in 1..romanNumerals.size }?.let { romanNumerals[it - 1].uppercase() } ?: match.value
+        }
+        val toDigits = word.replace(base) { match ->
+            val index = romanNumerals.indexOf(match.value.lowercase())
+            if (index >= 1 && match.value.all { it.isUpperCase() }) (index + 1).toString() else match.value
+        }
+        val moved = leadingArticle.find(base)?.let { of("${it.groupValues[2]} ${it.groupValues[1]}") }
+        return listOfNotNull(of(base), of(toRoman), of(toDigits), moved).distinct()
+    }
+
+    fun mainTitles(text: String): List<String> {
+        val base = tags.replace(text, " ")
+        val parts = base.split(Regex("\\s+-\\s+|:\\s+"))
+        if (parts.size < 2) {
+            return emptyList()
+        }
+        return (parts.size - 1 downTo 1).map { of(parts.take(it).joinToString(" ")) }.distinct()
+    }
+
     fun idKey(value: String): String {
         val cleaned = value.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
         return if (cleaned.startsWith("GM") && cleaned.length > 8) cleaned.substring(2) else cleaned

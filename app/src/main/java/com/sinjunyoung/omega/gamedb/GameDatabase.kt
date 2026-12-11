@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import com.sinjunyoung.omega.core.GameSystem
 import java.io.File
 
-class GameDatabase private constructor(private val database: SQLiteDatabase) {
+class GameDatabase private constructor(private val database: SQLiteDatabase, val version: String) {
     fun findById(system: GameSystem, value: String, regionHint: String?): GameInfo? {
         val key = NameKey.idKey(value)
         if (key.isEmpty()) {
@@ -28,6 +28,20 @@ class GameDatabase private constructor(private val database: SQLiteDatabase) {
             return null
         }
         return lookup("game_names", "i.key = ?", system, arrayOf(key), "", regionHint)
+    }
+
+    fun findBySimilarName(system: GameSystem, text: String, regionHint: String?): GameInfo? {
+        val keys = NameKey.variants(text).filter { it.length >= 2 }.distinct()
+        for (key in keys) {
+            lookup("game_names", "i.key = ?", system, arrayOf(key), "", regionHint)?.let { return it }
+        }
+        for (key in keys.filter { it.length >= MIN_PREFIX }) {
+            lookup("game_names", "i.key > ? AND i.key < ?", system, arrayOf(key, key + PREFIX_END), "length(i.key) ASC,", regionHint)?.let { return it }
+        }
+        for (main in NameKey.mainTitles(text).filter { it.length >= MIN_PREFIX }) {
+            lookup("game_names", "i.key = ?", system, arrayOf(main), "", regionHint)?.let { return it }
+        }
+        return null
     }
 
     private fun lookup(
@@ -68,6 +82,9 @@ class GameDatabase private constructor(private val database: SQLiteDatabase) {
 
     companion object {
         private const val ASSET = "gamedb.sqlite"
+        private const val VERSION_ASSET = "gamedb.version"
+        private const val MIN_PREFIX = 6
+        private const val PREFIX_END = "\uFFFF"
 
         @Volatile
         private var instance: GameDatabase? = null
@@ -80,14 +97,15 @@ class GameDatabase private constructor(private val database: SQLiteDatabase) {
         private fun open(context: Context): GameDatabase {
             val directory = File(context.filesDir, "gamedb").apply { mkdirs() }
             val length = context.assets.openFd(ASSET).use { it.length }
-            val target = File(directory, "gamedb-$length.sqlite")
+            val version = context.assets.open(VERSION_ASSET).bufferedReader().use { it.readText().trim() }
+            val target = File(directory, "gamedb-$version.sqlite")
             if (!target.isFile || target.length() != length) {
                 directory.listFiles()?.forEach { it.delete() }
                 val temp = File(directory, "${target.name}.tmp")
                 context.assets.open(ASSET).use { input -> temp.outputStream().use { input.copyTo(it) } }
                 temp.renameTo(target)
             }
-            return GameDatabase(SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READONLY))
+            return GameDatabase(SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READONLY), version)
         }
     }
 }

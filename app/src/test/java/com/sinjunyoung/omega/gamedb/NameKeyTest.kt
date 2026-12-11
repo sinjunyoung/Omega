@@ -16,6 +16,17 @@ class NameKeyTest {
     }
 
     @Test
+    fun buildsSimilarNameVariants() {
+        val dragonQuest = NameKey.variants("Dragon Quest 4 (Jap2Kor_v0.9.3_260930)")
+        assertEquals(true, "dragonquestiv" in dragonQuest)
+        val finalFantasy = NameKey.variants("Final Fantasy VI (Jap2Kor_v1.1)")
+        assertEquals(true, "finalfantasy6" in finalFantasy)
+        assertEquals(true, "langrisserder" in NameKey.variants("Der Langrisser (Jap2Kor_v1.03)"))
+        assertEquals(listOf("dragonquestiii"), NameKey.mainTitles("Dragon Quest III - Soshite Densetsu e... (Jap2Kor)"))
+        assertEquals(emptyList<String>(), NameKey.mainTitles("Mystic Ark"))
+    }
+
+    @Test
     fun normalizesSerials() {
         assertEquals("MK105400", NameKey.idKey("GM MK-1054 -00"))
         assertEquals("SLPS01234", NameKey.idKey("SLPS_012.34"))

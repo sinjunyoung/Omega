@@ -54,12 +54,21 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
         if (info == null && embeddedTitle != null) {
             info = database.findByName(rom.system, embeddedTitle!!, region)?.also { match = MatchKind.EMBEDDED }
         }
+        val names = listOfNotNull(entryName?.substringBeforeLast('.'), rom.file.nameWithoutExtension).distinct()
         if (info == null) {
-            val names = listOfNotNull(entryName?.substringBeforeLast('.'), rom.file.nameWithoutExtension).distinct()
             for (name in names) {
                 info = database.findByName(rom.system, name, region)
                 if (info != null) {
                     match = MatchKind.NAME
+                    break
+                }
+            }
+        }
+        if (info == null) {
+            for (name in names) {
+                info = database.findBySimilarName(rom.system, name, region)
+                if (info != null) {
+                    match = MatchKind.SIMILAR_NAME
                     break
                 }
             }

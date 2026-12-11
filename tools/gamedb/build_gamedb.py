@@ -1,5 +1,6 @@
 import csv
 import re
+import hashlib
 import sqlite3
 import sys
 import unicodedata
@@ -311,6 +312,8 @@ def build(source, output):
     db.commit()
     db.execute("VACUUM")
     db.close()
+    digest = hashlib.sha1(output.read_bytes()).hexdigest()[:16]
+    output.with_name(output.stem + ".version").write_text(digest + "\n", encoding="utf-8")
     return builder
 
 

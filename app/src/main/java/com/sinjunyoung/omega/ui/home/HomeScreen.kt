@@ -462,6 +462,7 @@ private fun matchStatus(entry: RomEntry?): String? {
         MatchKind.HEADER -> stringResource(R.string.home_match_header)
         MatchKind.EMBEDDED -> stringResource(R.string.home_match_embedded)
         MatchKind.NAME -> stringResource(R.string.home_match_name)
+        MatchKind.SIMILAR_NAME -> stringResource(R.string.home_match_similar_name)
         null -> identification?.code?.let { stringResource(R.string.home_match_missing_code, it) }
             ?: stringResource(R.string.home_match_missing)
     }

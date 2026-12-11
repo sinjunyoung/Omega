@@ -31,15 +31,16 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         val roots = listOf(paths.roms) + sources.folders().map(::File)
         val hidden = sources.hidden()
         val files = RomScanner.collect(roots).filter { it.path !in hidden }
-        val identifier = RomIdentifier(GameDatabase.get(context), icons)
+        val database = GameDatabase.get(context)
+        val identifier = RomIdentifier(database, icons)
         val done = AtomicInteger()
         val worker = Dispatchers.IO.limitedParallelism(4)
         onProgress(ScanProgress(0, files.size))
         val roms = coroutineScope {
             files.map { file ->
                 async(worker) {
-                    val entry = store.get(file) ?: RomResolver.resolve(file)?.let { rom ->
-                        rom.copy(identification = identifier.identify(rom)).also(store::put)
+                    val entry = store.get(file, database.version) ?: RomResolver.resolve(file)?.let { rom ->
+                        rom.copy(identification = identifier.identify(rom)).also { store.put(it, database.version) }
                     }
                     val count = done.incrementAndGet()
                     if (count % 25 == 0 || count == files.size) {

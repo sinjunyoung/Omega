@@ -61,6 +61,7 @@
     <string name="home_match_missing">식별 안 됨</string>
     <string name="home_match_missing_code">DB에 없음 (코드 %1$s)</string>
     <string name="home_match_name">파일명으로 식별됨</string>
+    <string name="home_match_similar_name">비슷한 파일명으로 식별됨</string>
     <string name="home_move_hint">방향키로 옮기고 A로 확정</string>
     <string name="home_new_folder">새 폴더</string>
     <string name="home_new_folder_name">폴더</string>

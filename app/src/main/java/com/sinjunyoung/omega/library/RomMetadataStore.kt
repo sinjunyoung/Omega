@@ -12,8 +12,11 @@ class RomMetadataStore(directory: File) {
     private val entries: JSONObject = load()
 
     @Synchronized
-    fun get(rom: File): RomEntry? {
+    fun get(rom: File, database: String? = null): RomEntry? {
         val entry = entries.optJSONObject(rom.path) ?: return null
+        if (database != null && entry.optString("db") != database) {
+            return null
+        }
         if (entry.optInt("version") != VERSION || entry.optLong("size") != rom.length() || entry.optLong("modified") != rom.lastModified()) {
             return null
         }
@@ -41,10 +44,11 @@ class RomMetadataStore(directory: File) {
     }
 
     @Synchronized
-    fun put(rom: RomEntry) {
+    fun put(rom: RomEntry, database: String) {
         val identification = rom.identification ?: Identification()
         val entry = JSONObject()
             .put("version", VERSION)
+            .put("db", database)
             .put("size", rom.file.length())
             .put("modified", rom.file.lastModified())
             .put("system", rom.system.name)

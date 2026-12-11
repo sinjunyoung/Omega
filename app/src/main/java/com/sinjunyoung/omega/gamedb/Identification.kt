@@ -1,6 +1,6 @@
 package com.sinjunyoung.omega.gamedb
 
-enum class MatchKind { CODE, HEADER, EMBEDDED, NAME }
+enum class MatchKind { CODE, HEADER, EMBEDDED, NAME, SIMILAR_NAME }
 
 data class Identification(
     val code: String? = null,
