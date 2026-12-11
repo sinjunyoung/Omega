@@ -9,6 +9,12 @@ ndk_version="29.0.14206865"
 
 git -C "$source_dir" submodule update --init --recursive --depth 1
 
+for patch in "$here"/*.patch; do
+    if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
+        git -C "$source_dir" apply "$patch"
+    fi
+done
+
 ndk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/$ndk_version"
 if [ ! -d "$ndk" ]; then
     yes | "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk_version" >/dev/null
