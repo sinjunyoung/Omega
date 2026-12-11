@@ -13,7 +13,7 @@ git -C "$source_dir" submodule update --init --recursive --depth 1 -- \
     ext/lua ext/freetype ext/nanosvg ext/aemu_postoffice
 
 "$ANDROID_NDK_LATEST_HOME/ndk-build" -C "$source_dir/libretro/jni" \
-    APP_ABI="$abi" APP_PLATFORM=android-26 -j"$(nproc)"
+    APP_ABI="$abi" APP_PLATFORM=android-26 APP_CPPFLAGS="-frtti -fexceptions" -j"$(nproc)"
 
 stage="$(mktemp -d)"
 cp "$source_dir/libretro/libs/$abi/libretro.so" "$stage/libomega_ppsspp.so"
