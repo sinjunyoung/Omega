@@ -19,18 +19,27 @@ import com.sinjunyoung.omega.ui.OmegaApp
 import com.sinjunyoung.omega.ui.theme.OmegaTheme
 
 class MainActivity : ComponentActivity() {
+    private var autoplayDone = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appContext = applicationContext
         RomClassifier.arcade = { GameDatabase.get(appContext).arcadeKind(it) }
         enableEdgeToEdge()
-        val autoplay = if (savedInstanceState == null) intent.getStringExtra(EXTRA_AUTOPLAY) else null
+        autoplayDone = savedInstanceState?.getBoolean(KEY_AUTOPLAY_DONE) == true
+        val autoplay = if (autoplayDone) null else intent.getStringExtra(EXTRA_AUTOPLAY)
+        Log.i(APP_TAG, "onCreate restored=${savedInstanceState != null} autoplay=$autoplay")
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
         setContent {
             OmegaTheme {
-                OmegaApp(autoplayRomName = autoplay, addSource = addSource)
+                OmegaApp(autoplayRomName = autoplay, addSource = addSource, onAutoplayDone = { autoplayDone = true })
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_AUTOPLAY_DONE, autoplayDone)
     }
 
     override fun onStart() {
@@ -66,5 +75,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_AUTOPLAY = "omega.autoplay"
         const val EXTRA_ADD_SOURCE = "omega.addSource"
         private const val INPUT_TAG = "OmegaInput"
+        private const val APP_TAG = "OmegaGame"
+        private const val KEY_AUTOPLAY_DONE = "omega.autoplayDone"
     }
 }
