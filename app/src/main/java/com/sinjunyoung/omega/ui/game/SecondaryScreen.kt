@@ -67,7 +67,7 @@ fun DualScreenEffect(enabled: Boolean, holder: GameHolder, onChanged: (Boolean) 
                 runCatching { it.dismiss() }
                 presentation = null
                 holder.onSecondarySurfaceChanged(null)
-                holder.setDualScreen(false)
+                holder.useDualScreen(false)
                 onChanged(false)
             }
         }
@@ -87,7 +87,7 @@ fun DualScreenEffect(enabled: Boolean, holder: GameHolder, onChanged: (Boolean) 
             Log.i(TAG, "Secondary display ${display.displayId} (${display.name}): shown=$shown")
             if (shown) {
                 presentation = created
-                holder.setDualScreen(true)
+                holder.useDualScreen(true)
                 onChanged(true)
             }
         }

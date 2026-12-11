@@ -46,7 +46,7 @@ class GameHolder : GamepadInput.Sink {
         aspectRatio = if (dualScreen) value * 2f else value
     }
 
-    fun setDualScreen(enabled: Boolean) {
+    fun useDualScreen(enabled: Boolean) {
         dualScreen = enabled
         val target = core
         if (enabled) {
@@ -88,7 +88,7 @@ class GameHolder : GamepadInput.Sink {
         this.filter = filter
         core.setFilter(filter)
         surface?.let { core.attachSurface(it, surfaceWidth, surfaceHeight) }
-        setDualScreen(dualScreen)
+        useDualScreen(dualScreen)
         secondarySurface?.let { core.attachSecondarySurface(it) }
         updateAspect(core.aspectRatio())
         session = EmulationSession(core).also {
