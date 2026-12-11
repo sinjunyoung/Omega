@@ -26,7 +26,8 @@ class HomeController(private val context: Context) {
     private val settings = HomeSettings(context)
     private val marksStore = GameMarksStore(paths.root)
     private var scanned: List<RomEntry> = emptyList()
-    private var loaded = false
+    var loaded = false
+        private set
 
     var layout by mutableStateOf(HomeLayout())
         private set

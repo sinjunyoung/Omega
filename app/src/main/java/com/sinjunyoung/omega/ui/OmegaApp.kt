@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.sinjunyoung.omega.AppPaths
@@ -20,8 +21,12 @@ fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, onAutop
         mutableStateOf<RomEntry?>(autoplayRomName?.let { RomResolver.resolve(File(AppPaths(context).roms, it)) })
     }
 
+    val saveable = rememberSaveableStateHolder()
+
     when (val rom = playing) {
-        null -> HomeScreen(onPlay = { playing = it }, addSource = addSource)
+        null -> saveable.SaveableStateProvider(HOME_KEY) {
+            HomeScreen(onPlay = { playing = it }, addSource = addSource)
+        }
         else -> GameScreen(
             rom = rom,
             onExit = {
@@ -31,3 +36,5 @@ fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, onAutop
         )
     }
 }
+
+private const val HOME_KEY = "home"
