@@ -7,9 +7,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source_dir="$here/ppsspp"
 
 git -C "$source_dir" submodule update --init --recursive --depth 1 -- \
-    libretro/libretro-common ffmpeg \
+    libretro/libretro-common \
     ext/armips ext/glslang ext/SPIRV-Cross ext/rapidjson ext/miniupnp ext/zstd \
-    ext/cpu_features ext/rcheevos ext/naett ext/libchdr ext/libadrenotools ext/OpenXR-SDK \
+    ext/cpu_features ext/rcheevos ext/libchdr ext/libadrenotools ext/OpenXR-SDK \
     ext/lua ext/freetype ext/nanosvg ext/aemu_postoffice
 
 "$ANDROID_NDK_LATEST_HOME/ndk-build" -C "$source_dir/libretro/jni" \
