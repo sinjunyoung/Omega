@@ -87,11 +87,9 @@ sleep 2
 adb exec-out screencap -p > "$OUT/menu-save.png"
 adb shell input keyevent KEYCODE_DPAD_CENTER
 sleep 3
-adb shell input keyevent KEYCODE_DPAD_DOWN
-adb shell input keyevent KEYCODE_DPAD_DOWN
-adb shell input keyevent KEYCODE_DPAD_DOWN
-sleep 0.5
-adb shell input keyevent KEYCODE_DPAD_RIGHT
+for _ in 1 2 3 4 5 6 7; do
+    adb shell input keyevent KEYCODE_DPAD_DOWN
+done
 sleep 0.5
 adb exec-out screencap -p > "$OUT/menu-exit.png"
 adb shell input keyevent KEYCODE_DPAD_CENTER
