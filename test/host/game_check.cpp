@@ -15,6 +15,7 @@ jboolean Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv
 jboolean Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(JNIEnv*, jobject, jstring, jstring);
 jdoubleArray Java_com_sinjunyoung_omega_core_libretro_LibretroNative_getAvInfo(JNIEnv*, jobject);
 jdouble Java_com_sinjunyoung_omega_core_libretro_LibretroNative_aspectRatio(JNIEnv*, jobject);
+void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setOption(JNIEnv*, jobject, jstring, jstring);
 jintArray Java_com_sinjunyoung_omega_core_libretro_LibretroNative_diskInfo(JNIEnv*, jobject);
 jboolean Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setDisk(JNIEnv*, jobject, jint);
 void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSurface(JNIEnv*, jobject, jobject);
@@ -175,6 +176,22 @@ int main(int argc, char** argv) {
     bool core = Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(g_env, nullptr, js(argv[1]), js(systemDir), js("save"));
     check(core, "loadCore");
     if (!core) return 1;
+    if (const char* options = std::getenv("OMEGA_OPTIONS")) {
+        std::string all = options;
+        size_t start = 0;
+        while (start < all.size()) {
+            size_t end = all.find(';', start);
+            std::string pair = all.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            size_t eq = pair.find('=');
+            if (eq != std::string::npos) {
+                std::string key = pair.substr(0, eq);
+                std::string value = pair.substr(eq + 1);
+                Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setOption(g_env, nullptr, reinterpret_cast<jstring>(const_cast<char*>(key.c_str())), reinterpret_cast<jstring>(const_cast<char*>(value.c_str())));
+            }
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+    }
     bool game = Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(g_env, nullptr, js(argv[2]), js("save/game.srm"));
     check(game, "loadGame");
     if (!game) return 1;
