@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -274,13 +275,19 @@ private fun RunningLayout(holder: GameHolder, aspectRatio: Float) {
     val showTouch = !rememberGamepadConnected()
 
     if (landscape) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val wide = maxHeight.value > 0f && aspectRatio > maxWidth.value / maxHeight.value
             GameSurface(
                 holder = holder,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .fillMaxHeight()
-                    .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true),
+                    .then(
+                        if (wide) {
+                            Modifier.fillMaxWidth().aspectRatio(aspectRatio)
+                        } else {
+                            Modifier.fillMaxHeight().aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
+                        },
+                    ),
             )
             if (showTouch) {
                 LandscapeTouchControls(onButton = holder::setButton)
