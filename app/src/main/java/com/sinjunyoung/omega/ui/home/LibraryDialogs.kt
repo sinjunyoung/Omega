@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,7 +31,7 @@ fun LibraryFoldersDialog(
         title = { Text(stringResource(R.string.home_folders_title)) },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (folders.isEmpty()) {
@@ -62,7 +61,7 @@ fun TileSizeDialog(current: TileSize, onPick: (TileSize) -> Unit, onDismiss: () 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_tile_size)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 for (size in TileSize.entries) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         RadioButton(selected = size == current, onClick = {
@@ -83,7 +82,7 @@ fun PermissionDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_permission_title)) },
-        text = { Text(stringResource(R.string.home_permission_message)) },
+        text = { Text(stringResource(R.string.home_permission_message), modifier = Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()

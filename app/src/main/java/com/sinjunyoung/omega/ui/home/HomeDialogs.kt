@@ -106,7 +106,7 @@ fun ConfirmDialog(title: String, message: String, onConfirm: () -> Unit, onDismi
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(message) },
+        text = { Text(message, modifier = Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
