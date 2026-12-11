@@ -258,18 +258,6 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     }
                 }
-                val core = controller.coreDownload
-                if (core != null) {
-                    Text(
-                        stringResource(R.string.home_core_downloading, core.name, core.index, core.total, (core.progress * 100).toInt()),
-                        style = MaterialTheme.typography.labelLarge.merge(WallpaperTextStyle),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                    LinearProgressIndicator(
-                        progress = { core.progress },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    )
-                }
                 if (movingKey != null) {
                     Text(
                         stringResource(R.string.home_move_hint),

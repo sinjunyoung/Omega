@@ -45,7 +45,6 @@
     <string name="home_add_folder">Add folder</string>
     <string name="home_add_to_folder">Add to folder</string>
     <string name="home_auto_folders">Sort new ROMs into system folders</string>
-    <string name="home_core_downloading">Downloading core: %1$s (%2$d/%3$d) %4$d%%</string>
     <string name="home_delete_message">Delete “%1$s”? Save files are kept.</string>
     <string name="home_delete_title">Delete ROM</string>
     <string name="home_folder_remove">Remove</string>
