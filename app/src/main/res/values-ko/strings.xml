@@ -15,6 +15,9 @@
     <string name="game_ds_graphics_potato">포테이토 (3D 격프레임, 가장 가벼움)</string>
     <string name="game_ds_graphics_restart">게임을 다시 시작하면 적용돼요</string>
     <string name="game_ds_graphics_software">소프트웨어 (가장 정확)</string>
+    <string name="game_dual_screen_off">꺼짐</string>
+    <string name="game_dual_screen_on">켜짐</string>
+    <string name="game_dual_screen_shown">아래 화면을 %1$s에 표시해요</string>
     <string name="game_error_download">코어를 다운로드하지 못했습니다.</string>
     <string name="game_error_load">게임을 불러오지 못했습니다.</string>
     <string name="game_error_no_core">이 기종에 사용할 코어가 없습니다.</string>
@@ -32,6 +35,7 @@
     <string name="game_loading">게임 불러오는 중…</string>
     <string name="game_menu_disc">디스크 교체</string>
     <string name="game_menu_ds_graphics">DS 그래픽</string>
+    <string name="game_menu_dual_screen">듀얼 스크린</string>
     <string name="game_menu_exit">나가기</string>
     <string name="game_menu_fast_forward">빨리감기</string>
     <string name="game_menu_filter">화면 필터</string>

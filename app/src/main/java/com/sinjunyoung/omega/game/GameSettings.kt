@@ -29,6 +29,12 @@ class GameSettings(context: Context) {
             preferences.edit().putString(KEY_DS_GRAPHICS, value.name).apply()
         }
 
+    var dsDualScreen: Boolean
+        get() = preferences.getBoolean(KEY_DS_DUAL_SCREEN, true)
+        set(value) {
+            preferences.edit().putBoolean(KEY_DS_DUAL_SCREEN, value).apply()
+        }
+
     var fastForwardSpeed: FastForwardSpeed
         get() = FastForwardSpeed.entries.firstOrNull { it.name == preferences.getString(KEY_FAST_FORWARD, null) } ?: FastForwardSpeed.Double
         set(value) {
@@ -46,5 +52,6 @@ class GameSettings(context: Context) {
         const val KEY_FAST_FORWARD = "fast_forward_speed"
         const val KEY_DS_LAYOUT = "ds_layout"
         const val KEY_DS_GRAPHICS = "ds_graphics"
+        const val KEY_DS_DUAL_SCREEN = "ds_dual_screen"
     }
 }

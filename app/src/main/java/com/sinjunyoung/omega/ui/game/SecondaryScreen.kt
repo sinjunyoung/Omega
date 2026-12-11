@@ -52,11 +52,15 @@ class SecondaryScreenPresentation(
 fun secondaryDisplay(context: Context): Display? {
     val manager = context.getSystemService(DisplayManager::class.java) ?: return null
     return manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
-        .firstOrNull { it.displayId != Display.DEFAULT_DISPLAY && it.state != Display.STATE_OFF }
+        .firstOrNull {
+            it.displayId != Display.DEFAULT_DISPLAY &&
+                it.state == Display.STATE_ON &&
+                (it.flags and Display.FLAG_PRIVATE) == 0
+        }
 }
 
 @Composable
-fun DualScreenEffect(enabled: Boolean, holder: GameHolder, onChanged: (Boolean) -> Unit) {
+fun DualScreenEffect(enabled: Boolean, holder: GameHolder, onChanged: (Display?) -> Unit) {
     val context = LocalContext.current
     DisposableEffect(enabled, holder) {
         val manager = context.getSystemService(DisplayManager::class.java)
@@ -68,7 +72,7 @@ fun DualScreenEffect(enabled: Boolean, holder: GameHolder, onChanged: (Boolean) 
                 presentation = null
                 holder.onSecondarySurfaceChanged(null)
                 holder.useDualScreen(false)
-                onChanged(false)
+                onChanged(null)
             }
         }
 
@@ -88,7 +92,7 @@ fun DualScreenEffect(enabled: Boolean, holder: GameHolder, onChanged: (Boolean) 
             if (shown) {
                 presentation = created
                 holder.useDualScreen(true)
-                onChanged(true)
+                onChanged(display)
             }
         }
 

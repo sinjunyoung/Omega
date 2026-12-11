@@ -15,6 +15,9 @@
     <string name="game_ds_graphics_potato">Potato (3D every other frame, lightest)</string>
     <string name="game_ds_graphics_restart">Applies the next time the game starts</string>
     <string name="game_ds_graphics_software">Software (most accurate)</string>
+    <string name="game_dual_screen_off">Off</string>
+    <string name="game_dual_screen_on">On</string>
+    <string name="game_dual_screen_shown">Showing the bottom screen on %1$s</string>
     <string name="game_error_download">Failed to download the core.</string>
     <string name="game_error_load">Failed to load the game.</string>
     <string name="game_error_no_core">No core is available for this system.</string>
@@ -32,6 +35,7 @@
     <string name="game_loading">Loading game…</string>
     <string name="game_menu_disc">Change disc</string>
     <string name="game_menu_ds_graphics">DS graphics</string>
+    <string name="game_menu_dual_screen">Dual screen</string>
     <string name="game_menu_exit">Quit</string>
     <string name="game_menu_fast_forward">Fast forward</string>
     <string name="game_menu_filter">Filter</string>

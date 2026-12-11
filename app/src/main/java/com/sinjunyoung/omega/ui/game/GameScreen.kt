@@ -82,8 +82,15 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     var dsGraphics by remember { mutableStateOf(settings.dsGraphics) }
     val graphicsChanged = stringResource(R.string.game_ds_graphics_restart)
 
-    DualScreenEffect(enabled = isDs, holder = holder) { dual ->
-        holder.setOption(DsLayout.OPTION_KEY, if (dual) DsLayout.TopBottom.optionValue else dsLayout.optionValue)
+    var dualScreenEnabled by remember { mutableStateOf(settings.dsDualScreen) }
+    var secondaryName by remember { mutableStateOf<String?>(null) }
+    val dualScreenShown = stringResource(R.string.game_dual_screen_shown)
+    DualScreenEffect(enabled = isDs && dualScreenEnabled, holder = holder) { display ->
+        secondaryName = display?.name
+        holder.setOption(DsLayout.OPTION_KEY, if (display != null) DsLayout.TopBottom.optionValue else dsLayout.optionValue)
+        if (display != null) {
+            Toast.makeText(context, dualScreenShown.format(display.name), Toast.LENGTH_SHORT).show()
+        }
     }
 
     LaunchedEffect(menuOpen) {
@@ -97,7 +104,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     LaunchedEffect(rom) {
         val store = StateStore(paths.states, rom)
         val options = if (isDs) {
-            val layout = if (secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
+            val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
             mapOf(DsLayout.OPTION_KEY to layout.optionValue) + dsGraphics.options(context).also {
                 Log.i(GAME_TAG, "DS graphics: ${dsGraphics.resolve(context)} $it")
             }
@@ -152,6 +159,10 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             settings.dsGraphics = it
             Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
         },
+        onDualScreen = {
+            dualScreenEnabled = !dualScreenEnabled
+            settings.dsDualScreen = dualScreenEnabled
+        },
         onLayout = {
             dsLayout = it
             settings.dsLayout = it
@@ -192,6 +203,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                         discs = discs,
                         layout = if (isDs && !holder.dualScreen) dsLayout else null,
                         graphics = if (isDs) dsGraphics else null,
+                        dualScreen = if (isDs && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,
                         actions = actions,
                     )
                 }

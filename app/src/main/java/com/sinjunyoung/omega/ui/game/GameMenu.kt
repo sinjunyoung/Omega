@@ -93,6 +93,7 @@ class GameMenuActions(
     val onDisc: suspend (Int) -> Boolean,
     val onLayout: (DsLayout) -> Unit,
     val onGraphics: (DsGraphics) -> Unit,
+    val onDualScreen: () -> Unit,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
     val onExit: () -> Unit,
@@ -108,6 +109,7 @@ fun GameMenu(
     discs: DiscState?,
     layout: DsLayout?,
     graphics: DsGraphics?,
+    dualScreen: Boolean?,
     actions: GameMenuActions,
 ) {
     var page by remember { mutableStateOf(MenuPage.Main) }
@@ -156,7 +158,7 @@ fun GameMenu(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 when (page) {
-                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, actions) { page = it }
+                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, dualScreen, actions) { page = it }
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { page = MenuPage.Main }
                     MenuPage.Speed -> ChoicePage(
@@ -221,6 +223,7 @@ private fun MainPage(
     discs: DiscState?,
     layout: DsLayout?,
     graphics: DsGraphics?,
+    dualScreen: Boolean?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
 ) {
@@ -236,6 +239,11 @@ private fun MainPage(
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), discLabel(it, it.current)) { onPage(MenuPage.Disc) } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
         graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_ds_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
+        dualScreen?.let {
+            MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
+                actions.onDualScreen()
+            }
+        },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)
