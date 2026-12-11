@@ -44,7 +44,7 @@ object CoreRegistry {
             extensions = setOf("3ds", "3dsx", "cci", "cxi"),
         ),
         CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Omega("libomega_ppsspp.so")),
-        CoreDescriptor("fbneo", "FinalBurn Neo", GameSystem.ARCADE, CoreSource.Libretro("fbneo_libretro_android.so")),
+        CoreDescriptor("fbneo", "FinalBurn Neo", GameSystem.ARCADE, CoreSource.Omega("libomega_fbneo.so")),
     )
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }
