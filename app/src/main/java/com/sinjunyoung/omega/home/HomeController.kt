@@ -68,14 +68,23 @@ class HomeController(private val context: Context) {
         refresh()
     }
 
-    suspend fun refresh() {
+    suspend fun refresh() = refresh { false }
+
+    suspend fun rescanAll() = refresh { true }
+
+    suspend fun rescanFolder(folderId: String) {
+        val games = folder(folderId)?.games?.toSet() ?: return
+        refresh { it in games }
+    }
+
+    private suspend fun refresh(reidentify: (String) -> Boolean) {
         if (scan != null) {
             return
         }
         scan = ScanProgress(0, 0)
         ThumbnailManager.active = false
         try {
-            show(library.scan { progress -> scan = progress })
+            show(library.scan(reidentify) { progress -> scan = progress })
         } finally {
             scan = null
             ThumbnailManager.active = true

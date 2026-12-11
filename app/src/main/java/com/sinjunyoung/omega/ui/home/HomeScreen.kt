@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -23,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -188,6 +191,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     BackHandler(enabled = movingKey != null) { movingKey = null }
 
     val folderOpen = openFolderId != null
+    var pullRefreshing by remember { mutableStateOf(false) }
     var returnFocusKey by remember { mutableStateOf<String?>(null) }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -323,9 +327,23 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
+                PullToRefreshBox(
+                    isRefreshing = pullRefreshing,
+                    onRefresh = {
+                        pullRefreshing = true
+                        scope.launch {
+                            try {
+                                controller.rescanAll()
+                            } finally {
+                                pullRefreshing = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                 if (tiles.isEmpty()) {
-                    if (progress == null) {
-                        Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        if (progress == null) {
                             Text(
                                 stringResource(R.string.library_empty),
                                 style = WallpaperTextStyle,
@@ -378,6 +396,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
+                }
             }
         }
 
@@ -397,6 +416,17 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 onRename = { if (folder.collection == null) dialog = HomeDialog.Rename(folder) },
                 onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
                 onReorder = { rom, index -> controller.reorderInFolder(folder.id, rom, index) },
+                refreshing = pullRefreshing,
+                onRefresh = {
+                    pullRefreshing = true
+                    scope.launch {
+                        try {
+                            controller.rescanFolder(folder.id)
+                        } finally {
+                            pullRefreshing = false
+                        }
+                    }
+                },
                 focusKey = lastPlayed?.let { HomeItem.Game.keyOf(it) },
             )
         } else if (openFolderId != null && controller.loaded) {
@@ -580,6 +610,8 @@ private fun FolderOverlay(
     onRename: () -> Unit,
     onMenu: (HomeTile.Game) -> Unit,
     onReorder: (String, Int) -> Unit,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
     focusKey: String?,
 ) {
     BackHandler(onBack = onClose)
@@ -597,6 +629,11 @@ private fun FolderOverlay(
                     }
                 },
             )
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
             DraggableGrid(
                 tiles = tiles,
                 allowMerge = false,
@@ -620,6 +657,7 @@ private fun FolderOverlay(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 focusKey = focusKey?.takeIf { key -> tiles.any { it.key == key } } ?: tiles.firstOrNull()?.key,
             )
+            }
         }
     }
 }

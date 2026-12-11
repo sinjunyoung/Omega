@@ -26,7 +26,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
     fun cached(): List<RomEntry> = store.all().filter { it.file.path !in sources.hidden() }.sortedWith(ORDER)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun scan(onProgress: (ScanProgress) -> Unit): List<RomEntry> = withContext(Dispatchers.IO) {
+    suspend fun scan(reidentify: (String) -> Boolean = { false }, onProgress: (ScanProgress) -> Unit): List<RomEntry> = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         val roots = listOf(paths.roms) + sources.folders().map(::File)
         val hidden = sources.hidden()
@@ -39,7 +39,8 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         val roms = coroutineScope {
             files.map { file ->
                 async(worker) {
-                    val entry = store.get(file, database.version) ?: RomResolver.resolve(file)?.let { rom ->
+                    val cached = if (reidentify(file.path)) null else store.get(file, database.version)
+                    val entry = cached ?: RomResolver.resolve(file)?.let { rom ->
                         rom.copy(identification = identifier.identify(rom)).also { store.put(it, database.version) }
                     }
                     val count = done.incrementAndGet()
