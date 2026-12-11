@@ -6,6 +6,10 @@
 #include <GPU.h>
 #include <SPU.h>
 #include <Args.h>
+#ifdef OGLRENDERER_ENABLED
+#include <GPU3D_OpenGL.h>
+#include <OpenGLSupport.h>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -28,6 +32,9 @@ constexpr int kScreenHeight = 192;
 constexpr double kFrameRate = 33513982.0 / 560190.0;
 constexpr double kSampleRate = 48000.0;
 constexpr const char* kLayoutKey = "melonds_screen_layout1";
+constexpr const char* kRendererKey = "omega_melonds_renderer";
+constexpr const char* kScaleKey = "omega_melonds_scale";
+constexpr int kMaxScale = 4;
 
 enum class Layout { TopBottom, LeftRight, Hybrid, TopOnly, BottomOnly };
 
@@ -64,11 +71,34 @@ Layout g_layout = Layout::TopBottom;
 std::vector<uint32_t> g_frame;
 std::array<int16_t, 4096 * 2> g_audio{};
 size_t g_stateSize = 0;
+bool g_wantOpenGl = false;
+int g_scale = 1;
+retro_hw_render_callback g_hw{};
+bool g_glReady = false;
+
+#ifdef OGLRENDERER_ENABLED
+GLuint g_outputTextures[2] = {0, 0};
+GLuint g_blitProgram = 0;
+GLuint g_blitVao = 0;
+GLuint g_blitBuffer = 0;
+GLuint g_softTexture = 0;
+bool g_blitReady = false;
+#endif
 
 const retro_variable kVariables[] = {
     {kLayoutKey, "Screen layout; top-bottom|left-right|hybrid-top|top|bottom"},
+    {kRendererKey, "Renderer; opengl|software"},
+    {kScaleKey, "Internal resolution; 2|1|3|4"},
     {nullptr, nullptr},
 };
+
+std::string optionValue(const char* key) {
+    retro_variable variable{key, nullptr};
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) && variable.value != nullptr) {
+        return variable.value;
+    }
+    return {};
+}
 
 Layout parseLayout(const char* value) {
     std::string text = value != nullptr ? value : "";
@@ -106,10 +136,11 @@ void readOptions(bool notifyGeometry) {
     if (changed && notifyGeometry) {
         LayoutGeometry geometry = geometryFor(g_layout);
         retro_game_geometry info{};
-        info.base_width = static_cast<unsigned>(geometry.width);
-        info.base_height = static_cast<unsigned>(geometry.height);
-        info.max_width = kScreenWidth * 3;
-        info.max_height = kScreenHeight * 2;
+        int scale = g_glReady ? g_scale : 1;
+        info.base_width = static_cast<unsigned>(geometry.width * scale);
+        info.base_height = static_cast<unsigned>(geometry.height * scale);
+        info.max_width = static_cast<unsigned>(kScreenWidth * 3 * kMaxScale);
+        info.max_height = static_cast<unsigned>(kScreenHeight * 2 * kMaxScale);
         info.aspect_ratio = static_cast<float>(geometry.width) / static_cast<float>(geometry.height);
         environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
     }
@@ -183,6 +214,214 @@ void drainAudio() {
         audio_batch_cb(g_audio.data(), static_cast<size_t>(frames));
     }
 }
+
+#ifdef OGLRENDERER_ENABLED
+const char* kBlitVertex = R"(#version 300 es
+layout(location = 0) in vec2 aPosition;
+layout(location = 1) in vec2 aTexCoord;
+out vec2 vTexCoord;
+void main() {
+    vTexCoord = aTexCoord;
+    gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+)";
+
+const char* kBlitFragment = R"(#version 300 es
+precision mediump float;
+uniform sampler2D uSource;
+in vec2 vTexCoord;
+out vec4 fragColor;
+void main() {
+    fragColor = vec4(texture(uSource, vTexCoord).rgb, 1.0);
+}
+)";
+
+GLuint compileShader(GLenum type, const char* source) {
+    GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &source, nullptr);
+    glCompileShader(shader);
+    GLint ok = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char text[512];
+        glGetShaderInfoLog(shader, sizeof(text), nullptr, text);
+        OmegaMelonDS::log(3, text);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+bool createBlitter() {
+    GLuint vs = compileShader(GL_VERTEX_SHADER, kBlitVertex);
+    GLuint fs = compileShader(GL_FRAGMENT_SHADER, kBlitFragment);
+    if (vs == 0 || fs == 0) {
+        return false;
+    }
+    g_blitProgram = glCreateProgram();
+    glAttachShader(g_blitProgram, vs);
+    glAttachShader(g_blitProgram, fs);
+    glLinkProgram(g_blitProgram);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    GLint ok = 0;
+    glGetProgramiv(g_blitProgram, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        return false;
+    }
+    glGenVertexArrays(1, &g_blitVao);
+    glGenBuffers(1, &g_blitBuffer);
+    int width = kScreenWidth * g_scale;
+    int height = (kScreenHeight * 2 + 2) * g_scale;
+    glGenTextures(2, g_outputTextures);
+    for (GLuint texture : g_outputTextures) {
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    glGenTextures(1, &g_softTexture);
+    glBindTexture(GL_TEXTURE_2D, g_softTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    std::vector<uint32_t> blank(static_cast<size_t>(kScreenWidth) * (kScreenHeight * 2 + 2), 0xFF000000u);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kScreenWidth, kScreenHeight * 2 + 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, blank.data());
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return true;
+}
+
+void uploadSoftware() {
+    int front = g_nds->GPU.FrontBuffer;
+    const uint32_t* top = g_nds->GPU.Framebuffer[front][0].get();
+    const uint32_t* bottom = g_nds->GPU.Framebuffer[front][1].get();
+    glBindTexture(GL_TEXTURE_2D, g_softTexture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    if (top != nullptr) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kScreenWidth, kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, top);
+    }
+    if (bottom != nullptr) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, kScreenHeight + 2, kScreenWidth, kScreenHeight, GL_RGBA, GL_UNSIGNED_BYTE, bottom);
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void destroyBlitter() {
+    if (g_softTexture != 0) glDeleteTextures(1, &g_softTexture);
+    g_softTexture = 0;
+    g_blitReady = false;
+    if (g_blitProgram != 0) glDeleteProgram(g_blitProgram);
+    if (g_blitVao != 0) glDeleteVertexArrays(1, &g_blitVao);
+    if (g_blitBuffer != 0) glDeleteBuffers(1, &g_blitBuffer);
+    if (g_outputTextures[0] != 0) glDeleteTextures(2, g_outputTextures);
+    g_blitProgram = 0;
+    g_blitVao = 0;
+    g_blitBuffer = 0;
+    g_outputTextures[0] = g_outputTextures[1] = 0;
+}
+
+void appendQuad(std::vector<float>& vertices, const Rect& rect, int width, int height, float v0, float v1) {
+    float x0 = static_cast<float>(rect.x) / width * 2.0f - 1.0f;
+    float x1 = static_cast<float>(rect.x + rect.width) / width * 2.0f - 1.0f;
+    float yTop = 1.0f - static_cast<float>(rect.y) / height * 2.0f;
+    float yBottom = 1.0f - static_cast<float>(rect.y + rect.height) / height * 2.0f;
+    const float quad[] = {
+        x0, yBottom, 0.0f, v0,
+        x1, yBottom, 1.0f, v0,
+        x0, yTop, 0.0f, v1,
+        x1, yBottom, 1.0f, v0,
+        x1, yTop, 1.0f, v1,
+        x0, yTop, 0.0f, v1,
+    };
+    vertices.insert(vertices.end(), std::begin(quad), std::end(quad));
+}
+
+void presentHardware(GLuint texture, int scale) {
+    LayoutGeometry geometry = geometryFor(g_layout);
+    int width = geometry.width * scale;
+    int height = geometry.height * scale;
+    const float total = static_cast<float>(kScreenHeight * 2 + 2);
+    const float topLow = static_cast<float>(kScreenHeight + 2) / total;
+    const float bottomHigh = static_cast<float>(kScreenHeight) / total;
+    std::vector<float> vertices;
+    if (geometry.hasTop) appendQuad(vertices, geometry.top, geometry.width, geometry.height, bottomHigh, 0.0f);
+    if (geometry.hasBottom) appendQuad(vertices, geometry.bottom, geometry.width, geometry.height, 1.0f, topLow);
+    if (geometry.hasExtra) appendQuad(vertices, geometry.extra, geometry.width, geometry.height, bottomHigh, 0.0f);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(g_hw.get_current_framebuffer()));
+    glViewport(0, 0, width, height);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glUseProgram(g_blitProgram);
+    glUniform1i(glGetUniformLocation(g_blitProgram, "uSource"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindSampler(0, 0);
+    glBindVertexArray(g_blitVao);
+    glBindBuffer(GL_ARRAY_BUFFER, g_blitBuffer);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size() * sizeof(float)), vertices.data(), GL_STREAM_DRAW);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices.size() / 4));
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glUseProgram(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    video_cb(RETRO_HW_FRAME_BUFFER_VALID, static_cast<unsigned>(width), static_cast<unsigned>(height), 0);
+}
+
+void contextReset() {
+    if (!g_nds) {
+        return;
+    }
+    g_blitReady = createBlitter();
+    if (!g_blitReady) {
+        OmegaMelonDS::log(3, "OpenGL presentation unavailable");
+        destroyBlitter();
+        g_glReady = false;
+        return;
+    }
+    auto renderer = GLRenderer::New();
+    if (!renderer) {
+        OmegaMelonDS::log(2, "OpenGL renderer unavailable, using software rendering");
+        g_glReady = false;
+        return;
+    }
+    renderer->SetRenderSettings(true, g_scale);
+    g_nds->GPU.SetRenderer3D(std::move(renderer));
+    g_glReady = true;
+    OmegaMelonDS::log(1, "OpenGL renderer ready");
+    LayoutGeometry geometry = geometryFor(g_layout);
+    retro_game_geometry info{};
+    info.base_width = static_cast<unsigned>(geometry.width * g_scale);
+    info.base_height = static_cast<unsigned>(geometry.height * g_scale);
+    info.max_width = static_cast<unsigned>(kScreenWidth * 3 * kMaxScale);
+    info.max_height = static_cast<unsigned>(kScreenHeight * 2 * kMaxScale);
+    info.aspect_ratio = static_cast<float>(geometry.width) / static_cast<float>(geometry.height);
+    environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &info);
+}
+
+void contextDestroy() {
+    if (g_glReady && g_nds) {
+        g_nds->GPU.SetRenderer3D(std::make_unique<SoftRenderer>());
+    }
+    destroyBlitter();
+    g_glReady = false;
+}
+#endif
 
 std::string baseName(const std::string& path) {
     size_t slash = path.find_last_of("/\\");
@@ -266,10 +505,11 @@ RETRO_API void retro_get_system_info(retro_system_info* info) {
 RETRO_API void retro_get_system_av_info(retro_system_av_info* info) {
     LayoutGeometry geometry = geometryFor(g_layout);
     std::memset(info, 0, sizeof(*info));
-    info->geometry.base_width = static_cast<unsigned>(geometry.width);
-    info->geometry.base_height = static_cast<unsigned>(geometry.height);
-    info->geometry.max_width = kScreenWidth * 3;
-    info->geometry.max_height = kScreenHeight * 2;
+    int scale = g_wantOpenGl ? g_scale : 1;
+    info->geometry.base_width = static_cast<unsigned>(geometry.width * scale);
+    info->geometry.base_height = static_cast<unsigned>(geometry.height * scale);
+    info->geometry.max_width = static_cast<unsigned>(kScreenWidth * 3 * kMaxScale);
+    info->geometry.max_height = static_cast<unsigned>(kScreenHeight * 2 * kMaxScale);
     info->geometry.aspect_ratio = static_cast<float>(geometry.width) / static_cast<float>(geometry.height);
     info->timing.fps = kFrameRate;
     info->timing.sample_rate = kSampleRate;
@@ -297,6 +537,31 @@ RETRO_API void retro_run(void) {
         readOptions(true);
     }
     updateInput();
+#ifdef OGLRENDERER_ENABLED
+    if (g_glReady) {
+        auto& renderer = g_nds->GPU.GetRenderer3D();
+        while (renderer.NeedsShaderCompile()) {
+            int current = 0;
+            int count = 0;
+            renderer.ShaderCompileStep(current, count);
+        }
+        int back = g_nds->GPU.FrontBuffer ? 0 : 1;
+        renderer.SetOutputTexture(back, g_outputTextures[back]);
+        g_nds->RunFrame();
+        presentHardware(g_outputTextures[back], g_scale);
+        drainAudio();
+        return;
+    }
+    if (g_wantOpenGl) {
+        g_nds->RunFrame();
+        if (g_blitReady) {
+            uploadSoftware();
+            presentHardware(g_softTexture, 1);
+        }
+        drainAudio();
+        return;
+    }
+#endif
     g_nds->RunFrame();
     presentSoftware();
     drainAudio();
@@ -373,6 +638,22 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
         return false;
     }
     readOptions(false);
+    g_scale = std::clamp(std::atoi(optionValue(kScaleKey).c_str()), 1, kMaxScale);
+    g_wantOpenGl = false;
+#ifdef OGLRENDERER_ENABLED
+    if (optionValue(kRendererKey) != "software") {
+        g_hw = retro_hw_render_callback{};
+        g_hw.context_type = RETRO_HW_CONTEXT_OPENGLES_VERSION;
+        g_hw.version_major = 3;
+        g_hw.version_minor = 2;
+        g_hw.context_reset = contextReset;
+        g_hw.context_destroy = contextDestroy;
+        g_hw.depth = false;
+        g_hw.stencil = false;
+        g_hw.bottom_left_origin = true;
+        g_wantOpenGl = environ_cb(RETRO_ENVIRONMENT_SET_HW_RENDER, &g_hw);
+    }
+#endif
 
     std::vector<uint8_t> rom = readFile(game->path);
     if (rom.empty()) {
