@@ -10,6 +10,15 @@ val omegaAbis = (findProperty("omega.abis") as String?)
     ?.filter { it.isNotEmpty() }
     ?: listOf("arm64-v8a")
 
+val omegaVersionName = (findProperty("omega.version") as String?)
+    ?.removePrefix("v")
+    ?.takeIf { it.matches(Regex("""\d+\.\d+\.\d+""")) }
+    ?: "0.1.0"
+
+val omegaVersionCode = omegaVersionName.split(".")
+    .map { it.toInt() }
+    .let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
+
 android {
     namespace = "com.sinjunyoung.omega"
     compileSdk = 35
@@ -18,8 +27,8 @@ android {
         applicationId = "com.sinjunyoung.omega"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = omegaVersionCode
+        versionName = omegaVersionName
 
         ndk {
             abiFilters += omegaAbis
