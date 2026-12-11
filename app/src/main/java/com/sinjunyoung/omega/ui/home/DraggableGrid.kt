@@ -80,7 +80,8 @@ fun DraggableGrid(
 ) {
     val gridState = rememberLazyGridState()
     val focusRequesters = remember { HashMap<String, FocusRequester>() }
-    LaunchedEffect(focusKey, focusEnabled) {
+    val focusPresent = focusKey != null && tiles.any { it.key == focusKey }
+    LaunchedEffect(focusKey, focusEnabled, focusPresent) {
         val key = focusKey ?: return@LaunchedEffect
         if (!focusEnabled) {
             return@LaunchedEffect

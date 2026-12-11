@@ -41,6 +41,7 @@ public:
     bool capture(std::vector<uint32_t>& pixels, unsigned& width, unsigned& height);
     void setVulkanNegotiation(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
     const retro_hw_render_interface_vulkan* vulkanInterface() const;
+    void releaseVulkan();
 
 private:
     void convert(const void* data, unsigned width, unsigned height, size_t pitch);

@@ -10,6 +10,7 @@ import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.VideoFilter
+import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.emulation.EmulationSession
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.StateSlot
@@ -214,19 +215,27 @@ class GameHolder : GamepadInput.Sink {
     fun release() {
         GamepadInput.setSuspended(false)
         GamepadInput.detach(this)
-        saveAutoState()
-        session?.stop()
-        session = null
-        core?.unload()
+        val target = core
+        val running = session
+        val stateStore = store
         core = null
+        session = null
         store = null
+        CoreLifecycle.run {
+            saveAutoState(target, running, stateStore)
+            running?.stop()
+            target?.unload()
+        }
     }
 
-    @Synchronized
     fun saveAutoState() {
-        val target = core ?: return
-        val running = session ?: return
-        val stateStore = store ?: return
+        saveAutoState(core, session, store)
+    }
+
+    private fun saveAutoState(target: EmulatorCore?, running: EmulationSession?, stateStore: StateStore?) {
+        if (target == null || running == null || stateStore == null) {
+            return
+        }
         if (running.framesRun < MIN_FRAMES_FOR_AUTO_SAVE) {
             return
         }

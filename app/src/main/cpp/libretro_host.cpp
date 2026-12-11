@@ -436,6 +436,7 @@ void releaseCore() {
         g_host->api.deinit();
         g_host->coreInitialized = false;
     }
+    g_host->video.releaseVulkan();
     g_host->audio.stop();
     if (g_host->api.handle != nullptr) {
         dlclose(g_host->api.handle);

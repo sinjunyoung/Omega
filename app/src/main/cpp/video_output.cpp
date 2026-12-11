@@ -638,7 +638,6 @@ void VideoOutput::destroyContext() {
             hw_.context_destroy();
         }
         if (vulkan_) {
-            vulkanBridge_.destroy();
             destroyVulkanImage();
         }
         destroyFramebuffer();
@@ -914,6 +913,10 @@ void VideoOutput::render() {
 
 void VideoOutput::setVulkanNegotiation(const retro_hw_render_context_negotiation_interface_vulkan* negotiation) {
     vulkanBridge_.setNegotiation(negotiation);
+}
+
+void VideoOutput::releaseVulkan() {
+    vulkanBridge_.destroy();
 }
 
 const retro_hw_render_interface_vulkan* VideoOutput::vulkanInterface() const {

@@ -53,6 +53,7 @@ import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
+import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
@@ -117,6 +118,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     }
 
     LaunchedEffect(rom) {
+        CoreLifecycle.idle()
         val descriptor = CoreChoices(context, paths).resolve(rom)
         if (descriptor == null) {
             state = GameUiState.Failed(GameFailure.NoCore, rom.system.name)
@@ -154,7 +156,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> holder.setPaused(true)
                 Lifecycle.Event.ON_RESUME -> holder.setPaused(false)
-                Lifecycle.Event.ON_STOP -> Thread { holder.saveAutoState() }.start()
+                Lifecycle.Event.ON_STOP -> CoreLifecycle.run { holder.saveAutoState() }
                 else -> Unit
             }
         }

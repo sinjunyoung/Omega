@@ -103,6 +103,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var autoLoadState by remember { mutableStateOf(gameSettings.autoLoadState) }
 
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastPlayed by rememberSaveable { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
     var movingKey by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -165,6 +166,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
 
     fun play(rom: String) {
         val entry = controller.roms[rom] ?: return
+        lastPlayed = rom
         controller.played(rom)
         onPlay(entry)
     }
@@ -373,7 +375,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                         focusEnabled = !folderOpen,
-                        focusKey = returnFocusKey,
+                        focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
             }
@@ -395,6 +397,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 onRename = { if (folder.collection == null) dialog = HomeDialog.Rename(folder) },
                 onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
                 onReorder = { rom, index -> controller.reorderInFolder(folder.id, rom, index) },
+                focusKey = lastPlayed?.let { HomeItem.Game.keyOf(it) },
             )
         } else if (openFolderId != null && controller.loaded) {
             openFolderId = null
@@ -577,6 +580,7 @@ private fun FolderOverlay(
     onRename: () -> Unit,
     onMenu: (HomeTile.Game) -> Unit,
     onReorder: (String, Int) -> Unit,
+    focusKey: String?,
 ) {
     BackHandler(onBack = onClose)
     val tiles = folder.games.map { HomeTile.Game(it, roms[it]) }
@@ -614,7 +618,7 @@ private fun FolderOverlay(
                 images = images,
                 onVisible = onVisible,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                focusKey = tiles.firstOrNull()?.key,
+                focusKey = focusKey?.takeIf { key -> tiles.any { it.key == key } } ?: tiles.firstOrNull()?.key,
             )
         }
     }
