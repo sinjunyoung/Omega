@@ -162,9 +162,19 @@ grep -E "OmegaCores" "$OUT/logcat-folder.txt" | tail -5
 adb shell input tap 60 133
 sleep 3
 adb exec-out screencap -p > "$OUT/folder-open.png"
+adb shell input keyevent KEYCODE_DPAD_RIGHT
+sleep 1
+adb shell input keyevent KEYCODE_DPAD_LEFT
+sleep 1
+adb exec-out screencap -p > "$OUT/folder-focus.png"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb shell input keyevent KEYCODE_DPAD_RIGHT
+sleep 1
+adb exec-out screencap -p > "$OUT/home-focus.png"
 grep -q "Omega Folder Test (J).gba: code=OMEG" "$OUT/logcat-folder.txt" || fail "sub folder ROM not identified by header"
 
-python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/menu.png" "$OUT/menu-save.png" "$OUT/menu-exit.png" "$OUT/library.png" "$OUT/library-folder.png" "$OUT/library-boxart.png" "$OUT/folder-open.png"
+python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/menu.png" "$OUT/menu-save.png" "$OUT/menu-exit.png" "$OUT/library.png" "$OUT/library-folder.png" "$OUT/library-boxart.png" "$OUT/folder-open.png" "$OUT/folder-focus.png" "$OUT/home-focus.png"
 python3 test/screenshot-check.py white "$OUT/running-1.png" || fail "box not white before input"
 grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py yellow "$OUT"/button-a-*.png || fail "gamepad A did not reach the core"

@@ -23,6 +23,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -242,6 +243,7 @@ fun DraggableGrid(
                 },
         ) {
             items(currentTiles, key = { it.key }) { tile ->
+                var focused by remember(tile.key) { mutableStateOf(false) }
                 TileView(
                     tile = tile,
                     highlighted = tile.key == hoverMergeKey || tile.key == movingKey,
@@ -250,6 +252,7 @@ fun DraggableGrid(
                     modifier = Modifier
                         .animateItem()
                         .alpha(if (tile.key == dragKey) 0.25f else 1f)
+                        .rainbowBorder(focused && focusEnabled)
                         .clip(RoundedCornerShape(12.dp))
                         .focusRequester(focusRequesters.getOrPut(tile.key) { FocusRequester() })
                         .focusProperties { canFocus = focusEnabled }
@@ -269,6 +272,7 @@ fun DraggableGrid(
                                 else -> false
                             }
                         }
+                        .onFocusChanged { focused = it.isFocused }
                         .clickable { onOpen(tile) },
                 )
             }
