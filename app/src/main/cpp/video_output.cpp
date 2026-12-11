@@ -180,6 +180,14 @@ VideoOutput::~VideoOutput() {
         ANativeWindow_release(window_);
         window_ = nullptr;
     }
+    if (secondaryPending_ != nullptr) {
+        ANativeWindow_release(secondaryPending_);
+        secondaryPending_ = nullptr;
+    }
+    if (secondaryWindow_ != nullptr) {
+        ANativeWindow_release(secondaryWindow_);
+        secondaryWindow_ = nullptr;
+    }
 }
 
 void VideoOutput::setWindow(ANativeWindow* window) {
@@ -624,6 +632,10 @@ void VideoOutput::destroyContext() {
         eglDestroySurface(display_, surface_);
         surface_ = EGL_NO_SURFACE;
     }
+    if (secondarySurface_ != EGL_NO_SURFACE) {
+        eglDestroySurface(display_, secondarySurface_);
+        secondarySurface_ = EGL_NO_SURFACE;
+    }
     if (pbuffer_ != EGL_NO_SURFACE) {
         eglDestroySurface(display_, pbuffer_);
         pbuffer_ = EGL_NO_SURFACE;
@@ -646,6 +658,13 @@ void VideoOutput::releaseRenderer() {
     if (pendingWindow_ != nullptr) {
         windowChanged_ = true;
     }
+    if (secondaryWindow_ != nullptr) {
+        ANativeWindow_release(secondaryWindow_);
+        secondaryWindow_ = nullptr;
+    }
+    if (secondaryPending_ != nullptr) {
+        secondaryChanged_ = true;
+    }
 }
 
 GLuint VideoOutput::program(VideoFilter filter) {
@@ -656,19 +675,138 @@ GLuint VideoOutput::program(VideoFilter filter) {
     return slot;
 }
 
+void VideoOutput::setSecondaryWindow(ANativeWindow* window) {
+    std::lock_guard<std::mutex> lock(windowMutex_);
+    if (secondaryPending_ != nullptr) {
+        ANativeWindow_release(secondaryPending_);
+    }
+    secondaryPending_ = window;
+    secondaryChanged_ = true;
+}
+
+void VideoOutput::setCrop(int output, float x0, float y0, float x1, float y1) {
+    if (output < 0 || output > 1) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(cropMutex_);
+    crops_[output][0] = x0;
+    crops_[output][1] = y0;
+    crops_[output][2] = x1;
+    crops_[output][3] = y1;
+}
+
+bool VideoOutput::ensureSecondarySurface() {
+    {
+        std::lock_guard<std::mutex> lock(windowMutex_);
+        if (secondaryChanged_) {
+            secondaryChanged_ = false;
+            destroySecondarySurface();
+            if (secondaryWindow_ != nullptr) {
+                ANativeWindow_release(secondaryWindow_);
+            }
+            secondaryWindow_ = secondaryPending_;
+            secondaryPending_ = nullptr;
+        }
+    }
+    if (secondaryWindow_ == nullptr || context_ == EGL_NO_CONTEXT) {
+        return false;
+    }
+    if (secondarySurface_ != EGL_NO_SURFACE) {
+        return true;
+    }
+    secondarySurface_ = eglCreateWindowSurface(display_, config_, reinterpret_cast<EGLNativeWindowType>(secondaryWindow_), nullptr);
+    if (secondarySurface_ == EGL_NO_SURFACE) {
+        LOGE("eglCreateWindowSurface (secondary) failed: 0x%x", eglGetError());
+        return false;
+    }
+    return true;
+}
+
+void VideoOutput::destroySecondarySurface() {
+    if (secondarySurface_ == EGL_NO_SURFACE) {
+        return;
+    }
+    if (eglGetCurrentSurface(EGL_DRAW) == secondarySurface_) {
+        EGLSurface fallback = surface_ != EGL_NO_SURFACE ? surface_ : pbuffer_;
+        eglMakeCurrent(display_, fallback, fallback, fallback != EGL_NO_SURFACE ? context_ : EGL_NO_CONTEXT);
+    }
+    eglDestroySurface(display_, secondarySurface_);
+    secondarySurface_ = EGL_NO_SURFACE;
+}
+
+void VideoOutput::draw(EGLSurface target, VideoFilter filter, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop) {
+    float cw = crop[2] - crop[0];
+    float ch = crop[3] - crop[1];
+    GLfloat transform[4] = {
+        base[0] * cw,
+        base[1] * ch,
+        base[0] * crop[0] + base[2],
+        base[1] * crop[1] + base[3],
+    };
+    GLfloat croppedWidth = static_cast<GLfloat>(sourceWidth) * cw;
+    GLfloat croppedHeight = static_cast<GLfloat>(sourceHeight) * ch;
+
+    EGLint surfaceWidth = 0;
+    EGLint surfaceHeight = 0;
+    eglQuerySurface(display_, target, EGL_WIDTH, &surfaceWidth);
+    eglQuerySurface(display_, target, EGL_HEIGHT, &surfaceHeight);
+    glViewport(0, 0, surfaceWidth, surfaceHeight);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    GLuint shader = program(filter);
+    if (shader == 0) {
+        shader = program(VideoFilter::Nearest);
+        if (shader == 0) {
+            return;
+        }
+    }
+    glUseProgram(shader);
+    glUniform1i(glGetUniformLocation(shader, "uSource"), 0);
+    glUniform4fv(glGetUniformLocation(shader, "uTexTransform"), 1, transform);
+    GLint sourceSize = glGetUniformLocation(shader, "uSourceSize");
+    if (sourceSize >= 0) {
+        glUniform2f(sourceSize, croppedWidth, croppedHeight);
+    }
+    GLint outputSize = glGetUniformLocation(shader, "uOutputSize");
+    if (outputSize >= 0) {
+        glUniform2f(outputSize, static_cast<GLfloat>(surfaceWidth), static_cast<GLfloat>(surfaceHeight));
+    }
+
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), kQuad);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), kQuad + 2);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+}
+
 void VideoOutput::render() {
     bool onScreen = ensureSurface();
     if (!onScreen) {
         if (!(hardware_ && offscreenPresent_ && makeCurrent())) {
-            return;
+            if (!(ensureContext() && makeCurrent())) {
+                return;
+            }
         }
     }
 
     auto filter = static_cast<VideoFilter>(filter_.load());
     unsigned sourceWidth;
     unsigned sourceHeight;
-    GLfloat transform[4] = {1.0f, 1.0f, 0.0f, 0.0f};
+    GLfloat base[4] = {1.0f, 1.0f, 0.0f, 0.0f};
     resetState();
+    if (texture_ == 0) {
+        glGenTextures(1, &texture_);
+        glBindTexture(GL_TEXTURE_2D, texture_);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        textureWidth_ = 0;
+        textureHeight_ = 0;
+        std::lock_guard<std::mutex> lock(frameMutex_);
+        frameDirty_ = true;
+    }
     if (hardware_) {
         if (!hardwareFrame_ || framebufferTexture_ == 0) {
             return;
@@ -677,13 +815,13 @@ void VideoOutput::render() {
         sourceHeight = hardwareHeight_;
         GLfloat sx = static_cast<GLfloat>(sourceWidth) / static_cast<GLfloat>(framebufferWidth_);
         GLfloat sy = static_cast<GLfloat>(sourceHeight) / static_cast<GLfloat>(framebufferHeight_);
-        transform[0] = sx;
-        transform[1] = hw_.bottom_left_origin ? -sy : sy;
-        transform[3] = hw_.bottom_left_origin ? sy : 0.0f;
+        base[0] = sx;
+        base[1] = hw_.bottom_left_origin ? -sy : sy;
+        base[3] = hw_.bottom_left_origin ? sy : 0.0f;
         glBindTexture(GL_TEXTURE_2D, framebufferTexture_);
     } else {
         std::lock_guard<std::mutex> lock(frameMutex_);
-        if (frame_.empty() || texture_ == 0) {
+        if (frame_.empty()) {
             return;
         }
         sourceWidth = frameWidth_;
@@ -706,51 +844,37 @@ void VideoOutput::render() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampling);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
 
-    EGLSurface target = onScreen ? surface_ : pbuffer_;
-    EGLint surfaceWidth = 0;
-    EGLint surfaceHeight = 0;
-    eglQuerySurface(display_, target, EGL_WIDTH, &surfaceWidth);
-    eglQuerySurface(display_, target, EGL_HEIGHT, &surfaceHeight);
-    glViewport(0, 0, surfaceWidth, surfaceHeight);
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
+    float crops[2][4];
+    {
+        std::lock_guard<std::mutex> lock(cropMutex_);
+        std::memcpy(crops, crops_, sizeof(crops));
+    }
 
-    GLuint shader = program(filter);
-    if (shader == 0) {
-        shader = program(VideoFilter::Nearest);
-        if (shader == 0) {
-            return;
+    bool secondary = ensureSecondarySurface();
+    if (onScreen || (hardware_ && offscreenPresent_)) {
+        EGLSurface target = onScreen ? surface_ : pbuffer_;
+        draw(target, filter, base, sourceWidth, sourceHeight, crops[0]);
+        if (onScreen && !eglSwapBuffers(display_, surface_)) {
+            EGLint error = eglGetError();
+            if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {
+                destroySurface();
+            }
         }
     }
-    glUseProgram(shader);
-    glUniform1i(glGetUniformLocation(shader, "uSource"), 0);
-    glUniform4fv(glGetUniformLocation(shader, "uTexTransform"), 1, transform);
-    GLint sourceSize = glGetUniformLocation(shader, "uSourceSize");
-    if (sourceSize >= 0) {
-        glUniform2f(sourceSize, static_cast<GLfloat>(sourceWidth), static_cast<GLfloat>(sourceHeight));
+    if (secondary && eglMakeCurrent(display_, secondarySurface_, secondarySurface_, context_)) {
+        eglSwapInterval(display_, 0);
+        draw(secondarySurface_, filter, base, sourceWidth, sourceHeight, crops[1]);
+        if (!eglSwapBuffers(display_, secondarySurface_)) {
+            EGLint error = eglGetError();
+            if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {
+                destroySecondarySurface();
+            }
+        }
+        EGLSurface back = surface_ != EGL_NO_SURFACE ? surface_ : pbuffer_;
+        if (back != EGL_NO_SURFACE) {
+            eglMakeCurrent(display_, back, back, context_);
+        }
     }
-    GLint outputSize = glGetUniformLocation(shader, "uOutputSize");
-    if (outputSize >= 0) {
-        glUniform2f(outputSize, static_cast<GLfloat>(surfaceWidth), static_cast<GLfloat>(surfaceHeight));
-    }
-
-    glEnableVertexAttribArray(0);
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), kQuad);
-    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), kQuad + 2);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    glDisableVertexAttribArray(0);
-    glDisableVertexAttribArray(1);
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
-
-    if (!onScreen) {
-        return;
-    }
-    if (!eglSwapBuffers(display_, surface_)) {
-        EGLint error = eglGetError();
-        if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {
-            destroySurface();
-        }
-    }
 }

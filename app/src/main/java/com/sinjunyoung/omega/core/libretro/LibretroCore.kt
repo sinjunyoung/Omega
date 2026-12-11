@@ -19,11 +19,14 @@ class LibretroCore(
 
     private var loaded = false
     private var pendingSurface: Surface? = null
+    private var pendingSecondary: Surface? = null
+    private val pendingCrops = HashMap<Int, FloatArray>()
 
-    override fun load(rom: File, systemDirectory: File, saveDirectory: File): Boolean {
+    override fun load(rom: File, systemDirectory: File, saveDirectory: File, options: Map<String, String>): Boolean {
         if (!LibretroNative.loadCore(coreFile.absolutePath, systemDirectory.absolutePath, saveDirectory.absolutePath)) {
             return false
         }
+        options.forEach { (key, value) -> LibretroNative.setOption(key, value) }
         val sram = File(saveDirectory, "${rom.nameWithoutExtension}.srm")
         if (!LibretroNative.loadGame(rom.absolutePath, sram.absolutePath)) {
             LibretroNative.unload()
@@ -39,7 +42,27 @@ class LibretroCore(
         )
         loaded = true
         pendingSurface?.let { LibretroNative.setSurface(it) }
+        pendingSecondary?.let { LibretroNative.setSecondarySurface(it) }
+        pendingCrops.forEach { (output, crop) -> LibretroNative.setCrop(output, crop[0], crop[1], crop[2], crop[3]) }
         return true
+    }
+
+    override fun attachSecondarySurface(surface: Surface?) {
+        pendingSecondary = surface
+        if (loaded) {
+            LibretroNative.setSecondarySurface(surface)
+        }
+    }
+
+    override fun setCrop(output: Int, x0: Float, y0: Float, x1: Float, y1: Float) {
+        pendingCrops[output] = floatArrayOf(x0, y0, x1, y1)
+        if (loaded) {
+            LibretroNative.setCrop(output, x0, y0, x1, y1)
+        }
+    }
+
+    override fun setOption(key: String, value: String) {
+        LibretroNative.setOption(key, value)
     }
 
     override fun attachSurface(surface: Surface, width: Int, height: Int) {

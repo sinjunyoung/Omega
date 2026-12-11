@@ -8,9 +8,15 @@ interface EmulatorCore {
 
     val videoInfo: CoreVideoInfo?
 
-    fun load(rom: File, systemDirectory: File, saveDirectory: File): Boolean
+    fun load(rom: File, systemDirectory: File, saveDirectory: File, options: Map<String, String> = emptyMap()): Boolean
 
     fun attachSurface(surface: Surface, width: Int, height: Int)
+
+    fun attachSecondarySurface(surface: Surface?)
+
+    fun setCrop(output: Int, x0: Float, y0: Float, x1: Float, y1: Float)
+
+    fun setOption(key: String, value: String)
 
     fun detachSurface()
 

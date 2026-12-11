@@ -3,6 +3,7 @@ package com.sinjunyoung.omega.ui.game
 import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.DiscState
@@ -34,16 +35,65 @@ class GameHolder : GamepadInput.Sink {
     var aspectRatio by mutableFloatStateOf(4f / 3f)
         private set
 
+    var dualScreen by mutableStateOf(false)
+        private set
+
+    private var coreAspect = 4f / 3f
+    private var secondarySurface: Surface? = null
+
+    private fun updateAspect(value: Float) {
+        coreAspect = value
+        aspectRatio = if (dualScreen) value * 2f else value
+    }
+
+    fun setDualScreen(enabled: Boolean) {
+        dualScreen = enabled
+        val target = core
+        if (enabled) {
+            target?.setCrop(0, 0f, 0f, 1f, 0.5f)
+            target?.setCrop(1, 0f, 0.5f, 1f, 1f)
+        } else {
+            target?.setCrop(0, 0f, 0f, 1f, 1f)
+            target?.attachSecondarySurface(null)
+        }
+        updateAspect(coreAspect)
+        session?.requestRedraw()
+    }
+
+    fun onSecondarySurfaceChanged(surface: Surface?) {
+        secondarySurface = surface
+        core?.attachSecondarySurface(surface)
+        session?.requestRedraw()
+    }
+
+    fun setSecondaryTouch(x: Float, y: Float, pressed: Boolean) {
+        if (dualScreen) {
+            core?.setTouch(x, 0.5f + y * 0.5f, pressed)
+        }
+    }
+
+    fun setOption(key: String, value: String) {
+        val target = core ?: return
+        val running = session
+        if (running != null) {
+            running.post { target.setOption(key, value) }
+        } else {
+            target.setOption(key, value)
+        }
+    }
+
     fun attach(core: EmulatorCore, store: StateStore, filter: VideoFilter) {
         this.core = core
         this.store = store
         this.filter = filter
         core.setFilter(filter)
-        aspectRatio = core.aspectRatio()
         surface?.let { core.attachSurface(it, surfaceWidth, surfaceHeight) }
+        setDualScreen(dualScreen)
+        secondarySurface?.let { core.attachSecondarySurface(it) }
+        updateAspect(core.aspectRatio())
         session = EmulationSession(core).also {
             it.speed = fastForward
-            it.onAspectChanged = { value -> aspectRatio = value }
+            it.onAspectChanged = { value -> updateAspect(value) }
             it.start()
         }
         GamepadInput.attach(this)
@@ -133,7 +183,9 @@ class GameHolder : GamepadInput.Sink {
     }
 
     fun setTouch(x: Float, y: Float, pressed: Boolean) {
-        core?.setTouch(x, y, pressed)
+        if (!dualScreen) {
+            core?.setTouch(x, y, pressed)
+        }
     }
 
     fun setButton(button: EmulatorButton, pressed: Boolean) {

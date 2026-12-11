@@ -15,6 +15,12 @@ internal object LibretroNative {
 
     external fun aspectRatio(): Double
 
+    external fun setSecondarySurface(surface: Surface?)
+
+    external fun setCrop(output: Int, x0: Float, y0: Float, x1: Float, y1: Float)
+
+    external fun setOption(key: String, value: String)
+
     external fun diskInfo(): IntArray
 
     external fun diskLabel(index: Int): String?

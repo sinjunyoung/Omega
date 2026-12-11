@@ -25,6 +25,8 @@ public:
     ~VideoOutput();
 
     void setWindow(ANativeWindow* window);
+    void setSecondaryWindow(ANativeWindow* window);
+    void setCrop(int output, float x0, float y0, float x1, float y1);
     bool setHardware(retro_hw_render_callback* callback);
     bool hardware() const { return hardware_; }
     bool beginFrame(unsigned maxWidth, unsigned maxHeight);
@@ -44,6 +46,9 @@ private:
     void destroyContext();
     GLuint program(VideoFilter filter);
     bool makeCurrent();
+    bool ensureSecondarySurface();
+    void destroySecondarySurface();
+    void draw(EGLSurface target, VideoFilter filter, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop);
     bool ensureFramebuffer(unsigned width, unsigned height);
     void destroyFramebuffer();
     void resetState();
@@ -88,4 +93,11 @@ private:
     unsigned hardwareHeight_ = 0;
     bool hardwareFrame_ = false;
     bool offscreenPresent_ = false;
+
+    ANativeWindow* secondaryPending_ = nullptr;
+    bool secondaryChanged_ = false;
+    ANativeWindow* secondaryWindow_ = nullptr;
+    EGLSurface secondarySurface_ = EGL_NO_SURFACE;
+    std::mutex cropMutex_;
+    float crops_[2][4] = {{0.0f, 0.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}};
 };

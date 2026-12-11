@@ -179,4 +179,35 @@ python3 test/screenshot-check.py white "$OUT/running-1.png" || fail "box not whi
 grep -E "OmegaInput" "$OUT/logcat.txt" | head -20
 python3 test/screenshot-check.py yellow "$OUT"/button-a-*.png || fail "gamepad A did not reach the core"
 python3 test/screenshot-check.py white "$OUT/button-released.png" || fail "gamepad A stuck"
+NDS_ROM="$OUT/omega_ds_test.nds"
+if curl -fsSL -o "$NDS_ROM" "https://raw.githubusercontent.com/JesseTG/melonds-ds/main/test/nds/tests_sys_mem_regions.nds"; then
+    adb shell settings put global overlay_display_devices 640x480/160
+    sleep 3
+    adb push "$NDS_ROM" /data/local/tmp/omega_ds_test.nds > /dev/null || fail "push ds rom"
+    adb shell "cat /data/local/tmp/omega_ds_test.nds | run-as $PACKAGE sh -c 'cat > files/roms/omega_ds_test.nds'" || fail "copy ds rom"
+    adb logcat -c
+    adb shell am start -S -n "$PACKAGE/.MainActivity" --es omega.autoplay omega_ds_test.nds || fail "start ds"
+    ds_loaded=0
+    for _ in $(seq 1 150); do
+        if adb logcat -d | grep -q "Loaded .*omega_ds_test.nds"; then
+            ds_loaded=1
+            break
+        fi
+        if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+            fail "ds crash"
+        fi
+        sleep 2
+    done
+    adb logcat -d > "$OUT/logcat-ds.txt"
+    grep -E "OmegaDualScreen|OmegaLibretro|OmegaGame" "$OUT/logcat-ds.txt" | tail -20
+    [ "$ds_loaded" = 1 ] || fail "ds game did not load"
+    sleep 6
+    adb exec-out screencap -p > "$OUT/ds-dual.png"
+    python3 test/screenshot-report.py "$OUT/ds-dual.png"
+    grep -q "OmegaDualScreen: Secondary display .*shown=true" "$OUT/logcat-ds.txt" || fail "secondary display not used"
+    adb shell settings put global overlay_display_devices none
+else
+    echo "DS test ROM download failed; skipping dual screen check"
+fi
+
 echo "SMOKE PASS"

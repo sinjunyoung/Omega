@@ -44,9 +44,11 @@ import com.sinjunyoung.omega.core.CoreFactory
 import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.EmulatorCore
+import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
+import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
 import com.sinjunyoung.omega.game.StateStore
@@ -74,6 +76,12 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     }
 
     var discs by remember { mutableStateOf<DiscState?>(null) }
+    val isDs = rom.system == GameSystem.NDS
+    var dsLayout by remember { mutableStateOf(settings.dsLayout) }
+
+    DualScreenEffect(enabled = isDs, holder = holder) { dual ->
+        holder.setOption(DsLayout.OPTION_KEY, if (dual) DsLayout.TopBottom.optionValue else dsLayout.optionValue)
+    }
 
     LaunchedEffect(menuOpen) {
         Log.i(GAME_TAG, "Menu open: $menuOpen")
@@ -85,7 +93,13 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
 
     LaunchedEffect(rom) {
         val store = StateStore(paths.states, rom)
-        state = startGame(rom, paths, holder, store, filter) { state = it }
+        val options = if (isDs) {
+            val layout = if (secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
+            mapOf(DsLayout.OPTION_KEY to layout.optionValue)
+        } else {
+            emptyMap()
+        }
+        state = startGame(rom, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
     }
 
@@ -128,6 +142,11 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             holder.setFilter(it)
         },
         onDisc = { index -> holder.setDisc(index).also { Log.i(GAME_TAG, "Disc $index: $it") } },
+        onLayout = {
+            dsLayout = it
+            settings.dsLayout = it
+            holder.setOption(DsLayout.OPTION_KEY, it.optionValue)
+        },
         onScreenshot = {
             val frame = holder.capture()
             frame != null && withContext(Dispatchers.IO) { ScreenshotSaver(context).save(frame, rom.displayTitle) }
@@ -156,7 +175,14 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                     onFastForward = toggleFastForward,
                 )
                 if (menuOpen) {
-                    GameMenu(title = rom.displayTitle, speed = speed, filter = filter, discs = discs, actions = actions)
+                    GameMenu(
+                        title = rom.displayTitle,
+                        speed = speed,
+                        filter = filter,
+                        discs = discs,
+                        layout = if (isDs && !holder.dualScreen) dsLayout else null,
+                        actions = actions,
+                    )
                 }
             }
         }
@@ -201,6 +227,7 @@ private suspend fun startGame(
     holder: GameHolder,
     store: StateStore,
     filter: VideoFilter,
+    options: Map<String, String>,
     onState: (GameUiState) -> Unit,
 ): GameUiState {
     val descriptor = CoreRegistry.defaultFor(rom.system)
@@ -223,7 +250,7 @@ private suspend fun startGame(
         onState(GameUiState.Loading)
         val loaded = withContext(Dispatchers.IO) {
             val playable = RomPreparer(paths).prepare(rom)
-            core.load(playable, paths.system, paths.saves)
+            core.load(playable, paths.system, paths.saves, options)
         }
         val info = core.videoInfo
         if (!loaded || info == null) {

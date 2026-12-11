@@ -16,11 +16,17 @@
     <string name="game_filter_lcd">LCD</string>
     <string name="game_filter_nearest">Pixel</string>
     <string name="game_filter_sharp">Sharp pixel</string>
+    <string name="game_layout_bottom_only">Bottom screen only</string>
+    <string name="game_layout_hybrid">Hybrid (large top)</string>
+    <string name="game_layout_left_right">Side by side</string>
+    <string name="game_layout_top_bottom">Top / bottom</string>
+    <string name="game_layout_top_only">Top screen only</string>
     <string name="game_loading">Loading game…</string>
     <string name="game_menu_disc">Change disc</string>
     <string name="game_menu_exit">Quit</string>
     <string name="game_menu_fast_forward">Fast forward</string>
     <string name="game_menu_filter">Filter</string>
+    <string name="game_menu_layout">Screen layout</string>
     <string name="game_menu_load_state">Load state</string>
     <string name="game_menu_open">Menu</string>
     <string name="game_menu_reset">Reset</string>

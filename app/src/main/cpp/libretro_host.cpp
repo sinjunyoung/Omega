@@ -72,6 +72,7 @@ struct HostState {
     bool hasDisk = false;
     std::map<std::string, std::string> options;
     std::map<std::string, std::string> overrides;
+    bool optionsChanged = false;
 };
 
 HostState* g_host = nullptr;
@@ -160,7 +161,8 @@ bool environment(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
             return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-            *static_cast<bool*>(data) = false;
+            *static_cast<bool*>(data) = g_host->optionsChanged;
+            g_host->optionsChanged = false;
             return true;
         case RETRO_ENVIRONMENT_SET_GEOMETRY: {
             const auto* geometry = static_cast<const retro_game_geometry*>(data);
@@ -517,6 +519,38 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSurface(JNIEnv* env, 
         return;
     }
     g_host->video.setWindow(surface != nullptr ? ANativeWindow_fromSurface(env, surface) : nullptr);
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSecondarySurface(JNIEnv* env, jobject, jobject surface) {
+    if (g_host == nullptr) {
+        return;
+    }
+    g_host->video.setSecondaryWindow(surface != nullptr ? ANativeWindow_fromSurface(env, surface) : nullptr);
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setCrop(JNIEnv*, jobject, jint output, jfloat x0, jfloat y0, jfloat x1, jfloat y1) {
+    if (g_host != nullptr) {
+        g_host->video.setCrop(output, x0, y0, x1, y1);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setOption(JNIEnv* env, jobject, jstring key, jstring value) {
+    if (g_host == nullptr || key == nullptr || value == nullptr) {
+        return;
+    }
+    const char* k = env->GetStringUTFChars(key, nullptr);
+    const char* v = env->GetStringUTFChars(value, nullptr);
+    g_host->overrides[k] = v;
+    auto found = g_host->options.find(k);
+    if (found != g_host->options.end() && found->second != v) {
+        found->second = v;
+        g_host->optionsChanged = true;
+    }
+    env->ReleaseStringUTFChars(value, v);
+    env->ReleaseStringUTFChars(key, k);
 }
 
 JNIEXPORT void JNICALL

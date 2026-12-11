@@ -16,11 +16,17 @@
     <string name="game_filter_lcd">LCD</string>
     <string name="game_filter_nearest">픽셀</string>
     <string name="game_filter_sharp">선명한 픽셀</string>
+    <string name="game_layout_bottom_only">아래 화면만</string>
+    <string name="game_layout_hybrid">하이브리드 (위 크게)</string>
+    <string name="game_layout_left_right">좌우 배치</string>
+    <string name="game_layout_top_bottom">위 / 아래</string>
+    <string name="game_layout_top_only">위 화면만</string>
     <string name="game_loading">게임 불러오는 중…</string>
     <string name="game_menu_disc">디스크 교체</string>
     <string name="game_menu_exit">나가기</string>
     <string name="game_menu_fast_forward">빨리감기</string>
     <string name="game_menu_filter">화면 필터</string>
+    <string name="game_menu_layout">화면 배치</string>
     <string name="game_menu_load_state">상태 불러오기</string>
     <string name="game_menu_open">메뉴</string>
     <string name="game_menu_reset">리셋</string>
