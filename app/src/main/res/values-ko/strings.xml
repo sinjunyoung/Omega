@@ -12,6 +12,7 @@
     <string name="game_ds_graphics_gpu_2x">GPU 2배</string>
     <string name="game_ds_graphics_gpu_3x">GPU 3배</string>
     <string name="game_ds_graphics_gpu_4x">GPU 4배</string>
+    <string name="game_ds_graphics_potato">포테이토 (3D 격프레임, 가장 가벼움)</string>
     <string name="game_ds_graphics_restart">게임을 다시 시작하면 적용돼요</string>
     <string name="game_ds_graphics_software">소프트웨어 (가장 정확)</string>
     <string name="game_error_download">코어를 다운로드하지 못했습니다.</string>

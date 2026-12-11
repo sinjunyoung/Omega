@@ -5,8 +5,9 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.sinjunyoung.omega.R
 
-enum class DsGraphics(@StringRes val labelRes: Int, val renderer: String?, val scale: Int) {
+enum class DsGraphics(@StringRes val labelRes: Int, val renderer: String?, val scale: Int, val potato: Boolean = false) {
     Auto(R.string.game_ds_graphics_auto, null, 0),
+    Potato(R.string.game_ds_graphics_potato, "opengl", 1, potato = true),
     Gpu1x(R.string.game_ds_graphics_gpu_1x, "opengl", 1),
     Gpu2x(R.string.game_ds_graphics_gpu_2x, "opengl", 2),
     Gpu3x(R.string.game_ds_graphics_gpu_3x, "opengl", 3),
@@ -32,12 +33,14 @@ enum class DsGraphics(@StringRes val labelRes: Int, val renderer: String?, val s
         return mapOf(
             RENDERER_KEY to (resolved.renderer ?: "opengl"),
             SCALE_KEY to resolved.scale.coerceAtLeast(1).toString(),
+            POTATO_KEY to if (resolved.potato) "enabled" else "disabled",
         )
     }
 
     companion object {
         const val RENDERER_KEY = "omega_melonds_renderer"
         const val SCALE_KEY = "omega_melonds_scale"
+        const val POTATO_KEY = "omega_melonds_potato"
         private const val LOW_END_GB = 7.0
     }
 }

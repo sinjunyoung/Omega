@@ -12,6 +12,7 @@
     <string name="game_ds_graphics_gpu_2x">GPU 2x</string>
     <string name="game_ds_graphics_gpu_3x">GPU 3x</string>
     <string name="game_ds_graphics_gpu_4x">GPU 4x</string>
+    <string name="game_ds_graphics_potato">Potato (3D every other frame, lightest)</string>
     <string name="game_ds_graphics_restart">Applies the next time the game starts</string>
     <string name="game_ds_graphics_software">Software (most accurate)</string>
     <string name="game_error_download">Failed to download the core.</string>

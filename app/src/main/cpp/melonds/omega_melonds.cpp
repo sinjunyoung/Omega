@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "half_rate_renderer.h"
 #include "libretro.h"
 
 using namespace melonDS;
@@ -34,6 +35,7 @@ constexpr double kSampleRate = 48000.0;
 constexpr const char* kLayoutKey = "melonds_screen_layout1";
 constexpr const char* kRendererKey = "omega_melonds_renderer";
 constexpr const char* kScaleKey = "omega_melonds_scale";
+constexpr const char* kPotatoKey = "omega_melonds_potato";
 constexpr int kMaxScale = 4;
 
 enum class Layout { TopBottom, LeftRight, Hybrid, TopOnly, BottomOnly };
@@ -75,6 +77,8 @@ bool g_wantOpenGl = false;
 int g_scale = 1;
 retro_hw_render_callback g_hw{};
 bool g_glReady = false;
+bool g_potato = false;
+HalfRateRenderer* g_halfRate = nullptr;
 
 #ifdef OGLRENDERER_ENABLED
 GLuint g_outputTextures[2] = {0, 0};
@@ -89,8 +93,15 @@ const retro_variable kVariables[] = {
     {kLayoutKey, "Screen layout; top-bottom|left-right|hybrid-top|top|bottom"},
     {kRendererKey, "Renderer; opengl|software"},
     {kScaleKey, "Internal resolution; 2|1|3|4"},
+    {kPotatoKey, "Render 3D every other frame; disabled|enabled"},
     {nullptr, nullptr},
 };
+
+void installRenderer(std::unique_ptr<Renderer3D> renderer) {
+    auto wrapped = std::make_unique<HalfRateRenderer>(std::move(renderer), g_potato);
+    g_halfRate = wrapped.get();
+    g_nds->GPU.SetRenderer3D(std::move(wrapped));
+}
 
 std::string optionValue(const char* key) {
     retro_variable variable{key, nullptr};
@@ -133,6 +144,10 @@ void readOptions(bool notifyGeometry) {
     }
     bool changed = layout != g_layout;
     g_layout = layout;
+    g_potato = optionValue(kPotatoKey) == "enabled";
+    if (g_halfRate != nullptr) {
+        g_halfRate->setEnabled(g_potato);
+    }
     if (changed && notifyGeometry) {
         LayoutGeometry geometry = geometryFor(g_layout);
         retro_game_geometry info{};
@@ -401,7 +416,7 @@ void contextReset() {
         return;
     }
     renderer->SetRenderSettings(true, g_scale);
-    g_nds->GPU.SetRenderer3D(std::move(renderer));
+    installRenderer(std::move(renderer));
     g_glReady = true;
     OmegaMelonDS::log(1, "OpenGL renderer ready");
     LayoutGeometry geometry = geometryFor(g_layout);
@@ -416,7 +431,7 @@ void contextReset() {
 
 void contextDestroy() {
     if (g_glReady && g_nds) {
-        g_nds->GPU.SetRenderer3D(std::make_unique<SoftRenderer>());
+        installRenderer(std::make_unique<SoftRenderer>());
     }
     destroyBlitter();
     g_glReady = false;
@@ -488,6 +503,7 @@ RETRO_API void retro_set_input_state(retro_input_state_t cb) { input_state_cb = 
 RETRO_API void retro_init(void) {}
 
 RETRO_API void retro_deinit(void) {
+    g_halfRate = nullptr;
     g_nds.reset();
 }
 
@@ -663,7 +679,9 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
 
     NDSArgs args;
     args.OutputSampleRate = kSampleRate;
+    g_halfRate = nullptr;
     g_nds = std::make_unique<NDS>(std::move(args), nullptr);
+    installRenderer(std::make_unique<SoftRenderer>());
     g_nds->Reset();
 
     NDSCart::NDSCartArgs cartArgs{};
@@ -688,6 +706,7 @@ RETRO_API bool retro_load_game(const retro_game_info* game) {
 RETRO_API bool retro_load_game_special(unsigned, const retro_game_info*, size_t) { return false; }
 
 RETRO_API void retro_unload_game(void) {
+    g_halfRate = nullptr;
     g_nds.reset();
     g_frame.clear();
 }
