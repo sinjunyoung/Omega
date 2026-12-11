@@ -147,6 +147,12 @@ def load_arcade(source, builder):
         by_title[arcade_thumb_key(thumb)].append(thumb)
     with open(path, encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
+    korean = {}
+    korean_path = source / "arcade" / "ko_titles_arcade.tsv"
+    if korean_path.exists():
+        with open(korean_path, encoding="utf-8") as handle:
+            korean = {row["romset"]: row["title_ko"] for row in csv.DictReader(handle, delimiter="\t")}
+    parents = {row["romset"]: row["parent"] for row in rows}
     for row in rows:
         description = row["description"] or row["romset"]
         thumb = thumb_name(description)
@@ -158,6 +164,9 @@ def load_arcade(source, builder):
         game_id = builder.add_game("ARCADE", description, region, thumb=thumb)
         game = builder.game(game_id)
         game["priority"] = 200 if not row["parent"] else 100
+        title_ko = korean.get(row["romset"]) or korean.get(parents.get(row["romset"]) or "")
+        if title_ko:
+            builder.set_korean(game_id, title_ko)
         kind = "bios" if row["bios"] == "1" else "id"
         builder.add_id("ARCADE", kind, row["romset"].upper() if kind == "id" else row["romset"].lower(), game_id, row["parent"])
         if kind == "id":
