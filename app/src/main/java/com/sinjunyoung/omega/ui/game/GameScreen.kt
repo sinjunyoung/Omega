@@ -48,6 +48,7 @@ import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
+import com.sinjunyoung.omega.game.DsGraphics
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
@@ -78,6 +79,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     var discs by remember { mutableStateOf<DiscState?>(null) }
     val isDs = rom.system == GameSystem.NDS
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
+    var dsGraphics by remember { mutableStateOf(settings.dsGraphics) }
+    val graphicsChanged = stringResource(R.string.game_ds_graphics_restart)
 
     DualScreenEffect(enabled = isDs, holder = holder) { dual ->
         holder.setOption(DsLayout.OPTION_KEY, if (dual) DsLayout.TopBottom.optionValue else dsLayout.optionValue)
@@ -95,7 +98,9 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         val store = StateStore(paths.states, rom)
         val options = if (isDs) {
             val layout = if (secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
-            mapOf(DsLayout.OPTION_KEY to layout.optionValue)
+            mapOf(DsLayout.OPTION_KEY to layout.optionValue) + dsGraphics.options(context).also {
+                Log.i(GAME_TAG, "DS graphics: ${dsGraphics.resolve(context)} $it")
+            }
         } else {
             emptyMap()
         }
@@ -142,6 +147,11 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             holder.setFilter(it)
         },
         onDisc = { index -> holder.setDisc(index).also { Log.i(GAME_TAG, "Disc $index: $it") } },
+        onGraphics = {
+            dsGraphics = it
+            settings.dsGraphics = it
+            Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
+        },
         onLayout = {
             dsLayout = it
             settings.dsLayout = it
@@ -181,6 +191,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                         filter = filter,
                         discs = discs,
                         layout = if (isDs && !holder.dualScreen) dsLayout else null,
+                        graphics = if (isDs) dsGraphics else null,
                         actions = actions,
                     )
                 }

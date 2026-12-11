@@ -65,6 +65,7 @@ import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
+import com.sinjunyoung.omega.game.DsGraphics
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.StateSlot
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +81,7 @@ enum class MenuPage {
     Filter,
     Disc,
     Layout,
+    Graphics,
 }
 
 class GameMenuActions(
@@ -90,6 +92,7 @@ class GameMenuActions(
     val onFilter: (VideoFilter) -> Unit,
     val onDisc: suspend (Int) -> Boolean,
     val onLayout: (DsLayout) -> Unit,
+    val onGraphics: (DsGraphics) -> Unit,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
     val onExit: () -> Unit,
@@ -104,6 +107,7 @@ fun GameMenu(
     filter: VideoFilter,
     discs: DiscState?,
     layout: DsLayout?,
+    graphics: DsGraphics?,
     actions: GameMenuActions,
 ) {
     var page by remember { mutableStateOf(MenuPage.Main) }
@@ -143,6 +147,7 @@ fun GameMenu(
                         MenuPage.Filter -> stringResource(R.string.game_menu_filter)
                         MenuPage.Disc -> stringResource(R.string.game_menu_disc)
                         MenuPage.Layout -> stringResource(R.string.game_menu_layout)
+                        MenuPage.Graphics -> stringResource(R.string.game_menu_ds_graphics)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -151,7 +156,7 @@ fun GameMenu(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 when (page) {
-                    MenuPage.Main -> MainPage(speed, filter, discs, layout, actions) { page = it }
+                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, actions) { page = it }
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { page = MenuPage.Main }
                     MenuPage.Speed -> ChoicePage(
@@ -169,6 +174,16 @@ fun GameMenu(
                     ) {
                         actions.onFilter(it)
                         page = MenuPage.Main
+                    }
+                    MenuPage.Graphics -> if (graphics != null) {
+                        ChoicePage(
+                            options = DsGraphics.entries,
+                            selected = graphics,
+                            label = { stringResource(it.labelRes) },
+                        ) {
+                            actions.onGraphics(it)
+                            page = MenuPage.Main
+                        }
                     }
                     MenuPage.Layout -> if (layout != null) {
                         ChoicePage(
@@ -205,6 +220,7 @@ private fun MainPage(
     filter: VideoFilter,
     discs: DiscState?,
     layout: DsLayout?,
+    graphics: DsGraphics?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
 ) {
@@ -219,6 +235,7 @@ private fun MainPage(
         MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), discLabel(it, it.current)) { onPage(MenuPage.Disc) } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
+        graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_ds_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)

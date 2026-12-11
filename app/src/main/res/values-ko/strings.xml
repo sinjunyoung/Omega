@@ -7,6 +7,13 @@
     <string name="game_disc_failed">디스크를 교체하지 못했어요</string>
     <string name="game_disc_number">디스크 %1$d / %2$d</string>
     <string name="game_downloading_core">코어 준비 중…</string>
+    <string name="game_ds_graphics_auto">자동</string>
+    <string name="game_ds_graphics_gpu_1x">GPU 1배 (가벼움)</string>
+    <string name="game_ds_graphics_gpu_2x">GPU 2배</string>
+    <string name="game_ds_graphics_gpu_3x">GPU 3배</string>
+    <string name="game_ds_graphics_gpu_4x">GPU 4배</string>
+    <string name="game_ds_graphics_restart">게임을 다시 시작하면 적용돼요</string>
+    <string name="game_ds_graphics_software">소프트웨어 (가장 정확)</string>
     <string name="game_error_download">코어를 다운로드하지 못했습니다.</string>
     <string name="game_error_load">게임을 불러오지 못했습니다.</string>
     <string name="game_error_no_core">이 기종에 사용할 코어가 없습니다.</string>
@@ -23,6 +30,7 @@
     <string name="game_layout_top_only">위 화면만</string>
     <string name="game_loading">게임 불러오는 중…</string>
     <string name="game_menu_disc">디스크 교체</string>
+    <string name="game_menu_ds_graphics">DS 그래픽</string>
     <string name="game_menu_exit">나가기</string>
     <string name="game_menu_fast_forward">빨리감기</string>
     <string name="game_menu_filter">화면 필터</string>

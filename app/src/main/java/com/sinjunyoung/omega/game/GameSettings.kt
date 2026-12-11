@@ -23,6 +23,12 @@ class GameSettings(context: Context) {
             preferences.edit().putString(KEY_DS_LAYOUT, value.name).apply()
         }
 
+    var dsGraphics: DsGraphics
+        get() = DsGraphics.entries.firstOrNull { it.name == preferences.getString(KEY_DS_GRAPHICS, null) } ?: DsGraphics.Auto
+        set(value) {
+            preferences.edit().putString(KEY_DS_GRAPHICS, value.name).apply()
+        }
+
     var fastForwardSpeed: FastForwardSpeed
         get() = FastForwardSpeed.entries.firstOrNull { it.name == preferences.getString(KEY_FAST_FORWARD, null) } ?: FastForwardSpeed.Double
         set(value) {
@@ -39,5 +45,6 @@ class GameSettings(context: Context) {
     private companion object {
         const val KEY_FAST_FORWARD = "fast_forward_speed"
         const val KEY_DS_LAYOUT = "ds_layout"
+        const val KEY_DS_GRAPHICS = "ds_graphics"
     }
 }

@@ -7,6 +7,13 @@
     <string name="game_disc_failed">Could not change the disc</string>
     <string name="game_disc_number">Disc %1$d / %2$d</string>
     <string name="game_downloading_core">Preparing core…</string>
+    <string name="game_ds_graphics_auto">Automatic</string>
+    <string name="game_ds_graphics_gpu_1x">GPU 1x (light)</string>
+    <string name="game_ds_graphics_gpu_2x">GPU 2x</string>
+    <string name="game_ds_graphics_gpu_3x">GPU 3x</string>
+    <string name="game_ds_graphics_gpu_4x">GPU 4x</string>
+    <string name="game_ds_graphics_restart">Applies the next time the game starts</string>
+    <string name="game_ds_graphics_software">Software (most accurate)</string>
     <string name="game_error_download">Failed to download the core.</string>
     <string name="game_error_load">Failed to load the game.</string>
     <string name="game_error_no_core">No core is available for this system.</string>
@@ -23,6 +30,7 @@
     <string name="game_layout_top_only">Top screen only</string>
     <string name="game_loading">Loading game…</string>
     <string name="game_menu_disc">Change disc</string>
+    <string name="game_menu_ds_graphics">DS graphics</string>
     <string name="game_menu_exit">Quit</string>
     <string name="game_menu_fast_forward">Fast forward</string>
     <string name="game_menu_filter">Filter</string>

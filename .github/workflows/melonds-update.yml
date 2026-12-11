@@ -1,0 +1,66 @@
+name: melonDS update check
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Compare with the official melonDS Android library
+        id: compare
+        working-directory: app/src/main/cpp/third_party/melonDS-android-lib
+        run: |
+          git fetch origin master
+          current=$(git rev-parse HEAD)
+          latest=$(git rev-parse origin/master)
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          if [ "$current" = "$latest" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git log --oneline "$current..$latest" | head -50 > "$RUNNER_TEMP/changes.txt"
+          fi
+
+      - name: Open an update branch and run the tests
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.compare.outputs.latest }}
+        run: |
+          branch="melonds-update/${LATEST::7}"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch $branch already exists"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git -C app/src/main/cpp/third_party/melonDS-android-lib checkout -q "$LATEST"
+          git add app/src/main/cpp/third_party/melonDS-android-lib
+          git commit -m "Update melonDS Android library to ${LATEST::7}"
+          git push origin "$branch"
+          gh workflow run android.yml --ref "$branch"
+          {
+            echo "The official melonDS Android library has new commits."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/changes.txt"
+            echo '```'
+            echo
+            echo "The Android workflow is running on this branch; merge when it passes."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --head "$branch" --base main --title "Update melonDS Android library to ${LATEST::7}" --body-file "$RUNNER_TEMP/body.md"
