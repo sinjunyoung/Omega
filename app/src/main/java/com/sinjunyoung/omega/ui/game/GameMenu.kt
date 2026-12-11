@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.StateSlot
@@ -76,6 +77,7 @@ enum class MenuPage {
     Load,
     Speed,
     Filter,
+    Disc,
 }
 
 class GameMenuActions(
@@ -84,6 +86,7 @@ class GameMenuActions(
     val onLoad: suspend (StateSlot) -> Boolean,
     val onSpeed: (FastForwardSpeed) -> Unit,
     val onFilter: (VideoFilter) -> Unit,
+    val onDisc: suspend (Int) -> Boolean,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
     val onExit: () -> Unit,
@@ -96,9 +99,14 @@ fun GameMenu(
     title: String,
     speed: FastForwardSpeed,
     filter: VideoFilter,
+    discs: DiscState?,
     actions: GameMenuActions,
 ) {
     var page by remember { mutableStateOf(MenuPage.Main) }
+    val scope = rememberCoroutineScope()
+    val discChanged = stringResource(R.string.game_disc_changed)
+    val discFailed = stringResource(R.string.game_disc_failed)
+    val discNumber = stringResource(R.string.game_disc_number)
     BackHandler {
         if (page == MenuPage.Main) actions.onResume() else page = MenuPage.Main
     }
@@ -129,6 +137,7 @@ fun GameMenu(
                         MenuPage.Load -> stringResource(R.string.game_menu_load_state)
                         MenuPage.Speed -> stringResource(R.string.game_menu_fast_forward)
                         MenuPage.Filter -> stringResource(R.string.game_menu_filter)
+                        MenuPage.Disc -> stringResource(R.string.game_menu_disc)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -137,7 +146,7 @@ fun GameMenu(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 when (page) {
-                    MenuPage.Main -> MainPage(speed, filter, actions) { page = it }
+                    MenuPage.Main -> MainPage(speed, filter, discs, actions) { page = it }
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { page = MenuPage.Main }
                     MenuPage.Speed -> ChoicePage(
@@ -156,6 +165,19 @@ fun GameMenu(
                         actions.onFilter(it)
                         page = MenuPage.Main
                     }
+                    MenuPage.Disc -> if (discs != null) {
+                        ChoicePage(
+                            options = (0 until discs.count).toList(),
+                            selected = discs.current,
+                            label = { discLabel(discs, it) },
+                        ) { index ->
+                            scope.launch {
+                                val label = discs.labels.getOrNull(index)?.takeIf { it.isNotBlank() } ?: discNumber.format(index + 1, discs.count)
+                                actions.onMessage(if (actions.onDisc(index)) discChanged.format(label) else discFailed)
+                                actions.onResume()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -166,18 +188,20 @@ fun GameMenu(
 private fun MainPage(
     speed: FastForwardSpeed,
     filter: VideoFilter,
+    discs: DiscState?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val screenshotSaved = stringResource(R.string.game_screenshot_saved)
     val screenshotFailed = stringResource(R.string.game_screenshot_failed)
-    val items = listOf(
+    val items = listOfNotNull(
         MenuItem("▶", stringResource(R.string.game_menu_resume), null) { actions.onResume() },
         MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) },
         MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
         MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
         MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
+        discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), discLabel(it, it.current)) { onPage(MenuPage.Disc) } },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)
@@ -400,3 +424,7 @@ fun filterLabel(filter: VideoFilter): String = stringResource(
         VideoFilter.Lcd -> R.string.game_filter_lcd
     },
 )
+
+@Composable
+private fun discLabel(discs: DiscState, index: Int): String =
+    discs.labels.getOrNull(index)?.takeIf { it.isNotBlank() } ?: stringResource(R.string.game_disc_number, index + 1, discs.count)

@@ -18,6 +18,10 @@ interface EmulatorCore {
 
     fun aspectRatio(): Float
 
+    fun discs(): DiscState?
+
+    fun setDisc(index: Int): Boolean
+
     fun setPaused(paused: Boolean)
 
     fun reset()

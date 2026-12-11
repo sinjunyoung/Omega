@@ -15,6 +15,8 @@ jboolean Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv
 jboolean Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(JNIEnv*, jobject, jstring, jstring);
 jdoubleArray Java_com_sinjunyoung_omega_core_libretro_LibretroNative_getAvInfo(JNIEnv*, jobject);
 jdouble Java_com_sinjunyoung_omega_core_libretro_LibretroNative_aspectRatio(JNIEnv*, jobject);
+jintArray Java_com_sinjunyoung_omega_core_libretro_LibretroNative_diskInfo(JNIEnv*, jobject);
+jboolean Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setDisk(JNIEnv*, jobject, jint);
 void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSurface(JNIEnv*, jobject, jobject);
 void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobject);
 void Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setButton(JNIEnv*, jobject, jint, jint, jboolean);
@@ -209,6 +211,20 @@ int main(int argc, char** argv) {
     Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(g_env, nullptr, 1);
     run(60);
     check(true, "fast forward toggled");
+
+    {
+        auto* disks = reinterpret_cast<std::vector<int32_t>*>(Java_com_sinjunyoung_omega_core_libretro_LibretroNative_diskInfo(g_env, nullptr));
+        printf("discs %d current %d\n", (*disks)[0], (*disks)[1]);
+        if ((*disks)[0] > 1) {
+            bool changed = Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setDisk(g_env, nullptr, 1);
+            run(120);
+            auto* after = reinterpret_cast<std::vector<int32_t>*>(Java_com_sinjunyoung_omega_core_libretro_LibretroNative_diskInfo(g_env, nullptr));
+            printf("after change current %d\n", (*after)[1]);
+            check(changed && (*after)[1] == 1, "disc change");
+            delete after;
+        }
+        delete disks;
+    }
 
     printf("audio non-zero samples %zu/%zu\n", g_audioNonZero, g_audioSamples);
     check(g_audioNonZero > g_audioSamples / 20, "audio output");

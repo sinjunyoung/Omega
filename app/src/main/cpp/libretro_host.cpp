@@ -67,6 +67,8 @@ struct HostState {
     bool stretchAudio = false;
     TimeStretch stretch;
     std::vector<int16_t> stretched;
+    retro_disk_control_ext_callback disk{};
+    bool hasDisk = false;
 };
 
 HostState* g_host = nullptr;
@@ -119,6 +121,26 @@ bool environment(unsigned cmd, void* data) {
             g_host->avInfo.geometry = *geometry;
             return true;
         }
+        case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
+            *static_cast<unsigned*>(data) = 1;
+            return true;
+        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {
+            const auto* basic = static_cast<const retro_disk_control_callback*>(data);
+            g_host->disk = retro_disk_control_ext_callback{};
+            g_host->disk.set_eject_state = basic->set_eject_state;
+            g_host->disk.get_eject_state = basic->get_eject_state;
+            g_host->disk.get_image_index = basic->get_image_index;
+            g_host->disk.set_image_index = basic->set_image_index;
+            g_host->disk.get_num_images = basic->get_num_images;
+            g_host->disk.replace_image_index = basic->replace_image_index;
+            g_host->disk.add_image_index = basic->add_image_index;
+            g_host->hasDisk = true;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
+            g_host->disk = *static_cast<const retro_disk_control_ext_callback*>(data);
+            g_host->hasDisk = true;
+            return true;
         case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
             const auto* info = static_cast<const retro_system_av_info*>(data);
             g_host->avInfo = *info;
@@ -509,6 +531,50 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, 
     g_host->stretchAudio = multiplier > 1 && multiplier <= kMaxStretchTempo;
     g_host->stretch.setTempo(multiplier);
     g_host->stretch.reset();
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_diskInfo(JNIEnv* env, jobject) {
+    jint values[2] = {0, 0};
+    if (g_host != nullptr && g_host->gameLoaded && g_host->hasDisk && g_host->disk.get_num_images != nullptr) {
+        values[0] = static_cast<jint>(g_host->disk.get_num_images());
+        values[1] = g_host->disk.get_image_index != nullptr ? static_cast<jint>(g_host->disk.get_image_index()) : 0;
+    }
+    jintArray result = env->NewIntArray(2);
+    env->SetIntArrayRegion(result, 0, 2, values);
+    return result;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_diskLabel(JNIEnv* env, jobject, jint index) {
+    if (g_host == nullptr || !g_host->hasDisk || g_host->disk.get_image_label == nullptr || index < 0) {
+        return nullptr;
+    }
+    char label[256] = {0};
+    if (!g_host->disk.get_image_label(static_cast<unsigned>(index), label, sizeof(label) - 1) || label[0] == 0) {
+        return nullptr;
+    }
+    return env->NewStringUTF(label);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setDisk(JNIEnv*, jobject, jint index) {
+    if (g_host == nullptr || !g_host->gameLoaded || !g_host->hasDisk || g_host->disk.set_image_index == nullptr || index < 0) {
+        return JNI_FALSE;
+    }
+    auto& disk = g_host->disk;
+    if (disk.get_num_images != nullptr && static_cast<unsigned>(index) >= disk.get_num_images()) {
+        return JNI_FALSE;
+    }
+    if (disk.set_eject_state != nullptr && !disk.set_eject_state(true)) {
+        return JNI_FALSE;
+    }
+    bool changed = disk.set_image_index(static_cast<unsigned>(index));
+    if (disk.set_eject_state != nullptr) {
+        disk.set_eject_state(false);
+    }
+    LOGI("Disk changed to %d: %d", index, changed ? 1 : 0);
+    return changed ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jintArray JNICALL

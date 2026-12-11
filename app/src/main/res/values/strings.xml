@@ -3,6 +3,9 @@
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_ok">OK</string>
+    <string name="game_disc_changed">Switched to %1$s</string>
+    <string name="game_disc_failed">Could not change the disc</string>
+    <string name="game_disc_number">Disc %1$d / %2$d</string>
     <string name="game_downloading_core">Preparing core…</string>
     <string name="game_error_download">Failed to download the core.</string>
     <string name="game_error_load">Failed to load the game.</string>
@@ -14,6 +17,7 @@
     <string name="game_filter_nearest">Pixel</string>
     <string name="game_filter_sharp">Sharp pixel</string>
     <string name="game_loading">Loading game…</string>
+    <string name="game_menu_disc">Change disc</string>
     <string name="game_menu_exit">Quit</string>
     <string name="game_menu_fast_forward">Fast forward</string>
     <string name="game_menu_filter">Filter</string>

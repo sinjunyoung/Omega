@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.CoreFactory
+import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.UnsupportedCoreException
@@ -72,9 +73,14 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         onDispose { holder.onMenuRequested = null }
     }
 
+    var discs by remember { mutableStateOf<DiscState?>(null) }
+
     LaunchedEffect(menuOpen) {
         Log.i(GAME_TAG, "Menu open: $menuOpen")
         holder.setMenuOpen(menuOpen)
+        if (menuOpen) {
+            discs = holder.discs()
+        }
     }
 
     LaunchedEffect(rom) {
@@ -121,6 +127,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             settings.setFilter(rom.system, it)
             holder.setFilter(it)
         },
+        onDisc = { index -> holder.setDisc(index).also { Log.i(GAME_TAG, "Disc $index: $it") } },
         onScreenshot = {
             val frame = holder.capture()
             frame != null && withContext(Dispatchers.IO) { ScreenshotSaver(context).save(frame, rom.displayTitle) }
@@ -149,7 +156,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                     onFastForward = toggleFastForward,
                 )
                 if (menuOpen) {
-                    GameMenu(title = rom.displayTitle, speed = speed, filter = filter, actions = actions)
+                    GameMenu(title = rom.displayTitle, speed = speed, filter = filter, discs = discs, actions = actions)
                 }
             }
         }

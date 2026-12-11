@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
 import com.sinjunyoung.omega.core.CapturedFrame
+import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.VideoFilter
@@ -112,6 +113,18 @@ class GameHolder : GamepadInput.Sink {
         val target = core ?: return null
         val running = session ?: return null
         return running.call { target.captureFrame() }
+    }
+
+    suspend fun discs(): DiscState? {
+        val target = core ?: return null
+        val running = session ?: return null
+        return running.call { target.discs() }
+    }
+
+    suspend fun setDisc(index: Int): Boolean {
+        val target = core ?: return false
+        val running = session ?: return false
+        return running.call { target.setDisc(index) }
     }
 
     fun reset() {

@@ -4,6 +4,7 @@ import android.view.Surface
 import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.CoreDescriptor
 import com.sinjunyoung.omega.core.CoreVideoInfo
+import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.VideoFilter
@@ -63,6 +64,20 @@ class LibretroCore(
 
     override fun aspectRatio(): Float =
         if (loaded) LibretroNative.aspectRatio().toFloat() else videoInfo?.aspectRatio ?: (4f / 3f)
+
+    override fun discs(): DiscState? {
+        if (!loaded) {
+            return null
+        }
+        val info = LibretroNative.diskInfo()
+        val count = info.getOrElse(0) { 0 }
+        if (count < 2) {
+            return null
+        }
+        return DiscState(count, info.getOrElse(1) { 0 }, List(count) { LibretroNative.diskLabel(it) })
+    }
+
+    override fun setDisc(index: Int): Boolean = loaded && LibretroNative.setDisk(index)
 
     override fun setPaused(paused: Boolean) {
         if (loaded) {
