@@ -40,9 +40,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.CoreChoices
+import com.sinjunyoung.omega.core.CoreDescriptor
 import com.sinjunyoung.omega.core.CoreFactory
 import com.sinjunyoung.omega.core.DiscState
-import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.UnsupportedCoreException
@@ -102,7 +103,12 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     }
 
     LaunchedEffect(rom) {
-        val store = StateStore(paths.states, rom)
+        val descriptor = CoreChoices(context, paths).resolve(rom)
+        if (descriptor == null) {
+            state = GameUiState.Failed(GameFailure.NoCore, rom.system.name)
+            return@LaunchedEffect
+        }
+        val store = StateStore(paths.states, rom, descriptor.id)
         val options = if (isDs) {
             val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
             mapOf(DsLayout.OPTION_KEY to layout.optionValue) + dsGraphics.options(context).also {
@@ -111,7 +117,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         } else {
             emptyMap()
         }
-        state = startGame(rom, paths, holder, store, filter, options) { state = it }
+        state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
     }
 
@@ -247,6 +253,7 @@ private fun RunningLayout(holder: GameHolder, aspectRatio: Float) {
 
 private suspend fun startGame(
     rom: RomEntry,
+    descriptor: CoreDescriptor,
     paths: AppPaths,
     holder: GameHolder,
     store: StateStore,
@@ -254,9 +261,6 @@ private suspend fun startGame(
     options: Map<String, String>,
     onState: (GameUiState) -> Unit,
 ): GameUiState {
-    val descriptor = CoreRegistry.defaultFor(rom.system)
-        ?: return GameUiState.Failed(GameFailure.NoCore, rom.system.name)
-
     val core: EmulatorCore = try {
         CoreFactory(paths).create(descriptor) { onState(GameUiState.Preparing(it)) }
     } catch (e: CancellationException) {

@@ -1,19 +1,23 @@
 package com.sinjunyoung.omega.core
 
 object CoreRegistry {
+    private val ps1Bios = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin", "scph101.bin")
+
     val all: List<CoreDescriptor> = listOf(
+        CoreDescriptor("mesen", "Mesen", GameSystem.NES, CoreSource.Libretro("mesen_libretro_android.so")),
         CoreDescriptor("fceumm", "FCEUmm", GameSystem.NES, CoreSource.Libretro("fceumm_libretro_android.so")),
+        CoreDescriptor("bsnes", "bsnes", GameSystem.SNES, CoreSource.Libretro("bsnes_libretro_android.so")),
         CoreDescriptor("snes9x", "Snes9x", GameSystem.SNES, CoreSource.Libretro("snes9x_libretro_android.so")),
         CoreDescriptor("sameboy-gb", "SameBoy", GameSystem.GB, CoreSource.Libretro("sameboy_libretro_android.so")),
-        CoreDescriptor("sameboy-gbc", "SameBoy", GameSystem.GBC, CoreSource.Libretro("sameboy_libretro_android.so")),
         CoreDescriptor("gambatte-gb", "Gambatte", GameSystem.GB, CoreSource.Libretro("gambatte_libretro_android.so")),
+        CoreDescriptor("sameboy-gbc", "SameBoy", GameSystem.GBC, CoreSource.Libretro("sameboy_libretro_android.so")),
         CoreDescriptor("gambatte-gbc", "Gambatte", GameSystem.GBC, CoreSource.Libretro("gambatte_libretro_android.so")),
         CoreDescriptor("mgba", "mGBA", GameSystem.GBA, CoreSource.Libretro("mgba_libretro_android.so")),
         CoreDescriptor("mupen64plus-next", "Mupen64Plus-Next", GameSystem.N64, CoreSource.Libretro("mupen64plus_next_gles3_libretro_android.so")),
         CoreDescriptor("genesis-plus-gx", "Genesis Plus GX", GameSystem.GENESIS, CoreSource.Libretro("genesis_plus_gx_libretro_android.so")),
-        CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so")),
+        CoreDescriptor("beetle-psx-hw", "Beetle PSX HW", GameSystem.PS1, CoreSource.Libretro("mednafen_psx_hw_libretro_android.so"), ps1Bios),
+        CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so"), ps1Bios),
         CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so")),
-        CoreDescriptor("beetle-psx-hw", "Beetle PSX HW", GameSystem.PS1, CoreSource.Libretro("mednafen_psx_hw_libretro_android.so")),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),
         CoreDescriptor("melonds-ds", "melonDS DS", GameSystem.NDS, CoreSource.Libretro("melondsds_libretro_android.so")),
         CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Omega("libomega_ppsspp.so")),
@@ -22,5 +26,7 @@ object CoreRegistry {
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }
 
-    fun defaultFor(system: GameSystem): CoreDescriptor? = coresFor(system).firstOrNull()
+    fun recommendedFor(system: GameSystem): CoreDescriptor? = coresFor(system).firstOrNull()
+
+    fun byId(system: GameSystem, id: String?): CoreDescriptor? = coresFor(system).firstOrNull { it.id == id }
 }

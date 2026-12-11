@@ -131,4 +131,11 @@
     <string name="system_psp_short">PSP</string>
     <string name="system_snes">SNES</string>
     <string name="system_snes_short">SNES</string>
+    <string name="home_cores">Cores</string>
+    <string name="home_core_pick">Core</string>
+    <string name="core_automatic">Automatic (%1$s)</string>
+    <string name="core_system_default">System default (%1$s)</string>
+    <string name="core_recommended">%1$s (recommended)</string>
+    <string name="core_needs_bios">%1$s · BIOS needed</string>
+    <string name="core_bios_missing">No BIOS found, so %1$s is used.</string>
 </resources>

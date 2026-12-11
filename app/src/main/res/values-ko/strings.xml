@@ -131,4 +131,11 @@
     <string name="system_psp_short">PSP</string>
     <string name="system_snes">슈퍼 패미컴</string>
     <string name="system_snes_short">SFC</string>
+    <string name="home_cores">코어 설정</string>
+    <string name="home_core_pick">코어 선택</string>
+    <string name="core_automatic">자동 (%1$s)</string>
+    <string name="core_system_default">기종 기본값 (%1$s)</string>
+    <string name="core_recommended">%1$s (추천)</string>
+    <string name="core_needs_bios">%1$s · BIOS 필요</string>
+    <string name="core_bios_missing">BIOS가 없어서 %1$s로 실행해요.</string>
 </resources>

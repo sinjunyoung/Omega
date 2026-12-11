@@ -5,4 +5,5 @@ data class CoreDescriptor(
     val displayName: String,
     val system: GameSystem,
     val source: CoreSource,
+    val requiredSystemFiles: List<String> = emptyList(),
 )

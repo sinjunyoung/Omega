@@ -43,7 +43,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.CoreChoices
+import com.sinjunyoung.omega.core.CoreRegistry
+import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
@@ -75,6 +79,12 @@ private sealed interface HomeDialog {
 
     data object TileSizePicker : HomeDialog
 
+    data object Cores : HomeDialog
+
+    data class SystemCore(val system: GameSystem) : HomeDialog
+
+    data class GameCore(val rom: RomEntry, val title: String) : HomeDialog
+
     data object Permission : HomeDialog
 }
 
@@ -85,6 +95,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val controller = remember { HomeController(context) }
     val scope = rememberCoroutineScope()
     val images = remember { TileImages(controller::thumbnailFor, controller::iconFor) }
+    val coreChoices = remember { CoreChoices(context, AppPaths(context)) }
 
     var openFolderId by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
@@ -214,6 +225,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     onClick = {
                                         menuExpanded = false
                                         dialog = HomeDialog.TileSizePicker
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_cores)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        dialog = HomeDialog.Cores
                                     },
                                 )
                                 DropdownMenuItem(
@@ -366,6 +384,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 if (controller.marks.isFavorite(tile.rom)) R.string.home_action_unfavorite else R.string.home_action_favorite,
             )
             val renameLabel = stringResource(R.string.home_action_rename)
+            val coreLabel = stringResource(R.string.home_core_pick)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collection = current.folderId?.let { CollectionKind.ofFolderId(it) }
             val actions = mutableListOf(
@@ -374,6 +393,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 MenuAction(renameLabel) { dialog = HomeDialog.RenameGame(tile.rom, title) },
                 MenuAction(addLabel) { dialog = HomeDialog.PickFolder(tile.rom) },
             )
+            val entry = tile.entry
+            if (entry != null && CoreRegistry.coresFor(entry.system).size > 1) {
+                actions += MenuAction(coreLabel) { dialog = HomeDialog.GameCore(entry, title) }
+            }
             when {
                 collection == CollectionKind.HISTORY -> actions += MenuAction(historyRemoveLabel) {
                     controller.removeFromCollection(tile.rom, CollectionKind.HISTORY)
@@ -451,6 +474,22 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         HomeDialog.TileSizePicker -> TileSizeDialog(
             current = controller.tileSize,
             onPick = controller::updateTileSize,
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        HomeDialog.Cores -> SystemCoresDialog(
+            choices = coreChoices,
+            onPick = { dialog = HomeDialog.SystemCore(it) },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.SystemCore -> SystemCorePickerDialog(
+            choices = coreChoices,
+            system = current.system,
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.GameCore -> GameCorePickerDialog(
+            choices = coreChoices,
+            rom = current.rom,
+            title = current.title,
             onDismiss = { if (dialog === current) dialog = null },
         )
         HomeDialog.Permission -> PermissionDialog(

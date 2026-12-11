@@ -2,6 +2,7 @@ package com.sinjunyoung.omega.game
 
 import android.graphics.Bitmap
 import com.sinjunyoung.omega.core.CapturedFrame
+import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.RomEntry
 import java.io.File
 import java.security.MessageDigest
@@ -20,8 +21,14 @@ data class StateSlot(
     }
 }
 
-class StateStore(root: File, rom: RomEntry) {
-    private val directory = File(File(root, rom.system.name), digest(rom.key))
+class StateStore(root: File, rom: RomEntry, coreId: String) {
+    private val directory = File(File(File(root, rom.system.name), coreId), digest(rom.key)).also { target ->
+        val legacy = File(File(root, rom.system.name), digest(rom.key))
+        if (!target.exists() && legacy.isDirectory && LEGACY_CORES[rom.system] == coreId) {
+            target.parentFile?.mkdirs()
+            legacy.renameTo(target)
+        }
+    }
 
     fun slots(): List<StateSlot> = (0..SLOT_COUNT).map(::slot)
 
@@ -57,6 +64,20 @@ class StateStore(root: File, rom: RomEntry) {
 
     companion object {
         const val SLOT_COUNT = 9
+
+        private val LEGACY_CORES = mapOf(
+            GameSystem.NES to "fceumm",
+            GameSystem.SNES to "snes9x",
+            GameSystem.GB to "sameboy-gb",
+            GameSystem.GBC to "sameboy-gbc",
+            GameSystem.GBA to "mgba",
+            GameSystem.N64 to "mupen64plus-next",
+            GameSystem.GENESIS to "genesis-plus-gx",
+            GameSystem.PS1 to "swanstation",
+            GameSystem.NDS to "melonds",
+            GameSystem.PSP to "ppsspp",
+            GameSystem.ARCADE to "fbneo",
+        )
 
         private fun digest(value: String): String = MessageDigest.getInstance("SHA-1")
             .digest(value.toByteArray())
