@@ -132,6 +132,10 @@ class GameHolder : GamepadInput.Sink {
         session?.post { target.reset() }
     }
 
+    fun setTouch(x: Float, y: Float, pressed: Boolean) {
+        core?.setTouch(x, y, pressed)
+    }
+
     fun setButton(button: EmulatorButton, pressed: Boolean) {
         core?.setButton(0, button, pressed)
     }

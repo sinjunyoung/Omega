@@ -14,7 +14,8 @@ object CoreRegistry {
         CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so")),
         CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so")),
         CoreDescriptor("beetle-psx-hw", "Beetle PSX HW", GameSystem.PS1, CoreSource.Libretro("mednafen_psx_hw_libretro_android.so")),
-        CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Bundled("omega_melonds")),
+        CoreDescriptor("melonds-ds", "melonDS DS", GameSystem.NDS, CoreSource.Libretro("melondsds_libretro_android.so")),
+        CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Libretro("melonds_libretro_android.so")),
         CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Bundled("omega_ppsspp")),
         CoreDescriptor("fbneo", "FinalBurn Neo", GameSystem.ARCADE, CoreSource.Libretro("fbneo_libretro_android.so")),
     )
