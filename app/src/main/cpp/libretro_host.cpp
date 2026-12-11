@@ -95,6 +95,7 @@ void coreLog(retro_log_level level, const char* fmt, ...) {
 
 const std::map<std::string, std::string>& hostDefaults() {
     static const std::map<std::string, std::string> defaults = {
+        {"citra_graphics_api", "OpenGL"},
         {"swanstation_GPU_Renderer", "Software"},
     };
     return defaults;

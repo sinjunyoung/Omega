@@ -4,3 +4,6 @@
 [submodule "cores/ppsspp/ppsspp"]
 	path = cores/ppsspp/ppsspp
 	url = https://github.com/hrydgard/ppsspp.git
+[submodule "cores/azahar/azahar"]
+	path = cores/azahar/azahar
+	url = https://github.com/azahar-emu/azahar.git

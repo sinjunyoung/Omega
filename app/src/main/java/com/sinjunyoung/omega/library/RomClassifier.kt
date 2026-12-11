@@ -47,7 +47,7 @@ object RomClassifier {
                 val extension = entry.name.substringAfterLast('/').substringAfterLast('.', "").lowercase()
                 when {
                     extension == "bin" -> entry.name.takeIf { genesisEntry(file, it) }?.let { Result(GameSystem.GENESIS, it) }
-                    else -> GameSystem.fromExtension(extension)?.takeIf { it != GameSystem.PSP }?.let { Result(it, entry.name) }
+                    else -> GameSystem.fromExtension(extension)?.takeIf { it != GameSystem.PSP && it != GameSystem.N3DS }?.let { Result(it, entry.name) }
                 }
             }
             .firstOrNull()

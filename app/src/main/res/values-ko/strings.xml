@@ -109,6 +109,8 @@
     <string name="library_empty">게임이 없습니다. ROM을 추가해 주세요.</string>
     <string name="library_import_failed">파일을 가져오지 못했습니다.</string>
     <string name="library_unsupported_rom">지원하지 않는 파일: %1$s</string>
+    <string name="system_3ds">닌텐도 3DS</string>
+    <string name="system_3ds_short">3DS</string>
     <string name="system_arcade">아케이드</string>
     <string name="system_arcade_short">아케이드</string>
     <string name="system_gb">게임보이</string>

@@ -38,6 +38,8 @@ class GameHolder : GamepadInput.Sink {
     var dualScreen by mutableStateOf(false)
         private set
 
+    var bottomScreen: ClosedFloatingPointRange<Float> = 0f..1f
+
     private var coreAspect = 4f / 3f
     private var secondarySurface: Surface? = null
 
@@ -51,7 +53,7 @@ class GameHolder : GamepadInput.Sink {
         val target = core
         if (enabled) {
             target?.setCrop(0, 0f, 0f, 1f, 0.5f)
-            target?.setCrop(1, 0f, 0.5f, 1f, 1f)
+            target?.setCrop(1, bottomScreen.start, 0.5f, bottomScreen.endInclusive, 1f)
         } else {
             target?.setCrop(0, 0f, 0f, 1f, 1f)
             target?.attachSecondarySurface(null)
@@ -68,8 +70,13 @@ class GameHolder : GamepadInput.Sink {
 
     fun setSecondaryTouch(x: Float, y: Float, pressed: Boolean) {
         if (dualScreen) {
-            core?.setTouch(x, 0.5f + y * 0.5f, pressed)
+            val left = bottomScreen.start
+            core?.setTouch(left + x * (bottomScreen.endInclusive - left), 0.5f + y * 0.5f, pressed)
         }
+    }
+
+    fun setOptions(options: Map<String, String>) {
+        options.forEach { (key, value) -> setOption(key, value) }
     }
 
     fun setOption(key: String, value: String) {

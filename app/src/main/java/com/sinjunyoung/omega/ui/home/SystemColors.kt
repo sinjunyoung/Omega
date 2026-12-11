@@ -11,6 +11,7 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.GBA -> Color(0xFF3949AB)
     GameSystem.N64 -> Color(0xFF2E7D32)
     GameSystem.NDS -> Color(0xFF546E7A)
+    GameSystem.N3DS -> Color(0xFFC62828)
     GameSystem.GENESIS -> Color(0xFF212121)
     GameSystem.PS1 -> Color(0xFF455A64)
     GameSystem.PSP -> Color(0xFF263238)
