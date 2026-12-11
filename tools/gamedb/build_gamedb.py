@@ -191,7 +191,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv"}
 
 
 def load_title_file(path):
@@ -320,6 +320,7 @@ def build(source, output):
     load_game_boy_sheet(source, builder, gb_korean)
     apply_korean_by_name(source, builder)
     load_disc_and_ds(source, builder, load_korean_codes(source))
+    apply_korean_by_name(source, builder)
     load_arcade(source, builder)
     fill_thumbnails(builder)
     for game in builder.games:
