@@ -13,11 +13,8 @@ class CoreFactory(private val paths: AppPaths) {
         when (val source = descriptor.source) {
             is CoreSource.Libretro -> LibretroCore(descriptor, downloader.ensure(source, onProgress))
             is CoreSource.Bundled -> {
-                val library = java.io.File(paths.nativeLibraries, "lib${source.nativeLibraryName}.so")
-                if (!library.isFile) {
-                    throw UnsupportedCoreException(descriptor)
-                }
-                LibretroCore(descriptor, library)
+                val extracted = java.io.File(paths.nativeLibraries, "lib${source.nativeLibraryName}.so")
+                LibretroCore(descriptor, if (extracted.isFile) extracted else java.io.File("lib${source.nativeLibraryName}.so"))
             }
         }
 }
