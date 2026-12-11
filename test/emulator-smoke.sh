@@ -88,9 +88,9 @@ adb exec-out screencap -p > "$OUT/menu-save.png"
 adb shell input keyevent KEYCODE_DPAD_CENTER
 sleep 3
 adb shell input keyevent KEYCODE_DPAD_DOWN
+adb shell input keyevent KEYCODE_DPAD_DOWN
+adb shell input keyevent KEYCODE_DPAD_DOWN
 sleep 0.5
-adb shell input keyevent KEYCODE_DPAD_RIGHT
-adb shell input keyevent KEYCODE_DPAD_RIGHT
 adb shell input keyevent KEYCODE_DPAD_RIGHT
 sleep 0.5
 adb exec-out screencap -p > "$OUT/menu-exit.png"
