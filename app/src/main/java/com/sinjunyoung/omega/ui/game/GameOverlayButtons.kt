@@ -1,5 +1,8 @@
 package com.sinjunyoung.omega.ui.game
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +16,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,18 +31,31 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.R
+import kotlinx.coroutines.delay
+
+private const val VISIBLE_MILLIS = 5000L
 
 @Composable
-fun GameOverlayButtons(fastForward: Boolean, onMenu: () -> Unit, onFastForward: () -> Unit) {
+fun GameOverlayButtons(fastForward: Boolean, touches: Int, onMenu: () -> Unit, onFastForward: () -> Unit) {
     val menuLabel = stringResource(R.string.game_menu_open)
     val fastForwardLabel = stringResource(R.string.game_menu_fast_forward)
+    var visible by remember { mutableStateOf(true) }
+    LaunchedEffect(touches) {
+        visible = true
+        delay(VISIBLE_MILLIS)
+        visible = false
+    }
     Box(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopEnd),
         ) {
-            OverlayButton("»", fastForward, fastForwardLabel, onFastForward)
-            OverlayButton("≡", false, menuLabel, onMenu)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OverlayButton("»", fastForward, fastForwardLabel, onFastForward)
+                OverlayButton("≡", false, menuLabel, onMenu)
+            }
         }
     }
 }

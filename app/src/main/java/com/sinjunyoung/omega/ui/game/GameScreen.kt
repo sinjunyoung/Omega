@@ -25,12 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -202,9 +206,24 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             GameUiState.Loading -> CenterStatus(stringResource(R.string.game_loading), null)
             is GameUiState.Failed -> FailureView(current, onExit)
             is GameUiState.Running -> {
-                RunningLayout(holder, holder.aspectRatio)
+                var touches by remember { mutableIntStateOf(0) }
+                Box(
+                    modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press) {
+                                    touches++
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    RunningLayout(holder, holder.aspectRatio)
+                }
                 GameOverlayButtons(
                     fastForward = speed != FastForwardSpeed.Normal,
+                    touches = touches,
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )
