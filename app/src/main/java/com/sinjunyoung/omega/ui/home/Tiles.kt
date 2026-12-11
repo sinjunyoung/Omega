@@ -56,6 +56,8 @@ private object ImageCache {
 
 private data class LoadedImage(val bitmap: ImageBitmap, val pixelArt: Boolean)
 
+private const val PIXEL_ART_MAX = 32
+
 @Composable
 private fun rememberRomImage(entry: RomEntry?, images: TileImages): LoadedImage? {
     val revision by ThumbnailManager.revision.collectAsState()
@@ -139,8 +141,8 @@ private fun RomImage(entry: RomEntry?, images: TileImages, size: Dp, modifier: M
                 bitmap = image.bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                filterQuality = if (image.pixelArt) FilterQuality.None else FilterQuality.Medium,
-                modifier = Modifier.fillMaxSize().padding(if (image.pixelArt) size * 0.12f else 0.dp),
+                filterQuality = if (image.pixelArt && image.bitmap.width <= PIXEL_ART_MAX) FilterQuality.None else FilterQuality.Medium,
+                modifier = Modifier.fillMaxSize().padding(if (image.pixelArt && image.bitmap.width != image.bitmap.height) size * 0.12f else 0.dp),
             )
         }
     }

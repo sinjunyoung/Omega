@@ -25,6 +25,7 @@ SYSTEMS = {
     "GBA": ("Nintendo - Game Boy Advance", "Nintendo_-_Game_Boy_Advance"),
     "N64": ("Nintendo - Nintendo 64", "Nintendo_-_Nintendo_64"),
     "NDS": ("Nintendo - Nintendo DS", "Nintendo_-_Nintendo_DS"),
+    "N3DS": ("Nintendo - Nintendo 3DS", "Nintendo_-_Nintendo_3DS"),
     "GENESIS": ("Sega - Mega Drive - Genesis", "Sega_-_Mega_Drive_-_Genesis"),
     "PS1": ("Sony - PlayStation", "Sony_-_PlayStation"),
     "PSP": ("Sony - PlayStation Portable", "Sony_-_PlayStation_Portable"),
@@ -191,7 +192,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "NDS": "ko_titles_nds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv"}
 
 
 def load_title_file(path):
@@ -279,6 +280,16 @@ def load_disc_and_ds(source, builder, korean):
             continue
         game_id = link_or_add(builder, "NDS", str(code), str(name_en or name).strip(), None)
         builder.add_name("NDS", str(name).strip() if name else None, game_id)
+
+    sheet = openpyxl.load_workbook(source / "3dstdb.xlsx", read_only=True).worksheets[0]
+    for row in list(sheet.iter_rows(values_only=True))[1:]:
+        code, name, name_en, region = row[0], row[1], row[2], row[8]
+        if not code or not VALID_CODE.match(str(code)) or not (name_en or name):
+            continue
+        game_id = link_or_add(builder, "N3DS", str(code), str(name_en or name).strip(), None)
+        builder.add_name("N3DS", str(name).strip() if name else None, game_id)
+        if region == "NTSC-K" and name and "업데이트 데이터" not in str(name):
+            builder.set_korean(game_id, str(name).strip())
 
     with open(source / "ps1.csv", encoding="utf-8-sig") as handle:
         for row in csv.DictReader(handle):

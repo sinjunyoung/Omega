@@ -18,12 +18,17 @@ add_library(omega_libretro SHARED
     time_stretch.cpp
     chd_reader.c
     chd_jni.cpp
+    zstd_jni.cpp
 )
 
-target_include_directories(omega_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/libretro)
+target_include_directories(omega_libretro PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/libretro
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libchdr/deps/zstd-1.6.0
+)
 
 target_link_libraries(omega_libretro
     chdr-static
+    zstd
     android
     EGL
     GLESv3

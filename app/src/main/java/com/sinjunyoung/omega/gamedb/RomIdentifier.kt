@@ -7,6 +7,7 @@ import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.probe.ByteSource
 import com.sinjunyoung.omega.probe.CartridgeHeader
 import com.sinjunyoung.omega.probe.CartridgeHeaders
+import com.sinjunyoung.omega.probe.CtrImage
 import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.NdsBanner
 
@@ -27,6 +28,17 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                     disc.icon?.let {
                         icons.save(rom.key, it)
                         hasIcon = true
+                    }
+                }
+            } else if (rom.system == GameSystem.N3DS) {
+                ByteSource.open(rom.file, rom.archiveEntry).use { source ->
+                    CtrImage.read(source)?.let { ctr ->
+                        header = CartridgeHeader(code = ctr.code)
+                        embeddedTitle = ctr.title
+                        ctr.icon?.let {
+                            icons.save(rom.key, it)
+                            hasIcon = true
+                        }
                     }
                 }
             } else {
