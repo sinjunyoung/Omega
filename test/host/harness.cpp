@@ -64,7 +64,6 @@ int main(int argc, char** argv) {
     auto* av = reinterpret_cast<std::vector<double>*>(Java_com_sinjunyoung_omega_core_libretro_LibretroNative_getAvInfo(env, nullptr));
     printf("av: %gx%g aspect %.3f fps %.3f rate %.1f\n", (*av)[0], (*av)[1], (*av)[2], (*av)[3], (*av)[4]);
     check((*av)[0] == 240 && (*av)[1] == 160, "geometry 240x160");
-    Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSurface(env, nullptr, reinterpret_cast<jobject>(1));
 
     for (int i = 0; i < 60; ++i) Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(env, nullptr);
     grab();

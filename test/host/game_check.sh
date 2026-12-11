@@ -12,9 +12,9 @@ BIN="${GAME_CHECK_BIN:-/tmp/omega_game_check}"
 if [ ! -x "$BIN" ] || [ -n "$REBUILD" ]; then
     g++ -std=c++17 -O2 -I"$HERE/stubs" -I"$JNI_INCLUDE" -I"$JNI_INCLUDE/linux" -I"$SRC/libretro" \
         "$SRC/libretro_host.cpp" "$SRC/audio_output.cpp" "$SRC/video_output.cpp" "$SRC/time_stretch.cpp" \
-        "$HERE/android_stubs.cpp" "$HERE/gl_stubs.cpp" "$HERE/game_check.cpp" -ldl -o "$BIN"
+        "$HERE/android_stubs.cpp" "$HERE/game_check.cpp" -lEGL -lGLESv2 -ldl -o "$BIN"
 fi
 WORK="$(mktemp -d)"
 mkdir -p "$WORK/save"
 cd "$WORK"
-"$BIN" "$CORE" "$ROM" "$OUT" "$SYSTEM_DIR"
+EGL_PLATFORM=surfaceless OMEGA_OFFSCREEN_PRESENT=1 "$BIN" "$CORE" "$ROM" "$OUT" "$SYSTEM_DIR"

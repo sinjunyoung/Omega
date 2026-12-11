@@ -24,7 +24,7 @@ target_link_libraries(omega_libretro
     chdr-static
     android
     EGL
-    GLESv2
+    GLESv3
     aaudio
     log
     dl

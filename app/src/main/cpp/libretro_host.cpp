@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -69,6 +70,8 @@ struct HostState {
     std::vector<int16_t> stretched;
     retro_disk_control_ext_callback disk{};
     bool hasDisk = false;
+    std::map<std::string, std::string> options;
+    std::map<std::string, std::string> overrides;
 };
 
 HostState* g_host = nullptr;
@@ -87,6 +90,49 @@ void coreLog(retro_log_level level, const char* fmt, ...) {
         default: break;
     }
     __android_log_print(priority, "OmegaCore", "%s", message);
+}
+
+const std::map<std::string, std::string>& hostDefaults() {
+    static const std::map<std::string, std::string> defaults = {
+        {"swanstation_GPU_Renderer", "Software"},
+    };
+    return defaults;
+}
+
+void defineOption(const char* key, const char* fallback) {
+    if (key == nullptr) {
+        return;
+    }
+    auto preferred = hostDefaults().find(key);
+    if (preferred != hostDefaults().end()) {
+        fallback = preferred->second.c_str();
+    }
+    auto overridden = g_host->overrides.find(key);
+    g_host->options[key] = overridden != g_host->overrides.end() ? overridden->second : (fallback != nullptr ? fallback : "");
+}
+
+void defineOptions(const retro_core_option_definition* definitions) {
+    for (const auto* d = definitions; d != nullptr && d->key != nullptr; ++d) {
+        defineOption(d->key, d->default_value != nullptr ? d->default_value : d->values[0].value);
+    }
+}
+
+void defineOptionsV2(const retro_core_options_v2* options) {
+    if (options == nullptr) {
+        return;
+    }
+    for (const auto* d = options->definitions; d != nullptr && d->key != nullptr; ++d) {
+        defineOption(d->key, d->default_value != nullptr ? d->default_value : d->values[0].value);
+    }
+}
+
+void defineVariables(const retro_variable* variables) {
+    for (const auto* v = variables; v != nullptr && v->key != nullptr; ++v) {
+        std::string spec = v->value != nullptr ? v->value : "";
+        auto start = spec.find("; ");
+        std::string values = start == std::string::npos ? spec : spec.substr(start + 2);
+        defineOption(v->key, values.substr(0, values.find('|')).c_str());
+    }
 }
 
 bool environment(unsigned cmd, void* data) {
@@ -121,12 +167,58 @@ bool environment(unsigned cmd, void* data) {
             g_host->avInfo.geometry = *geometry;
             return true;
         }
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            *static_cast<unsigned*>(data) = 2;
+            return true;
+        case RETRO_ENVIRONMENT_SET_VARIABLES:
+            defineVariables(static_cast<const retro_variable*>(data));
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
+            defineOptions(static_cast<const retro_core_option_definition*>(data));
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL:
+            if (data != nullptr) {
+                defineOptions(static_cast<const retro_core_options_intl*>(data)->us);
+            }
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+            defineOptionsV2(static_cast<const retro_core_options_v2*>(data));
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
+            if (data != nullptr) {
+                defineOptionsV2(static_cast<const retro_core_options_v2_intl*>(data)->us);
+            }
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY:
+            return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE: {
+            auto* variable = static_cast<retro_variable*>(data);
+            if (variable == nullptr || variable->key == nullptr) {
+                return false;
+            }
+            auto found = g_host->options.find(variable->key);
+            if (found == g_host->options.end()) {
+                variable->value = nullptr;
+                return false;
+            }
+            variable->value = found->second.c_str();
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_HW_RENDER:
+            return data != nullptr && g_host->video.setHardware(static_cast<retro_hw_render_callback*>(data));
+        case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+            *static_cast<unsigned*>(data) = RETRO_HW_CONTEXT_OPENGLES3;
+            return true;
         case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
             *static_cast<unsigned*>(data) = 1;
             return true;
         case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {
             const auto* basic = static_cast<const retro_disk_control_callback*>(data);
             g_host->disk = retro_disk_control_ext_callback{};
+            g_host->hasDisk = false;
+            if (basic == nullptr) {
+                return true;
+            }
             g_host->disk.set_eject_state = basic->set_eject_state;
             g_host->disk.get_eject_state = basic->get_eject_state;
             g_host->disk.get_image_index = basic->get_image_index;
@@ -138,6 +230,11 @@ bool environment(unsigned cmd, void* data) {
             return true;
         }
         case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
+            if (data == nullptr) {
+                g_host->disk = retro_disk_control_ext_callback{};
+                g_host->hasDisk = false;
+                return true;
+            }
             g_host->disk = *static_cast<const retro_disk_control_ext_callback*>(data);
             g_host->hasDisk = true;
             return true;
@@ -425,7 +522,10 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSurface(JNIEnv* env, 
 JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobject) {
     if (g_host != nullptr && g_host->gameLoaded) {
-        g_host->api.run();
+        const auto& geometry = g_host->avInfo.geometry;
+        if (g_host->video.beginFrame(geometry.max_width, geometry.max_height)) {
+            g_host->api.run();
+        }
     }
 }
 

@@ -1,5 +1,9 @@
 #include "video_output.h"
 
+#include <dlfcn.h>
+
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "log.h"
@@ -16,12 +20,19 @@ void main() {
 }
 )";
 
+const char* kSourceHeader = R"(
+uniform vec4 uTexTransform;
+vec4 source(sampler2D image, vec2 coord) {
+    return texture2D(image, coord * uTexTransform.xy + uTexTransform.zw);
+}
+)";
+
 const char* kPlainShader = R"(
 precision mediump float;
 uniform sampler2D uSource;
 varying vec2 vTexCoord;
 void main() {
-    gl_FragColor = vec4(texture2D(uSource, vTexCoord).rgb, 1.0);
+    gl_FragColor = vec4(source(uSource, vTexCoord).rgb, 1.0);
 }
 )";
 
@@ -40,7 +51,7 @@ vec2 sharpCoord(vec2 texel, vec2 scale) {
 void main() {
     vec2 scale = max(floor(uOutputSize / uSourceSize), vec2(1.0));
     vec2 texel = vTexCoord * uSourceSize;
-    gl_FragColor = vec4(texture2D(uSource, sharpCoord(texel, scale)).rgb, 1.0);
+    gl_FragColor = vec4(source(uSource, sharpCoord(texel, scale)).rgb, 1.0);
 }
 )";
 
@@ -58,7 +69,7 @@ void main() {
     float fromCenter = fract(texel.x) - 0.5;
     float x = floor(texel.x) + (fromCenter - clamp(fromCenter, -region, region)) * sx + 0.5;
     vec2 coord = vec2(x, floor(texel.y) + 0.5) / uSourceSize;
-    vec3 color = texture2D(uSource, coord).rgb;
+    vec3 color = source(uSource, coord).rgb;
     color = pow(color, vec3(2.2));
     float distance = abs(fract(texel.y) - 0.5) * 2.0;
     float strength = clamp((scale.y - 1.0) / 2.0, 0.0, 1.0);
@@ -80,7 +91,7 @@ varying vec2 vTexCoord;
 void main() {
     vec2 scale = max(uOutputSize / uSourceSize, vec2(1.0));
     vec2 texel = vTexCoord * uSourceSize;
-    vec3 color = texture2D(uSource, (floor(texel) + 0.5) / uSourceSize).rgb;
+    vec3 color = source(uSource, (floor(texel) + 0.5) / uSourceSize).rgb;
     vec2 edge = abs(fract(texel) - 0.5) * 2.0;
     vec2 width = clamp(1.0 - 1.5 / scale, 0.0, 0.95);
     vec2 line = smoothstep(width, vec2(1.0), edge);
@@ -99,7 +110,13 @@ const GLfloat kQuad[] = {
 
 GLuint compile(GLenum type, const char* source) {
     GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &source, nullptr);
+    if (type == GL_FRAGMENT_SHADER) {
+        const char* precision = std::strstr(source, "precision highp") != nullptr ? "precision highp float;\n" : "precision mediump float;\n";
+        const char* parts[] = {precision, kSourceHeader, source};
+        glShaderSource(shader, 3, parts, nullptr);
+    } else {
+        glShaderSource(shader, 1, &source, nullptr);
+    }
     glCompileShader(shader);
     GLint ok = 0;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
@@ -146,9 +163,14 @@ const char* fragmentFor(VideoFilter filter) {
     }
 }
 
+VideoOutput* g_active = nullptr;
+
 }
 
 VideoOutput::~VideoOutput() {
+    if (g_active == this) {
+        g_active = nullptr;
+    }
     std::lock_guard<std::mutex> lock(windowMutex_);
     if (pendingWindow_ != nullptr) {
         ANativeWindow_release(pendingWindow_);
@@ -169,6 +191,177 @@ void VideoOutput::setWindow(ANativeWindow* window) {
     windowChanged_ = true;
 }
 
+bool VideoOutput::setHardware(retro_hw_render_callback* callback) {
+    int major = 0;
+    switch (callback->context_type) {
+        case RETRO_HW_CONTEXT_OPENGLES2:
+            major = 2;
+            break;
+        case RETRO_HW_CONTEXT_OPENGLES3:
+            major = 3;
+            break;
+        case RETRO_HW_CONTEXT_OPENGLES_VERSION:
+            major = static_cast<int>(callback->version_major);
+            break;
+        default:
+            break;
+    }
+    if (major < 2 || major > 3) {
+        LOGE("Unsupported hardware context type %d (%u.%u)", callback->context_type, callback->version_major, callback->version_minor);
+        return false;
+    }
+    callback->get_current_framebuffer = currentFramebuffer;
+    callback->get_proc_address = procAddress;
+    hw_ = *callback;
+    hardware_ = true;
+    glesMajor_ = major;
+    g_active = this;
+    const char* offscreen = std::getenv("OMEGA_OFFSCREEN_PRESENT");
+    offscreenPresent_ = offscreen != nullptr && offscreen[0] == '1';
+    LOGI("Hardware rendering with OpenGL ES %d (depth %d, stencil %d, bottom-left %d)", major, hw_.depth ? 1 : 0, hw_.stencil ? 1 : 0, hw_.bottom_left_origin ? 1 : 0);
+    return true;
+}
+
+uintptr_t VideoOutput::currentFramebuffer() {
+    return g_active != nullptr ? g_active->framebuffer_ : 0;
+}
+
+retro_proc_address_t VideoOutput::procAddress(const char* symbol) {
+    static void* library = [] {
+        void* handle = dlopen("libGLESv3.so", RTLD_NOW | RTLD_LOCAL);
+        return handle != nullptr ? handle : dlopen("libGLESv2.so", RTLD_NOW | RTLD_LOCAL);
+    }();
+    void* address = library != nullptr ? dlsym(library, symbol) : nullptr;
+    if (address == nullptr) {
+        address = reinterpret_cast<void*>(eglGetProcAddress(symbol));
+    }
+    return reinterpret_cast<retro_proc_address_t>(address);
+}
+
+bool VideoOutput::beginFrame(unsigned maxWidth, unsigned maxHeight) {
+    if (!hardware_) {
+        return true;
+    }
+    if (!makeCurrent()) {
+        return false;
+    }
+    if (!ensureFramebuffer(std::max(maxWidth, 1u), std::max(maxHeight, 1u))) {
+        return false;
+    }
+    if (!hardwareReady_) {
+        hardwareReady_ = true;
+        if (hw_.context_reset != nullptr) {
+            hw_.context_reset();
+        }
+        LOGI("Hardware context ready (%ux%u)", framebufferWidth_, framebufferHeight_);
+    }
+    return true;
+}
+
+bool VideoOutput::makeCurrent() {
+    if (ensureSurface()) {
+        return true;
+    }
+    if (!ensureContext()) {
+        return false;
+    }
+    if (pbuffer_ == EGL_NO_SURFACE) {
+        const EGLint attributes[] = {EGL_WIDTH, offscreenPresent_ ? 640 : 1, EGL_HEIGHT, offscreenPresent_ ? 480 : 1, EGL_NONE};
+        pbuffer_ = eglCreatePbufferSurface(display_, config_, attributes);
+        if (pbuffer_ == EGL_NO_SURFACE) {
+            LOGE("eglCreatePbufferSurface failed: 0x%x", eglGetError());
+            return false;
+        }
+    }
+    if (eglGetCurrentSurface(EGL_DRAW) != pbuffer_ && !eglMakeCurrent(display_, pbuffer_, pbuffer_, context_)) {
+        LOGE("eglMakeCurrent pbuffer failed: 0x%x", eglGetError());
+        return false;
+    }
+    return true;
+}
+
+bool VideoOutput::ensureFramebuffer(unsigned width, unsigned height) {
+    if (framebuffer_ != 0 && width <= framebufferWidth_ && height <= framebufferHeight_) {
+        return true;
+    }
+    width = std::max(width, framebufferWidth_);
+    height = std::max(height, framebufferHeight_);
+    if (framebuffer_ == 0) {
+        glGenFramebuffers(1, &framebuffer_);
+        glGenTextures(1, &framebufferTexture_);
+    }
+    glBindTexture(GL_TEXTURE_2D, framebufferTexture_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, framebufferTexture_, 0);
+    if (hw_.depth || hw_.stencil) {
+        if (framebufferDepth_ == 0) {
+            glGenRenderbuffers(1, &framebufferDepth_);
+        }
+        glBindRenderbuffer(GL_RENDERBUFFER, framebufferDepth_);
+        if (glesMajor_ >= 3) {
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, framebufferDepth_);
+        } else {
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, framebufferDepth_);
+        }
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    }
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        LOGE("Hardware framebuffer incomplete: 0x%x", status);
+        return false;
+    }
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    framebufferWidth_ = width;
+    framebufferHeight_ = height;
+    return true;
+}
+
+void VideoOutput::destroyFramebuffer() {
+    if (framebufferDepth_ != 0) {
+        glDeleteRenderbuffers(1, &framebufferDepth_);
+        framebufferDepth_ = 0;
+    }
+    if (framebufferTexture_ != 0) {
+        glDeleteTextures(1, &framebufferTexture_);
+        framebufferTexture_ = 0;
+    }
+    if (framebuffer_ != 0) {
+        glDeleteFramebuffers(1, &framebuffer_);
+        framebuffer_ = 0;
+    }
+    framebufferWidth_ = 0;
+    framebufferHeight_ = 0;
+}
+
+void VideoOutput::resetState() {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DITHER);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glActiveTexture(GL_TEXTURE0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    if (glesMajor_ >= 3) {
+        glBindVertexArray(0);
+        glBindSampler(0, 0);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    }
+}
+
 void VideoOutput::setPixelFormat(retro_pixel_format format) {
     std::lock_guard<std::mutex> lock(frameMutex_);
     format_ = format;
@@ -181,7 +374,13 @@ void VideoOutput::setFilter(int filter) {
 }
 
 void VideoOutput::present(const void* data, unsigned width, unsigned height, size_t pitch) {
-    if (data != nullptr && width != 0 && height != 0) {
+    if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+        if (hardware_ && width != 0 && height != 0) {
+            hardwareWidth_ = std::min(width, framebufferWidth_);
+            hardwareHeight_ = std::min(height, framebufferHeight_);
+            hardwareFrame_ = true;
+        }
+    } else if (data != nullptr && width != 0 && height != 0) {
         convert(data, width, height, pitch);
     }
     render();
@@ -246,7 +445,38 @@ void VideoOutput::convert(const void* data, unsigned width, unsigned height, siz
     }
 }
 
+bool VideoOutput::captureHardware(std::vector<uint32_t>& pixels, unsigned& width, unsigned& height) {
+    if (!hardwareFrame_ || framebuffer_ == 0 || !makeCurrent()) {
+        return false;
+    }
+    width = hardwareWidth_;
+    height = hardwareHeight_;
+    std::vector<uint32_t> raw(static_cast<size_t>(width) * height);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    if (glesMajor_ >= 3) {
+        glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    }
+    glReadPixels(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    pixels.resize(raw.size());
+    for (unsigned y = 0; y < height; ++y) {
+        unsigned sourceRow = hw_.bottom_left_origin ? height - 1 - y : y;
+        const uint32_t* s = raw.data() + static_cast<size_t>(sourceRow) * width;
+        uint32_t* d = pixels.data() + static_cast<size_t>(y) * width;
+        for (unsigned x = 0; x < width; ++x) {
+            uint32_t p = s[x];
+            d[x] = 0xFF000000u | ((p & 0xFFu) << 16) | (p & 0xFF00u) | ((p >> 16) & 0xFFu);
+        }
+    }
+    return true;
+}
+
 bool VideoOutput::capture(std::vector<uint32_t>& pixels, unsigned& width, unsigned& height) {
+    if (hardware_) {
+        return captureHardware(pixels, width, height);
+    }
     std::lock_guard<std::mutex> lock(frameMutex_);
     if (frame_.empty()) {
         return false;
@@ -271,20 +501,28 @@ bool VideoOutput::ensureContext() {
         display_ = EGL_NO_DISPLAY;
         return false;
     }
-    const EGLint configAttributes[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
-        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RED_SIZE, 8,
-        EGL_GREEN_SIZE, 8,
-        EGL_BLUE_SIZE, 8,
-        EGL_NONE,
-    };
+    EGLint renderable = glesMajor_ >= 3 ? 0x40 : EGL_OPENGL_ES2_BIT;
+    const EGLint surfaceTypes[] = {EGL_WINDOW_BIT | EGL_PBUFFER_BIT, EGL_PBUFFER_BIT};
     EGLint count = 0;
-    if (!eglChooseConfig(display_, configAttributes, &config_, 1, &count) || count == 0) {
+    for (EGLint surfaceType : surfaceTypes) {
+        const EGLint configAttributes[] = {
+            EGL_RENDERABLE_TYPE, renderable,
+            EGL_SURFACE_TYPE, surfaceType,
+            EGL_RED_SIZE, 8,
+            EGL_GREEN_SIZE, 8,
+            EGL_BLUE_SIZE, 8,
+            EGL_NONE,
+        };
+        if (eglChooseConfig(display_, configAttributes, &config_, 1, &count) && count > 0) {
+            break;
+        }
+        count = 0;
+    }
+    if (count == 0) {
         LOGE("eglChooseConfig failed");
         return false;
     }
-    const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+    const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, glesMajor_ >= 3 ? 3 : 2, EGL_NONE};
     context_ = eglCreateContext(display_, config_, EGL_NO_CONTEXT, contextAttributes);
     if (context_ == EGL_NO_CONTEXT) {
         LOGE("eglCreateContext failed");
@@ -310,6 +548,9 @@ bool VideoOutput::ensureSurface() {
         return false;
     }
     if (surface_ != EGL_NO_SURFACE) {
+        if (eglGetCurrentSurface(EGL_DRAW) != surface_) {
+            eglMakeCurrent(display_, surface_, surface_, context_);
+        }
         return true;
     }
     if (!ensureContext()) {
@@ -341,7 +582,11 @@ bool VideoOutput::ensureSurface() {
 
 void VideoOutput::destroySurface() {
     if (surface_ != EGL_NO_SURFACE) {
-        eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, context_);
+        if (pbuffer_ != EGL_NO_SURFACE) {
+            eglMakeCurrent(display_, pbuffer_, pbuffer_, context_);
+        } else {
+            eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, context_);
+        }
         eglDestroySurface(display_, surface_);
         surface_ = EGL_NO_SURFACE;
     }
@@ -351,7 +596,16 @@ void VideoOutput::destroyContext() {
     if (display_ == EGL_NO_DISPLAY) {
         return;
     }
-    if (context_ != EGL_NO_CONTEXT && surface_ != EGL_NO_SURFACE) {
+    if (hardwareReady_) {
+        if (makeCurrent() && hw_.context_destroy != nullptr) {
+            hw_.context_destroy();
+        }
+        destroyFramebuffer();
+        hardwareReady_ = false;
+        hardwareFrame_ = false;
+    }
+    bool current = eglGetCurrentContext() == context_ && context_ != EGL_NO_CONTEXT;
+    if (current) {
         if (texture_ != 0) {
             glDeleteTextures(1, &texture_);
         }
@@ -365,8 +619,15 @@ void VideoOutput::destroyContext() {
     for (GLuint& program : programs_) {
         program = 0;
     }
-    destroySurface();
     eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (surface_ != EGL_NO_SURFACE) {
+        eglDestroySurface(display_, surface_);
+        surface_ = EGL_NO_SURFACE;
+    }
+    if (pbuffer_ != EGL_NO_SURFACE) {
+        eglDestroySurface(display_, pbuffer_);
+        pbuffer_ = EGL_NO_SURFACE;
+    }
     if (context_ != EGL_NO_CONTEXT) {
         eglDestroyContext(display_, context_);
         context_ = EGL_NO_CONTEXT;
@@ -396,16 +657,33 @@ GLuint VideoOutput::program(VideoFilter filter) {
 }
 
 void VideoOutput::render() {
-    if (!ensureSurface()) {
-        return;
+    bool onScreen = ensureSurface();
+    if (!onScreen) {
+        if (!(hardware_ && offscreenPresent_ && makeCurrent())) {
+            return;
+        }
     }
 
     auto filter = static_cast<VideoFilter>(filter_.load());
     unsigned sourceWidth;
     unsigned sourceHeight;
-    {
+    GLfloat transform[4] = {1.0f, 1.0f, 0.0f, 0.0f};
+    resetState();
+    if (hardware_) {
+        if (!hardwareFrame_ || framebufferTexture_ == 0) {
+            return;
+        }
+        sourceWidth = hardwareWidth_;
+        sourceHeight = hardwareHeight_;
+        GLfloat sx = static_cast<GLfloat>(sourceWidth) / static_cast<GLfloat>(framebufferWidth_);
+        GLfloat sy = static_cast<GLfloat>(sourceHeight) / static_cast<GLfloat>(framebufferHeight_);
+        transform[0] = sx;
+        transform[1] = hw_.bottom_left_origin ? -sy : sy;
+        transform[3] = hw_.bottom_left_origin ? sy : 0.0f;
+        glBindTexture(GL_TEXTURE_2D, framebufferTexture_);
+    } else {
         std::lock_guard<std::mutex> lock(frameMutex_);
-        if (frame_.empty()) {
+        if (frame_.empty() || texture_ == 0) {
             return;
         }
         sourceWidth = frameWidth_;
@@ -428,10 +706,11 @@ void VideoOutput::render() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampling);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
 
+    EGLSurface target = onScreen ? surface_ : pbuffer_;
     EGLint surfaceWidth = 0;
     EGLint surfaceHeight = 0;
-    eglQuerySurface(display_, surface_, EGL_WIDTH, &surfaceWidth);
-    eglQuerySurface(display_, surface_, EGL_HEIGHT, &surfaceHeight);
+    eglQuerySurface(display_, target, EGL_WIDTH, &surfaceWidth);
+    eglQuerySurface(display_, target, EGL_HEIGHT, &surfaceHeight);
     glViewport(0, 0, surfaceWidth, surfaceHeight);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -445,6 +724,7 @@ void VideoOutput::render() {
     }
     glUseProgram(shader);
     glUniform1i(glGetUniformLocation(shader, "uSource"), 0);
+    glUniform4fv(glGetUniformLocation(shader, "uTexTransform"), 1, transform);
     GLint sourceSize = glGetUniformLocation(shader, "uSourceSize");
     if (sourceSize >= 0) {
         glUniform2f(sourceSize, static_cast<GLfloat>(sourceWidth), static_cast<GLfloat>(sourceHeight));
@@ -454,13 +734,19 @@ void VideoOutput::render() {
         glUniform2f(outputSize, static_cast<GLfloat>(surfaceWidth), static_cast<GLfloat>(surfaceHeight));
     }
 
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), kQuad);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), kQuad + 2);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glUseProgram(0);
 
+    if (!onScreen) {
+        return;
+    }
     if (!eglSwapBuffers(display_, surface_)) {
         EGLint error = eglGetError();
         if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {

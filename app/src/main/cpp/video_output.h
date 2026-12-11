@@ -1,7 +1,7 @@
 #pragma once
 
 #include <EGL/egl.h>
-#include <GLES2/gl2.h>
+#include <GLES3/gl3.h>
 #include <android/native_window.h>
 #include <atomic>
 #include <cstddef>
@@ -25,6 +25,9 @@ public:
     ~VideoOutput();
 
     void setWindow(ANativeWindow* window);
+    bool setHardware(retro_hw_render_callback* callback);
+    bool hardware() const { return hardware_; }
+    bool beginFrame(unsigned maxWidth, unsigned maxHeight);
     void setPixelFormat(retro_pixel_format format);
     void setFilter(int filter);
     void present(const void* data, unsigned width, unsigned height, size_t pitch);
@@ -40,6 +43,13 @@ private:
     void destroySurface();
     void destroyContext();
     GLuint program(VideoFilter filter);
+    bool makeCurrent();
+    bool ensureFramebuffer(unsigned width, unsigned height);
+    void destroyFramebuffer();
+    void resetState();
+    bool captureHardware(std::vector<uint32_t>& pixels, unsigned& width, unsigned& height);
+    static uintptr_t currentFramebuffer();
+    static retro_proc_address_t procAddress(const char* symbol);
 
     std::mutex windowMutex_;
     ANativeWindow* pendingWindow_ = nullptr;
@@ -63,4 +73,19 @@ private:
     GLuint programs_[static_cast<int>(VideoFilter::Count)]{};
     unsigned textureWidth_ = 0;
     unsigned textureHeight_ = 0;
+
+    bool hardware_ = false;
+    bool hardwareReady_ = false;
+    int glesMajor_ = 2;
+    retro_hw_render_callback hw_{};
+    EGLSurface pbuffer_ = EGL_NO_SURFACE;
+    GLuint framebuffer_ = 0;
+    GLuint framebufferTexture_ = 0;
+    GLuint framebufferDepth_ = 0;
+    unsigned framebufferWidth_ = 0;
+    unsigned framebufferHeight_ = 0;
+    unsigned hardwareWidth_ = 0;
+    unsigned hardwareHeight_ = 0;
+    bool hardwareFrame_ = false;
+    bool offscreenPresent_ = false;
 };
