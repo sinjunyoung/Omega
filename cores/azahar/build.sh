@@ -20,7 +20,7 @@ cmake -S "$source_dir" -B "$build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$abi" \
-    -DANDROID_PLATFORM=android-26 \
+    -DANDROID_PLATFORM=android-21 \
     -DANDROID_STL=c++_static \
     -DCITRA_WARNINGS_AS_ERRORS=OFF
 cmake --build "$build" --target citra_libretro -j"$(nproc)"
