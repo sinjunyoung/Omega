@@ -1,0 +1,66 @@
+package com.sinjunyoung.omega.game
+
+import android.app.ActivityManager
+import android.content.Context
+import androidx.annotation.StringRes
+import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.GameSystem
+
+enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val scale: Int, val potato: Boolean = false) {
+    Auto(R.string.game_graphics_auto, null, 0),
+    Potato(R.string.game_graphics_potato, "opengl", 1, potato = true),
+    Gpu1x(R.string.game_graphics_gpu_1x, "opengl", 1),
+    Gpu2x(R.string.game_graphics_gpu_2x, "opengl", 2),
+    Gpu3x(R.string.game_graphics_gpu_3x, "opengl", 3),
+    Gpu4x(R.string.game_graphics_gpu_4x, "opengl", 4),
+    Software(R.string.game_graphics_software, "software", 1),
+    ;
+
+    fun resolve(context: Context, system: GameSystem): GraphicsMode {
+        if (this != Auto) {
+            return this
+        }
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return Gpu1x
+        val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+        val gigabytes = memory.totalMem / (1024.0 * 1024.0 * 1024.0)
+        return when {
+            manager.isLowRamDevice || gigabytes < LOW_END_GB -> Gpu1x
+            system == GameSystem.PSP -> Gpu3x
+            else -> Gpu2x
+        }
+    }
+
+    fun options(context: Context, system: GameSystem): Map<String, String> {
+        val resolved = resolve(context, system)
+        val scale = resolved.scale.coerceAtLeast(1)
+        return when (system) {
+            GameSystem.NDS -> mapOf(
+                MELONDS_RENDERER_KEY to (resolved.renderer ?: "opengl"),
+                MELONDS_SCALE_KEY to scale.toString(),
+                MELONDS_POTATO_KEY to if (resolved.potato) "enabled" else "disabled",
+            )
+            GameSystem.PSP -> mapOf(PPSSPP_RESOLUTION_KEY to "${PSP_WIDTH * scale}x${PSP_HEIGHT * scale}")
+            GameSystem.N3DS -> mapOf(AZAHAR_RESOLUTION_KEY to scale.toString())
+            else -> emptyMap()
+        }
+    }
+
+    companion object {
+        private const val MELONDS_RENDERER_KEY = "omega_melonds_renderer"
+        private const val MELONDS_SCALE_KEY = "omega_melonds_scale"
+        private const val MELONDS_POTATO_KEY = "omega_melonds_potato"
+        private const val PPSSPP_RESOLUTION_KEY = "ppsspp_internal_resolution"
+        private const val AZAHAR_RESOLUTION_KEY = "citra_resolution_factor"
+        private const val PSP_WIDTH = 480
+        private const val PSP_HEIGHT = 272
+        private const val LOW_END_GB = 7.0
+
+        fun choicesFor(system: GameSystem): List<GraphicsMode> = when (system) {
+            GameSystem.NDS -> entries
+            GameSystem.PSP, GameSystem.N3DS -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
+            else -> emptyList()
+        }
+
+        fun appliesLive(system: GameSystem): Boolean = system != GameSystem.NDS
+    }
+}

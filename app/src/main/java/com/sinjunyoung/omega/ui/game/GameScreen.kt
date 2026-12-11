@@ -49,8 +49,8 @@ import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
-import com.sinjunyoung.omega.game.DsGraphics
 import com.sinjunyoung.omega.game.DsLayout
+import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
 import com.sinjunyoung.omega.game.StateStore
@@ -78,12 +78,12 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     }
 
     var discs by remember { mutableStateOf<DiscState?>(null) }
-    val isDs = rom.system == GameSystem.NDS
     val dualCapable = rom.system.isDualScreen
     rom.system.bottomScreen?.let { holder.bottomScreen = it }
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
-    var dsGraphics by remember { mutableStateOf(settings.dsGraphics) }
-    val graphicsChanged = stringResource(R.string.game_ds_graphics_restart)
+    val graphicsChoices = GraphicsMode.choicesFor(rom.system)
+    var graphics by remember { mutableStateOf(settings.graphicsFor(rom.system)) }
+    val graphicsChanged = stringResource(R.string.game_graphics_restart)
 
     var dualScreenEnabled by remember { mutableStateOf(settings.dsDualScreen) }
     var secondaryName by remember { mutableStateOf<String?>(null) }
@@ -113,10 +113,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         val store = StateStore(paths.states, rom, descriptor.id)
         val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
         val layoutOptions = if (dualCapable) layout.options(rom.system) else emptyMap()
-        val graphicsOptions = if (isDs) {
-            dsGraphics.options(context).also { Log.i(GAME_TAG, "DS graphics: ${dsGraphics.resolve(context)} $it") }
-        } else {
-            emptyMap()
+        val graphicsOptions = graphics.options(context, rom.system).also {
+            Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
         }
         val options = layoutOptions + graphicsOptions
         state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
@@ -164,9 +162,13 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         },
         onDisc = { index -> holder.setDisc(index).also { Log.i(GAME_TAG, "Disc $index: $it") } },
         onGraphics = {
-            dsGraphics = it
-            settings.dsGraphics = it
-            Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
+            graphics = it
+            settings.setGraphics(rom.system, it)
+            if (GraphicsMode.appliesLive(rom.system)) {
+                holder.setOptions(it.options(context, rom.system))
+            } else {
+                Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
+            }
         },
         onDualScreen = {
             dualScreenEnabled = !dualScreenEnabled
@@ -211,7 +213,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                         filter = filter,
                         discs = discs,
                         layout = if (dualCapable && !holder.dualScreen) dsLayout else null,
-                        graphics = if (isDs) dsGraphics else null,
+                        graphics = graphics.takeIf { graphicsChoices.isNotEmpty() },
+                        graphicsChoices = graphicsChoices,
                         dualScreen = if (dualCapable && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,
                         actions = actions,
                     )

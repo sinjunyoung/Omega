@@ -67,8 +67,8 @@ import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
-import com.sinjunyoung.omega.game.DsGraphics
 import com.sinjunyoung.omega.game.DsLayout
+import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.StateSlot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,7 +94,7 @@ class GameMenuActions(
     val onFilter: (VideoFilter) -> Unit,
     val onDisc: suspend (Int) -> Boolean,
     val onLayout: (DsLayout) -> Unit,
-    val onGraphics: (DsGraphics) -> Unit,
+    val onGraphics: (GraphicsMode) -> Unit,
     val onDualScreen: () -> Unit,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
@@ -110,7 +110,8 @@ fun GameMenu(
     filter: VideoFilter,
     discs: DiscState?,
     layout: DsLayout?,
-    graphics: DsGraphics?,
+    graphics: GraphicsMode?,
+    graphicsChoices: List<GraphicsMode>,
     dualScreen: Boolean?,
     actions: GameMenuActions,
 ) {
@@ -151,7 +152,7 @@ fun GameMenu(
                         MenuPage.Filter -> stringResource(R.string.game_menu_filter)
                         MenuPage.Disc -> stringResource(R.string.game_menu_disc)
                         MenuPage.Layout -> stringResource(R.string.game_menu_layout)
-                        MenuPage.Graphics -> stringResource(R.string.game_menu_ds_graphics)
+                        MenuPage.Graphics -> stringResource(R.string.game_menu_graphics)
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -182,7 +183,7 @@ fun GameMenu(
                     }
                     MenuPage.Graphics -> if (graphics != null) {
                         ChoicePage(
-                            options = DsGraphics.entries,
+                            options = graphicsChoices,
                             selected = graphics,
                             label = { stringResource(it.labelRes) },
                         ) {
@@ -225,7 +226,7 @@ private fun MainPage(
     filter: VideoFilter,
     discs: DiscState?,
     layout: DsLayout?,
-    graphics: DsGraphics?,
+    graphics: GraphicsMode?,
     dualScreen: Boolean?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
@@ -241,7 +242,7 @@ private fun MainPage(
         MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), discLabel(it, it.current)) { onPage(MenuPage.Disc) } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
-        graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_ds_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
+        graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
         dualScreen?.let {
             MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
                 actions.onDualScreen()

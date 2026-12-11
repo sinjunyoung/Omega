@@ -23,11 +23,15 @@ class GameSettings(context: Context) {
             preferences.edit().putString(KEY_DS_LAYOUT, value.name).apply()
         }
 
-    var dsGraphics: DsGraphics
-        get() = DsGraphics.entries.firstOrNull { it.name == preferences.getString(KEY_DS_GRAPHICS, null) } ?: DsGraphics.Auto
-        set(value) {
-            preferences.edit().putString(KEY_DS_GRAPHICS, value.name).apply()
-        }
+    fun graphicsFor(system: GameSystem): GraphicsMode {
+        val stored = preferences.getString(graphicsKey(system), null)
+            ?: if (system == GameSystem.NDS) preferences.getString(KEY_DS_GRAPHICS, null) else null
+        return GraphicsMode.entries.firstOrNull { it.name == stored && it in GraphicsMode.choicesFor(system) } ?: GraphicsMode.Auto
+    }
+
+    fun setGraphics(system: GameSystem, mode: GraphicsMode) {
+        preferences.edit().putString(graphicsKey(system), mode.name).apply()
+    }
 
     var dsDualScreen: Boolean
         get() = preferences.getBoolean(KEY_DS_DUAL_SCREEN, true)
@@ -42,6 +46,8 @@ class GameSettings(context: Context) {
         }
 
     private fun filterKey(system: GameSystem): String = "filter_${system.name}"
+
+    private fun graphicsKey(system: GameSystem): String = "graphics_${system.name}"
 
     private fun defaultFilter(system: GameSystem): VideoFilter = when (system) {
         GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> VideoFilter.Lcd
