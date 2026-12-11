@@ -130,10 +130,15 @@ def load_dat(source, builder):
 ARCADE_DAT = "FBNeo - Arcade Games.tsv"
 ARCADE_THUMBS = "FBNeo_-_Arcade_Games"
 ARCADE_REGION = re.compile(r"\b(World|USA|US|Japan|Europe|Euro|Asia|Korea|Taiwan|China|Hong Kong|Brazil)\b")
+ARCADE_TITLE = re.compile(r"\s*\(.*$")
 
 
 def arcade_thumb_key(text):
     return name_key(text.split(" (")[0])
+
+
+def arcade_title(text):
+    return ARCADE_TITLE.sub("", text).strip()
 
 
 def load_arcade(source, builder):
@@ -147,11 +152,8 @@ def load_arcade(source, builder):
         by_title[arcade_thumb_key(thumb)].append(thumb)
     with open(path, encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
-    korean = {}
-    korean_path = source / "arcade" / "ko_titles_arcade.tsv"
-    if korean_path.exists():
-        with open(korean_path, encoding="utf-8") as handle:
-            korean = {row["romset"]: row["title_ko"] for row in csv.DictReader(handle, delimiter="\t")}
+    korean = load_title_file(source / "arcade" / "ko_titles_arcade.tsv")
+    descriptions = {row["romset"]: row["description"] or row["romset"] for row in rows}
     parents = {row["romset"]: row["parent"] for row in rows}
     for row in rows:
         description = row["description"] or row["romset"]
@@ -164,7 +166,8 @@ def load_arcade(source, builder):
         game_id = builder.add_game("ARCADE", description, region, thumb=thumb)
         game = builder.game(game_id)
         game["priority"] = 200 if not row["parent"] else 100
-        title_ko = korean.get(row["romset"]) or korean.get(parents.get(row["romset"]) or "")
+        parent = parents.get(row["romset"]) or ""
+        title_ko = korean.get(arcade_title(description)) or korean.get(arcade_title(descriptions.get(parent, "")))
         if title_ko:
             builder.set_korean(game_id, title_ko)
         kind = "bios" if row["bios"] == "1" else "id"
