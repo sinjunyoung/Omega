@@ -80,7 +80,7 @@ sleep 2
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 adb exec-out screencap -p > "$OUT/menu.png"
-adb shell input keyevent KEYCODE_DPAD_RIGHT
+adb shell input keyevent KEYCODE_DPAD_DOWN
 sleep 0.5
 adb shell input keyevent KEYCODE_DPAD_CENTER
 sleep 2
