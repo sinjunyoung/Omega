@@ -25,13 +25,16 @@ import com.sinjunyoung.omega.R
 data class MenuAction(val label: String, val onClick: () -> Unit)
 
 @Composable
-fun ActionMenuDialog(title: String, actions: List<MenuAction>, subtitle: String? = null, onDismiss: () -> Unit) {
+fun ActionMenuDialog(title: String, actions: List<MenuAction>, subtitle: String? = null, fileName: String? = null, onDismiss: () -> Unit) {
     val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column {
+                if (fileName != null) {
+                    Text(fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (subtitle != null) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

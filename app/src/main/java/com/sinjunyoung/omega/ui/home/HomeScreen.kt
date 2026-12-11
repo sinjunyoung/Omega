@@ -426,7 +426,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 else -> actions += MenuAction(moveLabel) { movingKey = tile.key }
             }
             actions += MenuAction(deleteLabel) { dialog = HomeDialog.Delete(tile.rom, title, imported) }
-            ActionMenuDialog(title, actions, subtitle = matchStatus(tile.entry)) { if (dialog === current) dialog = null }
+            val fileName = listOfNotNull(File(tile.rom).name, tile.entry?.archiveEntry?.substringAfterLast('/')).joinToString(" › ")
+            ActionMenuDialog(title, actions, subtitle = matchStatus(tile.entry), fileName = fileName) { if (dialog === current) dialog = null }
         }
         is HomeDialog.FolderMenu -> {
             val target = current.tile.folder
