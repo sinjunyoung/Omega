@@ -6,7 +6,6 @@ import java.io.File
 class AppPaths(context: Context) {
     val root: File = context.filesDir
     private val cacheRoot: File = context.cacheDir
-    val nativeLibraries: File = File(context.applicationInfo.nativeLibraryDir)
 
     val cores: File = directory(root, "cores")
     val coreBackups: File = directory(root, "cores/backup")

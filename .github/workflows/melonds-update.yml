@@ -21,7 +21,7 @@ jobs:
 
       - name: Compare with the official melonDS Android library
         id: compare
-        working-directory: app/src/main/cpp/third_party/melonDS-android-lib
+        working-directory: cores/melonds/melonDS-android-lib
         run: |
           git fetch origin master
           current=$(git rev-parse HEAD)
@@ -49,11 +49,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git -C app/src/main/cpp/third_party/melonDS-android-lib checkout -q "$LATEST"
-          git add app/src/main/cpp/third_party/melonDS-android-lib
+          git -C cores/melonds/melonDS-android-lib checkout -q "$LATEST"
+          git add cores/melonds/melonDS-android-lib
           git commit -m "Update melonDS Android library to ${LATEST::7}"
           git push origin "$branch"
-          gh workflow run android.yml --ref "$branch"
+          gh workflow run cores.yml --ref "$branch"
           {
             echo "The official melonDS Android library has new commits."
             echo
@@ -61,6 +61,6 @@ jobs:
             cat "$RUNNER_TEMP/changes.txt"
             echo '```'
             echo
-            echo "The Android workflow is running on this branch; merge when it passes."
+            echo "The Cores workflow is running on this branch; merge when it passes."
           } > "$RUNNER_TEMP/body.md"
           gh pr create --head "$branch" --base main --title "Update melonDS Android library to ${LATEST::7}" --body-file "$RUNNER_TEMP/body.md"

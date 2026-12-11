@@ -21,18 +21,18 @@ import java.util.zip.ZipInputStream
 import kotlin.coroutines.coroutineContext
 
 class CoreDownloader(private val paths: AppPaths) {
-    suspend fun ensure(source: CoreSource.Libretro, onProgress: (Float) -> Unit): File {
+    suspend fun ensure(source: CoreSource, onProgress: (Float) -> Unit): File {
         coreFile(source).takeIf { it.isFile }?.let { return it }
         return lockFor(source).withLock {
             coreFile(source).takeIf { it.isFile } ?: download(source, onProgress)
         }
     }
 
-    fun isInstalled(source: CoreSource.Libretro): Boolean = coreFile(source).isFile
+    fun isInstalled(source: CoreSource): Boolean = coreFile(source).isFile
 
-    suspend fun update(source: CoreSource.Libretro, onProgress: (Float) -> Unit): File = download(source, onProgress)
+    suspend fun update(source: CoreSource, onProgress: (Float) -> Unit): File = download(source, onProgress)
 
-    fun rollback(source: CoreSource.Libretro): Boolean {
+    fun rollback(source: CoreSource): Boolean {
         val backup = File(paths.coreBackups, source.libraryName)
         if (!backup.isFile) {
             return false
@@ -42,7 +42,7 @@ class CoreDownloader(private val paths: AppPaths) {
         return true
     }
 
-    fun installedManifest(source: CoreSource.Libretro): CoreManifest? {
+    fun installedManifest(source: CoreSource): CoreManifest? {
         val file = manifestFile(source)
         if (!file.isFile) {
             return null
@@ -56,8 +56,8 @@ class CoreDownloader(private val paths: AppPaths) {
         )
     }
 
-    private suspend fun download(source: CoreSource.Libretro, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
-        val url = URL("$BUILDBOT_URL$deviceAbi/${source.libraryName}.zip")
+    private suspend fun download(source: CoreSource, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+        val url = downloadUrl(source)
         val archive = File(paths.cores, "${source.libraryName}.zip.part")
         val extracted = File(paths.cores, "${source.libraryName}.new")
 
@@ -145,7 +145,7 @@ class CoreDownloader(private val paths: AppPaths) {
         throw IOException("$libraryName not found in archive")
     }
 
-    private fun writeManifest(source: CoreSource.Libretro, sha256: String, origin: String) {
+    private fun writeManifest(source: CoreSource, sha256: String, origin: String) {
         val json = JSONObject()
             .put("sha256", sha256)
             .put("origin", origin)
@@ -168,11 +168,16 @@ class CoreDownloader(private val paths: AppPaths) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun lockFor(source: CoreSource.Libretro): Mutex = locks.getOrPut(source.libraryName) { Mutex() }
+    private fun downloadUrl(source: CoreSource): URL = when (source) {
+        is CoreSource.Libretro -> URL("$BUILDBOT_URL$deviceAbi/${source.libraryName}.zip")
+        is CoreSource.Omega -> URL("$OMEGA_CORES_URL${deviceAbi}_${source.libraryName}.zip")
+    }
 
-    private fun coreFile(source: CoreSource.Libretro): File = File(paths.cores, source.libraryName)
+    private fun lockFor(source: CoreSource): Mutex = locks.getOrPut(source.libraryName) { Mutex() }
 
-    private fun manifestFile(source: CoreSource.Libretro): File = File(paths.cores, "${source.libraryName}.json")
+    private fun coreFile(source: CoreSource): File = File(paths.cores, source.libraryName)
+
+    private fun manifestFile(source: CoreSource): File = File(paths.cores, "${source.libraryName}.json")
 
     companion object {
         private const val TAG = "OmegaCores"
@@ -180,6 +185,7 @@ class CoreDownloader(private val paths: AppPaths) {
         private const val MAX_ATTEMPTS = 3
         private const val RETRY_DELAY_MS = 2_000L
         private const val BUILDBOT_URL = "https://buildbot.libretro.com/nightly/android/latest/"
+        private const val OMEGA_CORES_URL = "https://github.com/sinjunyoung/Omega/releases/download/cores/"
         private val SUPPORTED_ABIS = listOf("arm64-v8a", "x86_64")
 
         private val deviceAbi: String

@@ -1,0 +1,78 @@
+name: Cores
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cores/**"
+      - "app/src/main/cpp/libretro/**"
+      - ".github/workflows/cores.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [melonds]
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure
+        run: |
+          cmake -S cores -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=${{ matrix.abi }} \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOMEGA_CORE=${{ matrix.core }}
+
+      - name: Build
+        run: cmake --build build --target omega_${{ matrix.core }} -j "$(nproc)"
+
+      - name: Package
+        run: |
+          mkdir -p out
+          library=$(find build -name "libomega_${{ matrix.core }}.so" | head -1)
+          [ -n "$library" ] || { echo "libomega_${{ matrix.core }}.so not found"; exit 1; }
+          "$ANDROID_NDK_LATEST_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded "$library"
+          ls -l "$library"
+          zip -j "out/${{ matrix.abi }}_libomega_${{ matrix.core }}.so.zip" "$library"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core-${{ matrix.core }}-${{ matrix.abi }}
+          path: out/*.zip
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Upload to the cores release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l out
+          notes="Cores built by Omega from ${GITHUB_SHA::7}. The app downloads them on first use."
+          if gh release view cores >/dev/null 2>&1; then
+            gh release upload cores out/*.zip --clobber
+            gh release edit cores --notes "$notes" --prerelease
+          else
+            gh release create cores out/*.zip --prerelease --title "Cores" --notes "$notes"
+          fi

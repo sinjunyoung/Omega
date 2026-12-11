@@ -1,7 +1,9 @@
 package com.sinjunyoung.omega.core
 
 sealed interface CoreSource {
-    data class Libretro(val libraryName: String) : CoreSource
+    val libraryName: String
 
-    data class Bundled(val nativeLibraryName: String) : CoreSource
+    data class Libretro(override val libraryName: String) : CoreSource
+
+    data class Omega(override val libraryName: String) : CoreSource
 }
