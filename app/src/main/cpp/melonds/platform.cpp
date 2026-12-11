@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
+#include <dlfcn.h>
 #include <mutex>
 #include <string>
 #include <sys/stat.h>
@@ -336,10 +337,18 @@ void Addon_RumbleStop(void*) {}
 
 float Addon_MotionQuery(MotionQueryType, void*) { return 0.0f; }
 
-DynamicLibrary* DynamicLibrary_Load(const char*) { return nullptr; }
+DynamicLibrary* DynamicLibrary_Load(const char* lib) {
+    return reinterpret_cast<DynamicLibrary*>(dlopen(lib, RTLD_NOW | RTLD_LOCAL));
+}
 
-void DynamicLibrary_Unload(DynamicLibrary*) {}
+void DynamicLibrary_Unload(DynamicLibrary* lib) {
+    if (lib != nullptr) {
+        dlclose(lib);
+    }
+}
 
-void* DynamicLibrary_LoadFunction(DynamicLibrary*, const char*) { return nullptr; }
+void* DynamicLibrary_LoadFunction(DynamicLibrary* lib, const char* name) {
+    return lib != nullptr ? dlsym(lib, name) : nullptr;
+}
 
 }

@@ -47,4 +47,4 @@ target_include_directories(omega_melonds PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/melonDS-android-lib/src
 )
 
-target_link_libraries(omega_melonds core log)
+target_link_libraries(omega_melonds core log dl)
