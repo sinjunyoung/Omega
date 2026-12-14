@@ -68,6 +68,7 @@
     <string name="game_menu_controls">Controls</string>
     <string name="game_menu_disc">Change disc</string>
     <string name="game_menu_dual_screen">Dual screen</string>
+    <string name="game_menu_show_fps">Show FPS</string>
     <string name="game_menu_exit">Quit</string>
     <string name="game_menu_fast_forward">Fast forward</string>
     <string name="game_menu_filter">Filter</string>
@@ -132,6 +133,7 @@
     <string name="home_add_to_folder">Add to folder</string>
     <string name="home_auto_folders">Sort new ROMs into system folders</string>
     <string name="home_auto_load_state">Auto-load save on start</string>
+    <string name="home_random_game">Random game</string>
     <string name="home_delete_message">Delete “%1$s”? Save files are kept.</string>
     <string name="home_delete_title">Delete ROM</string>
     <string name="home_favorites">Favorites</string>

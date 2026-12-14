@@ -121,6 +121,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
 
     var dualScreenEnabled by remember { mutableStateOf(settings.dsDualScreen) }
+    var showFps by remember { mutableStateOf(settings.showFps) }
     var secondaryName by remember { mutableStateOf<String?>(null) }
     val dualScreenShown = stringResource(R.string.game_dual_screen_shown)
     DualScreenEffect(enabled = dualCapable && dualScreenEnabled, holder = holder) { display ->
@@ -252,6 +253,10 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             dualScreenEnabled = !dualScreenEnabled
             settings.dsDualScreen = dualScreenEnabled
         },
+        onShowFps = {
+            showFps = !showFps
+            settings.showFps = showFps
+        },
         onLayout = {
             dsLayout = it
             settings.dsLayout = it
@@ -275,6 +280,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         holder.setFastForward(next)
     }
 
+    val showTouch = !rememberGamepadConnected()
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val current = state) {
             is GameUiState.Preparing -> CenterStatus(stringResource(R.string.game_downloading_core), current.progress)
@@ -282,6 +288,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             is GameUiState.Failed -> FailureView(current, onExit)
             is GameUiState.Running -> {
                 var touches by remember { mutableIntStateOf(0) }
+                val shoulderOverlap = showTouch && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                 Box(
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                         awaitPointerEventScope {
@@ -294,11 +301,15 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         }
                     },
                 ) {
-                    RunningLayout(holder, holder.aspectRatio)
+                    RunningLayout(holder, holder.aspectRatio, showTouch)
+                }
+                if (showFps) {
+                    FpsCounter(belowShoulders = shoulderOverlap, frames = holder::framesRun)
                 }
                 GameOverlayButtons(
                     fastForward = speed != FastForwardSpeed.Normal,
                     touches = touches,
+                    belowShoulders = shoulderOverlap,
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )
@@ -314,6 +325,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         renderer = renderer.takeIf { rendererChoices.isNotEmpty() },
                         rendererChoices = rendererChoices,
                         dualScreen = if (dualCapable && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,
+                        showFps = showFps,
                         shaderName = shaderName,
                         page = menuPage,
                         onPage = { menuPage = it },
@@ -364,9 +376,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
 }
 
 @Composable
-private fun RunningLayout(holder: GameHolder, aspectRatio: Float) {
+private fun RunningLayout(holder: GameHolder, aspectRatio: Float, showTouch: Boolean) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val showTouch = !rememberGamepadConnected()
 
     if (landscape) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

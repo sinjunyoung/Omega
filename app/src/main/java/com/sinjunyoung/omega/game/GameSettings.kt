@@ -48,6 +48,12 @@ class GameSettings(context: Context) {
             preferences.edit().putBoolean(KEY_AUTO_LOAD_STATE, value).apply()
         }
 
+    var showFps: Boolean
+        get() = preferences.getBoolean(KEY_SHOW_FPS, false)
+        set(value) {
+            preferences.edit().putBoolean(KEY_SHOW_FPS, value).apply()
+        }
+
     var dsDualScreen: Boolean
         get() = preferences.getBoolean(KEY_DS_DUAL_SCREEN, true)
         set(value) {
@@ -77,5 +83,6 @@ class GameSettings(context: Context) {
         const val KEY_DS_LAYOUT = "ds_layout"
         const val KEY_DS_GRAPHICS = "ds_graphics"
         const val KEY_DS_DUAL_SCREEN = "ds_dual_screen"
+        const val KEY_SHOW_FPS = "show_fps"
     }
 }

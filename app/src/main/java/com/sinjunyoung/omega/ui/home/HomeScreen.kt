@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
@@ -225,6 +227,12 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         onPlay(entry)
     }
 
+    fun playRandom(candidates: Collection<String>) {
+        val available = candidates.filter { controller.roms.containsKey(it) }
+        val pool = available.filter { it != lastPlayed }.ifEmpty { available }
+        pool.randomOrNull()?.let(::play)
+    }
+
     fun prioritize(keys: List<String>) {
         val visible = keys.flatMap { key ->
             when {
@@ -249,6 +257,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             modifier = Modifier.graphicsLayer { alpha = if (folderOpen) 0f else 1f },
             containerColor = Color.Transparent,
             topBar = {
+                RandomGameBar(enabled = !folderOpen && controller.roms.isNotEmpty(), onRandom = { playRandom(controller.roms.keys) }) {
                 TopAppBar(
                     colors = wallpaperBarColors(),
                     title = { Text(stringResource(R.string.app_name), style = WallpaperTextStyle) },
@@ -380,6 +389,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         }
                     },
                 )
+                }
             },
         ) { padding ->
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -506,6 +516,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     openFolderId = null
                 },
                 onPlay = ::play,
+                onRandom = { playRandom(folder.games) },
                 onRename = { if (folder.collection == null) dialog = HomeDialog.Rename(folder) },
                 onFolderMenu = { dialog = HomeDialog.FolderMenu(HomeTile.Folder(folder, emptyList()), inside = true) },
                 onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
@@ -804,6 +815,25 @@ private fun matchStatus(entry: RomEntry?): String? {
     }
 }
 
+@Composable
+private fun RandomGameBar(enabled: Boolean, onRandom: () -> Unit, bar: @Composable () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        bar()
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.align(Alignment.BottomCenter).height(64.dp),
+        ) {
+            IconButton(onClick = onRandom, enabled = enabled) {
+                Icon(
+                    painterResource(R.drawable.ic_dice),
+                    contentDescription = stringResource(R.string.home_random_game),
+                    tint = WallpaperText.copy(alpha = if (enabled) 1f else 0.4f),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FolderOverlay(
@@ -814,6 +844,7 @@ private fun FolderOverlay(
     onVisible: (List<String>) -> Unit,
     onClose: () -> Unit,
     onPlay: (String) -> Unit,
+    onRandom: () -> Unit,
     onRename: () -> Unit,
     onFolderMenu: () -> Unit,
     onMenu: (HomeTile.Game) -> Unit,
@@ -826,6 +857,7 @@ private fun FolderOverlay(
     val tiles = folder.games.map { HomeTile.Game(it, roms[it]) }
     Surface(modifier = Modifier.fillMaxSize(), color = Color.Black.copy(alpha = 0.4f)) {
         Column(modifier = Modifier.fillMaxSize()) {
+            RandomGameBar(enabled = tiles.any { it.entry != null }, onRandom = onRandom) {
             TopAppBar(
                 colors = wallpaperBarColors(),
                 title = {
@@ -844,6 +876,7 @@ private fun FolderOverlay(
                     }
                 },
             )
+            }
             PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = onRefresh,

@@ -109,6 +109,7 @@ class GameMenuActions(
     val onGraphics: (GraphicsMode) -> Unit,
     val onRenderer: (RendererMode) -> Unit,
     val onDualScreen: () -> Unit,
+    val onShowFps: () -> Unit,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
     val onControls: () -> Unit,
@@ -131,6 +132,7 @@ fun GameMenu(
     renderer: RendererMode?,
     rendererChoices: List<RendererMode>,
     dualScreen: Boolean?,
+    showFps: Boolean,
     shaderName: String?,
     page: MenuPage,
     onPage: (MenuPage) -> Unit,
@@ -185,7 +187,7 @@ fun GameMenu(
                 Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
                     MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
-                    MenuPage.Display -> DisplayPage(filter, layout, graphics, renderer, dualScreen, shaderName, actions, onPage)
+                    MenuPage.Display -> DisplayPage(filter, layout, graphics, renderer, dualScreen, showFps, shaderName, actions, onPage)
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { onPage(MenuPage.Main) }
                     MenuPage.Speed -> ChoicePage(
@@ -294,6 +296,7 @@ private fun DisplayPage(
     graphics: GraphicsMode?,
     renderer: RendererMode?,
     dualScreen: Boolean?,
+    showFps: Boolean,
     shaderName: String?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
@@ -309,6 +312,9 @@ private fun DisplayPage(
             MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
                 actions.onDualScreen()
             }
+        },
+        MenuItem("#", stringResource(R.string.game_menu_show_fps), stringResource(if (showFps) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
+            actions.onShowFps()
         },
     )
     MenuGrid(items)
