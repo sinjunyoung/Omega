@@ -31,6 +31,7 @@ object BiosCatalog {
     )
 
     private val SATURN = listOf(
+        BiosFile("saturn_bios.bin", R.string.bios_region_america),
         BiosFile("sega_101.bin", R.string.bios_region_japan, setOf("85ec9ca47d8f6807718151cbcca8b964")),
         BiosFile("mpr-17933.bin", R.string.bios_region_america, setOf("3240872c70984b6cbfda1586cab68dbe")),
     )

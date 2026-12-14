@@ -7,6 +7,7 @@ object CoreRegistry {
     private val ps1Bios = beetleBios + listOf("scph1001.bin", "scph7001.bin", "scph101.bin")
     private val segaCdBios = listOf("bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin")
     private val beetleSaturnBios = listOf("sega_101.bin", "mpr-17933.bin")
+    private val saturnBios = listOf("saturn_bios.bin") + beetleSaturnBios
 
     val all: List<CoreDescriptor> = listOf(
         CoreDescriptor("mesen", "Mesen", GameSystem.NES, CoreSource.Libretro("mesen_libretro_android.so")),
@@ -57,9 +58,9 @@ object CoreRegistry {
             requiredSystemFiles = segaCdBios,
         ),
         CoreDescriptor("picodrive-cd", "PicoDrive", GameSystem.SEGACD, CoreSource.Libretro("picodrive_libretro_android.so"), segaCdBios),
-        CoreDescriptor("yabasanshiro", "YabaSanshiro", GameSystem.SATURN, CoreSource.Libretro("yabasanshiro_libretro_android.so")),
+        CoreDescriptor("yabasanshiro", "YabaSanshiro", GameSystem.SATURN, CoreSource.Libretro("yabasanshiro_libretro_android.so"), saturnBios),
         CoreDescriptor("beetle-saturn", "Beetle Saturn", GameSystem.SATURN, CoreSource.Libretro("mednafen_saturn_libretro_android.so"), beetleSaturnBios),
-        CoreDescriptor("yabause", "Yabause", GameSystem.SATURN, CoreSource.Libretro("yabause_libretro_android.so")),
+        CoreDescriptor("yabause", "Yabause", GameSystem.SATURN, CoreSource.Libretro("yabause_libretro_android.so"), saturnBios),
         CoreDescriptor("flycast", "Flycast", GameSystem.DC, CoreSource.Libretro("flycast_libretro_android.so")),
         CoreDescriptor("flycast-naomi", "Flycast", GameSystem.NAOMI, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi.zip")),
         CoreDescriptor("flycast-naomi2", "Flycast", GameSystem.NAOMI2, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi2.zip")),

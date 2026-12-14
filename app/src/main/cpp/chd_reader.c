@@ -59,6 +59,16 @@ static int read_track_one(omega_chd *image) {
         return 1;
     }
     memset(text, 0, sizeof(text));
+    if (chd_get_metadata(image->chd, GDROM_TRACK_METADATA_TAG, 0, text, sizeof(text) - 1, &length, &tag, &flags) == CHDERR_NONE) {
+        int pad = 0;
+        if (sscanf(text, GDROM_TRACK_METADATA_FORMAT, &track, type, subtype, &frames, &pad, &pregap, pgtype, pgsub, &postgap) < 2) {
+            return 0;
+        }
+        image->data_offset = data_offset_for(type);
+        image->first_frame = (pgtype[0] == 'V') ? (uint32_t)pregap : 0;
+        return 1;
+    }
+    memset(text, 0, sizeof(text));
     if (chd_get_metadata(image->chd, CDROM_TRACK_METADATA_TAG, 0, text, sizeof(text) - 1, &length, &tag, &flags) == CHDERR_NONE) {
         if (sscanf(text, CDROM_TRACK_METADATA_FORMAT, &track, type, subtype, &frames) < 2) {
             return 0;

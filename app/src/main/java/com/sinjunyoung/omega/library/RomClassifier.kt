@@ -28,7 +28,47 @@ object RomClassifier {
 
     fun isCandidate(file: File): Boolean = file.extension.lowercase() in candidateExtensions
 
-    fun classify(file: File): Result? = try {
+    fun classify(file: File): Result? = classifyByContent(file) ?: classifyByFolder(file)
+
+    private fun classifyByFolder(file: File): Result? {
+        val extension = file.extension.lowercase()
+        val system = folderSystem(file) ?: return null
+        val accepted = when (system) {
+            GameSystem.NAOMI, GameSystem.NAOMI2 -> if (file.nameWithoutExtension.lowercase() in NAOMI_BIOS) emptySet() else arcadeExtensions
+            GameSystem.SEGACD, GameSystem.SATURN -> setOf("cue", "chd", "iso", "m3u")
+            GameSystem.DC -> setOf("cue", "chd", "m3u")
+            GameSystem.GC, GameSystem.WII -> NintendoDisc.extensions
+            else -> emptySet()
+        }
+        return if (extension in accepted) Result(system, null) else null
+    }
+
+    private fun folderSystem(file: File): GameSystem? =
+        generateSequence(file.parentFile) { it.parentFile }
+            .take(2)
+            .firstNotNullOfOrNull { FOLDER_SYSTEMS[it.name.lowercase().filter { ch -> ch.isLetterOrDigit() }] }
+
+    private val FOLDER_SYSTEMS = mapOf(
+        "naomi" to GameSystem.NAOMI,
+        "naomi2" to GameSystem.NAOMI2,
+        "dc" to GameSystem.DC,
+        "dreamcast" to GameSystem.DC,
+        "segadreamcast" to GameSystem.DC,
+        "ss" to GameSystem.SATURN,
+        "saturn" to GameSystem.SATURN,
+        "segasaturn" to GameSystem.SATURN,
+        "mcd" to GameSystem.SEGACD,
+        "megacd" to GameSystem.SEGACD,
+        "segacd" to GameSystem.SEGACD,
+        "gc" to GameSystem.GC,
+        "ngc" to GameSystem.GC,
+        "gamecube" to GameSystem.GC,
+        "wii" to GameSystem.WII,
+    )
+
+    private val NAOMI_BIOS = setOf("naomi", "naomi2", "naomigd", "awbios", "f355bios", "f355dlx", "airlbios", "hod2bios")
+
+    private fun classifyByContent(file: File): Result? = try {
         val extension = file.extension.lowercase()
         val arcadeKind = if (extension in arcadeExtensions) arcade?.invoke(file.nameWithoutExtension) else null
         val romsetSystem = if (extension in arcadeExtensions && arcadeKind == null) romset?.invoke(file.nameWithoutExtension) else null

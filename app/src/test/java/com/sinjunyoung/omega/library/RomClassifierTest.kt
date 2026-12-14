@@ -116,4 +116,19 @@ class RomClassifierTest {
         assertEquals("GW7P", NintendoDisc.probe(gameCube)?.serial)
         assertEquals("RSPE", NintendoDisc.probe(rvz)?.serial)
     }
+
+    @Test
+    fun usesPlatformFolderWhenContentIsUnknown() {
+        val naomi = File(directory, "NAOMI").apply { mkdirs() }
+        val dreamcast = File(directory, "Dreamcast").apply { mkdirs() }
+        val game = zip("NAOMI/unknownset.zip", "rom.ic22")
+        val bios = zip("NAOMI/naomi.zip", "epr-21576.ic27")
+        val disc = File(dreamcast, "Game (Japan).m3u").apply { writeText("missing.chd\n") }
+        val track = File(dreamcast, "Game (Japan) (Track 1).bin").apply { writeBytes(ByteArray(2352)) }
+        assertEquals(GameSystem.NAOMI, RomClassifier.classify(game)?.system)
+        assertNull(RomClassifier.classify(bios))
+        assertEquals(GameSystem.DC, RomClassifier.classify(disc)?.system)
+        assertNull(RomClassifier.classify(track))
+        assertEquals(naomi, game.parentFile)
+    }
 }
