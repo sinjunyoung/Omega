@@ -61,7 +61,7 @@ import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.input.ControlProfiles
-import com.sinjunyoung.omega.input.ControlScope
+import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
@@ -69,14 +69,20 @@ import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.rememberGamepadConnected
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomPreparer
+import com.sinjunyoung.omega.shader.LoadedShader
+import com.sinjunyoung.omega.shader.ShaderChoices
+import com.sinjunyoung.omega.shader.ShaderLoader
+import com.sinjunyoung.omega.shader.ShaderPack
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
+import com.sinjunyoung.omega.ui.shader.ShaderLive
+import com.sinjunyoung.omega.ui.shader.ShaderScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
+fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     val context = LocalContext.current
     val paths = remember { AppPaths(context) }
     val holder = remember { GameHolder() }
@@ -97,6 +103,10 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     val controlProfiles = remember { ControlProfiles(context) }
     LaunchedEffect(rom) { GamepadInput.bindings = controlProfiles.bindings(rom) }
     var controlsOpen by remember { mutableStateOf(false) }
+    var shadersOpen by remember { mutableStateOf(false) }
+    var shaderName by remember { mutableStateOf<String?>(null) }
+    val shaderPack = remember { ShaderPack(context) }
+    val shaderChoices = remember { ShaderChoices(context) }
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
     var coreId by remember { mutableStateOf<String?>(null) }
     val graphicsChoices = GraphicsMode.choicesFor(rom.system, coreId)
@@ -121,6 +131,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         holder.setMenuOpen(menuOpen)
         if (!menuOpen) {
             controlsOpen = false
+            shadersOpen = false
         }
         if (menuOpen) {
             discs = holder.discs()
@@ -144,6 +155,24 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         val options = layoutOptions + graphicsOptions + renderer.options(rom.system, descriptor.id) + NeoGeoBiosChoices(context).options(rom)
         state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
+        if (state is GameUiState.Running) {
+            val resolved = shaderChoices.resolve(rom)
+            val shaderPath = debugShader ?: resolved.preset
+            if (shaderPath != null) {
+                val loaded = withContext(Dispatchers.IO) {
+                    if (debugShader != null && !shaderPack.installed) {
+                        runCatching { shaderPack.install(shaderPack.remoteVersion()) {} }
+                            .onFailure { Log.w(GAME_TAG, "Shader pack download failed: ${it.message}") }
+                    }
+                    runCatching { ShaderLoader.load(shaderPack, shaderPath, resolved.parameters) }
+                        .onFailure { Log.w(GAME_TAG, "Shader $shaderPath: ${it.message}") }
+                        .getOrNull()
+                }
+                holder.setShader(loaded)
+                shaderName = loaded?.preset?.name
+                Log.i(GAME_TAG, "Shader: $shaderPath loaded=${loaded != null}")
+            }
+        }
         val auto = store.slot(StateSlot.AUTO_SLOT)
         if (state is GameUiState.Running && settings.autoLoadState && auto.exists) {
             repeat(AUTO_LOAD_ATTEMPTS) {
@@ -226,6 +255,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         },
         onReset = { holder.reset() },
         onControls = { controlsOpen = true },
+        onShaders = { shadersOpen = true },
         onExit = onExit,
         slots = { holder.slots() },
         onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
@@ -263,7 +293,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )
-                if (menuOpen && !controlsOpen) {
+                if (menuOpen && !controlsOpen && !shadersOpen) {
                     GameMenu(
                         title = rom.displayTitle,
                         speed = speed,
@@ -275,12 +305,32 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                         renderer = renderer.takeIf { rendererChoices.isNotEmpty() },
                         rendererChoices = rendererChoices,
                         dualScreen = if (dualCapable && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,
+                        shaderName = shaderName,
                         actions = actions,
+                    )
+                }
+                if (menuOpen && shadersOpen) {
+                    ShaderScreen(
+                        scopes = SettingScope.chainFor(rom),
+                        gameTitle = rom.displayTitle,
+                        live = object : ShaderLive {
+                            override fun apply(shader: LoadedShader?) {
+                                holder.setShader(shader)
+                                shaderName = shader?.preset?.name
+                            }
+
+                            override fun setParameter(name: String, value: Float) {
+                                holder.setShaderParameter(name, value)
+                            }
+
+                            override suspend fun error(): String? = holder.shaderError()
+                        },
+                        onClose = { shadersOpen = false },
                     )
                 }
                 if (menuOpen && controlsOpen) {
                     ControlsScreen(
-                        scopes = ControlScope.chainFor(rom),
+                        scopes = SettingScope.chainFor(rom),
                         gameTitle = rom.displayTitle,
                         onClose = {
                             controlsOpen = false

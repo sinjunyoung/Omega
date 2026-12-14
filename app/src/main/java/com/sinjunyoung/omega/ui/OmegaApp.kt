@@ -15,7 +15,7 @@ import com.sinjunyoung.omega.ui.home.HomeScreen
 import java.io.File
 
 @Composable
-fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, onAutoplayDone: () -> Unit = {}) {
+fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, debugShader: String? = null, onAutoplayDone: () -> Unit = {}) {
     val context = LocalContext.current
     var playing by remember {
         mutableStateOf<RomEntry?>(autoplayRomName?.let { RomResolver.resolve(File(AppPaths(context).roms, it)) })
@@ -29,6 +29,7 @@ fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, onAutop
         }
         else -> GameScreen(
             rom = rom,
+            debugShader = debugShader?.takeIf { autoplayRomName != null && rom.file.name == autoplayRomName },
             onExit = {
                 playing = null
                 onAutoplayDone()

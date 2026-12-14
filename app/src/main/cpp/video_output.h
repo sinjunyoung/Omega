@@ -5,6 +5,8 @@
 #include <GLES3/gl3.h>
 #include <android/native_window.h>
 #include <atomic>
+#include <memory>
+#include <string>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -12,6 +14,7 @@
 
 #include "libretro.h"
 #include "libretro_vulkan.h"
+#include "shader_chain.h"
 #include "vulkan_bridge.h"
 
 enum class VideoFilter : int {
@@ -35,6 +38,10 @@ public:
     bool beginFrame(unsigned maxWidth, unsigned maxHeight);
     void setPixelFormat(retro_pixel_format format);
     void setFilter(int filter);
+    void setShader(std::shared_ptr<const ShaderConfig> config);
+    void setShaderParameter(const std::string& name, float value);
+    int shaderState() const { return shaderState_.load(); }
+    std::string shaderError();
     void present(const void* data, unsigned width, unsigned height, size_t pitch);
     void redraw();
     void releaseRenderer();
@@ -54,7 +61,8 @@ private:
     bool makeCurrent();
     bool ensureSecondarySurface();
     void destroySecondarySurface();
-    void draw(EGLSurface target, VideoFilter filter, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop);
+    void draw(EGLSurface target, int output, VideoFilter filter, GLuint source, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop);
+    void applyShader();
     bool ensureFramebuffer(unsigned width, unsigned height);
     void destroyFramebuffer();
     void resetState();
@@ -76,6 +84,15 @@ private:
     retro_pixel_format format_ = RETRO_PIXEL_FORMAT_0RGB1555;
 
     std::atomic<int> filter_{static_cast<int>(VideoFilter::Sharp)};
+    std::atomic<uint64_t> frameCount_{0};
+
+    std::mutex shaderMutex_;
+    std::shared_ptr<const ShaderConfig> pendingShader_;
+    bool shaderChanged_ = false;
+    std::vector<std::pair<std::string, float>> pendingParameters_;
+    std::string shaderError_;
+    std::atomic<int> shaderState_{0};
+    ShaderChain shaders_;
 
     ANativeWindow* window_ = nullptr;
     EGLDisplay display_ = EGL_NO_DISPLAY;
@@ -89,7 +106,7 @@ private:
 
     bool hardware_ = false;
     bool hardwareReady_ = false;
-    int glesMajor_ = 2;
+    int glesMajor_ = 3;
     retro_hw_render_callback hw_{};
     EGLSurface pbuffer_ = EGL_NO_SURFACE;
     GLuint framebuffer_ = 0;

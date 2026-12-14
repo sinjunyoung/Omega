@@ -14,6 +14,7 @@ import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.download.CoreDownloader
 import com.sinjunyoung.omega.core.download.RemoteCore
 import com.sinjunyoung.omega.gamedb.GameDatabase
+import com.sinjunyoung.omega.shader.ShaderPack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,7 @@ enum class UpdateTask {
     GameDb,
     Core,
     App,
+    ShaderPack,
 }
 
 data class TaskProgress(val task: UpdateTask, val name: String?, val progress: Float?)
@@ -49,8 +51,12 @@ data class UpdateReport(
     val gamedbRemote: String?,
     val cores: List<CoreStatus>,
     val coresFailed: Boolean,
+    val shadersInstalled: String?,
+    val shadersRemote: String?,
 ) {
     val gamedbOutdated: Boolean get() = gamedbRemote != null && gamedbRemote != gamedbInstalled
+
+    val shadersOutdated: Boolean get() = shadersInstalled != null && shadersRemote != null && shadersRemote != shadersInstalled
 }
 
 data class ReadyApp(val release: AppRelease, val apk: File)
@@ -74,6 +80,9 @@ object UpdateCenter {
     var gamedbRevision by mutableIntStateOf(0)
         private set
 
+    var shaderPackRevision by mutableIntStateOf(0)
+        private set
+
     var failure by mutableStateOf<UpdateTask?>(null)
 
     val busy: Boolean get() = running != null
@@ -82,7 +91,7 @@ object UpdateCenter {
         val app = context.applicationContext
         val settings = UpdateSettings(app)
         val appUpdates = settings.appAuto && AppUpdater(app).enabled
-        if (!settings.coresAuto && !settings.gamedbAuto && !appUpdates) {
+        if (!settings.coresAuto && !settings.gamedbAuto && !settings.shadersAuto && !appUpdates) {
             return
         }
         if (System.currentTimeMillis() - settings.lastCheck < CHECK_INTERVAL_MS) {
@@ -103,6 +112,9 @@ object UpdateCenter {
                 }
                 if (settings.coresAuto) {
                     result.cores.filter { it.outdated }.forEach { updateCore(app, it) }
+                }
+                if (settings.shadersAuto && result.shadersOutdated) {
+                    installShaders(app, result.shadersRemote!!)
                 }
                 val release = result.app
                 if (appUpdates && release != null) {
@@ -136,6 +148,17 @@ object UpdateCenter {
         }
     }
 
+    fun updateShaderPack(context: Context) {
+        val app = context.applicationContext
+        scope.launch {
+            mutex.withLock {
+                val remote = report?.shadersRemote ?: return@withLock
+                installShaders(app, remote)
+                report = check(app, quiet = true)
+            }
+        }
+    }
+
     fun updateGameDb(context: Context) {
         val app = context.applicationContext
         scope.launch {
@@ -143,6 +166,22 @@ object UpdateCenter {
                 val remote = report?.gamedbRemote ?: return@withLock
                 installGameDb(app, remote)
                 report = check(app, quiet = true)
+            }
+        }
+    }
+
+    fun installShaderPack(context: Context) {
+        val app = context.applicationContext
+        scope.launch {
+            mutex.withLock {
+                val remote = runCatching { withContext(Dispatchers.IO) { ShaderPack(app).remoteVersion() } }
+                    .onFailure {
+                        Log.w(TAG, "Cannot reach the shader pack: ${it.message}")
+                        failure = UpdateTask.ShaderPack
+                    }
+                    .getOrNull() ?: return@withLock
+                installShaders(app, remote)
+                report?.let { report = check(app, quiet = true) }
             }
         }
     }
@@ -219,6 +258,13 @@ object UpdateCenter {
                 } else {
                     null
                 }
+                val shaders = ShaderPack(context)
+                val shadersInstalled = shaders.installedVersion
+                val shadersRemote = if (shadersInstalled != null) {
+                    runCatching { shaders.remoteVersion() }.onFailure { Log.w(TAG, "Shader pack check failed: ${it.message}") }.getOrNull()
+                } else {
+                    null
+                }
                 val downloader = CoreDownloader(AppPaths(context))
                 val groups = CoreRegistry.all.groupBy { it.source }.filterKeys(downloader::isInstalled)
                 val remotes = downloader.remoteVersions(groups.keys)
@@ -241,6 +287,8 @@ object UpdateCenter {
                     gamedbRemote = gamedbRemote,
                     cores = cores,
                     coresFailed = groups.isNotEmpty() && remotes.isEmpty(),
+                    shadersInstalled = shadersInstalled,
+                    shadersRemote = shadersRemote,
                 )
             }
             report = result
@@ -261,6 +309,20 @@ object UpdateCenter {
         } catch (e: Exception) {
             Log.w(TAG, "Game DB update failed: ${e.message}")
             failure = UpdateTask.GameDb
+        } finally {
+            running = null
+        }
+    }
+
+    private suspend fun installShaders(context: Context, version: String) {
+        running = TaskProgress(UpdateTask.ShaderPack, null, 0f)
+        try {
+            ShaderPack(context).install(version, reporter(UpdateTask.ShaderPack, null))
+            shaderPackRevision++
+            Log.i(TAG, "Shader pack $version installed")
+        } catch (e: Exception) {
+            Log.w(TAG, "Shader pack update failed: ${e.message}")
+            failure = UpdateTask.ShaderPack
         } finally {
             running = null
         }

@@ -67,12 +67,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.R
-import com.sinjunyoung.omega.input.ControlOrigin
+import com.sinjunyoung.omega.scope.ScopeLevel
 import com.sinjunyoung.omega.input.ControlProfiles
-import com.sinjunyoung.omega.input.ControlScope
+import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.input.InputCapture
 import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.input.ResolvedControl
+import com.sinjunyoung.omega.ui.common.ScopeHeader
+import com.sinjunyoung.omega.ui.common.ScopeTabs
 import com.sinjunyoung.omega.ui.common.pressable
 import com.sinjunyoung.omega.ui.home.ConfirmDialog
 import com.sinjunyoung.omega.ui.home.focusBorder
@@ -82,7 +84,7 @@ private const val CAPTURE_SECONDS = 5
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ControlsScreen(scopes: List<ControlScope>, gameTitle: String?, onClose: () -> Unit) {
+fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -> Unit) {
     val context = LocalContext.current
     val profiles = remember { ControlProfiles(context) }
     var scope by remember { mutableStateOf(scopes.first()) }
@@ -131,7 +133,7 @@ fun ControlsScreen(scopes: List<ControlScope>, gameTitle: String?, onClose: () -
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            Header(scope = scope, gameTitle = gameTitle, onBack = onClose)
+            ScopeHeader(title = stringResource(R.string.controls_title), scope = scope, gameTitle = gameTitle, onBack = onClose)
             if (scopes.size > 1) {
                 ScopeTabs(scopes = scopes, selected = scope, onSelect = { scope = it })
             }
@@ -216,74 +218,7 @@ fun ControlsScreen(scopes: List<ControlScope>, gameTitle: String?, onClose: () -
 }
 
 @Composable
-private fun Header(scope: ControlScope, gameTitle: String?, onBack: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
-    ) {
-        val interaction = remember { MutableInteractionSource() }
-        val focused by interaction.collectIsFocusedAsState()
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(48.dp)
-                .focusBorder(focused, corner = 24.dp)
-                .clip(CircleShape)
-                .pressable(interaction, onClick = onBack),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.controls_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                scopeDescription(scope, gameTitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScopeTabs(scopes: List<ControlScope>, selected: ControlScope, onSelect: (ControlScope) -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        for (scope in scopes) {
-            val interaction = remember(scope) { MutableInteractionSource() }
-            val focused by interaction.collectIsFocusedAsState()
-            val active = scope == selected
-            val colors = MaterialTheme.colorScheme
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .height(40.dp)
-                    .focusBorder(focused, corner = 20.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (active) colors.primary else colors.surfaceVariant)
-                    .pressable(interaction) { onSelect(scope) }
-                    .padding(horizontal = 18.dp),
-            ) {
-                Text(
-                    scopeLabel(scope),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                    color = if (active) colors.onPrimary else colors.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AutoCard(scope: ControlScope, customCount: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun AutoCard(scope: SettingScope, customCount: Int, modifier: Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
@@ -311,9 +246,9 @@ private fun AutoCard(scope: ControlScope, customCount: Int, modifier: Modifier, 
             Text(
                 stringResource(
                     when (scope) {
-                        ControlScope.Global -> R.string.controls_auto_global
-                        is ControlScope.Platform -> R.string.controls_auto_platform
-                        is ControlScope.Game -> R.string.controls_auto_game
+                        SettingScope.Global -> R.string.controls_auto_global
+                        is SettingScope.Platform -> R.string.controls_auto_platform
+                        is SettingScope.Game -> R.string.controls_auto_game
                     },
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -393,7 +328,7 @@ private fun ControlRow(
 }
 
 @Composable
-private fun OriginTag(origin: ControlOrigin, own: Boolean) {
+private fun OriginTag(origin: ScopeLevel, own: Boolean) {
     val colors = MaterialTheme.colorScheme
     val text = if (own) stringResource(R.string.controls_origin_own) else originLabel(origin)
     Text(
@@ -485,25 +420,11 @@ private fun CaptureOverlay(item: ControlItem, onUnbind: () -> Unit, onCancel: ()
 }
 
 @Composable
-private fun scopeLabel(scope: ControlScope): String = when (scope) {
-    ControlScope.Global -> stringResource(R.string.controls_scope_global)
-    is ControlScope.Platform -> stringResource(R.string.controls_scope_platform, stringResource(scope.system.shortNameRes))
-    is ControlScope.Game -> stringResource(R.string.controls_scope_game)
-}
-
-@Composable
-private fun scopeDescription(scope: ControlScope, gameTitle: String?): String = when (scope) {
-    ControlScope.Global -> stringResource(R.string.controls_applies_global)
-    is ControlScope.Platform -> stringResource(R.string.controls_applies_platform, stringResource(scope.system.shortNameRes))
-    is ControlScope.Game -> stringResource(R.string.controls_applies_game, gameTitle.orEmpty())
-}
-
-@Composable
-private fun originLabel(origin: ControlOrigin): String = stringResource(
+private fun originLabel(origin: ScopeLevel): String = stringResource(
     when (origin) {
-        ControlOrigin.Auto -> R.string.controls_origin_auto
-        ControlOrigin.Global -> R.string.controls_origin_global
-        ControlOrigin.Platform -> R.string.controls_origin_platform
-        ControlOrigin.Game -> R.string.controls_origin_game
+        ScopeLevel.Auto -> R.string.controls_origin_auto
+        ScopeLevel.Global -> R.string.controls_origin_global
+        ScopeLevel.Platform -> R.string.controls_origin_platform
+        ScopeLevel.Game -> R.string.controls_origin_game
     },
 )

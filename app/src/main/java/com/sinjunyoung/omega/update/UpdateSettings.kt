@@ -17,6 +17,10 @@ class UpdateSettings(context: Context) {
         get() = preferences.getBoolean(KEY_GAMEDB, true)
         set(value) = preferences.edit().putBoolean(KEY_GAMEDB, value).apply()
 
+    var shadersAuto: Boolean
+        get() = preferences.getBoolean(KEY_SHADERS, true)
+        set(value) = preferences.edit().putBoolean(KEY_SHADERS, value).apply()
+
     var wifiOnly: Boolean
         get() = preferences.getBoolean(KEY_WIFI_ONLY, false)
         set(value) = preferences.edit().putBoolean(KEY_WIFI_ONLY, value).apply()
@@ -29,6 +33,7 @@ class UpdateSettings(context: Context) {
         const val KEY_APP = "app_auto"
         const val KEY_CORES = "cores_auto"
         const val KEY_GAMEDB = "gamedb_auto"
+        const val KEY_SHADERS = "shaders_auto"
         const val KEY_WIFI_ONLY = "wifi_only"
         const val KEY_LAST_CHECK = "last_check"
     }

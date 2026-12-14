@@ -30,9 +30,10 @@ class MainActivity : ComponentActivity() {
         val autoplay = if (autoplayDone) null else intent.getStringExtra(EXTRA_AUTOPLAY)
         Log.i(APP_TAG, "onCreate restored=${savedInstanceState != null} autoplay=$autoplay")
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
+        val debugShader = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_SHADER) else null
         setContent {
             OmegaTheme {
-                OmegaApp(autoplayRomName = autoplay, addSource = addSource, onAutoplayDone = { autoplayDone = true })
+                OmegaApp(autoplayRomName = autoplay, addSource = addSource, debugShader = debugShader, onAutoplayDone = { autoplayDone = true })
             }
         }
     }
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_AUTOPLAY = "omega.autoplay"
         const val EXTRA_ADD_SOURCE = "omega.addSource"
+        const val EXTRA_SHADER = "omega.shader"
         private const val INPUT_TAG = "OmegaInput"
         private const val APP_TAG = "OmegaGame"
         private const val KEY_AUTOPLAY_DONE = "omega.autoplayDone"

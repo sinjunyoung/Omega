@@ -47,6 +47,26 @@ internal object LibretroNative {
 
     external fun setFilter(filter: Int)
 
+    external fun setShader(
+        sources: Array<String>?,
+        passInts: IntArray,
+        passFloats: FloatArray,
+        aliases: Array<String>,
+        lutNames: Array<String>,
+        lutPixels: Array<IntArray>,
+        lutInts: IntArray,
+        parameterNames: Array<String>,
+        parameterValues: FloatArray,
+        finalFilter: Int,
+        feedbackPass: Int,
+    )
+
+    external fun setShaderParameter(name: String, value: Float)
+
+    external fun shaderState(): Int
+
+    external fun shaderError(): String?
+
     external fun redraw()
 
     external fun releaseRenderer()

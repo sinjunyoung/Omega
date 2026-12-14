@@ -61,11 +61,12 @@ import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
-import com.sinjunyoung.omega.input.ControlScope
+import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
+import com.sinjunyoung.omega.ui.shader.ShaderScreen
 import com.sinjunyoung.omega.ui.updates.UpdatesScreen
 import com.sinjunyoung.omega.ui.updates.rememberAppInstaller
 import com.sinjunyoung.omega.ui.updates.updateTaskLabel
@@ -114,7 +115,7 @@ private sealed interface HomeDialog {
     data object Permission : HomeDialog
 }
 
-private data class ControlsRequest(val scopes: List<ControlScope>, val title: String?)
+private data class ScopeRequest(val scopes: List<SettingScope>, val title: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,7 +136,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var movingKey by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var addExpanded by remember { mutableStateOf(false) }
-    var controls by remember { mutableStateOf<ControlsRequest?>(null) }
+    var controls by remember { mutableStateOf<ScopeRequest?>(null) }
+    var shaders by remember { mutableStateOf<ScopeRequest?>(null) }
     var showUpdates by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -305,7 +307,14 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     text = { Text(stringResource(R.string.controls_title)) },
                                     onClick = {
                                         menuExpanded = false
-                                        controls = ControlsRequest(listOf(ControlScope.Global), null)
+                                        controls = ScopeRequest(listOf(SettingScope.Global), null)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.shader_title)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        shaders = ScopeRequest(listOf(SettingScope.Global), null)
                                     },
                                 )
                                 DropdownMenuItem(
@@ -465,7 +474,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         images = images,
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        focusEnabled = !folderOpen && controls == null && !showUpdates,
+                        focusEnabled = !folderOpen && controls == null && shaders == null && !showUpdates,
                         focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
@@ -511,13 +520,17 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             ControlsScreen(scopes = request.scopes, gameTitle = request.title, onClose = { controls = null })
         }
 
+        shaders?.let { request ->
+            ShaderScreen(scopes = request.scopes, gameTitle = request.title, live = null, onClose = { shaders = null })
+        }
+
         if (showUpdates) {
             UpdatesScreen(onClose = { showUpdates = false })
         }
     }
 
     val readyApp = UpdateCenter.readyApp
-    if (readyApp != null && !showUpdates && controls == null) {
+    if (readyApp != null && !showUpdates && controls == null && shaders == null) {
         ConfirmDialog(
             title = stringResource(R.string.update_ready_title),
             message = stringResource(R.string.update_ready_message, readyApp.release.version),
@@ -543,6 +556,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val renameLabel = stringResource(R.string.home_action_rename)
             val coreLabel = stringResource(R.string.home_core_pick)
             val controlsLabel = stringResource(R.string.controls_title)
+            val shadersLabel = stringResource(R.string.shader_title)
             val neoGeoLabel = stringResource(R.string.bios_neogeo)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collectionAddLabel = stringResource(R.string.home_add_to_collection)
@@ -564,7 +578,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 actions += MenuAction(neoGeoLabel) { dialog = HomeDialog.GameNeoGeo(entry, title) }
             }
             if (entry != null) {
-                actions += MenuAction(controlsLabel) { controls = ControlsRequest(ControlScope.chainFor(entry), title) }
+                actions += MenuAction(controlsLabel) { controls = ScopeRequest(SettingScope.chainFor(entry), title) }
+                actions += MenuAction(shadersLabel) { shaders = ScopeRequest(SettingScope.chainFor(entry), title) }
             }
             when {
                 customCollection != null -> actions += MenuAction(collectionRemoveLabel) {
@@ -602,7 +617,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     if (system != null) {
                         add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
                         add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
-                        add(MenuAction(stringResource(R.string.controls_title)) { controls = ControlsRequest(ControlScope.chainFor(system), null) })
+                        add(MenuAction(stringResource(R.string.controls_title)) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
+                        add(MenuAction(stringResource(R.string.shader_title)) { shaders = ScopeRequest(SettingScope.chainFor(system), null) })
                     }
                     add(rename)
                     add(move)

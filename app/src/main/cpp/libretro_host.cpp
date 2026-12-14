@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 #include <jni.h>
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -447,6 +448,31 @@ void releaseCore() {
 
 }
 
+namespace {
+
+std::string javaString(JNIEnv* env, jstring value) {
+    if (value == nullptr) {
+        return {};
+    }
+    const char* chars = env->GetStringUTFChars(value, nullptr);
+    std::string result = chars != nullptr ? chars : "";
+    if (chars != nullptr) {
+        env->ReleaseStringUTFChars(value, chars);
+    }
+    return result;
+}
+
+std::string javaStringAt(JNIEnv* env, jobjectArray array, jsize index) {
+    auto value = static_cast<jstring>(env->GetObjectArrayElement(array, index));
+    std::string result = javaString(env, value);
+    if (value != nullptr) {
+        env->DeleteLocalRef(value);
+    }
+    return result;
+}
+
+}
+
 extern "C" {
 
 JNIEXPORT jboolean JNICALL
@@ -671,6 +697,113 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFilter(JNIEnv*, jobje
     if (g_host != nullptr) {
         g_host->video.setFilter(filter);
     }
+}
+
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShader(
+    JNIEnv* env, jobject, jobjectArray sources, jintArray passInts, jfloatArray passFloats, jobjectArray aliases,
+    jobjectArray lutNames, jobjectArray lutPixels, jintArray lutInts, jobjectArray parameterNames, jfloatArray parameterValues,
+    jint finalFilter, jint feedbackPass) {
+    if (g_host == nullptr) {
+        return;
+    }
+    if (sources == nullptr) {
+        g_host->video.setShader(nullptr);
+        return;
+    }
+    auto config = std::make_shared<ShaderConfig>();
+    jsize passes = env->GetArrayLength(sources);
+    std::vector<jint> ints(static_cast<size_t>(passes) * 8);
+    std::vector<jfloat> floats(static_cast<size_t>(passes) * 2);
+    if (passes > 0) {
+        env->GetIntArrayRegion(passInts, 0, static_cast<jsize>(ints.size()), ints.data());
+        env->GetFloatArrayRegion(passFloats, 0, static_cast<jsize>(floats.size()), floats.data());
+    }
+    for (jsize i = 0; i < passes; ++i) {
+        ShaderPassConfig pass;
+        pass.source = javaStringAt(env, sources, i);
+        const jint* values = ints.data() + static_cast<size_t>(i) * 8;
+        pass.filter = values[0];
+        pass.scaleTypeX = values[1];
+        pass.scaleTypeY = values[2];
+        pass.wrap = values[3];
+        pass.floatFramebuffer = values[4] != 0;
+        pass.srgbFramebuffer = values[5] != 0;
+        pass.mipmapInput = values[6] != 0;
+        pass.frameCountMod = static_cast<unsigned>(std::max<jint>(values[7], 0));
+        pass.scaleX = floats[static_cast<size_t>(i) * 2];
+        pass.scaleY = floats[static_cast<size_t>(i) * 2 + 1];
+        pass.alias = javaStringAt(env, aliases, i);
+        config->passes.push_back(std::move(pass));
+    }
+    jsize luts = env->GetArrayLength(lutNames);
+    std::vector<jint> lutValues(static_cast<size_t>(luts) * 5);
+    if (luts > 0) {
+        env->GetIntArrayRegion(lutInts, 0, static_cast<jsize>(lutValues.size()), lutValues.data());
+    }
+    for (jsize i = 0; i < luts; ++i) {
+        ShaderLutConfig lut;
+        lut.name = javaStringAt(env, lutNames, i);
+        const jint* values = lutValues.data() + static_cast<size_t>(i) * 5;
+        lut.width = static_cast<unsigned>(std::max<jint>(values[0], 0));
+        lut.height = static_cast<unsigned>(std::max<jint>(values[1], 0));
+        lut.linear = values[2] != 0;
+        lut.mipmap = values[3] != 0;
+        lut.wrap = values[4];
+        auto pixels = static_cast<jintArray>(env->GetObjectArrayElement(lutPixels, i));
+        size_t count = static_cast<size_t>(lut.width) * lut.height;
+        if (pixels == nullptr || count == 0 || static_cast<size_t>(env->GetArrayLength(pixels)) < count) {
+            if (pixels != nullptr) {
+                env->DeleteLocalRef(pixels);
+            }
+            continue;
+        }
+        std::vector<jint> argb(count);
+        env->GetIntArrayRegion(pixels, 0, static_cast<jsize>(count), argb.data());
+        env->DeleteLocalRef(pixels);
+        lut.rgba.resize(count * 4);
+        for (size_t p = 0; p < count; ++p) {
+            uint32_t value = static_cast<uint32_t>(argb[p]);
+            lut.rgba[p * 4] = static_cast<uint8_t>((value >> 16) & 0xFFu);
+            lut.rgba[p * 4 + 1] = static_cast<uint8_t>((value >> 8) & 0xFFu);
+            lut.rgba[p * 4 + 2] = static_cast<uint8_t>(value & 0xFFu);
+            lut.rgba[p * 4 + 3] = static_cast<uint8_t>((value >> 24) & 0xFFu);
+        }
+        config->luts.push_back(std::move(lut));
+    }
+    jsize parameters = env->GetArrayLength(parameterNames);
+    std::vector<jfloat> values(static_cast<size_t>(parameters));
+    if (parameters > 0) {
+        env->GetFloatArrayRegion(parameterValues, 0, parameters, values.data());
+    }
+    for (jsize i = 0; i < parameters; ++i) {
+        config->parameters.emplace_back(javaStringAt(env, parameterNames, i), values[static_cast<size_t>(i)]);
+    }
+    config->finalFilter = finalFilter;
+    config->feedbackPass = feedbackPass;
+    g_host->video.setShader(std::move(config));
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShaderParameter(JNIEnv* env, jobject, jstring name, jfloat value) {
+    if (g_host != nullptr) {
+        g_host->video.setShaderParameter(javaString(env, name), value);
+    }
+}
+
+JNIEXPORT jint JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_shaderState(JNIEnv*, jobject) {
+    return g_host != nullptr ? g_host->video.shaderState() : 0;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_shaderError(JNIEnv* env, jobject) {
+    if (g_host == nullptr) {
+        return nullptr;
+    }
+    std::string error = g_host->video.shaderError();
+    return error.empty() ? nullptr : env->NewStringUTF(error.c_str());
 }
 
 JNIEXPORT void JNICALL

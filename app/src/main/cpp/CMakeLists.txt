@@ -15,6 +15,7 @@ add_library(omega_libretro SHARED
     libretro_host.cpp
     audio_output.cpp
     video_output.cpp
+    shader_chain.cpp
     time_stretch.cpp
     chd_reader.c
     chd_jni.cpp

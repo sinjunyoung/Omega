@@ -16,6 +16,7 @@ import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.GamepadInput
+import com.sinjunyoung.omega.shader.LoadedShader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,6 +30,7 @@ class GameHolder : GamepadInput.Sink {
     private var backgroundPaused = false
     private var menuPaused = false
     private var filter = VideoFilter.Sharp
+    private var shader: LoadedShader? = null
     private var fastForward = FastForwardSpeed.Normal
 
     var onMenuRequested: (() -> Unit)? = null
@@ -95,6 +97,7 @@ class GameHolder : GamepadInput.Sink {
         this.store = store
         this.filter = filter
         core.setFilter(filter)
+        core.setShader(shader)
         surface?.let { core.attachSurface(it, surfaceWidth, surfaceHeight) }
         useDualScreen(dualScreen)
         secondarySurface?.let { core.attachSecondarySurface(it) }
@@ -140,6 +143,31 @@ class GameHolder : GamepadInput.Sink {
         val target = core ?: return
         session?.post { target.setFilter(filter) }
         session?.requestRedraw()
+    }
+
+    fun setShader(shader: LoadedShader?) {
+        this.shader = shader
+        val target = core ?: return
+        val running = session
+        if (running != null) {
+            running.post { target.setShader(shader) }
+            running.requestRedraw()
+        } else {
+            target.setShader(shader)
+        }
+    }
+
+    fun setShaderParameter(name: String, value: Float) {
+        val target = core ?: return
+        val running = session ?: return
+        running.post { target.setShaderParameter(name, value) }
+        running.requestRedraw()
+    }
+
+    suspend fun shaderError(): String? {
+        val target = core ?: return null
+        val running = session ?: return null
+        return running.call { if (target.shaderState() < 0) target.shaderError() ?: "" else null }
     }
 
     fun setFastForward(speed: FastForwardSpeed) {

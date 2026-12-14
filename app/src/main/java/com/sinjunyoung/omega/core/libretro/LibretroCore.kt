@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.core.libretro
 
 import android.view.Surface
+import com.sinjunyoung.omega.shader.LoadedShader
 import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.CoreDescriptor
 import com.sinjunyoung.omega.core.CoreVideoInfo
@@ -135,6 +136,39 @@ class LibretroCore(
             LibretroNative.setFilter(filter.ordinal)
         }
     }
+
+    override fun setShader(shader: LoadedShader?) {
+        if (!loaded) {
+            return
+        }
+        if (shader == null) {
+            LibretroNative.setShader(null, IntArray(0), FloatArray(0), emptyArray(), emptyArray(), emptyArray(), IntArray(0), emptyArray(), FloatArray(0), -1, -1)
+        } else {
+            LibretroNative.setShader(
+                shader.sources,
+                shader.passInts,
+                shader.passFloats,
+                shader.aliases,
+                shader.lutNames,
+                shader.lutPixels,
+                shader.lutInts,
+                shader.parameterNames,
+                shader.parameterValues,
+                shader.preset.finalFilter,
+                shader.preset.feedbackPass,
+            )
+        }
+    }
+
+    override fun setShaderParameter(name: String, value: Float) {
+        if (loaded) {
+            LibretroNative.setShaderParameter(name, value)
+        }
+    }
+
+    override fun shaderState(): Int = if (loaded) LibretroNative.shaderState() else 0
+
+    override fun shaderError(): String? = if (loaded) LibretroNative.shaderError() else null
 
     override fun setFastForward(multiplier: Int) {
         if (loaded) {

@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.core
 
 import android.view.Surface
+import com.sinjunyoung.omega.shader.LoadedShader
 import java.io.File
 
 interface EmulatorCore {
@@ -43,6 +44,14 @@ interface EmulatorCore {
     fun loadState(data: ByteArray): Boolean
 
     fun setFilter(filter: VideoFilter)
+
+    fun setShader(shader: LoadedShader?)
+
+    fun setShaderParameter(name: String, value: Float)
+
+    fun shaderState(): Int
+
+    fun shaderError(): String?
 
     fun setFastForward(multiplier: Int)
 

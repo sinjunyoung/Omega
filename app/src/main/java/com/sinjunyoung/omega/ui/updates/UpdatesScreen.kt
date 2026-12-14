@@ -74,6 +74,7 @@ fun UpdatesScreen(onClose: () -> Unit) {
     var coresAuto by remember { mutableStateOf(settings.coresAuto) }
     var gamedbAuto by remember { mutableStateOf(settings.gamedbAuto) }
     var wifiOnly by remember { mutableStateOf(settings.wifiOnly) }
+    var shadersAuto by remember { mutableStateOf(settings.shadersAuto) }
     var rollback by remember { mutableStateOf<CoreStatus?>(null) }
     val firstFocus = remember { FocusRequester() }
     val report = UpdateCenter.report
@@ -130,6 +131,12 @@ fun UpdatesScreen(onClose: () -> Unit) {
                         settings.gamedbAuto = gamedbAuto
                     }
                 }
+                item(key = "auto-shaders") {
+                    ToggleRow(stringResource(R.string.update_auto_shaders), stringResource(R.string.update_auto_shaders_hint), shadersAuto) {
+                        shadersAuto = !shadersAuto
+                        settings.shadersAuto = shadersAuto
+                    }
+                }
                 item(key = "auto-wifi") {
                     ToggleRow(stringResource(R.string.update_wifi_only), stringResource(R.string.update_wifi_only_hint), wifiOnly) {
                         wifiOnly = !wifiOnly
@@ -171,6 +178,23 @@ fun UpdatesScreen(onClose: () -> Unit) {
                             highlight = report.gamedbOutdated,
                             actions = if (report.gamedbOutdated) {
                                 listOf(Action(stringResource(R.string.update_update), enabled = !busy) { UpdateCenter.updateGameDb(context) })
+                            } else {
+                                emptyList()
+                            },
+                        )
+                    }
+                    item(key = "shaders") {
+                        StatusRow(
+                            title = stringResource(R.string.update_shaders),
+                            detail = when {
+                                report.shadersInstalled == null -> stringResource(R.string.update_shaders_missing)
+                                report.shadersRemote == null -> stringResource(R.string.update_check_failed)
+                                report.shadersOutdated -> stringResource(R.string.update_gamedb_outdated)
+                                else -> stringResource(R.string.update_gamedb_latest)
+                            },
+                            highlight = report.shadersOutdated,
+                            actions = if (report.shadersOutdated) {
+                                listOf(Action(stringResource(R.string.update_update), enabled = !busy) { UpdateCenter.updateShaderPack(context) })
                             } else {
                                 emptyList()
                             },
@@ -392,6 +416,7 @@ fun updateTaskLabel(running: TaskProgress): String {
         UpdateTask.GameDb -> stringResource(R.string.update_task_gamedb) + percent
         UpdateTask.Core -> stringResource(R.string.update_task_core, running.name.orEmpty()) + percent
         UpdateTask.App -> stringResource(R.string.update_task_app, running.name.orEmpty()) + percent
+        UpdateTask.ShaderPack -> stringResource(R.string.update_task_shaders) + percent
     }
 }
 

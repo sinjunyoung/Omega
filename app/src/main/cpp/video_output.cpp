@@ -404,7 +404,40 @@ void VideoOutput::setFilter(int filter) {
     }
 }
 
+void VideoOutput::setShader(std::shared_ptr<const ShaderConfig> config) {
+    std::lock_guard<std::mutex> lock(shaderMutex_);
+    pendingShader_ = std::move(config);
+    shaderChanged_ = true;
+    pendingParameters_.clear();
+    shaderError_.clear();
+    shaderState_ = 0;
+}
+
+void VideoOutput::setShaderParameter(const std::string& name, float value) {
+    std::lock_guard<std::mutex> lock(shaderMutex_);
+    pendingParameters_.emplace_back(name, value);
+}
+
+std::string VideoOutput::shaderError() {
+    std::lock_guard<std::mutex> lock(shaderMutex_);
+    return shaderError_;
+}
+
+void VideoOutput::applyShader() {
+    std::lock_guard<std::mutex> lock(shaderMutex_);
+    if (shaderChanged_) {
+        shaders_.configure(pendingShader_);
+        shaderChanged_ = false;
+        shaderState_ = pendingShader_ != nullptr ? 1 : 0;
+    }
+    for (const auto& parameter : pendingParameters_) {
+        shaders_.setParameter(parameter.first, parameter.second);
+    }
+    pendingParameters_.clear();
+}
+
 void VideoOutput::present(const void* data, unsigned width, unsigned height, size_t pitch) {
+    frameCount_.fetch_add(1);
     if (data == RETRO_HW_FRAME_BUFFER_VALID && vulkan_) {
         if (width != 0 && height != 0 && vulkanBridge_.copyFrame(width, height) && makeCurrent() && importVulkanFrame()) {
             hardwareWidth_ = width;
@@ -538,34 +571,39 @@ bool VideoOutput::ensureContext() {
         display_ = EGL_NO_DISPLAY;
         return false;
     }
-    EGLint renderable = glesMajor_ >= 3 ? 0x40 : EGL_OPENGL_ES2_BIT;
-    const EGLint surfaceTypes[] = {EGL_WINDOW_BIT | EGL_PBUFFER_BIT, EGL_PBUFFER_BIT};
-    EGLint count = 0;
-    for (EGLint surfaceType : surfaceTypes) {
-        const EGLint configAttributes[] = {
-            EGL_RENDERABLE_TYPE, renderable,
-            EGL_SURFACE_TYPE, surfaceType,
-            EGL_RED_SIZE, 8,
-            EGL_GREEN_SIZE, 8,
-            EGL_BLUE_SIZE, 8,
-            EGL_NONE,
-        };
-        if (eglChooseConfig(display_, configAttributes, &config_, 1, &count) && count > 0) {
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        EGLint renderable = glesMajor_ >= 3 ? 0x40 : EGL_OPENGL_ES2_BIT;
+        const EGLint surfaceTypes[] = {EGL_WINDOW_BIT | EGL_PBUFFER_BIT, EGL_PBUFFER_BIT};
+        EGLint count = 0;
+        for (EGLint surfaceType : surfaceTypes) {
+            const EGLint configAttributes[] = {
+                EGL_RENDERABLE_TYPE, renderable,
+                EGL_SURFACE_TYPE, surfaceType,
+                EGL_RED_SIZE, 8,
+                EGL_GREEN_SIZE, 8,
+                EGL_BLUE_SIZE, 8,
+                EGL_NONE,
+            };
+            if (eglChooseConfig(display_, configAttributes, &config_, 1, &count) && count > 0) {
+                break;
+            }
+            count = 0;
+        }
+        if (count > 0) {
+            const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, glesMajor_ >= 3 ? 3 : 2, EGL_NONE};
+            context_ = eglCreateContext(display_, config_, EGL_NO_CONTEXT, contextAttributes);
+            if (context_ != EGL_NO_CONTEXT) {
+                return true;
+            }
+        }
+        if (hardware_ || glesMajor_ < 3) {
             break;
         }
-        count = 0;
+        LOGI("OpenGL ES 3 context unavailable, falling back to OpenGL ES 2");
+        glesMajor_ = 2;
     }
-    if (count == 0) {
-        LOGE("eglChooseConfig failed");
-        return false;
-    }
-    const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, glesMajor_ >= 3 ? 3 : 2, EGL_NONE};
-    context_ = eglCreateContext(display_, config_, EGL_NO_CONTEXT, contextAttributes);
-    if (context_ == EGL_NO_CONTEXT) {
-        LOGE("eglCreateContext failed");
-        return false;
-    }
-    return true;
+    LOGE("eglCreateContext failed");
+    return false;
 }
 
 bool VideoOutput::ensureSurface() {
@@ -645,6 +683,7 @@ void VideoOutput::destroyContext() {
         hardwareFrame_ = false;
     }
     bool current = eglGetCurrentContext() == context_ && context_ != EGL_NO_CONTEXT;
+    shaders_.releaseGl(current);
     if (current) {
         if (texture_ != 0) {
             glDeleteTextures(1, &texture_);
@@ -766,7 +805,7 @@ void VideoOutput::destroySecondarySurface() {
     secondarySurface_ = EGL_NO_SURFACE;
 }
 
-void VideoOutput::draw(EGLSurface target, VideoFilter filter, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop) {
+void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint source, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop) {
     float cw = crop[2] - crop[0];
     float ch = crop[3] - crop[1];
     GLfloat transform[4] = {
@@ -785,6 +824,38 @@ void VideoOutput::draw(EGLSurface target, VideoFilter filter, const GLfloat* bas
     glViewport(0, 0, surfaceWidth, surfaceHeight);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+
+    if (shaders_.active()) {
+        ShaderFrame frame{
+            source,
+            static_cast<unsigned>(std::max(1.0f, croppedWidth + 0.5f)),
+            static_cast<unsigned>(std::max(1.0f, croppedHeight + 0.5f)),
+            transform,
+            static_cast<unsigned>(std::max<EGLint>(surfaceWidth, 1)),
+            static_cast<unsigned>(std::max<EGLint>(surfaceHeight, 1)),
+            frameCount_.load(),
+            surfaceHeight > 0 ? static_cast<float>(surfaceWidth) / static_cast<float>(surfaceHeight) : 1.0f,
+            glesMajor_,
+        };
+        bool drawn = shaders_.draw(output, frame);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, source);
+        if (drawn) {
+            return;
+        }
+        if (shaders_.failed()) {
+            std::lock_guard<std::mutex> lock(shaderMutex_);
+            shaderError_ = shaders_.error();
+            shaderState_ = -1;
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, surfaceWidth, surfaceHeight);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+
+    GLint sampling = filter == VideoFilter::Nearest || filter == VideoFilter::Lcd ? GL_NEAREST : GL_LINEAR;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampling);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
 
     GLuint shader = program(filter);
     if (shader == 0) {
@@ -825,10 +896,12 @@ void VideoOutput::render() {
     }
 
     auto filter = static_cast<VideoFilter>(filter_.load());
+    GLuint source = 0;
     unsigned sourceWidth;
     unsigned sourceHeight;
     GLfloat base[4] = {1.0f, 1.0f, 0.0f, 0.0f};
     resetState();
+    applyShader();
     if (texture_ == 0) {
         glGenTextures(1, &texture_);
         glBindTexture(GL_TEXTURE_2D, texture_);
@@ -850,6 +923,7 @@ void VideoOutput::render() {
         base[0] = sx;
         base[1] = hw_.bottom_left_origin ? -sy : sy;
         base[3] = hw_.bottom_left_origin ? sy : 0.0f;
+        source = framebufferTexture_;
         glBindTexture(GL_TEXTURE_2D, framebufferTexture_);
     } else {
         std::lock_guard<std::mutex> lock(frameMutex_);
@@ -858,6 +932,7 @@ void VideoOutput::render() {
         }
         sourceWidth = frameWidth_;
         sourceHeight = frameHeight_;
+        source = texture_;
         glBindTexture(GL_TEXTURE_2D, texture_);
         if (frameDirty_) {
             glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
@@ -872,10 +947,6 @@ void VideoOutput::render() {
         }
     }
 
-    GLint sampling = filter == VideoFilter::Nearest || filter == VideoFilter::Lcd ? GL_NEAREST : GL_LINEAR;
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, sampling);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, sampling);
-
     float crops[2][4];
     {
         std::lock_guard<std::mutex> lock(cropMutex_);
@@ -885,7 +956,7 @@ void VideoOutput::render() {
     bool secondary = ensureSecondarySurface();
     if (onScreen || (hardware_ && offscreenPresent_)) {
         EGLSurface target = onScreen ? surface_ : pbuffer_;
-        draw(target, filter, base, sourceWidth, sourceHeight, crops[0]);
+        draw(target, 0, filter, source, base, sourceWidth, sourceHeight, crops[0]);
         if (onScreen && !eglSwapBuffers(display_, surface_)) {
             EGLint error = eglGetError();
             if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {
@@ -895,7 +966,7 @@ void VideoOutput::render() {
     }
     if (secondary && eglMakeCurrent(display_, secondarySurface_, secondarySurface_, context_)) {
         eglSwapInterval(display_, 0);
-        draw(secondarySurface_, filter, base, sourceWidth, sourceHeight, crops[1]);
+        draw(secondarySurface_, 1, filter, source, base, sourceWidth, sourceHeight, crops[1]);
         if (!eglSwapBuffers(display_, secondarySurface_)) {
             EGLint error = eglGetError();
             if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {

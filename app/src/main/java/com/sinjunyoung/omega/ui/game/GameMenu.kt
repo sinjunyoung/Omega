@@ -104,6 +104,7 @@ class GameMenuActions(
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
     val onControls: () -> Unit,
+    val onShaders: () -> Unit,
     val onExit: () -> Unit,
     val slots: () -> List<StateSlot>,
     val onMessage: (String) -> Unit,
@@ -121,6 +122,7 @@ fun GameMenu(
     renderer: RendererMode?,
     rendererChoices: List<RendererMode>,
     dualScreen: Boolean?,
+    shaderName: String?,
     actions: GameMenuActions,
 ) {
     var page by remember { mutableStateOf(MenuPage.Main) }
@@ -171,7 +173,7 @@ fun GameMenu(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
-                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, renderer, dualScreen, actions) { page = it }
+                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, renderer, dualScreen, shaderName, actions) { page = it }
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { page = MenuPage.Main }
                     MenuPage.Speed -> ChoicePage(
@@ -248,6 +250,7 @@ private fun MainPage(
     graphics: GraphicsMode?,
     renderer: RendererMode?,
     dualScreen: Boolean?,
+    shaderName: String?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
 ) {
@@ -260,6 +263,7 @@ private fun MainPage(
         MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
         MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
         MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
+        MenuItem("✦", stringResource(R.string.game_menu_shader), shaderName ?: stringResource(R.string.shader_none)) { actions.onShaders() },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), stringResource(R.string.game_disc_number, it.current + 1, it.count)) { onPage(MenuPage.Disc) } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
         graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },

@@ -208,4 +208,34 @@ else
     echo "DS test ROM download failed; skipping dual screen check"
 fi
 
+echo "::group::Shaders"
+for preset in crt/crt-easymode-halation.glslp handheld/gameboy.glslp; do
+    adb logcat -c
+    adb shell am start -S -n "$PACKAGE/.MainActivity" --es omega.autoplay omega_test.zip --es omega.shader "$preset" || fail "start shader $preset"
+    shader_ready=0
+    for _ in $(seq 1 120); do
+        log=$(adb logcat -d)
+        if echo "$log" | grep -q "Shader ready:"; then
+            shader_ready=1
+            break
+        fi
+        if echo "$log" | grep -qE "Shader pass|loaded=false"; then
+            break
+        fi
+        if echo "$log" | grep -q "FATAL EXCEPTION"; then
+            fail "crash with shader $preset"
+        fi
+        sleep 2
+    done
+    adb logcat -d > "$OUT/logcat-shader.txt"
+    grep -E "Shader|OmegaGame: Game state" "$OUT/logcat-shader.txt" | tail -10
+    [ "$shader_ready" = 1 ] || fail "shader $preset did not compile"
+    sleep 4
+    shot="$OUT/shader-$(basename "$preset" .glslp).png"
+    adb exec-out screencap -p > "$shot"
+    python3 test/screenshot-report.py "$shot" || true
+    adb logcat -d | grep -q "FATAL EXCEPTION" && fail "crash after shader $preset"
+done
+echo "::endgroup::"
+
 echo "SMOKE PASS"
