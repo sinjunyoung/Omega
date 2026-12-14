@@ -9,7 +9,7 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         when (it) {
             is HomeItem.Game -> listOf(it.rom)
             is HomeItem.Folder -> it.games
-            is HomeItem.Collection -> emptyList()
+            is HomeItem.Collection, is HomeItem.CustomCollectionItem -> emptyList()
         }
     }
 
@@ -30,7 +30,7 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
                 when (item) {
                     is HomeItem.Game -> item.takeIf { it.rom in names }
                     is HomeItem.Folder -> item.copy(games = item.games.filter { it in names })
-                    is HomeItem.Collection -> item
+                    is HomeItem.Collection, is HomeItem.CustomCollectionItem -> item
                 }
             },
         ).normalized().withCollections()
@@ -135,11 +135,11 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
             .groupBy { it.system }
         val folders = bySystem.map { (system, roms) -> HomeItem.Folder("system-$system", folderName(system), roms.map { it.name }, system) }
             .sortedWith(compareBy(collator) { it.name })
-        return HomeLayout(CollectionKind.entries.map { HomeItem.Collection(it) } + folders).normalized()
+        return HomeLayout(CollectionKind.entries.map { HomeItem.Collection(it) } + customCollections() + folders).normalized()
     }
 
     fun sortedByName(): HomeLayout {
-        val collections = CollectionKind.entries.map { HomeItem.Collection(it) }
+        val collections = CollectionKind.entries.map { HomeItem.Collection(it) } + customCollections()
         val folders = items.filterIsInstance<HomeItem.Folder>().sortedWith(compareBy(collator) { it.name })
         val games = items.filterIsInstance<HomeItem.Game>()
         return HomeLayout(collections + folders + games)
@@ -154,6 +154,19 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         }
         return HomeLayout(list)
     }
+
+    fun withCustomCollections(ids: List<String>): HomeLayout {
+        val list = items.filter { it !is HomeItem.CustomCollectionItem || it.id in ids }.toMutableList()
+        for (id in ids) {
+            if (list.none { it is HomeItem.CustomCollectionItem && it.id == id }) {
+                val position = list.indexOfLast { it is HomeItem.Collection || it is HomeItem.CustomCollectionItem } + 1
+                list.add(position, HomeItem.CustomCollectionItem(id))
+            }
+        }
+        return HomeLayout(list)
+    }
+
+    private fun customCollections(): List<HomeItem.CustomCollectionItem> = items.filterIsInstance<HomeItem.CustomCollectionItem>()
 
     private fun append(rom: String): HomeLayout = HomeLayout(items + HomeItem.Game(rom))
 
@@ -187,7 +200,7 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
                         if (remaining.size == 1 && item.system == null) HomeItem.Game(remaining.single()) else item.copy(games = remaining)
                     }
                 }
-                is HomeItem.Collection -> item
+                is HomeItem.Collection, is HomeItem.CustomCollectionItem -> item
             }
         },
     )

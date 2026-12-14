@@ -21,6 +21,8 @@ sealed interface HomeItem {
 
         val collection: CollectionKind? get() = CollectionKind.ofFolderId(id)
 
+        val customCollectionId: String? get() = CustomCollectionItem.idOf(id)
+
         companion object {
             fun keyOf(id: String): String = "f:$id"
         }
@@ -28,6 +30,20 @@ sealed interface HomeItem {
 
     data class Collection(val kind: CollectionKind) : HomeItem {
         override val key: String get() = Folder.keyOf(kind.folderId)
+    }
+
+    data class CustomCollectionItem(val id: String) : HomeItem {
+        override val key: String get() = Folder.keyOf(folderId)
+
+        val folderId: String get() = folderIdOf(id)
+
+        companion object {
+            private const val PREFIX = "@c:"
+
+            fun folderIdOf(id: String): String = "$PREFIX$id"
+
+            fun idOf(folderId: String): String? = folderId.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)
+        }
     }
 }
 

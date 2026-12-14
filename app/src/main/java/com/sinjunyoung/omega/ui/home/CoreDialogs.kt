@@ -9,18 +9,6 @@ import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.RomEntry
 
-val selectableSystems: List<GameSystem>
-    get() = GameSystem.entries.filter { CoreRegistry.coresFor(it).size > 1 }
-
-@Composable
-fun SystemCoresDialog(choices: CoreChoices, onPick: (GameSystem) -> Unit, onDismiss: () -> Unit) {
-    val actions = selectableSystems.map { system ->
-        val core = choices.systemDefault(system)
-        MenuAction("${stringResource(system.shortNameRes)} · ${core?.displayName.orEmpty()}") { onPick(system) }
-    }
-    ActionMenuDialog(stringResource(R.string.home_cores), actions, onDismiss = onDismiss)
-}
-
 @Composable
 fun SystemCorePickerDialog(choices: CoreChoices, system: GameSystem, onDismiss: () -> Unit) {
     val chosen = choices.systemChoice(system)

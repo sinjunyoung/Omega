@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomLibrary
 import com.sinjunyoung.omega.library.RomSources
@@ -26,6 +27,7 @@ class HomeController(private val context: Context) {
     private val settings = HomeSettings(context)
     private val marksStore = GameMarksStore(paths.root)
     private var scanned: List<RomEntry> = emptyList()
+    private val boards = mutableMapOf<String, String>()
     var loaded = false
         private set
 
@@ -97,7 +99,7 @@ class HomeController(private val context: Context) {
         loaded = true
         scanned = list
         applyTitles()
-        update(relabelSystemFolders(base.sync(refs(list), autoSystemFolders, ::folderNameFor, ::newId)))
+        update(relabelSystemFolders(base.sync(refs(list), autoSystemFolders, ::folderNameFor, ::newId)).withCustomCollections(customCollectionIds()))
     }
 
     private fun relabelSystemFolders(source: HomeLayout): HomeLayout = HomeLayout(
@@ -182,6 +184,11 @@ class HomeController(private val context: Context) {
     fun merge(dragged: String, target: String, folderName: String) = update(layout.merge(dragged, target, folderName, newId()))
 
     fun addToFolder(rom: String, folderId: String) {
+        val customId = HomeItem.CustomCollectionItem.idOf(folderId)
+        if (customId != null) {
+            updateMarks(marks.addToCollection(customId, rom))
+            return
+        }
         when (CollectionKind.ofFolderId(folderId)) {
             CollectionKind.FAVORITES -> updateMarks(marks.addFavorite(rom))
             CollectionKind.HISTORY -> Unit
@@ -195,6 +202,38 @@ class HomeController(private val context: Context) {
             CollectionKind.HISTORY -> marks.removeHistory(rom)
         },
     )
+
+    fun createCollection(name: String): String {
+        val id = newId()
+        updateMarks(marks.addCollection(id, name))
+        update(layout.withCustomCollections(customCollectionIds()))
+        return HomeItem.CustomCollectionItem.folderIdOf(id)
+    }
+
+    fun deleteCollection(folderId: String) {
+        val id = HomeItem.CustomCollectionItem.idOf(folderId) ?: return
+        updateMarks(marks.deleteCollection(id))
+        update(layout.withCustomCollections(customCollectionIds()))
+    }
+
+    fun removeFromCustomCollection(rom: String, folderId: String) {
+        val id = HomeItem.CustomCollectionItem.idOf(folderId) ?: return
+        updateMarks(marks.removeFromCollection(id, rom))
+    }
+
+    fun customCollections(): List<HomeItem.Folder> = marks.collections.map { resolve(HomeItem.CustomCollectionItem(it.id)) as HomeItem.Folder }
+
+    fun arcadeBoard(rom: RomEntry): String? {
+        if (rom.system != GameSystem.ARCADE) {
+            return null
+        }
+        return boards.getOrPut(rom.key) { GameDatabase.get(context).arcadeBoard(rom.title).orEmpty() }.ifEmpty { null }
+    }
+
+    fun arcadeBoards(games: List<String>): List<String> = games.mapNotNull { roms[it]?.let(::arcadeBoard) }.distinct()
+
+    fun romDirectories(system: GameSystem): List<File> =
+        roms.values.filter { it.system == system }.mapNotNull { it.file.parentFile }.distinct()
 
     fun toggleFavorite(rom: String) = updateMarks(marks.toggleFavorite(rom))
 
@@ -212,11 +251,21 @@ class HomeController(private val context: Context) {
             name = collectionName(item.kind),
             games = marks.games(item.kind).filter { it in roms },
         )
+        is HomeItem.CustomCollectionItem -> {
+            val collection = marks.collection(item.id)
+            HomeItem.Folder(
+                id = item.folderId,
+                name = collection?.name.orEmpty(),
+                games = collection?.games.orEmpty().filter { it in roms },
+            )
+        }
         else -> item
     }
 
     fun folder(id: String): HomeItem.Folder? = CollectionKind.ofFolderId(id)
         ?.let { resolve(HomeItem.Collection(it)) as HomeItem.Folder }
+        ?: HomeItem.CustomCollectionItem.idOf(id)?.takeIf { marks.collection(it) != null }
+            ?.let { resolve(HomeItem.CustomCollectionItem(it)) as HomeItem.Folder }
         ?: layout.folder(id)
 
     fun newFolderWith(rom: String, name: String) = update(layout.newFolderWith(rom, name, newId()))
@@ -224,6 +273,14 @@ class HomeController(private val context: Context) {
     fun removeFromFolder(rom: String) = update(layout.removeFromFolder(rom))
 
     fun reorderInFolder(folderId: String, rom: String, index: Int) {
+        val customId = HomeItem.CustomCollectionItem.idOf(folderId)
+        if (customId != null) {
+            val games = marks.collection(customId)?.games.orEmpty()
+            val others = games - rom
+            val target = others.filter { it in roms }.getOrNull(index)
+            updateMarks(marks.moveInCollection(customId, rom, target?.let { others.indexOf(it) } ?: others.size))
+            return
+        }
         when (CollectionKind.ofFolderId(folderId)) {
             CollectionKind.FAVORITES -> {
                 val others = marks.favorites - rom
@@ -235,7 +292,14 @@ class HomeController(private val context: Context) {
         }
     }
 
-    fun rename(folderId: String, name: String) = update(layout.rename(folderId, name))
+    fun rename(folderId: String, name: String) {
+        val customId = HomeItem.CustomCollectionItem.idOf(folderId)
+        if (customId != null) {
+            updateMarks(marks.renameCollection(customId, name))
+        } else {
+            update(layout.rename(folderId, name))
+        }
+    }
 
     fun ungroup(folderId: String) = update(layout.ungroup(folderId))
 
@@ -259,6 +323,8 @@ class HomeController(private val context: Context) {
         layout = newLayout
         store.save(newLayout)
     }
+
+    private fun customCollectionIds(): List<String> = marks.collections.map { it.id }
 
     private fun refs(list: List<RomEntry>): List<RomRef> = list.map { RomRef(it.key, it.system.name) }
 

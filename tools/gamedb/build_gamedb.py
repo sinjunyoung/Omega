@@ -180,6 +180,8 @@ def load_arcade(source, builder):
         builder.add_id("ARCADE", kind, row["romset"].upper() if kind == "id" else row["romset"].lower(), game_id, row["parent"])
         if kind == "id":
             builder.add_name("ARCADE", description, game_id)
+        if kind == "id" and row.get("board"):
+            builder.add_id("ARCADE", "board", row["romset"].upper(), game_id, row["board"])
 
 
 def fill_thumbnails(builder):

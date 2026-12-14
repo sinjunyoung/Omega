@@ -30,6 +30,7 @@ class HomeLayoutStore(directory: File, private val romsDirectory: File) {
 
     private fun parse(json: JSONObject): HomeItem? = when (json.getString("type")) {
         "collection" -> CollectionKind.ofId(json.getString("kind"))?.let { HomeItem.Collection(it) }
+        "custom-collection" -> HomeItem.CustomCollectionItem(json.getString("id"))
         "folder" -> {
             val games = json.getJSONArray("games")
             HomeItem.Folder(
@@ -53,6 +54,7 @@ class HomeLayoutStore(directory: File, private val romsDirectory: File) {
             .put("games", JSONArray(item.games))
             .put("system", item.system ?: "")
         is HomeItem.Collection -> JSONObject().put("type", "collection").put("kind", item.kind.id)
+        is HomeItem.CustomCollectionItem -> JSONObject().put("type", "custom-collection").put("id", item.id)
     }
 
     private companion object {

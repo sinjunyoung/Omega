@@ -19,4 +19,5 @@ fun HomeItem.toTile(roms: Map<String, RomEntry>): HomeTile = when (this) {
     is HomeItem.Game -> HomeTile.Game(rom, roms[rom])
     is HomeItem.Folder -> HomeTile.Folder(this, games.take(4).mapNotNull { roms[it] })
     is HomeItem.Collection -> HomeTile.Folder(HomeItem.Folder(kind.folderId, kind.id, emptyList()), emptyList())
+    is HomeItem.CustomCollectionItem -> HomeTile.Folder(HomeItem.Folder(folderId, id, emptyList()), emptyList())
 }

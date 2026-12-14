@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.home.CollectionKind
+import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
@@ -94,7 +95,7 @@ fun TileView(tile: HomeTile, highlighted: Boolean, cell: Dp, images: TileImages,
         val border = if (highlighted) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
         when (tile) {
             is HomeTile.Game -> GameIcon(tile.entry, border, iconSize, shape, images)
-            is HomeTile.Folder -> FolderIcon(tile.previews, tile.folder.collection?.glyph, border, iconSize, shape, images)
+            is HomeTile.Folder -> FolderIcon(tile.previews, tile.folder.glyph, border, iconSize, shape, images)
         }
         Spacer(modifier = Modifier.height(cell * 0.05f))
         Text(
@@ -219,6 +220,9 @@ private fun FolderIcon(previews: List<RomEntry>, glyph: String?, border: Modifie
         }
     }
 }
+
+private val HomeItem.Folder.glyph: String?
+    get() = collection?.glyph ?: customCollectionId?.let { "◆" }
 
 private val CollectionKind.glyph: String
     get() = when (this) {

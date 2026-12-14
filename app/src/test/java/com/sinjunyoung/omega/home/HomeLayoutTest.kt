@@ -154,4 +154,15 @@ class HomeLayoutTest {
         assertEquals(listOf("c", "a", "b"), (layout.items[0] as HomeItem.Folder).games)
         assertTrue(layout.folderOf("c") != null)
     }
+
+    @Test
+    fun customCollectionsFollowCollectionsAndSurviveGrouping() {
+        val start = HomeLayout().sync(listOf(RomRef("a", "FC")), true, name, newId).withCustomCollections(listOf("x", "y"))
+        assertEquals(HomeItem.CustomCollectionItem("x"), start.items[2])
+        assertEquals(HomeItem.CustomCollectionItem("y"), start.items[3])
+        val grouped = start.groupBySystem(listOf(RomRef("a", "FC")), name)
+        assertEquals(listOf("x", "y"), grouped.items.filterIsInstance<HomeItem.CustomCollectionItem>().map { it.id })
+        val removed = grouped.withCustomCollections(listOf("y"))
+        assertEquals(listOf("y"), removed.items.filterIsInstance<HomeItem.CustomCollectionItem>().map { it.id })
+    }
 }

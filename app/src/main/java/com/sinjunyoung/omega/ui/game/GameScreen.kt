@@ -51,6 +51,7 @@ import com.sinjunyoung.omega.core.CoreFactory
 import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.core.NeoGeoBiosChoices
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.CoreLifecycle
@@ -132,7 +133,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
         val graphicsOptions = graphics.options(context, rom.system, descriptor.id).also {
             Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
         }
-        val options = layoutOptions + graphicsOptions + renderer.options(rom.system, descriptor.id)
+        val options = layoutOptions + graphicsOptions + renderer.options(rom.system, descriptor.id) + NeoGeoBiosChoices(context).options(rom)
         state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         val auto = store.slot(StateSlot.AUTO_SLOT)

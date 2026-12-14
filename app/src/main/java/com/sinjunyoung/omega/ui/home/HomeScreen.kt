@@ -49,10 +49,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.BiosCatalog
 import com.sinjunyoung.omega.core.BiosImporter
 import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.core.NeoGeoBios
+import com.sinjunyoung.omega.core.NeoGeoBiosChoices
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.home.CollectionKind
@@ -85,9 +88,19 @@ private sealed interface HomeDialog {
 
     data object TileSizePicker : HomeDialog
 
-    data object Cores : HomeDialog
-
     data class SystemCore(val system: GameSystem) : HomeDialog
+
+    data class PlatformBios(val system: GameSystem, val games: List<String>) : HomeDialog
+
+    data object PlatformNeoGeo : HomeDialog
+
+    data class GameNeoGeo(val rom: RomEntry, val title: String) : HomeDialog
+
+    data class PickCollection(val rom: String) : HomeDialog
+
+    data class NewCollection(val rom: String?) : HomeDialog
+
+    data class DeleteCollection(val folder: HomeItem.Folder) : HomeDialog
 
     data class GameCore(val rom: RomEntry, val title: String) : HomeDialog
 
@@ -101,7 +114,9 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val controller = remember { HomeController(context) }
     val scope = rememberCoroutineScope()
     val images = remember { TileImages(controller::thumbnailFor, controller::iconFor) }
-    val coreChoices = remember { CoreChoices(context, AppPaths(context)) }
+    val paths = remember { AppPaths(context) }
+    val coreChoices = remember { CoreChoices(context, paths) }
+    val neoGeoChoices = remember { NeoGeoBiosChoices(context) }
     val gameSettings = remember { GameSettings(context) }
     var autoLoadState by remember { mutableStateOf(gameSettings.autoLoadState) }
 
@@ -144,7 +159,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             return@rememberLauncherForActivityResult
         }
         scope.launch {
-            val names = BiosImporter.import(context.contentResolver, uris, AppPaths(context).system)
+            val names = BiosImporter.import(context.contentResolver, uris, paths.system)
             val message = if (names.isEmpty()) biosNone else biosDone.format(names.joinToString(", "))
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
@@ -222,6 +237,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_add_collection)) },
+                                    onClick = {
+                                        addExpanded = false
+                                        dialog = HomeDialog.NewCollection(null)
+                                    },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_add_bios)) },
                                     onClick = {
                                         addExpanded = false
@@ -255,13 +277,6 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     onClick = {
                                         menuExpanded = false
                                         dialog = HomeDialog.TileSizePicker
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_cores)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        dialog = HomeDialog.Cores
                                     },
                                 )
                                 DropdownMenuItem(
@@ -450,19 +465,30 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             )
             val renameLabel = stringResource(R.string.home_action_rename)
             val coreLabel = stringResource(R.string.home_core_pick)
+            val neoGeoLabel = stringResource(R.string.bios_neogeo)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
+            val collectionAddLabel = stringResource(R.string.home_add_to_collection)
+            val collectionRemoveLabel = stringResource(R.string.home_action_remove_from_collection)
             val collection = current.folderId?.let { CollectionKind.ofFolderId(it) }
+            val customCollection = current.folderId?.takeIf { HomeItem.CustomCollectionItem.idOf(it) != null }
             val actions = mutableListOf(
                 MenuAction(playLabel) { play(tile.rom) },
                 MenuAction(favoriteLabel) { controller.toggleFavorite(tile.rom) },
                 MenuAction(renameLabel) { dialog = HomeDialog.RenameGame(tile.rom, title) },
                 MenuAction(addLabel) { dialog = HomeDialog.PickFolder(tile.rom) },
+                MenuAction(collectionAddLabel) { dialog = HomeDialog.PickCollection(tile.rom) },
             )
             val entry = tile.entry
             if (entry != null && CoreRegistry.coresFor(entry.system).size > 1) {
                 actions += MenuAction(coreLabel) { dialog = HomeDialog.GameCore(entry, title) }
             }
+            if (entry != null && controller.arcadeBoard(entry) == NeoGeoBios.BOARD) {
+                actions += MenuAction(neoGeoLabel) { dialog = HomeDialog.GameNeoGeo(entry, title) }
+            }
             when {
+                customCollection != null -> actions += MenuAction(collectionRemoveLabel) {
+                    controller.removeFromCustomCollection(tile.rom, customCollection)
+                }
                 collection == CollectionKind.HISTORY -> actions += MenuAction(historyRemoveLabel) {
                     controller.removeFromCollection(tile.rom, CollectionKind.HISTORY)
                 }
@@ -478,15 +504,28 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val target = current.tile.folder
             val open = MenuAction(stringResource(R.string.home_action_open)) { openFolderId = target.id }
             val move = MenuAction(stringResource(R.string.home_action_move)) { movingKey = target.key }
-            val actions = if (target.collection != null) {
-                listOf(open, move)
-            } else {
-                listOf(
+            val rename = MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) }
+            val system = target.system?.let { name -> GameSystem.entries.firstOrNull { it.name == name } }
+            val actions = when {
+                target.collection != null -> listOf(open, move)
+                target.customCollectionId != null -> listOf(
                     open,
-                    MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) },
+                    rename,
                     move,
-                    MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) },
+                    MenuAction(stringResource(R.string.home_action_delete_collection)) { dialog = HomeDialog.DeleteCollection(target) },
                 )
+                else -> buildList {
+                    add(open)
+                    if (system != null && CoreRegistry.coresFor(system).size > 1) {
+                        add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
+                    }
+                    if (system != null && BiosCatalog.hasBios(system)) {
+                        add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
+                    }
+                    add(rename)
+                    add(move)
+                    add(MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) })
+                }
             }
             ActionMenuDialog(target.name, actions) { if (dialog === current) dialog = null }
         }
@@ -542,9 +581,56 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             onPick = controller::updateTileSize,
             onDismiss = { if (dialog === current) dialog = null },
         )
-        HomeDialog.Cores -> SystemCoresDialog(
-            choices = coreChoices,
-            onPick = { dialog = HomeDialog.SystemCore(it) },
+        is HomeDialog.PlatformBios -> {
+            val searchDirs = remember(current) { controller.romDirectories(current.system) }
+            val files = remember(current) { BiosCatalog.filesFor(current.system, controller.arcadeBoards(current.games)) }
+            val hasNeoGeo = current.system == GameSystem.ARCADE &&
+                files.any { it.fileName == "${NeoGeoBios.BOARD}.zip" }
+            PlatformBiosDialog(
+                system = current.system,
+                files = files,
+                isPresent = { it.isPresent(paths.system, searchDirs) },
+                neoGeo = if (hasNeoGeo) neoGeoChoices.systemChoice() else null,
+                onAdd = { biosPicker.launch(arrayOf("*/*")) },
+                onNeoGeo = { dialog = HomeDialog.PlatformNeoGeo },
+                onDismiss = { if (dialog === current) dialog = null },
+            )
+        }
+        HomeDialog.PlatformNeoGeo -> NeoGeoBiosDialog(
+            title = stringResource(GameSystem.ARCADE.shortNameRes),
+            current = neoGeoChoices.systemChoice(),
+            platformDefault = null,
+            onPick = { bios -> bios?.let(neoGeoChoices::setSystemChoice) },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.GameNeoGeo -> NeoGeoBiosDialog(
+            title = current.title,
+            current = neoGeoChoices.gameChoice(current.rom),
+            platformDefault = neoGeoChoices.systemChoice(),
+            onPick = { neoGeoChoices.setGameChoice(current.rom, it) },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.PickCollection -> {
+            val actions = listOf(
+                MenuAction(stringResource(R.string.home_new_collection)) { dialog = HomeDialog.NewCollection(current.rom) },
+            ) + controller.customCollections()
+                .filter { current.rom !in it.games }
+                .map { folder -> MenuAction(folder.name) { controller.addToFolder(current.rom, folder.id) } }
+            ActionMenuDialog(stringResource(R.string.home_add_to_collection), actions) { if (dialog === current) dialog = null }
+        }
+        is HomeDialog.NewCollection -> TextInputDialog(
+            title = stringResource(R.string.home_new_collection),
+            initial = stringResource(R.string.home_new_collection_name),
+            onConfirm = { name ->
+                val folderId = controller.createCollection(name)
+                current.rom?.let { controller.addToFolder(it, folderId) }
+            },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.DeleteCollection -> ConfirmDialog(
+            title = stringResource(R.string.home_action_delete_collection),
+            message = stringResource(R.string.home_delete_collection_message, current.folder.name),
+            onConfirm = { controller.deleteCollection(current.folder.id) },
             onDismiss = { if (dialog === current) dialog = null },
         )
         is HomeDialog.SystemCore -> SystemCorePickerDialog(

@@ -38,6 +38,19 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         }
     }
 
+    fun arcadeBoard(romset: String): String? {
+        val name = romset.trim().uppercase()
+        if (name.isEmpty()) {
+            return null
+        }
+        database.rawQuery(
+            "SELECT extra FROM game_ids WHERE system = ? AND kind = 'board' AND value = ? LIMIT 1",
+            arrayOf(GameSystem.ARCADE.name, name),
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }
+
     fun findByName(system: GameSystem, text: String, regionHint: String?): GameInfo? {
         val key = NameKey.of(text)
         if (key.length < 2) {
