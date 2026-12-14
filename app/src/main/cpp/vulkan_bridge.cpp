@@ -1,8 +1,15 @@
 #include "vulkan_bridge.h"
 
+#include <dlfcn.h>
+#include <sys/stat.h>
+
 #include <cstring>
 
 #include "log.h"
+
+#ifdef OMEGA_ADRENOTOOLS
+#include <adrenotools/driver.h>
+#endif
 
 namespace {
 
@@ -26,6 +33,73 @@ VulkanBridge* self(void* handle) {
     return static_cast<VulkanBridge*>(handle);
 }
 
+std::mutex g_loaderMutex;
+std::string g_driverDirectory;
+std::string g_driverLibrary;
+std::string g_hookDirectory;
+std::string g_tempDirectory;
+std::string g_loadedKey;
+std::string g_driverInfo;
+void* g_vulkan = nullptr;
+
+bool loadVulkan() {
+    std::lock_guard<std::mutex> lock(g_loaderMutex);
+    const std::string key = g_driverDirectory + "|" + g_driverLibrary;
+    if (g_vulkan != nullptr && key == g_loadedKey) {
+        return true;
+    }
+    void* handle = nullptr;
+#ifdef OMEGA_ADRENOTOOLS
+    if (!g_driverLibrary.empty() && !g_driverDirectory.empty()) {
+        std::string directory = g_driverDirectory.back() == '/' ? g_driverDirectory : g_driverDirectory + "/";
+        if (!g_tempDirectory.empty()) {
+            mkdir(g_tempDirectory.c_str(), 0700);
+        }
+        std::string temp = g_tempDirectory.empty() || g_tempDirectory.back() == '/' ? g_tempDirectory : g_tempDirectory + "/";
+        handle = adrenotools_open_libvulkan(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM, temp.empty() ? nullptr : temp.c_str(),
+                                            g_hookDirectory.c_str(), directory.c_str(), g_driverLibrary.c_str(), nullptr, nullptr);
+        if (handle != nullptr) {
+            LOGI("Custom Vulkan driver opened: %s%s", directory.c_str(), g_driverLibrary.c_str());
+        } else {
+            LOGE("Custom Vulkan driver %s could not be opened, using the system driver", g_driverLibrary.c_str());
+        }
+    }
+#else
+    if (!g_driverLibrary.empty()) {
+        LOGI("Custom Vulkan drivers are not supported on this ABI");
+    }
+#endif
+    if (handle == nullptr) {
+        handle = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    }
+    if (handle == nullptr) {
+        LOGE("libvulkan.so could not be opened: %s", dlerror());
+        return false;
+    }
+    auto getInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(handle, "vkGetInstanceProcAddr"));
+    if (getInstanceProcAddr == nullptr) {
+        LOGE("vkGetInstanceProcAddr missing");
+        return false;
+    }
+    volkInitializeCustom(getInstanceProcAddr);
+    g_vulkan = handle;
+    g_loadedKey = key;
+    return true;
+}
+
+}
+
+void VulkanBridge::selectDriver(const std::string& directory, const std::string& library, const std::string& hookDirectory, const std::string& tempDirectory) {
+    std::lock_guard<std::mutex> lock(g_loaderMutex);
+    g_driverDirectory = directory;
+    g_driverLibrary = library;
+    g_hookDirectory = hookDirectory;
+    g_tempDirectory = tempDirectory;
+}
+
+std::string VulkanBridge::driverInfo() {
+    std::lock_guard<std::mutex> lock(g_loaderMutex);
+    return g_driverInfo;
 }
 
 VulkanBridge::~VulkanBridge() {
@@ -39,6 +113,9 @@ void VulkanBridge::setNegotiation(const retro_hw_render_context_negotiation_inte
 bool VulkanBridge::initialize() {
     if (ready()) {
         return true;
+    }
+    if (!loadVulkan()) {
+        return false;
     }
     if (!createInstance() || !createDevice()) {
         destroy();
@@ -128,6 +205,7 @@ bool VulkanBridge::createInstance() {
         instance_ = VK_NULL_HANDLE;
         return false;
     }
+    volkLoadInstance(instance_);
     return true;
 }
 
@@ -141,6 +219,7 @@ bool VulkanBridge::createDevice() {
     std::vector<VkPhysicalDevice> devices(count);
     vkEnumeratePhysicalDevices(instance_, &count, devices.data());
     gpu_ = devices[0];
+    describeDevice();
 
     uint32_t extensionCount = 0;
     vkEnumerateDeviceExtensionProperties(gpu_, nullptr, &extensionCount, nullptr);
@@ -606,4 +685,29 @@ void VulkanBridge::unlockQueue(void* handle) {
 
 void VulkanBridge::setSignalSemaphore(void* handle, VkSemaphore semaphore) {
     self(handle)->signalSemaphore_ = semaphore;
+}
+
+void VulkanBridge::describeDevice() {
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(gpu_, &properties);
+    std::string info = properties.deviceName;
+    if (vkGetPhysicalDeviceProperties2 != nullptr && properties.apiVersion >= VK_API_VERSION_1_2) {
+        VkPhysicalDeviceDriverProperties driver{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+        VkPhysicalDeviceProperties2 extended{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+        extended.pNext = &driver;
+        vkGetPhysicalDeviceProperties2(gpu_, &extended);
+        if (driver.driverName[0] != '\0') {
+            info += " · ";
+            info += driver.driverName;
+        }
+        if (driver.driverInfo[0] != '\0') {
+            info += " ";
+            info += driver.driverInfo;
+        }
+    }
+    info += " · Vulkan " + std::to_string(VK_VERSION_MAJOR(properties.apiVersion)) + "." +
+        std::to_string(VK_VERSION_MINOR(properties.apiVersion)) + "." + std::to_string(VK_VERSION_PATCH(properties.apiVersion));
+    LOGI("Vulkan device: %s", info.c_str());
+    std::lock_guard<std::mutex> lock(g_loaderMutex);
+    g_driverInfo = info;
 }

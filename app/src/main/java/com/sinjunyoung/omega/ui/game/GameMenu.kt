@@ -113,6 +113,7 @@ class GameMenuActions(
     val onReset: () -> Unit,
     val onControls: () -> Unit,
     val onShaders: () -> Unit,
+    val onGpuDriver: () -> Unit,
     val onExit: () -> Unit,
     val slots: () -> List<StateSlot>,
     val onMessage: (String) -> Unit,
@@ -269,7 +270,7 @@ private fun MainPage(
         MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) },
         MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
         MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
-        MenuItem("▣", stringResource(R.string.game_menu_graphics), shaderName ?: filterLabel(filter)) { onPage(MenuPage.Display) },
+        MenuItem("▣", stringResource(R.string.game_menu_graphics), null) { onPage(MenuPage.Display) },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), stringResource(R.string.game_disc_number, it.current + 1, it.count)) { onPage(MenuPage.Disc) } },
         MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
@@ -302,6 +303,7 @@ private fun DisplayPage(
         renderer?.let { MenuItem("▣", stringResource(R.string.game_menu_renderer), stringResource(it.labelRes)) { onPage(MenuPage.Renderer) } },
         MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
         MenuItem("✦", stringResource(R.string.game_menu_shader), shaderName ?: stringResource(R.string.shader_none)) { actions.onShaders() },
+        renderer?.let { MenuItem("⚙", stringResource(R.string.gpu_title), null) { actions.onGpuDriver() } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
         dualScreen?.let {
             MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {

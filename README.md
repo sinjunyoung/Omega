@@ -28,6 +28,8 @@ libretro cores are downloaded on demand from `buildbot.libretro.com` (arm64-v8a 
 
 GPLv3
 
+Bundled third-party code: [libchdr](https://github.com/rtissera/libchdr) (BSD-3-Clause), [libadrenotools](https://github.com/bylaws/libadrenotools) (BSD-2-Clause, custom Vulkan drivers on Adreno), [volk](https://github.com/zeux/volk) (MIT, Vulkan loader). Shader presets come from [libretro/glsl-shaders](https://github.com/libretro/glsl-shaders), downloaded at runtime.
+
 ## Testing on a device
 
 Every push to `main` builds the app, runs it on an x86_64 emulator and, if the smoke test passes, publishes the APK as the `nightly` pre-release. On Windows with `adb` in `PATH`, run `tools\deploy.bat` to install the latest nightly on a connected device and capture its log.

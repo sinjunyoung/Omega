@@ -21,12 +21,14 @@ add_library(omega_libretro SHARED
     chd_jni.cpp
     zstd_jni.cpp
     vulkan_bridge.cpp
+    third_party/volk/volk.c
 )
 
-target_compile_definitions(omega_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR)
+target_compile_definitions(omega_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR VK_NO_PROTOTYPES)
 
 target_include_directories(omega_libretro PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/libretro
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/volk
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libchdr/deps/zstd-1.6.0
 )
 
@@ -36,9 +38,14 @@ target_link_libraries(omega_libretro
     android
     EGL
     GLESv3
-    vulkan
     nativewindow
     aaudio
     log
     dl
 )
+
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    add_subdirectory(third_party/libadrenotools)
+    target_link_libraries(omega_libretro adrenotools)
+    target_compile_definitions(omega_libretro PRIVATE OMEGA_ADRENOTOOLS)
+endif()

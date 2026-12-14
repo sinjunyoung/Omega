@@ -63,6 +63,10 @@ internal object LibretroNative {
 
     external fun setShaderParameter(name: String, value: Float)
 
+    external fun setGpuDriver(directory: String, library: String, hookDirectory: String, tempDirectory: String)
+
+    external fun gpuDriverInfo(): String?
+
     external fun shaderState(): Int
 
     external fun shaderError(): String?

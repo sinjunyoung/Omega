@@ -73,7 +73,10 @@ import com.sinjunyoung.omega.shader.LoadedShader
 import com.sinjunyoung.omega.shader.ShaderChoices
 import com.sinjunyoung.omega.shader.ShaderLoader
 import com.sinjunyoung.omega.shader.ShaderPack
+import com.sinjunyoung.omega.core.libretro.LibretroGpu
+import com.sinjunyoung.omega.gpu.GpuDriverSelection
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
+import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
 import com.sinjunyoung.omega.ui.shader.ShaderLive
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
 import kotlinx.coroutines.CancellationException
@@ -104,6 +107,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     LaunchedEffect(rom) { GamepadInput.bindings = controlProfiles.bindings(rom) }
     var controlsOpen by remember { mutableStateOf(false) }
     var shadersOpen by remember { mutableStateOf(false) }
+    var gpuOpen by remember { mutableStateOf(false) }
     var menuPage by remember { mutableStateOf(MenuPage.Main) }
     var shaderName by remember { mutableStateOf<String?>(null) }
     val shaderPack = remember { ShaderPack(context) }
@@ -133,6 +137,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         if (!menuOpen) {
             controlsOpen = false
             shadersOpen = false
+            gpuOpen = false
             menuPage = MenuPage.Main
         }
         if (menuOpen) {
@@ -143,6 +148,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     LaunchedEffect(rom) {
         CoreLifecycle.idle()
         val descriptor = CoreChoices(context, paths).resolve(rom)
+        GpuDriverSelection.apply(context, rom)?.let { Log.i(GAME_TAG, "GPU driver: ${it.name} (${it.libraryName})") }
         if (descriptor == null) {
             state = GameUiState.Failed(GameFailure.NoCore, rom.system.name)
             return@LaunchedEffect
@@ -258,6 +264,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         onReset = { holder.reset() },
         onControls = { controlsOpen = true },
         onShaders = { shadersOpen = true },
+        onGpuDriver = { gpuOpen = true },
         onExit = onExit,
         slots = { holder.slots() },
         onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
@@ -295,7 +302,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )
-                if (menuOpen && !controlsOpen && !shadersOpen) {
+                if (menuOpen && !controlsOpen && !shadersOpen && !gpuOpen) {
                     GameMenu(
                         title = rom.displayTitle,
                         speed = speed,
@@ -330,6 +337,15 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                             override suspend fun error(): String? = holder.shaderError()
                         },
                         onClose = { shadersOpen = false },
+                    )
+                }
+                if (menuOpen && gpuOpen) {
+                    GpuDriverScreen(
+                        scopes = SettingScope.chainFor(rom),
+                        gameTitle = rom.displayTitle,
+                        currentInfo = remember { LibretroGpu.info() },
+                        inGame = true,
+                        onClose = { gpuOpen = false },
                     )
                 }
                 if (menuOpen && controlsOpen) {

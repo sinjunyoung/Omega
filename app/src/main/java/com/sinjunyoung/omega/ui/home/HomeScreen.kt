@@ -66,6 +66,7 @@ import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
+import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
 import com.sinjunyoung.omega.ui.updates.UpdatesScreen
 import com.sinjunyoung.omega.ui.updates.rememberAppInstaller
@@ -115,6 +116,8 @@ private sealed interface HomeDialog {
     data object Permission : HomeDialog
 }
 
+private val VULKAN_SYSTEMS = setOf(GameSystem.N3DS, GameSystem.PSP)
+
 private data class ScopeRequest(val scopes: List<SettingScope>, val title: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,6 +141,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var addExpanded by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf<ScopeRequest?>(null) }
     var shaders by remember { mutableStateOf<ScopeRequest?>(null) }
+    var gpu by remember { mutableStateOf<ScopeRequest?>(null) }
     var showUpdates by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -318,6 +322,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.gpu_title)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        gpu = ScopeRequest(listOf(SettingScope.Global), null)
+                                    },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.update_title)) },
                                     onClick = {
                                         menuExpanded = false
@@ -474,7 +485,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         images = images,
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        focusEnabled = !folderOpen && controls == null && shaders == null && !showUpdates,
+                        focusEnabled = !folderOpen && controls == null && shaders == null && gpu == null && !showUpdates,
                         focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
@@ -524,13 +535,17 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             ShaderScreen(scopes = request.scopes, gameTitle = request.title, live = null, onClose = { shaders = null })
         }
 
+        gpu?.let { request ->
+            GpuDriverScreen(scopes = request.scopes, gameTitle = request.title, currentInfo = null, inGame = false, onClose = { gpu = null })
+        }
+
         if (showUpdates) {
             UpdatesScreen(onClose = { showUpdates = false })
         }
     }
 
     val readyApp = UpdateCenter.readyApp
-    if (readyApp != null && !showUpdates && controls == null && shaders == null) {
+    if (readyApp != null && !showUpdates && controls == null && shaders == null && gpu == null) {
         ConfirmDialog(
             title = stringResource(R.string.update_ready_title),
             message = stringResource(R.string.update_ready_message, readyApp.release.version),
@@ -557,6 +572,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val coreLabel = stringResource(R.string.home_core_pick)
             val controlsLabel = stringResource(R.string.controls_title)
             val shadersLabel = stringResource(R.string.shader_title)
+            val gpuLabel = stringResource(R.string.gpu_title)
             val neoGeoLabel = stringResource(R.string.bios_neogeo)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collectionAddLabel = stringResource(R.string.home_add_to_collection)
@@ -580,6 +596,9 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             if (entry != null) {
                 actions += MenuAction(controlsLabel) { controls = ScopeRequest(SettingScope.chainFor(entry), title) }
                 actions += MenuAction(shadersLabel) { shaders = ScopeRequest(SettingScope.chainFor(entry), title) }
+                if (entry.system in VULKAN_SYSTEMS) {
+                    actions += MenuAction(gpuLabel) { gpu = ScopeRequest(SettingScope.chainFor(entry), title) }
+                }
             }
             when {
                 customCollection != null -> actions += MenuAction(collectionRemoveLabel) {
@@ -619,6 +638,9 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
                         add(MenuAction(stringResource(R.string.controls_title)) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
                         add(MenuAction(stringResource(R.string.shader_title)) { shaders = ScopeRequest(SettingScope.chainFor(system), null) })
+                        if (system in VULKAN_SYSTEMS) {
+                            add(MenuAction(stringResource(R.string.gpu_title)) { gpu = ScopeRequest(SettingScope.chainFor(system), null) })
+                        }
                     }
                     add(rename)
                     add(move)

@@ -1,10 +1,11 @@
 #pragma once
 
 #include <android/hardware_buffer.h>
-#include <vulkan/vulkan.h>
+#include "volk.h"
 
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include "libretro.h"
@@ -13,6 +14,9 @@
 class VulkanBridge {
 public:
     ~VulkanBridge();
+
+    static void selectDriver(const std::string& directory, const std::string& library, const std::string& hookDirectory, const std::string& tempDirectory);
+    static std::string driverInfo();
 
     void setNegotiation(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
     bool initialize();
@@ -40,6 +44,7 @@ private:
 
     bool createInstance();
     bool createDevice();
+    void describeDevice();
     bool ensureTarget(unsigned width, unsigned height);
     bool createSharedTarget(unsigned width, unsigned height);
     bool createLocalTarget(unsigned width, unsigned height);

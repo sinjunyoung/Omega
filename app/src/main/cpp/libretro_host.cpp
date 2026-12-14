@@ -786,6 +786,17 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShader(
 }
 
 JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setGpuDriver(JNIEnv* env, jobject, jstring directory, jstring library, jstring hookDirectory, jstring tempDirectory) {
+    VulkanBridge::selectDriver(javaString(env, directory), javaString(env, library), javaString(env, hookDirectory), javaString(env, tempDirectory));
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_gpuDriverInfo(JNIEnv* env, jobject) {
+    std::string info = VulkanBridge::driverInfo();
+    return info.empty() ? nullptr : env->NewStringUTF(info.c_str());
+}
+
+JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShaderParameter(JNIEnv* env, jobject, jstring name, jfloat value) {
     if (g_host != nullptr) {
         g_host->video.setShaderParameter(javaString(env, name), value);
