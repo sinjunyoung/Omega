@@ -1,0 +1,25 @@
+diff --git a/src/GPU_OpenGL_shaders.h b/src/GPU_OpenGL_shaders.h
+index 3a24e81..78b714b 100644
+--- a/src/GPU_OpenGL_shaders.h
++++ b/src/GPU_OpenGL_shaders.h
+@@ -160,12 +160,14 @@ void main()
+         }
+     }
+ 
+-    pixel.rgb <<= 2;
+-    pixel.rgb |= (pixel.rgb >> 6);
+-
+-    // TODO: filters
+-
+-    oColor = vec4(vec3(pixel.bgr) / 255.0, 1.0);
++    int cr = pixel.x << 2;
++    int cg = pixel.y << 2;
++    int cb = pixel.z << 2;
++    cr |= cr >> 6;
++    cg |= cg >> 6;
++    cb |= cb >> 6;
++
++    oColor = vec4(float(cb) / 255.0, float(cg) / 255.0, float(cr) / 255.0, 1.0);
+ }
+ )";
+ 
