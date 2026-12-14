@@ -1,0 +1,94 @@
+name: Core release update check
+
+on:
+  schedule:
+    - cron: "37 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - name: PPSSPP
+            path: cores/ppsspp/ppsspp
+            tag: '^v[0-9]+(\.[0-9]+)*$'
+          - name: Azahar
+            path: cores/azahar/azahar
+            tag: '^[0-9]+(\.[0-9]+)*$'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find the latest stable release
+        id: compare
+        env:
+          SUB_PATH: ${{ matrix.path }}
+          TAG_PATTERN: ${{ matrix.tag }}
+        run: |
+          url=$(git config -f .gitmodules --get "submodule.$SUB_PATH.url")
+          current=$(git ls-tree HEAD "$SUB_PATH" | awk '{print $3}')
+          git ls-remote --tags "$url" > "$RUNNER_TEMP/tags.txt"
+          current_tag=$(awk -v c="$current" '$1 == c {sub("refs/tags/", "", $2); sub("\\^\\{\\}$", "", $2); print $2}' "$RUNNER_TEMP/tags.txt" | head -n 1)
+          latest_tag=$(awk '{sub("refs/tags/", "", $2); sub("\\^\\{\\}$", "", $2); print $2}' "$RUNNER_TEMP/tags.txt" | grep -E "$TAG_PATTERN" | sort -uV | tail -n 1)
+          latest=$(grep -E "refs/tags/$latest_tag\^\{\}$" "$RUNNER_TEMP/tags.txt" | awk '{print $1}')
+          if [ -z "$latest" ]; then
+            latest=$(grep -E "refs/tags/$latest_tag$" "$RUNNER_TEMP/tags.txt" | awk '{print $1}')
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "current_tag=${current_tag:-${current::7}}" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "latest_tag=$latest_tag" >> "$GITHUB_OUTPUT"
+          if [ -z "$latest_tag" ] || [ "$current" = "$latest" ] || [ "$current_tag" = "$latest_tag" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$current_tag" ] && [ "$(printf '%s\n%s\n' "$current_tag" "$latest_tag" | sort -V | tail -n 1)" = "$current_tag" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open an update branch and build the cores
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ matrix.name }}
+          SUB_PATH: ${{ matrix.path }}
+          URL: ${{ steps.compare.outputs.url }}
+          CURRENT_TAG: ${{ steps.compare.outputs.current_tag }}
+          LATEST: ${{ steps.compare.outputs.latest }}
+          LATEST_TAG: ${{ steps.compare.outputs.latest_tag }}
+        run: |
+          slug=$(echo "$NAME" | tr '[:upper:]' '[:lower:]')
+          branch="core-update/$slug-$LATEST_TAG"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch $branch already exists"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git update-index --cacheinfo 160000,"$LATEST","$SUB_PATH"
+          git commit -m "Update $NAME to $LATEST_TAG"
+          git push origin "$branch"
+          gh workflow run cores.yml --ref "$branch"
+          repo=${URL%.git}
+          repo=${repo#https://github.com/}
+          {
+            echo "$NAME has a new stable release: $CURRENT_TAG → $LATEST_TAG"
+            echo
+            echo "https://github.com/$repo/releases/tag/$LATEST_TAG"
+            echo "https://github.com/$repo/compare/$CURRENT_TAG...$LATEST_TAG"
+            echo
+            echo "The Cores workflow is running on this branch; merge when it passes."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --head "$branch" --base main --title "Update $NAME to $LATEST_TAG" --body-file "$RUNNER_TEMP/body.md"
