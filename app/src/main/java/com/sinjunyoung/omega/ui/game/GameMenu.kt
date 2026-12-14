@@ -165,6 +165,19 @@ fun GameMenu(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (page != MenuPage.Main) {
+                    Text(
+                        text = "‹ " + stringResource(R.string.common_back),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onPage(page.parent) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
                     text = when (page) {
                         MenuPage.Main -> title
@@ -184,6 +197,7 @@ fun GameMenu(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
                     MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)

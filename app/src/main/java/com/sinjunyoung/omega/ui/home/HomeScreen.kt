@@ -60,6 +60,7 @@ import com.sinjunyoung.omega.core.NeoGeoBios
 import com.sinjunyoung.omega.core.NeoGeoBiosChoices
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.gamedb.MatchKind
+import com.sinjunyoung.omega.backup.BackupMode
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
@@ -116,6 +117,14 @@ private sealed interface HomeDialog {
     data class GameCore(val rom: RomEntry, val title: String) : HomeDialog
 
     data object Permission : HomeDialog
+
+    data class GameGraphics(val rom: RomEntry, val title: String, val parent: HomeDialog) : HomeDialog
+
+    data class GameSave(val rom: RomEntry, val title: String, val parent: HomeDialog) : HomeDialog
+
+    data class PlatformGraphics(val system: GameSystem, val parent: HomeDialog) : HomeDialog
+
+    data object HiddenGames : HomeDialog
 }
 
 private val VULKAN_SYSTEMS = setOf(GameSystem.N3DS, GameSystem.PSP)
@@ -368,10 +377,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                 )
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.backup_mode_menu, backupModeLabel(backupUi.mode))) },
+                                    text = { Text(stringResource(R.string.home_hidden_restore)) },
                                     onClick = {
                                         menuExpanded = false
-                                        backupUi.modePicker = true
+                                        dialog = HomeDialog.HiddenGames
                                     },
                                 )
                                 if (backupUi.signedIn) {
@@ -603,10 +612,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val renameLabel = stringResource(R.string.home_action_rename)
             val coreLabel = stringResource(R.string.home_core_pick)
             val controlsLabel = stringResource(R.string.controls_title)
-            val shadersLabel = stringResource(R.string.shader_title)
-            val gpuLabel = stringResource(R.string.gpu_title)
-            val backupLabel = stringResource(R.string.backup_upload)
-            val restoreLabel = stringResource(R.string.backup_download)
+            val graphicsLabel = stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))
+            val saveLabel = stringResource(R.string.home_submenu, stringResource(R.string.backup_menu))
             val neoGeoLabel = stringResource(R.string.bios_neogeo)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collectionAddLabel = stringResource(R.string.home_add_to_collection)
@@ -629,12 +636,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             }
             if (entry != null) {
                 actions += MenuAction(controlsLabel) { controls = ScopeRequest(SettingScope.chainFor(entry), title) }
-                actions += MenuAction(shadersLabel) { shaders = ScopeRequest(SettingScope.chainFor(entry), title) }
-                if (entry.system in VULKAN_SYSTEMS) {
-                    actions += MenuAction(gpuLabel) { gpu = ScopeRequest(SettingScope.chainFor(entry), title) }
-                }
-                actions += MenuAction(backupLabel) { backupUi.backup(entry) }
-                actions += MenuAction(restoreLabel) { backupUi.chooseRestore(entry, title) }
+                actions += MenuAction(graphicsLabel) { dialog = HomeDialog.GameGraphics(entry, title, current) }
+                actions += MenuAction(saveLabel) { dialog = HomeDialog.GameSave(entry, title, current) }
             }
             when {
                 customCollection != null -> actions += MenuAction(collectionRemoveLabel) {
@@ -673,10 +676,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
                         add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
                         add(MenuAction(stringResource(R.string.controls_title)) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
-                        add(MenuAction(stringResource(R.string.shader_title)) { shaders = ScopeRequest(SettingScope.chainFor(system), null) })
-                        if (system in VULKAN_SYSTEMS) {
-                            add(MenuAction(stringResource(R.string.gpu_title)) { gpu = ScopeRequest(SettingScope.chainFor(system), null) })
-                        }
+                        add(MenuAction(stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))) { dialog = HomeDialog.PlatformGraphics(system, current) })
                     }
                     add(rename)
                     add(move)
@@ -784,6 +784,61 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             },
             onDismiss = { if (dialog === current) dialog = null },
         )
+        is HomeDialog.GameGraphics -> ActionMenuDialog(
+            title = current.title,
+            actions = buildList {
+                add(MenuAction(stringResource(R.string.shader_title)) { shaders = ScopeRequest(SettingScope.chainFor(current.rom), current.title) })
+                if (current.rom.system in VULKAN_SYSTEMS) {
+                    add(MenuAction(stringResource(R.string.gpu_title)) { gpu = ScopeRequest(SettingScope.chainFor(current.rom), current.title) })
+                }
+            },
+            subtitle = stringResource(R.string.game_menu_graphics),
+            onBack = { dialog = current.parent },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.PlatformGraphics -> ActionMenuDialog(
+            title = stringResource(current.system.shortNameRes),
+            actions = buildList {
+                add(MenuAction(stringResource(R.string.shader_title)) { shaders = ScopeRequest(SettingScope.chainFor(current.system), null) })
+                if (current.system in VULKAN_SYSTEMS) {
+                    add(MenuAction(stringResource(R.string.gpu_title)) { gpu = ScopeRequest(SettingScope.chainFor(current.system), null) })
+                }
+            },
+            subtitle = stringResource(R.string.game_menu_graphics),
+            onBack = { dialog = current.parent },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.GameSave -> ActionMenuDialog(
+            title = current.title,
+            actions = listOf(
+                MenuAction(stringResource(R.string.backup_upload_save)) { backupUi.backup(current.rom, BackupMode.Save) },
+                MenuAction(stringResource(R.string.backup_upload_state)) { backupUi.backup(current.rom, BackupMode.State) },
+                MenuAction(stringResource(R.string.backup_restore_save)) { backupUi.chooseRestore(current.rom, current.title, BackupMode.Save) },
+                MenuAction(stringResource(R.string.backup_restore_state)) { backupUi.chooseRestore(current.rom, current.title, BackupMode.State) },
+            ),
+            subtitle = stringResource(R.string.backup_menu_hint),
+            onBack = { dialog = current.parent },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        HomeDialog.HiddenGames -> {
+            val hidden = controller.hiddenRoms()
+            if (hidden.isEmpty()) {
+                ConfirmDialog(
+                    title = stringResource(R.string.home_hidden_restore),
+                    message = stringResource(R.string.home_hidden_none),
+                    onConfirm = {},
+                    onDismiss = { if (dialog === current) dialog = null },
+                )
+            } else {
+                val all = MenuAction(stringResource(R.string.home_hidden_restore_all, hidden.size)) { scope.launch { controller.unhide(hidden) } }
+                ActionMenuDialog(
+                    title = stringResource(R.string.home_hidden_restore),
+                    actions = listOf(all) + hidden.map { path -> MenuAction(File(path).name) { scope.launch { controller.unhide(listOf(path)) } } },
+                    subtitle = stringResource(R.string.home_hidden_hint),
+                    onDismiss = { if (dialog === current) dialog = null },
+                )
+            }
+        }
         is HomeDialog.DeleteCollection -> ConfirmDialog(
             title = stringResource(R.string.home_action_delete_collection),
             message = stringResource(R.string.home_delete_collection_message, current.folder.name),

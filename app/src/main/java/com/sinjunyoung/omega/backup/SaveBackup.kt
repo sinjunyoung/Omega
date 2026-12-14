@@ -18,10 +18,6 @@ import java.util.zip.ZipOutputStream
 enum class BackupMode(val suffix: String) {
     Save("_SAVE"),
     State("_STATE"),
-    Both(""),
-    ;
-
-    val parts: List<BackupMode> get() = if (this == Both) listOf(Save, State) else listOf(this)
 }
 
 data class BackupEntry(val id: String, val mode: BackupMode, val modified: Long)
@@ -29,39 +25,35 @@ data class BackupEntry(val id: String, val mode: BackupMode, val modified: Long)
 class SaveBackup(private val context: Context) {
     private val paths = AppPaths(context)
 
-    suspend fun backup(rom: RomEntry, mode: BackupMode): Int {
-        val pending = withContext(Dispatchers.IO) {
-            mode.parts.mapNotNull { part -> collect(rom, part).takeIf { it.isNotEmpty() }?.let { part to it } }
-        }
-        if (pending.isEmpty()) {
+    suspend fun backup(rom: RomEntry, mode: BackupMode) {
+        val files = withContext(Dispatchers.IO) { collect(rom, mode) }
+        if (files.isEmpty()) {
             throw FileNotFoundException(rom.title)
         }
         val drive = drive()
         withContext(Dispatchers.IO) {
             val folder = folder(drive, rom.system)
-            val existing = drive.files(folder)
-            pending.forEach { (part, files) ->
-                val name = fileName(rom, part)
-                val zip = File(paths.running, "backup-${System.nanoTime()}.zip")
-                try {
-                    zip(files, zip)
-                    drive.upload(name, folder, zip)
-                } finally {
-                    zip.delete()
-                }
-                existing.filter { it.name == name }.forEach { runCatching { drive.delete(it.id) } }
+            val name = fileName(rom, mode)
+            val existing = drive.files(folder).filter { it.name == name }
+            val zip = File(paths.running, "backup-${System.nanoTime()}.zip")
+            try {
+                zip(files, zip)
+                drive.upload(name, folder, zip)
+            } finally {
+                zip.delete()
             }
+            existing.forEach { runCatching { drive.delete(it.id) } }
         }
-        return pending.size
     }
 
-    suspend fun list(rom: RomEntry): List<BackupEntry> {
+    suspend fun latest(rom: RomEntry, mode: BackupMode): BackupEntry? {
         val drive = drive()
         return withContext(Dispatchers.IO) {
-            val names = BackupMode.Both.parts.associateBy { fileName(rom, it) }
+            val name = fileName(rom, mode)
             drive.files(folder(drive, rom.system))
-                .mapNotNull { file -> names[file.name]?.let { BackupEntry(file.id, it, file.modified) } }
-                .sortedByDescending { it.modified }
+                .filter { it.name == name }
+                .maxByOrNull { it.modified }
+                ?.let { BackupEntry(it.id, mode, it.modified) }
         }
     }
 
@@ -88,7 +80,6 @@ class SaveBackup(private val context: Context) {
     private fun collect(rom: RomEntry, mode: BackupMode): Map<String, File> = when (mode) {
         BackupMode.Save -> saveFiles(rom)
         BackupMode.State -> stateFiles(rom)
-        BackupMode.Both -> saveFiles(rom) + stateFiles(rom)
     }
 
     private fun saveFiles(rom: RomEntry): Map<String, File> {

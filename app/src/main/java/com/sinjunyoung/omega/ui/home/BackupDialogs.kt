@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -20,7 +21,6 @@ import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.backup.BackupAuthException
 import com.sinjunyoung.omega.backup.BackupEntry
 import com.sinjunyoung.omega.backup.BackupMode
-import com.sinjunyoung.omega.backup.BackupSettings
 import com.sinjunyoung.omega.backup.GoogleAuth
 import com.sinjunyoung.omega.backup.SaveBackup
 import com.sinjunyoung.omega.library.RomEntry
@@ -32,10 +32,6 @@ import java.util.Date
 
 class SaveBackupUi(private val context: Context, private val scope: CoroutineScope) {
     private val backup = SaveBackup(context)
-    private val settings = BackupSettings(context)
-
-    var mode by mutableStateOf(settings.mode)
-        private set
 
     var signedIn by mutableStateOf(GoogleAuth.signedIn(context))
         private set
@@ -43,14 +39,7 @@ class SaveBackupUi(private val context: Context, private val scope: CoroutineSco
     var busy by mutableStateOf<Int?>(null)
         private set
 
-    var restoreChoice by mutableStateOf<RestoreChoice?>(null)
-
-    var modePicker by mutableStateOf(false)
-
-    fun updateMode(value: BackupMode) {
-        mode = value
-        settings.mode = value
-    }
+    var restoreConfirm by mutableStateOf<RestoreConfirm?>(null)
 
     fun signOut() {
         GoogleAuth.signOut(context)
@@ -58,20 +47,20 @@ class SaveBackupUi(private val context: Context, private val scope: CoroutineSco
         toast(R.string.backup_signed_out)
     }
 
-    fun backup(rom: RomEntry) {
+    fun backup(rom: RomEntry, mode: BackupMode) {
         run(R.string.backup_uploading) {
             backup.backup(rom, mode)
             toast(R.string.backup_done)
         }
     }
 
-    fun chooseRestore(rom: RomEntry, title: String) {
+    fun chooseRestore(rom: RomEntry, title: String, mode: BackupMode) {
         run(R.string.backup_listing) {
-            val entries = backup.list(rom)
-            if (entries.isEmpty()) {
+            val entry = backup.latest(rom, mode)
+            if (entry == null) {
                 toast(R.string.backup_none)
             } else {
-                restoreChoice = RestoreChoice(rom, title, entries)
+                restoreConfirm = RestoreConfirm(rom, title, entry)
             }
         }
     }
@@ -116,7 +105,7 @@ class SaveBackupUi(private val context: Context, private val scope: CoroutineSco
         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
 
-    data class RestoreChoice(val rom: RomEntry, val title: String, val entries: List<BackupEntry>)
+    data class RestoreConfirm(val rom: RomEntry, val title: String, val entry: BackupEntry)
 }
 
 @Composable
@@ -134,27 +123,12 @@ fun SaveBackupDialogs(ui: SaveBackupUi) {
             confirmButton = {},
         )
     }
-    ui.restoreChoice?.let { choice ->
-        val actions = choice.entries.map { entry ->
-            MenuAction(stringResource(R.string.backup_entry, backupModeLabel(entry.mode), formatTime(entry.modified))) {
-                ui.restore(choice.rom, entry)
-            }
-        }
-        ActionMenuDialog(
-            title = choice.title,
-            actions = actions,
-            subtitle = stringResource(R.string.backup_restore_pick),
-            onDismiss = { ui.restoreChoice = null },
-        )
-    }
-    if (ui.modePicker) {
-        ActionMenuDialog(
-            title = stringResource(R.string.backup_mode),
-            actions = BackupMode.entries.map { mode ->
-                val label = backupModeLabel(mode)
-                MenuAction(if (mode == ui.mode) "✓ $label" else label) { ui.updateMode(mode) }
-            },
-            onDismiss = { ui.modePicker = false },
+    ui.restoreConfirm?.let { confirm ->
+        ConfirmDialog(
+            title = confirm.title,
+            message = stringResource(R.string.backup_restore_confirm, backupModeLabel(confirm.entry.mode), formatTime(confirm.entry.modified)),
+            onConfirm = { ui.restore(confirm.rom, confirm.entry) },
+            onDismiss = { ui.restoreConfirm = null },
         )
     }
 }
@@ -164,13 +138,12 @@ fun backupModeLabel(mode: BackupMode): String = stringResource(
     when (mode) {
         BackupMode.Save -> R.string.backup_mode_save
         BackupMode.State -> R.string.backup_mode_state
-        BackupMode.Both -> R.string.backup_mode_both
     },
 )
 
 @Composable
 private fun formatTime(millis: Long): String {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val date = Date(millis)
     return "${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
 }

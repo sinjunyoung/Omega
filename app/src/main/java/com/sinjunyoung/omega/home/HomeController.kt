@@ -165,6 +165,13 @@ class HomeController(private val context: Context) {
         refresh()
     }
 
+    fun hiddenRoms(): List<String> = sources.hidden().sortedBy { File(it).name.lowercase() }
+
+    suspend fun unhide(paths: List<String>) {
+        withContext(Dispatchers.IO) { sources.unhide(paths) }
+        refresh()
+    }
+
     fun iconFor(rom: RomEntry): File? = library.iconFor(rom)
 
     fun thumbnailFor(rom: RomEntry): File? = ThumbnailManager.store()?.fileFor(rom)

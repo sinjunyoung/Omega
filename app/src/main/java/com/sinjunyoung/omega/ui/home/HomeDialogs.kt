@@ -27,7 +27,14 @@ import com.sinjunyoung.omega.R
 data class MenuAction(val label: String, val onClick: () -> Unit)
 
 @Composable
-fun ActionMenuDialog(title: String, actions: List<MenuAction>, subtitle: String? = null, fileName: String? = null, onDismiss: () -> Unit) {
+fun ActionMenuDialog(
+    title: String,
+    actions: List<MenuAction>,
+    subtitle: String? = null,
+    fileName: String? = null,
+    onBack: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
     val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -55,7 +62,12 @@ fun ActionMenuDialog(title: String, actions: List<MenuAction>, subtitle: String?
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+            Row {
+                if (onBack != null) {
+                    TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+            }
         },
     )
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

@@ -21,6 +21,8 @@ class RomSources(context: Context) {
 
     fun hide(path: String) = write(KEY_HIDDEN, (hidden() + path).toList())
 
+    fun unhide(paths: Collection<String>) = write(KEY_HIDDEN, (hidden() - paths.toSet()).toList())
+
     private fun read(key: String): List<String> = try {
         val array = JSONArray(preferences.getString(key, "[]"))
         (0 until array.length()).map { array.getString(it) }
