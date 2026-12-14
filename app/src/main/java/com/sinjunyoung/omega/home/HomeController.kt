@@ -69,7 +69,6 @@ class HomeController(private val context: Context) {
                 show(cached)
             }
         }
-        UpdateCenter.ensureGameDb(context)
         refresh()
     }
 
@@ -83,6 +82,11 @@ class HomeController(private val context: Context) {
     }
 
     private suspend fun refresh(reidentify: (String) -> Boolean) {
+        if (scan != null) {
+            pendingRefresh = true
+            return
+        }
+        UpdateCenter.ensureGameDb(context)
         if (scan != null) {
             pendingRefresh = true
             return

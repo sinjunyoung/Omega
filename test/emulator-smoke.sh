@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 fail() {
     echo "SMOKE FAIL: $1"
     adb logcat -d > "$OUT/logcat.txt"
-    grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
+    grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|OmegaUpdate|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -120
     adb exec-out screencap -p > "$OUT/failure.png" || true
     shots="$OUT/failure.png"
     for extra in menu.png menu-save.png menu-exit.png library.png; do
@@ -105,7 +105,7 @@ adb logcat -d > "$OUT/logcat.txt"
 grep -q "OmegaLibrary: omega_test.zip: code=OMEG" "$OUT/logcat.txt" || fail "library did not read the test ROM header"
 
 echo "::group::Omega log"
-grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
+grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|OmegaUpdate|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
 
 adb shell mkdir -p /sdcard/Roms/GBA/sub /sdcard/Roms/Empty || fail "mkdir sdcard"
