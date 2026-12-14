@@ -61,9 +61,11 @@ import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
+import com.sinjunyoung.omega.input.ControlScope
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
+import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import com.sinjunyoung.omega.ui.theme.WallpaperText
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.launch
@@ -107,6 +109,8 @@ private sealed interface HomeDialog {
     data object Permission : HomeDialog
 }
 
+private data class ControlsRequest(val scopes: List<ControlScope>, val title: String?)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
@@ -126,6 +130,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var movingKey by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var addExpanded by remember { mutableStateOf(false) }
+    var controls by remember { mutableStateOf<ControlsRequest?>(null) }
 
     LaunchedEffect(Unit) {
         if (addSource != null) {
@@ -271,6 +276,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                         scope.launch { controller.refresh() }
                                     },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.controls_title)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        controls = ControlsRequest(listOf(ControlScope.Global), null)
+                                    },
+                                )
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_tile_size)) },
@@ -407,7 +419,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         images = images,
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        focusEnabled = !folderOpen,
+                        focusEnabled = !folderOpen && controls == null,
                         focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
@@ -448,6 +460,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         } else if (openFolderId != null && controller.loaded) {
             openFolderId = null
         }
+
+        controls?.let { request ->
+            ControlsScreen(scopes = request.scopes, gameTitle = request.title, onClose = { controls = null })
+        }
     }
 
     when (val current = dialog) {
@@ -466,6 +482,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             )
             val renameLabel = stringResource(R.string.home_action_rename)
             val coreLabel = stringResource(R.string.home_core_pick)
+            val controlsLabel = stringResource(R.string.controls_title)
             val neoGeoLabel = stringResource(R.string.bios_neogeo)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collectionAddLabel = stringResource(R.string.home_add_to_collection)
@@ -485,6 +502,9 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             }
             if (entry != null && controller.arcadeBoard(entry) == NeoGeoBios.BOARD) {
                 actions += MenuAction(neoGeoLabel) { dialog = HomeDialog.GameNeoGeo(entry, title) }
+            }
+            if (entry != null) {
+                actions += MenuAction(controlsLabel) { controls = ControlsRequest(ControlScope.chainFor(entry), title) }
             }
             when {
                 customCollection != null -> actions += MenuAction(collectionRemoveLabel) {
@@ -522,6 +542,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     if (system != null) {
                         add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
                         add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
+                        add(MenuAction(stringResource(R.string.controls_title)) { controls = ControlsRequest(ControlScope.chainFor(system), null) })
                     }
                     add(rename)
                     add(move)

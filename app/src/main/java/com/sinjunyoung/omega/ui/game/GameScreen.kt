@@ -60,6 +60,8 @@ import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
+import com.sinjunyoung.omega.input.ControlProfiles
+import com.sinjunyoung.omega.input.ControlScope
 import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
@@ -67,6 +69,7 @@ import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.rememberGamepadConnected
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomPreparer
+import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -91,7 +94,9 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     var discs by remember { mutableStateOf<DiscState?>(null) }
     val dualCapable = rom.system.isDualScreen
     rom.system.bottomScreen?.let { holder.bottomScreen = it }
-    GamepadInput.stickAsDpad = !rom.system.hasAnalogStick
+    val controlProfiles = remember { ControlProfiles(context) }
+    LaunchedEffect(rom) { GamepadInput.bindings = controlProfiles.bindings(rom) }
+    var controlsOpen by remember { mutableStateOf(false) }
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
     var coreId by remember { mutableStateOf<String?>(null) }
     val graphicsChoices = GraphicsMode.choicesFor(rom.system, coreId)
@@ -114,6 +119,9 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
     LaunchedEffect(menuOpen) {
         Log.i(GAME_TAG, "Menu open: $menuOpen")
         holder.setMenuOpen(menuOpen)
+        if (!menuOpen) {
+            controlsOpen = false
+        }
         if (menuOpen) {
             discs = holder.discs()
         }
@@ -217,6 +225,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
             frame != null && withContext(Dispatchers.IO) { ScreenshotSaver(context).save(frame, rom.displayTitle) }
         },
         onReset = { holder.reset() },
+        onControls = { controlsOpen = true },
         onExit = onExit,
         slots = { holder.slots() },
         onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
@@ -254,7 +263,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )
-                if (menuOpen) {
+                if (menuOpen && !controlsOpen) {
                     GameMenu(
                         title = rom.displayTitle,
                         speed = speed,
@@ -267,6 +276,16 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit) {
                         rendererChoices = rendererChoices,
                         dualScreen = if (dualCapable && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,
                         actions = actions,
+                    )
+                }
+                if (menuOpen && controlsOpen) {
+                    ControlsScreen(
+                        scopes = ControlScope.chainFor(rom),
+                        gameTitle = rom.displayTitle,
+                        onClose = {
+                            controlsOpen = false
+                            GamepadInput.bindings = controlProfiles.bindings(rom)
+                        },
                     )
                 }
             }

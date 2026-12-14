@@ -1,0 +1,87 @@
+package com.sinjunyoung.omega.ui.controls
+
+import androidx.annotation.StringRes
+import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.input.InputControl
+
+data class ControlItem(val control: InputControl, val badge: String, @StringRes val caption: Int? = null)
+
+data class ControlGroup(@StringRes val title: Int, val items: List<ControlItem>)
+
+object ControlLayouts {
+    fun groupsFor(system: GameSystem?): List<ControlGroup> {
+        val face = faceFor(system)
+        val shoulders = shouldersFor(system)
+        val systemButtons = systemButtonsFor(system)
+        return listOfNotNull(
+            ControlGroup(R.string.controls_group_direction, DIRECTIONS),
+            face.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_face, it) },
+            shoulders.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_shoulder, it) },
+            ControlGroup(R.string.controls_group_system, systemButtons),
+            ControlGroup(R.string.controls_group_app, listOf(ControlItem(InputControl.Menu, "≡", R.string.controls_menu))),
+        )
+    }
+
+    private val DIRECTIONS = listOf(
+        ControlItem(InputControl.Up, "↑"),
+        ControlItem(InputControl.Down, "↓"),
+        ControlItem(InputControl.Left, "←"),
+        ControlItem(InputControl.Right, "→"),
+    )
+
+    private fun items(vararg pairs: Pair<InputControl, String>): List<ControlItem> = pairs.map { ControlItem(it.first, it.second) }
+
+    private fun faceFor(system: GameSystem?): List<ControlItem> = when (system) {
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> items(InputControl.A to "A", InputControl.B to "B")
+        GameSystem.N64 -> items(InputControl.B to "A", InputControl.Y to "B")
+        GameSystem.GENESIS -> items(
+            InputControl.Y to "A",
+            InputControl.B to "B",
+            InputControl.A to "C",
+            InputControl.L to "X",
+            InputControl.X to "Y",
+            InputControl.R to "Z",
+        )
+        GameSystem.PS1, GameSystem.PSP -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
+        GameSystem.ARCADE -> items(
+            InputControl.B to "1",
+            InputControl.A to "2",
+            InputControl.Y to "3",
+            InputControl.X to "4",
+            InputControl.L to "5",
+            InputControl.R to "6",
+        )
+        else -> items(InputControl.A to "A", InputControl.B to "B", InputControl.X to "X", InputControl.Y to "Y")
+    }
+
+    private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.ARCADE -> emptyList()
+        GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP -> items(InputControl.L to "L", InputControl.R to "R")
+        GameSystem.N3DS -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
+        GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
+        GameSystem.PS1 -> items(
+            InputControl.L to "L1",
+            InputControl.R to "R1",
+            InputControl.L2 to "L2",
+            InputControl.R2 to "R2",
+            InputControl.L3 to "L3",
+            InputControl.R3 to "R3",
+        )
+        null -> items(
+            InputControl.L to "L",
+            InputControl.R to "R",
+            InputControl.L2 to "L2",
+            InputControl.R2 to "R2",
+            InputControl.L3 to "L3",
+            InputControl.R3 to "R3",
+        )
+    }
+
+    private fun systemButtonsFor(system: GameSystem?): List<ControlItem> = when (system) {
+        GameSystem.N64 -> items(InputControl.Start to "START")
+        GameSystem.GENESIS -> items(InputControl.Start to "START", InputControl.Select to "MODE")
+        GameSystem.ARCADE -> items(InputControl.Start to "START", InputControl.Select to "COIN")
+        else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
+    }
+}

@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import com.sinjunyoung.omega.core.EmulatorButton
 import kotlin.math.abs
-import kotlin.math.max
 
 object GamepadInput {
     interface Sink {
@@ -16,17 +15,16 @@ object GamepadInput {
         fun onMenuRequested()
     }
 
-    private const val DIGITAL_THRESHOLD = 0.5f
-
     private val buttons = EmulatorButton.entries
     private val keyPressed = BooleanArray(buttons.size)
     private val axisPressed = BooleanArray(buttons.size)
     private val emitted = BooleanArray(buttons.size)
+    private var menuAxisHeld = false
 
     private var sink: Sink? = null
 
     @Volatile
-    var stickAsDpad = true
+    var bindings: InputBindings = InputBindings(InputBindings.automatic(null))
 
     var suspended = false
         private set
@@ -49,24 +47,35 @@ object GamepadInput {
         suspended = value
     }
 
+    fun controlsForKey(code: Int): List<InputControl> = bindings.controlsForKey(code)
+
     fun handleKey(event: KeyEvent): Boolean {
         val target = sink ?: return false
         if (suspended) {
             return false
         }
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
-            if (event.action == KeyEvent.ACTION_UP) {
-                target.onMenuRequested()
-            }
-            return true
+        val controls = bindings.controlsForKey(event.keyCode)
+        if (controls.isEmpty()) {
+            return false
         }
-        val button = GamepadMapper.buttonFor(event.keyCode) ?: return false
-        when (event.action) {
-            KeyEvent.ACTION_DOWN -> keyPressed[button.ordinal] = true
-            KeyEvent.ACTION_UP -> keyPressed[button.ordinal] = false
+        val pressed = when (event.action) {
+            KeyEvent.ACTION_DOWN -> true
+            KeyEvent.ACTION_UP -> false
             else -> return true
         }
+        var menu = false
+        for (control in controls) {
+            val button = control.button
+            if (button == null) {
+                menu = menu || !pressed
+            } else {
+                keyPressed[button.ordinal] = pressed
+            }
+        }
         publish(target)
+        if (menu) {
+            target.onMenuRequested()
+        }
         return true
     }
 
@@ -79,28 +88,29 @@ object GamepadInput {
             return false
         }
 
-        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
-        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-        val leftX = centered(event, MotionEvent.AXIS_X)
-        val leftY = centered(event, MotionEvent.AXIS_Y)
-        val rightX = centered(event, MotionEvent.AXIS_Z)
-        val rightY = centered(event, MotionEvent.AXIS_RZ)
-        val leftTrigger = max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE))
-        val rightTrigger = max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+        target.onAnalog(0, centered(event, MotionEvent.AXIS_X), centered(event, MotionEvent.AXIS_Y))
+        target.onAnalog(1, centered(event, MotionEvent.AXIS_Z), centered(event, MotionEvent.AXIS_RZ))
 
-        target.onAnalog(0, leftX, leftY)
-        target.onAnalog(1, rightX, rightY)
-
-        val stickX = if (stickAsDpad) leftX else 0f
-        val stickY = if (stickAsDpad) leftY else 0f
-        axisPressed[EmulatorButton.Up.ordinal] = hatY < -DIGITAL_THRESHOLD || stickY < -DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.Down.ordinal] = hatY > DIGITAL_THRESHOLD || stickY > DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.Left.ordinal] = hatX < -DIGITAL_THRESHOLD || stickX < -DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.Right.ordinal] = hatX > DIGITAL_THRESHOLD || stickX > DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.L2.ordinal] = leftTrigger > DIGITAL_THRESHOLD
-        axisPressed[EmulatorButton.R2.ordinal] = rightTrigger > DIGITAL_THRESHOLD
+        axisPressed.fill(false)
+        var menuHeld = false
+        for ((input, control) in bindings.axes) {
+            if (!input.isPressed(event)) {
+                continue
+            }
+            val button = control.button
+            if (button == null) {
+                menuHeld = true
+            } else {
+                axisPressed[button.ordinal] = true
+            }
+        }
+        val menuReleased = menuAxisHeld && !menuHeld
+        menuAxisHeld = menuHeld
 
         publish(target)
+        if (menuReleased) {
+            target.onMenuRequested()
+        }
         return true
     }
 
@@ -111,8 +121,8 @@ object GamepadInput {
     }
 
     private fun publish(target: Sink) {
-        val select = keyPressed[EmulatorButton.Select.ordinal]
-        val start = keyPressed[EmulatorButton.Start.ordinal]
+        val select = keyPressed[EmulatorButton.Select.ordinal] || axisPressed[EmulatorButton.Select.ordinal]
+        val start = keyPressed[EmulatorButton.Start.ordinal] || axisPressed[EmulatorButton.Start.ordinal]
         if (select && start) {
             keyPressed.fill(false)
             axisPressed.fill(false)
@@ -138,6 +148,7 @@ object GamepadInput {
     private fun releaseAll() {
         keyPressed.fill(false)
         axisPressed.fill(false)
+        menuAxisHeld = false
         sink?.let { target ->
             publish(target)
             target.onAnalog(0, 0f, 0f)

@@ -103,6 +103,7 @@ class GameMenuActions(
     val onDualScreen: () -> Unit,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
+    val onControls: () -> Unit,
     val onExit: () -> Unit,
     val slots: () -> List<StateSlot>,
     val onMessage: (String) -> Unit,
@@ -268,6 +269,7 @@ private fun MainPage(
                 actions.onDualScreen()
             }
         },
+        MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)

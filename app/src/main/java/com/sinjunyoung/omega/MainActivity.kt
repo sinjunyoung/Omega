@@ -8,11 +8,11 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.input.GamepadInput
-import com.sinjunyoung.omega.input.GamepadMapper
+import com.sinjunyoung.omega.input.InputCapture
+import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.library.RomClassifier
 import com.sinjunyoung.omega.thumbnail.ThumbnailWorker
 import com.sinjunyoung.omega.ui.OmegaApp
@@ -53,10 +53,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (InputCapture.handleKey(event)) {
+            return true
+        }
         if (GamepadInput.suspended) {
-            val remapped = when (GamepadMapper.buttonFor(event.keyCode)) {
-                EmulatorButton.A, EmulatorButton.Start -> KeyEvent.KEYCODE_DPAD_CENTER
-                EmulatorButton.B -> KeyEvent.KEYCODE_BACK
+            val controls = GamepadInput.controlsForKey(event.keyCode)
+            val remapped = when {
+                InputControl.A in controls || InputControl.Start in controls -> KeyEvent.KEYCODE_DPAD_CENTER
+                InputControl.B in controls -> KeyEvent.KEYCODE_BACK
                 else -> null
             }
             if (remapped != null) {
@@ -69,7 +73,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
-        GamepadInput.handleMotion(event) || super.dispatchGenericMotionEvent(event)
+        InputCapture.handleMotion(event) || GamepadInput.handleMotion(event) || super.dispatchGenericMotionEvent(event)
 
     companion object {
         const val EXTRA_AUTOPLAY = "omega.autoplay"
