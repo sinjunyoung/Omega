@@ -190,7 +190,7 @@ void ShaderChain::releaseGl(bool current) {
 }
 
 GLuint ShaderChain::compileProgram(const std::string& source, const std::string& aliases, int glesMajor) {
-    std::string version;
+    std::string mapped;
     const char* body = source.c_str();
     const char* existing = std::strstr(body, "#version");
     if (existing != nullptr) {
@@ -214,23 +214,50 @@ GLuint ShaderChain::compileProgram(const std::string& source, const std::string&
         } else {
             number = 100;
         }
-        version = "#version " + std::to_string(number) + extra + "\n";
+        mapped = "#version " + std::to_string(number) + extra + "\n";
     }
-    std::string error;
+    std::vector<std::string> versions{mapped};
+    if (glesMajor >= 3) {
+        versions.push_back(mapped.find(" es") != std::string::npos ? "#version 100\n" : "#version 300 es\n");
+    }
+    std::string first;
+    for (const std::string& version : versions) {
+        for (bool precision : {false, true}) {
+            std::string error;
+            GLuint program = linkProgram(version, aliases, body, precision, error);
+            if (program != 0) {
+                if (&version != &versions.front() || precision) {
+                    LOGI("Shader compiled with fallback (%s precision %d)", version.empty() ? "no version" : version.substr(0, version.size() - 1).c_str(), precision ? 1 : 0);
+                }
+                return program;
+            }
+            if (first.empty()) {
+                first = error;
+            }
+        }
+    }
+    error_ = first;
+    return 0;
+}
+
+GLuint ShaderChain::linkProgram(const std::string& version, const std::string& aliases, const char* body, bool precision, std::string& error) {
+    const char* fragmentPrecision = precision
+        ? "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+        : "";
     GLuint vertex = compileStage(GL_VERTEX_SHADER, {version.c_str(), "#define VERTEX\n", kDefines, aliases.c_str(), body}, error);
     if (vertex == 0) {
-        error_ = "vertex: " + error;
+        error = "vertex: " + error;
         return 0;
     }
-    GLuint fragment = compileStage(GL_FRAGMENT_SHADER, {version.c_str(), "#define FRAGMENT\n", kDefines, aliases.c_str(), body}, error);
+    GLuint fragment = compileStage(GL_FRAGMENT_SHADER, {version.c_str(), "#define FRAGMENT\n", kDefines, aliases.c_str(), fragmentPrecision, body}, error);
     if (fragment == 0) {
         glDeleteShader(vertex);
-        error_ = "fragment: " + error;
+        error = "fragment: " + error;
         return 0;
     }
     GLuint program = linkStages(vertex, fragment, error);
     if (program == 0) {
-        error_ = "link: " + error;
+        error = "link: " + error;
     }
     return program;
 }
@@ -607,6 +634,10 @@ bool ShaderChain::draw(int output, const ShaderFrame& frame) {
             glBindFramebuffer(GL_FRAMEBUFFER, state.passes[i].framebuffer);
         }
         glViewport(0, 0, static_cast<GLsizei>(outputWidth), static_cast<GLsizei>(outputHeight));
+        if (!screen) {
+            glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
         glUseProgram(program.id);
 
         glActiveTexture(GL_TEXTURE0);

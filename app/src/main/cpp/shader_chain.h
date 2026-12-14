@@ -116,6 +116,7 @@ private:
 
     bool build(int glesMajor);
     GLuint compileProgram(const std::string& source, const std::string& aliases, int glesMajor);
+    GLuint linkProgram(const std::string& version, const std::string& aliases, const char* body, bool precision, std::string& error);
     void inspect(size_t pass, Program& program);
     bool ensureTarget(Target& target, unsigned width, unsigned height, GLenum format);
     void destroyTarget(Target& target);
