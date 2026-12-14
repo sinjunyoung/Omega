@@ -507,6 +507,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val move = MenuAction(stringResource(R.string.home_action_move)) { movingKey = target.key }
             val rename = MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) }
             val system = target.system?.let { name -> GameSystem.entries.firstOrNull { it.name == name } }
+                ?: target.games.mapNotNull { controller.roms[it]?.system }.distinct().singleOrNull()
             val actions = when {
                 current.inside && target.collection != null -> emptyList()
                 target.collection != null -> listOf(open, move)
@@ -518,10 +519,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 )
                 else -> buildList {
                     add(open)
-                    if (system != null && CoreRegistry.coresFor(system).size > 1) {
+                    if (system != null) {
                         add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
-                    }
-                    if (system != null && BiosCatalog.hasBios(system)) {
                         add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
                     }
                     add(rename)

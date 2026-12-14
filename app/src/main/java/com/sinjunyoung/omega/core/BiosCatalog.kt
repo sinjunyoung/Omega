@@ -32,8 +32,6 @@ object BiosCatalog {
         "skns", "system22", "systemy2", "ym2608",
     )
 
-    fun hasBios(system: GameSystem): Boolean = system == GameSystem.PS1 || system == GameSystem.ARCADE
-
     fun filesFor(system: GameSystem, boards: Collection<String> = emptyList()): List<BiosFile> = when (system) {
         GameSystem.PS1 -> PS1
         GameSystem.ARCADE -> boards.filter { it in ARCADE_BOARDS }.distinct().sorted().map(::arcade)
