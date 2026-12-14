@@ -237,8 +237,12 @@ fun DraggableGrid(
                         },
                         onDragEnd = { finishDrag() },
                         onDragCancel = {
+                            val dragged = currentTiles.firstOrNull { it.key == dragKey }
                             dragKey = null
                             hoverMergeKey = null
+                            if (dragged != null && travelled < tapSlop) {
+                                onMenu(dragged)
+                            }
                         },
                     )
                 },
