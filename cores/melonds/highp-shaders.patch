@@ -1,0 +1,47 @@
+diff --git a/src/GPU3D_OpenGL_shaders.h b/src/GPU3D_OpenGL_shaders.h
+index e0ff61f..1506d76 100644
+--- a/src/GPU3D_OpenGL_shaders.h
++++ b/src/GPU3D_OpenGL_shaders.h
+@@ -254,7 +254,7 @@ const char* kRenderFSCommon = R"(
+ 
+ precision highp int;
+ precision highp float;
+-precision mediump usampler2D;
++precision highp usampler2D;
+ 
+ uniform usampler2D TexMem;
+ uniform sampler2D TexPalMem;
+diff --git a/src/GPU_OpenGL_shaders.h b/src/GPU_OpenGL_shaders.h
+index 2f04221..3a24e81 100644
+--- a/src/GPU_OpenGL_shaders.h
++++ b/src/GPU_OpenGL_shaders.h
+@@ -42,8 +42,9 @@ void main()
+ 
+ const char* kCompositorFS_Nearest = R"(#version 320 es
+ 
+-precision mediump float;
+-precision mediump usampler2D;
++precision highp float;
++precision highp int;
++precision highp usampler2D;
+ 
+ uniform uint u3DScale;
+ 
+@@ -351,7 +352,7 @@ const char* kCompositorVS_xBRZ = R"(#version 140
+ #endif
+ 
+ #ifdef GL_ES
+-#define COMPAT_PRECISION mediump
++#define COMPAT_PRECISION highp
+ #else
+ #define COMPAT_PRECISION
+ #endif
+@@ -437,7 +438,7 @@ precision highp float;
+ #else
+ precision mediump float;
+ #endif
+-#define COMPAT_PRECISION mediump
++#define COMPAT_PRECISION highp
+ #else
+ #define COMPAT_PRECISION
+ #endif
