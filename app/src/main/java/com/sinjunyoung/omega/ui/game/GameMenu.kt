@@ -259,7 +259,7 @@ private fun MainPage(
         MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
         MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
         MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
-        discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), discLabel(it, it.current)) { onPage(MenuPage.Disc) } },
+        discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), stringResource(R.string.game_disc_number, it.current + 1, it.count)) { onPage(MenuPage.Disc) } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
         graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
         renderer?.let { MenuItem("▣", stringResource(R.string.game_menu_renderer), stringResource(it.labelRes)) { onPage(MenuPage.Renderer) } },
@@ -335,13 +335,19 @@ private fun MenuRow(item: MenuItem, modifier: Modifier = Modifier) {
             item.label,
             fontSize = 14.sp,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             color = colors.onSurface,
-            modifier = Modifier.weight(1f),
         )
+        Spacer(modifier = Modifier.width(8.dp).weight(1f))
         item.detail?.let {
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(it, fontSize = 12.sp, color = colors.onSurface.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                it,
+                fontSize = 12.sp,
+                color = colors.onSurface.copy(alpha = 0.6f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f, fill = false),
+            )
         }
     }
 }
