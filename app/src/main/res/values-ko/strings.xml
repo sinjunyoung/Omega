@@ -72,13 +72,14 @@
     <string name="game_menu_fast_forward">빨리감기</string>
     <string name="game_menu_filter">화면 필터</string>
     <string name="game_menu_graphics">그래픽</string>
-    <string name="game_menu_layout">화면 배치</string>
+    <string name="game_menu_layout">화면 구성</string>
     <string name="game_menu_load_state">상태 불러오기</string>
     <string name="game_menu_open">메뉴</string>
     <string name="game_menu_renderer">렌더러</string>
     <string name="game_menu_reset">리셋</string>
     <string name="game_menu_resume">계속하기</string>
     <string name="game_menu_save_state">상태 저장</string>
+    <string name="game_menu_scale">화면 배율</string>
     <string name="game_menu_screenshot">스크린샷</string>
     <string name="game_menu_shader">셰이더</string>
     <string name="game_renderer_opengl">OpenGL (호환성)</string>

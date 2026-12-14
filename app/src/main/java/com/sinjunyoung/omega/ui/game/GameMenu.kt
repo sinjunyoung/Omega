@@ -88,6 +88,14 @@ enum class MenuPage {
     Layout,
     Graphics,
     Renderer,
+    Display,
+    ;
+
+    val parent: MenuPage
+        get() = when (this) {
+            Filter, Graphics, Renderer, Layout -> Display
+            else -> Main
+        }
 }
 
 class GameMenuActions(
@@ -123,15 +131,16 @@ fun GameMenu(
     rendererChoices: List<RendererMode>,
     dualScreen: Boolean?,
     shaderName: String?,
+    page: MenuPage,
+    onPage: (MenuPage) -> Unit,
     actions: GameMenuActions,
 ) {
-    var page by remember { mutableStateOf(MenuPage.Main) }
     val scope = rememberCoroutineScope()
     val discChanged = stringResource(R.string.game_disc_changed)
     val discFailed = stringResource(R.string.game_disc_failed)
     val discNumber = stringResource(R.string.game_disc_number)
     BackHandler {
-        if (page == MenuPage.Main) actions.onResume() else page = MenuPage.Main
+        if (page == MenuPage.Main) actions.onResume() else onPage(page.parent)
     }
 
     Box(
@@ -139,7 +148,7 @@ fun GameMenu(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.6f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                if (page == MenuPage.Main) actions.onResume() else page = MenuPage.Main
+                if (page == MenuPage.Main) actions.onResume() else onPage(page.parent)
             }
             .safeDrawingPadding(),
         contentAlignment = Alignment.Center,
@@ -162,8 +171,9 @@ fun GameMenu(
                         MenuPage.Filter -> stringResource(R.string.game_menu_filter)
                         MenuPage.Disc -> stringResource(R.string.game_menu_disc)
                         MenuPage.Layout -> stringResource(R.string.game_menu_layout)
-                        MenuPage.Graphics -> stringResource(R.string.game_menu_graphics)
+                        MenuPage.Graphics -> stringResource(R.string.game_menu_scale)
                         MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
+                        MenuPage.Display -> stringResource(R.string.game_menu_graphics)
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
@@ -173,9 +183,10 @@ fun GameMenu(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
-                    MenuPage.Main -> MainPage(speed, filter, discs, layout, graphics, renderer, dualScreen, shaderName, actions) { page = it }
-                    MenuPage.Save -> SlotPage(saving = true, actions = actions) { page = MenuPage.Main }
-                    MenuPage.Load -> SlotPage(saving = false, actions = actions) { page = MenuPage.Main }
+                    MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
+                    MenuPage.Display -> DisplayPage(filter, layout, graphics, renderer, dualScreen, shaderName, actions, onPage)
+                    MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
+                    MenuPage.Load -> SlotPage(saving = false, actions = actions) { onPage(MenuPage.Main) }
                     MenuPage.Speed -> ChoicePage(
                         options = FastForwardSpeed.entries,
                         selected = speed,
@@ -190,7 +201,7 @@ fun GameMenu(
                         label = { filterLabel(it) },
                     ) {
                         actions.onFilter(it)
-                        page = MenuPage.Main
+                        onPage(MenuPage.Display)
                     }
                     MenuPage.Graphics -> if (graphics != null) {
                         ChoicePage(
@@ -199,7 +210,7 @@ fun GameMenu(
                             label = { stringResource(it.labelRes) },
                         ) {
                             actions.onGraphics(it)
-                            page = MenuPage.Main
+                            onPage(MenuPage.Display)
                         }
                     }
                     MenuPage.Renderer -> if (renderer != null) {
@@ -209,7 +220,7 @@ fun GameMenu(
                             label = { stringResource(it.labelRes) },
                         ) {
                             actions.onRenderer(it)
-                            page = MenuPage.Main
+                            onPage(MenuPage.Display)
                         }
                     }
                     MenuPage.Layout -> if (layout != null) {
@@ -246,10 +257,6 @@ private fun MainPage(
     speed: FastForwardSpeed,
     filter: VideoFilter,
     discs: DiscState?,
-    layout: DsLayout?,
-    graphics: GraphicsMode?,
-    renderer: RendererMode?,
-    dualScreen: Boolean?,
     shaderName: String?,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
@@ -262,17 +269,8 @@ private fun MainPage(
         MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) },
         MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
         MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
-        MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
-        MenuItem("✦", stringResource(R.string.game_menu_shader), shaderName ?: stringResource(R.string.shader_none)) { actions.onShaders() },
+        MenuItem("▣", stringResource(R.string.game_menu_graphics), shaderName ?: filterLabel(filter)) { onPage(MenuPage.Display) },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), stringResource(R.string.game_disc_number, it.current + 1, it.count)) { onPage(MenuPage.Disc) } },
-        layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
-        graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_graphics), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
-        renderer?.let { MenuItem("▣", stringResource(R.string.game_menu_renderer), stringResource(it.labelRes)) { onPage(MenuPage.Renderer) } },
-        dualScreen?.let {
-            MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
-                actions.onDualScreen()
-            }
-        },
         MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
@@ -285,6 +283,37 @@ private fun MainPage(
         },
         MenuItem("✕", stringResource(R.string.game_menu_exit), null) { actions.onExit() },
     )
+    MenuGrid(items)
+}
+
+@Composable
+private fun DisplayPage(
+    filter: VideoFilter,
+    layout: DsLayout?,
+    graphics: GraphicsMode?,
+    renderer: RendererMode?,
+    dualScreen: Boolean?,
+    shaderName: String?,
+    actions: GameMenuActions,
+    onPage: (MenuPage) -> Unit,
+) {
+    val items = listOfNotNull(
+        graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_scale), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
+        renderer?.let { MenuItem("▣", stringResource(R.string.game_menu_renderer), stringResource(it.labelRes)) { onPage(MenuPage.Renderer) } },
+        MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
+        MenuItem("✦", stringResource(R.string.game_menu_shader), shaderName ?: stringResource(R.string.shader_none)) { actions.onShaders() },
+        layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
+        dualScreen?.let {
+            MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
+                actions.onDualScreen()
+            }
+        },
+    )
+    MenuGrid(items)
+}
+
+@Composable
+private fun MenuGrid(items: List<MenuItem>) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 

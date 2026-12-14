@@ -104,6 +104,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     LaunchedEffect(rom) { GamepadInput.bindings = controlProfiles.bindings(rom) }
     var controlsOpen by remember { mutableStateOf(false) }
     var shadersOpen by remember { mutableStateOf(false) }
+    var menuPage by remember { mutableStateOf(MenuPage.Main) }
     var shaderName by remember { mutableStateOf<String?>(null) }
     val shaderPack = remember { ShaderPack(context) }
     val shaderChoices = remember { ShaderChoices(context) }
@@ -132,6 +133,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         if (!menuOpen) {
             controlsOpen = false
             shadersOpen = false
+            menuPage = MenuPage.Main
         }
         if (menuOpen) {
             discs = holder.discs()
@@ -306,6 +308,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         rendererChoices = rendererChoices,
                         dualScreen = if (dualCapable && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,
                         shaderName = shaderName,
+                        page = menuPage,
+                        onPage = { menuPage = it },
                         actions = actions,
                     )
                 }
