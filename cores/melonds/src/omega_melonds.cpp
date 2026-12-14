@@ -400,11 +400,140 @@ void presentHardware(GLuint texture, int scale) {
     video_cb(RETRO_HW_FRAME_BUFFER_VALID, static_cast<unsigned>(width), static_cast<unsigned>(height), 0);
 }
 
+int g_probeFrame = 0;
+
+void logf(const char* format, ...) {
+    char text[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    OmegaMelonDS::log(1, text);
+}
+
+const char* glText(GLenum name) {
+    const GLubyte* value = glGetString(name);
+    return value != nullptr ? reinterpret_cast<const char*>(value) : "?";
+}
+
+const int kProbePoints[][2] = {{32, 32}, {128, 96}, {224, 160}, {128, 96 + kScreenHeight + 2}};
+
+std::string readTexture(GLuint texture, int scale) {
+    GLuint fbo = 0;
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    std::string out;
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        out = " incomplete";
+    } else {
+        for (const auto& point : kProbePoints) {
+            uint8_t px[4] = {0, 0, 0, 0};
+            glReadPixels(point[0] * scale, point[1] * scale, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+            char text[48];
+            snprintf(text, sizeof(text), " (%d,%d)=%02X%02X%02X%02X", point[0], point[1], px[0], px[1], px[2], px[3]);
+            out += text;
+        }
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &fbo);
+    return out;
+}
+
+std::string readCpuFramebuffer() {
+    int front = g_nds->GPU.FrontBuffer;
+    const uint32_t* top = g_nds->GPU.Framebuffer[front][0].get();
+    const uint32_t* bottom = g_nds->GPU.Framebuffer[front][1].get();
+    std::string out;
+    for (const auto& point : kProbePoints) {
+        int y = point[1];
+        const uint32_t* screen = top;
+        if (y >= kScreenHeight) {
+            y -= kScreenHeight + 2;
+            screen = bottom;
+        }
+        char text[48];
+        snprintf(text, sizeof(text), " (%d,%d)=%08X", point[0], point[1], screen != nullptr ? screen[y * kScreenWidth + point[0]] : 0u);
+        out += text;
+    }
+    return out;
+}
+
+void probeBlitter() {
+    const uint8_t input[16] = {0xFF, 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    GLuint source = 0;
+    GLuint target = 0;
+    GLuint fbo = 0;
+    glGenTextures(1, &source);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, input);
+    glGenTextures(1, &target);
+    glBindTexture(GL_TEXTURE_2D, target);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+    const float quad[] = {
+        -1.0f, -1.0f, 0.0f, 0.0f,
+        1.0f, -1.0f, 1.0f, 0.0f,
+        -1.0f, 1.0f, 0.0f, 1.0f,
+        1.0f, -1.0f, 1.0f, 0.0f,
+        1.0f, 1.0f, 1.0f, 1.0f,
+        -1.0f, 1.0f, 0.0f, 1.0f,
+    };
+    glViewport(0, 0, 2, 2);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    glUseProgram(g_blitProgram);
+    glUniform1i(glGetUniformLocation(g_blitProgram, "uSource"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glBindVertexArray(g_blitVao);
+    glBindBuffer(GL_ARRAY_BUFFER, g_blitBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STREAM_DRAW);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    uint8_t output[16] = {};
+    glReadPixels(0, 0, 2, 2, GL_RGBA, GL_UNSIGNED_BYTE, output);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glUseProgram(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDeleteFramebuffers(1, &fbo);
+    glDeleteTextures(1, &target);
+    glDeleteTextures(1, &source);
+    logf("diag blit in=FF0000FF 00FF00FF 0000FFFF FFFFFFFF out=%02X%02X%02X%02X %02X%02X%02X%02X %02X%02X%02X%02X %02X%02X%02X%02X",
+         output[0], output[1], output[2], output[3], output[4], output[5], output[6], output[7],
+         output[8], output[9], output[10], output[11], output[12], output[13], output[14], output[15]);
+}
+
+void probeFrame(const char* path, GLuint texture, int scale) {
+    ++g_probeFrame;
+    if (g_probeFrame != 300 && g_probeFrame != 900) {
+        return;
+    }
+    std::string gpu = texture != 0 ? readTexture(texture, scale) : std::string(" -");
+    std::string cpu = readCpuFramebuffer();
+    logf("diag frame=%d path=%s scale=%d texture:%s cpu:%s", g_probeFrame, path, scale, gpu.c_str(), cpu.c_str());
+}
+
 void contextReset() {
     if (!g_nds) {
         return;
     }
+    g_probeFrame = 0;
+    logf("diag gl vendor=%s renderer=%s version=%s", glText(GL_VENDOR), glText(GL_RENDERER), glText(GL_VERSION));
     g_blitReady = createBlitter();
+    if (g_blitReady) {
+        probeBlitter();
+    }
     if (!g_blitReady) {
         OmegaMelonDS::log(3, "OpenGL presentation unavailable");
         destroyBlitter();
@@ -566,6 +695,7 @@ RETRO_API void retro_run(void) {
         int back = g_nds->GPU.FrontBuffer ? 0 : 1;
         renderer.SetOutputTexture(back, g_outputTextures[back]);
         g_nds->RunFrame();
+        probeFrame("gpu", g_outputTextures[back], g_scale);
         presentHardware(g_outputTextures[back], g_scale);
         drainAudio();
         return;
@@ -574,6 +704,7 @@ RETRO_API void retro_run(void) {
         g_nds->RunFrame();
         if (g_blitReady) {
             uploadSoftware();
+            probeFrame("soft-upload", g_softTexture, 1);
             presentHardware(g_softTexture, 1);
         }
         drainAudio();
