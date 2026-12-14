@@ -22,6 +22,7 @@ object DiscProbe {
             "pbp" -> pbp(file)
             "m3u" -> firstDisc(file)?.let { probe(it) }
             "chd" -> ChdImage(file).use { fromImage(it) }
+            "gdi" -> gdi(file)?.use { fromImage(it) }
             else -> null
         }
     } catch (e: Throwable) {
@@ -48,6 +49,7 @@ object DiscProbe {
     }
 
     private fun fromImage(image: DiscImage): DiscInfo? {
+        sega(image)?.let { return it }
         val iso = Iso9660(image)
         val system = iso.systemId ?: return null
         return when {
@@ -55,6 +57,36 @@ object DiscProbe {
             system.contains("PLAYSTATION", ignoreCase = true) -> DiscInfo(GameSystem.PS1, ps1Serial(iso))
             else -> null
         }
+    }
+
+    private fun sega(image: DiscImage): DiscInfo? {
+        val boot = image.sector(0) ?: return null
+        val magic = boot.ascii(0, 16) ?: return null
+        return when {
+            magic.startsWith("SEGA SEGASATURN") -> DiscInfo(GameSystem.SATURN, serialOf(boot.ascii(0x20, 10)))
+            magic.startsWith("SEGA SEGAKATANA") -> DiscInfo(GameSystem.DC, serialOf(boot.ascii(0x40, 10)), boot.ascii(0x80, 0x80)?.trim()?.ifEmpty { null })
+            magic.startsWith("SEGADISCSYSTEM") || magic.startsWith("SEGABOOTDISC") -> DiscInfo(GameSystem.SEGACD, segaCdSerial(boot.ascii(0x180, 14)))
+            else -> null
+        }
+    }
+
+    private fun serialOf(text: String?): String? =
+        text?.trim()?.filter { it.isLetterOrDigit() }?.uppercase()?.takeIf { it.length >= 4 }
+
+    private fun segaCdSerial(text: String?): String? {
+        val value = text?.trim()?.removePrefix("GM")?.replace(Regex("\\s*-\\s*\\d{2}$"), "") ?: return null
+        return serialOf(value)
+    }
+
+    private fun gdi(file: File): DiscImage? {
+        val line = file.readLines().drop(1).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        val parts = Regex("\"[^\"]*\"|\\S+").findAll(line).map { it.value.trim('"') }.toList()
+        if (parts.size < 5) {
+            return null
+        }
+        val sectorSize = parts[3].toIntOrNull() ?: return null
+        val track = File(file.parentFile, parts[4]).takeIf { it.isFile } ?: return null
+        return RawImage(track, sectorSize, if (sectorSize == 2352) 16 else 0)
     }
 
     private fun ps1Serial(iso: Iso9660): String? {

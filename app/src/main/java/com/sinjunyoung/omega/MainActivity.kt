@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val appContext = applicationContext
         RomClassifier.arcade = { GameDatabase.get(appContext).arcadeKind(it) }
+        RomClassifier.romset = { GameDatabase.get(appContext).romsetSystem(it) }
         enableEdgeToEdge()
         autoplayDone = savedInstanceState?.getBoolean(KEY_AUTOPLAY_DONE) == true
         val autoplay = if (autoplayDone) null else intent.getStringExtra(EXTRA_AUTOPLAY)

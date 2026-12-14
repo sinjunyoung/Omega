@@ -2,6 +2,8 @@ package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.ArcadeKind
+import com.sinjunyoung.omega.probe.DiscProbe
+import com.sinjunyoung.omega.probe.NintendoDisc
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,11 +27,13 @@ class RomClassifierTest {
                 else -> null
             }
         }
+        RomClassifier.romset = { name -> if (name == "mvsc2") GameSystem.NAOMI else null }
     }
 
     @After
     fun tearDown() {
         RomClassifier.arcade = null
+        RomClassifier.romset = null
         directory.deleteRecursively()
     }
 
@@ -68,5 +72,48 @@ class RomClassifierTest {
         val unknown = File(directory, "random.7z").apply { writeBytes(ByteArray(8)) }
         assertEquals(GameSystem.ARCADE, RomClassifier.classify(known)?.system)
         assertNull(RomClassifier.classify(unknown))
+    }
+
+    private fun image(name: String, size: Int, block: (ByteArray) -> Unit): File =
+        File(directory, name).apply { writeBytes(ByteArray(size).also(block)) }
+
+    private fun ByteArray.put(offset: Int, text: String) = text.toByteArray(Charsets.ISO_8859_1).copyInto(this, offset)
+
+    private fun ByteArray.putBe(offset: Int, value: Long) {
+        for (i in 0 until 4) this[offset + i] = (value shr (24 - i * 8)).toByte()
+    }
+
+    @Test
+    fun classifiesNaomiRomsetsByName() {
+        val result = RomClassifier.classify(zip("mvsc2.zip", "mpr-23048.ic17s"))
+        assertEquals(GameSystem.NAOMI, result?.system)
+        assertNull(result?.archiveEntry)
+    }
+
+    @Test
+    fun classifiesSegaDiscImages() {
+        val saturn = image("saturn.iso", 2048 * 20) { it.put(0, "SEGA SEGASATURN "); it.put(0x20, "T-6802G   ") }
+        val segaCd = image("segacd.iso", 2048 * 20) { it.put(0, "SEGADISCSYSTEM  "); it.put(0x180, "GM T-93175 -00") }
+        val dreamcast = image("dreamcast.iso", 2048 * 20) { it.put(0, "SEGA SEGAKATANA "); it.put(0x40, "HDR-0001  ") }
+        assertEquals(GameSystem.SATURN, RomClassifier.classify(saturn)?.system)
+        assertEquals(GameSystem.SEGACD, RomClassifier.classify(segaCd)?.system)
+        assertEquals(GameSystem.DC, RomClassifier.classify(dreamcast)?.system)
+        assertEquals("T6802G", DiscProbe.probe(saturn)?.serial)
+        assertEquals("T93175", DiscProbe.probe(segaCd)?.serial)
+        assertEquals("HDR0001", DiscProbe.probe(dreamcast)?.serial)
+    }
+
+    @Test
+    fun classifiesNintendoDiscImages() {
+        val gameCube = image("gamecube.iso", 2048 * 20) { it.put(0, "GW7P01"); it.putBe(0x1C, 0xC2339F3DL) }
+        val wii = image("wii.iso", 2048 * 20) { it.put(0, "RSPE01"); it.putBe(0x18, 0x5D1C9EA3L) }
+        val rvz = image("wii.rvz", 0x100) { it.put(0, "RVZ\u0001"); it.put(0x58, "RSPE01"); it.putBe(0x58 + 0x18, 0x5D1C9EA3L) }
+        val wbfs = image("wii.wbfs", 0x400) { it.put(0, "WBFS"); it[8] = 9; it.put(0x200, "RSPE01"); it.putBe(0x200 + 0x18, 0x5D1C9EA3L) }
+        assertEquals(GameSystem.GC, RomClassifier.classify(gameCube)?.system)
+        assertEquals(GameSystem.WII, RomClassifier.classify(wii)?.system)
+        assertEquals(GameSystem.WII, RomClassifier.classify(rvz)?.system)
+        assertEquals(GameSystem.WII, RomClassifier.classify(wbfs)?.system)
+        assertEquals("GW7P", NintendoDisc.probe(gameCube)?.serial)
+        assertEquals("RSPE", NintendoDisc.probe(rvz)?.serial)
     }
 }

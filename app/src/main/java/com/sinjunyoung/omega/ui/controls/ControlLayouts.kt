@@ -35,7 +35,7 @@ object ControlLayouts {
     private fun faceFor(system: GameSystem?): List<ControlItem> = when (system) {
         GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> items(InputControl.A to "A", InputControl.B to "B")
         GameSystem.N64 -> items(InputControl.B to "A", InputControl.Y to "B")
-        GameSystem.GENESIS -> items(
+        GameSystem.GENESIS, GameSystem.SEGACD -> items(
             InputControl.Y to "A",
             InputControl.B to "B",
             InputControl.A to "C",
@@ -44,7 +44,7 @@ object ControlLayouts {
             InputControl.R to "Z",
         )
         GameSystem.PS1, GameSystem.PSP -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
-        GameSystem.ARCADE -> items(
+        GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(
             InputControl.B to "1",
             InputControl.A to "2",
             InputControl.Y to "3",
@@ -56,7 +56,11 @@ object ControlLayouts {
     }
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.ARCADE -> emptyList()
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> emptyList()
+        GameSystem.SATURN -> items(InputControl.L to "L", InputControl.R to "R")
+        GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
+        GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")
+        GameSystem.WII -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
         GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.N3DS -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
         GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
@@ -80,8 +84,9 @@ object ControlLayouts {
 
     private fun systemButtonsFor(system: GameSystem?): List<ControlItem> = when (system) {
         GameSystem.N64 -> items(InputControl.Start to "START")
-        GameSystem.GENESIS -> items(InputControl.Start to "START", InputControl.Select to "MODE")
-        GameSystem.ARCADE -> items(InputControl.Start to "START", InputControl.Select to "COIN")
+        GameSystem.GENESIS, GameSystem.SEGACD -> items(InputControl.Start to "START", InputControl.Select to "MODE")
+        GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(InputControl.Start to "START", InputControl.Select to "COIN")
+        GameSystem.SATURN, GameSystem.DC, GameSystem.GC -> items(InputControl.Start to "START")
         else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
     }
 }

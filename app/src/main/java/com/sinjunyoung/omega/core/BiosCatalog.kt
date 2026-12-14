@@ -24,6 +24,28 @@ object BiosCatalog {
         BiosFile("scph101.bin", R.string.bios_region_america, setOf("6e3735ff4c7dc899ee98981385f6f3d0")),
     )
 
+    private val SEGACD = listOf(
+        BiosFile("bios_CD_J.bin", R.string.bios_region_japan, setOf("278a9397d192149e84e820ac621a8edd")),
+        BiosFile("bios_CD_U.bin", R.string.bios_region_america, setOf("2efd74e3232ff260e371b99f84024f7f")),
+        BiosFile("bios_CD_E.bin", R.string.bios_region_europe, setOf("e66fa1dc5820d254611fdcdba0662372")),
+    )
+
+    private val SATURN = listOf(
+        BiosFile("sega_101.bin", R.string.bios_region_japan, setOf("85ec9ca47d8f6807718151cbcca8b964")),
+        BiosFile("mpr-17933.bin", R.string.bios_region_america, setOf("3240872c70984b6cbfda1586cab68dbe")),
+    )
+
+    private val DREAMCAST = listOf(
+        BiosFile("dc/dc_boot.bin", md5 = setOf("e10c53c2f8b90bab96ead2d368858623")),
+        BiosFile("dc/dc_flash.bin", md5 = setOf("0a93f7940c455905bea6e392dfde92a4")),
+    )
+
+    private val NAOMI = listOf(BiosFile("dc/naomi.zip"))
+
+    private val NAOMI2 = listOf(BiosFile("dc/naomi2.zip"))
+
+    private val NAMED = PS1 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2
+
     private const val ARCADE_FOLDER = "fbneo"
 
     val ARCADE_BOARDS = setOf(
@@ -34,13 +56,19 @@ object BiosCatalog {
 
     fun filesFor(system: GameSystem, boards: Collection<String> = emptyList()): List<BiosFile> = when (system) {
         GameSystem.PS1 -> PS1
+        GameSystem.SEGACD -> SEGACD
+        GameSystem.SATURN -> SATURN
+        GameSystem.DC -> DREAMCAST
+        GameSystem.NAOMI -> NAOMI
+        GameSystem.NAOMI2 -> NAOMI2
         GameSystem.ARCADE -> boards.filter { it in ARCADE_BOARDS }.distinct().sorted().map(::arcade)
         else -> emptyList()
     }
 
     fun match(fileName: String, md5: String): BiosFile? {
-        PS1.firstOrNull { md5 in it.md5 }?.let { return it }
+        NAMED.firstOrNull { md5 in it.md5 }?.let { return it }
         val name = fileName.lowercase()
+        NAMED.firstOrNull { it.fileName.lowercase() == name }?.let { return it }
         if (name.endsWith(".zip")) {
             val board = name.removeSuffix(".zip")
             if (board in ARCADE_BOARDS) {

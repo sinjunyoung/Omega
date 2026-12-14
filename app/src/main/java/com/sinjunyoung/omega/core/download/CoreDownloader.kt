@@ -24,12 +24,50 @@ data class RemoteCore(val version: String, val publishedAt: Long)
 
 class CoreDownloader(private val paths: AppPaths) {
     suspend fun ensure(source: CoreSource, onProgress: (Float) -> Unit): File {
-        coreFile(source).takeIf { it.isFile }?.let { return it }
+        coreFile(source).takeIf { it.isFile && hasSystemAsset(source) }?.let { return it }
         return lockFor(source).withLock {
-            coreFile(source).takeIf { it.isFile } ?: run {
+            val core = coreFile(source).takeIf { it.isFile } ?: run {
                 val remote = withContext(Dispatchers.IO) { remoteVersions(listOf(source))[source]?.version }
                 download(source, onProgress, remote)
             }
+            if (!hasSystemAsset(source)) {
+                downloadSystemAsset(source, onProgress)
+            }
+            core
+        }
+    }
+
+    private fun hasSystemAsset(source: CoreSource): Boolean {
+        val asset = (source as? CoreSource.Libretro)?.systemAsset ?: return true
+        return systemAssetMarker(asset).isFile
+    }
+
+    private fun systemAssetMarker(asset: String): File = File(paths.system, ".${asset.substringBeforeLast('.')}.installed")
+
+    private suspend fun downloadSystemAsset(source: CoreSource, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        val asset = (source as? CoreSource.Libretro)?.systemAsset ?: return@withContext
+        val archive = File(paths.cores, "$asset.part")
+        val systemRoot = paths.system.canonicalFile
+        Log.i(TAG, "Downloading system files $asset")
+        try {
+            Http.download("$ASSETS_URL${asset.replace(" ", "%20")}", archive, onProgress)
+            ZipInputStream(archive.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.isDirectory) {
+                        continue
+                    }
+                    val target = File(systemRoot, entry.name.replace('\\', '/')).canonicalFile
+                    if (!target.path.startsWith(systemRoot.path + File.separator)) {
+                        throw IOException("Invalid entry ${entry.name}")
+                    }
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { zip.copyTo(it) }
+                }
+            }
+            systemAssetMarker(asset).writeText(System.currentTimeMillis().toString())
+        } finally {
+            archive.delete()
         }
     }
 
@@ -220,6 +258,7 @@ class CoreDownloader(private val paths: AppPaths) {
         private val locks = ConcurrentHashMap<String, Mutex>()
         private const val SYSTEM_PREFIX = "system/"
         private const val BUILDBOT_URL = "https://buildbot.libretro.com/nightly/android/latest/"
+        private const val ASSETS_URL = "https://buildbot.libretro.com/assets/system/"
         private const val OMEGA_CORES_URL = "https://github.com/sinjunyoung/Omega/releases/download/cores/"
         private const val RELEASE_API_URL = "https://api.github.com/repos/sinjunyoung/Omega/releases/tags/cores"
         private const val REMOTE_KEY = "remoteUpdatedAt"

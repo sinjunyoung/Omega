@@ -4,6 +4,7 @@ import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.ArcadeKind
 import com.sinjunyoung.omega.probe.CartridgeHeaders
 import com.sinjunyoung.omega.probe.DiscProbe
+import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.ZipEntrySource
 import java.io.File
 import java.io.RandomAccessFile
@@ -15,10 +16,13 @@ object RomClassifier {
 
     private val arcadeExtensions = setOf("zip", "7z")
 
-    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + arcadeExtensions + setOf("bin")
+    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + arcadeExtensions + NintendoDisc.extensions + setOf("bin")
 
     @Volatile
     var arcade: ((String) -> ArcadeKind?)? = null
+
+    @Volatile
+    var romset: ((String) -> GameSystem?)? = null
 
     data class Result(val system: GameSystem, val archiveEntry: String?)
 
@@ -27,13 +31,17 @@ object RomClassifier {
     fun classify(file: File): Result? = try {
         val extension = file.extension.lowercase()
         val arcadeKind = if (extension in arcadeExtensions) arcade?.invoke(file.nameWithoutExtension) else null
+        val romsetSystem = if (extension in arcadeExtensions && arcadeKind == null) romset?.invoke(file.nameWithoutExtension) else null
         when {
             arcadeKind == ArcadeKind.BIOS -> null
             arcadeKind == ArcadeKind.GAME -> Result(GameSystem.ARCADE, null)
+            romsetSystem != null -> Result(romsetSystem, null)
             extension == "7z" -> null
             extension == "zip" -> zip(file)
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
+            extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
             extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }
+            extension in NintendoDisc.extensions -> NintendoDisc.probe(file)?.let { Result(it.system, null) }
             else -> GameSystem.fromExtension(extension)?.let { Result(it, null) }
         }
     } catch (e: Exception) {
@@ -47,11 +55,13 @@ object RomClassifier {
                 val extension = entry.name.substringAfterLast('/').substringAfterLast('.', "").lowercase()
                 when {
                     extension == "bin" -> entry.name.takeIf { genesisEntry(file, it) }?.let { Result(GameSystem.GENESIS, it) }
-                    else -> GameSystem.fromExtension(extension)?.takeIf { it != GameSystem.PSP && it != GameSystem.N3DS }?.let { Result(it, entry.name) }
+                    else -> GameSystem.fromExtension(extension)?.takeIf { it !in DISC_SYSTEMS }?.let { Result(it, entry.name) }
                 }
             }
             .firstOrNull()
     }
+
+    private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII)
 
     private fun genesisFile(file: File): Boolean = RandomAccessFile(file, "r").use { handle ->
         if (handle.length() < 0x200) {

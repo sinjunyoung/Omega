@@ -21,13 +21,24 @@ enum class GameSystem(
     GENESIS(R.string.system_genesis, R.string.system_genesis_short, setOf("md", "gen", "smd"), "Sega - Mega Drive - Genesis"),
     PS1(R.string.system_ps1, R.string.system_ps1_short, emptySet(), "Sony - PlayStation"),
     PSP(R.string.system_psp, R.string.system_psp_short, setOf("cso"), "Sony - PlayStation Portable"),
+    SEGACD(R.string.system_segacd, R.string.system_segacd_short, emptySet(), "Sega - Mega-CD - Sega CD"),
+    SATURN(R.string.system_saturn, R.string.system_saturn_short, emptySet(), "Sega - Saturn"),
+    DC(R.string.system_dc, R.string.system_dc_short, setOf("gdi", "cdi"), "Sega - Dreamcast"),
+    NAOMI(R.string.system_naomi, R.string.system_naomi_short, emptySet(), "Sega - Naomi"),
+    NAOMI2(R.string.system_naomi2, R.string.system_naomi2_short, emptySet(), "Sega - Naomi 2"),
+    GC(R.string.system_gc, R.string.system_gc_short, setOf("gcm"), "Nintendo - GameCube"),
+    WII(R.string.system_wii, R.string.system_wii_short, setOf("wbfs", "wad"), "Nintendo - Wii"),
     ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games");
 
     val isDualScreen: Boolean get() = bottomScreen != null
 
-    val hasAnalogStick: Boolean get() = this == N64 || this == PSP || this == N3DS
+    val hasAnalogStick: Boolean get() = this in ANALOG
+
+    val isRomsetArcade: Boolean get() = this == ARCADE || this == NAOMI || this == NAOMI2
 
     companion object {
+        private val ANALOG = setOf(N64, PSP, N3DS, DC, NAOMI, NAOMI2, GC, WII)
+
         fun fromExtension(extension: String): GameSystem? {
             val ext = extension.lowercase()
             return entries.firstOrNull { ext in it.extensions }

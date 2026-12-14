@@ -1,8 +1,12 @@
 package com.sinjunyoung.omega.core
 
 object CoreRegistry {
+    private const val DOLPHIN_SYSTEM = "Dolphin.zip"
+
     private val beetleBios = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin")
     private val ps1Bios = beetleBios + listOf("scph1001.bin", "scph7001.bin", "scph101.bin")
+    private val segaCdBios = listOf("bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin")
+    private val beetleSaturnBios = listOf("sega_101.bin", "mpr-17933.bin")
 
     val all: List<CoreDescriptor> = listOf(
         CoreDescriptor("mesen", "Mesen", GameSystem.NES, CoreSource.Libretro("mesen_libretro_android.so")),
@@ -45,6 +49,22 @@ object CoreRegistry {
         ),
         CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Omega("libomega_ppsspp.so")),
         CoreDescriptor("fbneo", "FinalBurn Neo", GameSystem.ARCADE, CoreSource.Omega("libomega_fbneo.so")),
+        CoreDescriptor(
+            "genesis-plus-gx-cd",
+            "Genesis Plus GX",
+            GameSystem.SEGACD,
+            CoreSource.Libretro("genesis_plus_gx_libretro_android.so"),
+            requiredSystemFiles = segaCdBios,
+        ),
+        CoreDescriptor("picodrive-cd", "PicoDrive", GameSystem.SEGACD, CoreSource.Libretro("picodrive_libretro_android.so"), segaCdBios),
+        CoreDescriptor("yabasanshiro", "YabaSanshiro", GameSystem.SATURN, CoreSource.Libretro("yabasanshiro_libretro_android.so")),
+        CoreDescriptor("beetle-saturn", "Beetle Saturn", GameSystem.SATURN, CoreSource.Libretro("mednafen_saturn_libretro_android.so"), beetleSaturnBios),
+        CoreDescriptor("yabause", "Yabause", GameSystem.SATURN, CoreSource.Libretro("yabause_libretro_android.so")),
+        CoreDescriptor("flycast", "Flycast", GameSystem.DC, CoreSource.Libretro("flycast_libretro_android.so")),
+        CoreDescriptor("flycast-naomi", "Flycast", GameSystem.NAOMI, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi.zip")),
+        CoreDescriptor("flycast-naomi2", "Flycast", GameSystem.NAOMI2, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi2.zip")),
+        CoreDescriptor("dolphin-gc", "Dolphin", GameSystem.GC, CoreSource.Libretro("dolphin_libretro_android.so", DOLPHIN_SYSTEM)),
+        CoreDescriptor("dolphin-wii", "Dolphin", GameSystem.WII, CoreSource.Libretro("dolphin_libretro_android.so", DOLPHIN_SYSTEM)),
     )
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }

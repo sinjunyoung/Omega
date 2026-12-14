@@ -16,4 +16,11 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.PS1 -> Color(0xFF455A64)
     GameSystem.PSP -> Color(0xFF263238)
     GameSystem.ARCADE -> Color(0xFF6A1B9A)
+    GameSystem.SEGACD -> Color(0xFF37474F)
+    GameSystem.SATURN -> Color(0xFF424242)
+    GameSystem.DC -> Color(0xFFE65100)
+    GameSystem.NAOMI -> Color(0xFFBF360C)
+    GameSystem.NAOMI2 -> Color(0xFF8D6E63)
+    GameSystem.GC -> Color(0xFF4527A0)
+    GameSystem.WII -> Color(0xFF78909C)
 }

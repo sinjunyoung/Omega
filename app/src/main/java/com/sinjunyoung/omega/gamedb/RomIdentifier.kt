@@ -10,6 +10,7 @@ import com.sinjunyoung.omega.probe.CartridgeHeaders
 import com.sinjunyoung.omega.probe.CtrImage
 import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.NdsBanner
+import com.sinjunyoung.omega.probe.NintendoDisc
 
 class RomIdentifier(private val database: GameDatabase, private val icons: IconStore) {
     fun identify(rom: RomEntry): Identification {
@@ -19,8 +20,15 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
         var embeddedTitle: String? = null
         var hasIcon = false
         try {
-            if (rom.system == GameSystem.ARCADE) {
+            if (rom.system.isRomsetArcade) {
                 header = CartridgeHeader(code = rom.file.nameWithoutExtension)
+            } else if (rom.system == GameSystem.GC || rom.system == GameSystem.WII) {
+                NintendoDisc.probe(rom.file)?.let { header = CartridgeHeader(code = it.serial) }
+            } else if (rom.system in SEGA_DISCS) {
+                DiscProbe.probe(rom.file)?.let { disc ->
+                    header = CartridgeHeader(code = disc.serial)
+                    embeddedTitle = disc.title
+                }
             } else if (rom.system == GameSystem.PS1 || rom.system == GameSystem.PSP) {
                 DiscProbe.probe(rom.file)?.let { disc ->
                     header = CartridgeHeader(code = disc.serial)
@@ -93,5 +101,6 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
 
     private companion object {
         const val TAG = "OmegaLibrary"
+        val SEGA_DISCS = setOf(GameSystem.SEGACD, GameSystem.SATURN, GameSystem.DC)
     }
 }

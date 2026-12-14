@@ -38,6 +38,19 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         }
     }
 
+    fun romsetSystem(romset: String): GameSystem? {
+        val name = romset.trim().uppercase()
+        if (name.isEmpty()) {
+            return null
+        }
+        database.rawQuery(
+            "SELECT system FROM game_ids WHERE system IN (?, ?) AND kind = 'id' AND value = ? LIMIT 1",
+            arrayOf(GameSystem.NAOMI.name, GameSystem.NAOMI2.name, name),
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) GameSystem.entries.firstOrNull { it.name == cursor.getString(0) } else null
+        }
+    }
+
     fun arcadeBoard(romset: String): String? {
         val name = romset.trim().uppercase()
         if (name.isEmpty()) {

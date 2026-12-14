@@ -29,7 +29,16 @@ SYSTEMS = {
     "GENESIS": ("Sega - Mega Drive - Genesis", "Sega_-_Mega_Drive_-_Genesis"),
     "PS1": ("Sony - PlayStation", "Sony_-_PlayStation"),
     "PSP": ("Sony - PlayStation Portable", "Sony_-_PlayStation_Portable"),
+    "SEGACD": ("Sega - Mega-CD - Sega CD", "Sega_-_Mega-CD_-_Sega_CD"),
+    "SATURN": ("Sega - Saturn", "Sega_-_Saturn"),
+    "DC": ("Sega - Dreamcast", "Sega_-_Dreamcast"),
+    "GC": ("Nintendo - GameCube", "Nintendo_-_GameCube"),
+    "WII": ("Nintendo - Wii", "Nintendo_-_Wii"),
 }
+REDUMP_FILES = {"SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
+NINTENDO_DISC = {"GC", "WII"}
+NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "naomi2": "NAOMI2"}
+NAOMI_THUMBS = {"NAOMI": "Sega_-_Naomi", "NAOMI2": "Sega_-_Naomi_2"}
 GB_FAMILY = {"GB", "GBC"}
 
 
@@ -49,6 +58,15 @@ def name_key(text):
 def id_key(value):
     value = re.sub(r"[^A-Z0-9]", "", value.upper())
     return value[2:] if value.startswith("GM") and len(value) > 8 else value
+
+
+def disc_serial(system, value):
+    value = value.strip()
+    if system in NINTENDO_DISC:
+        match = re.search(r"(?:DOL|RVL)-([A-Z0-9]{4})", value.upper())
+        return match.group(1) if match else None
+    value = re.sub(r"\s+", "", re.sub(r"\(.*?\)", "", value)).strip("-")
+    return value or None
 
 
 def thumb_name(name):
@@ -182,6 +200,66 @@ def load_arcade(source, builder):
             builder.add_name("ARCADE", description, game_id)
         if kind == "id" and row.get("board"):
             builder.add_id("ARCADE", "board", row["romset"].upper(), game_id, row["board"])
+
+
+def load_naomi(source, builder):
+    path = source / "arcade" / "naomi_sets.tsv"
+    with open(path, encoding="utf-8") as handle:
+        rows = [row for row in csv.DictReader(handle, delimiter="\t") if row["bios"] in NAOMI_BIOS]
+    for system in sorted(set(NAOMI_BIOS.values())):
+        thumbs = (source / "thumbs" / f"{NAOMI_THUMBS[system]}.txt").read_text(encoding="utf-8").splitlines()
+        exact = set(thumbs)
+        by_title = defaultdict(list)
+        for thumb in thumbs:
+            by_title[arcade_thumb_key(thumb)].append(thumb)
+        for row in rows:
+            if NAOMI_BIOS[row["bios"]] != system:
+                continue
+            description = row["description"].replace("\\'", "'")
+            thumb = thumb_name(description)
+            if thumb not in exact:
+                candidates = by_title.get(arcade_thumb_key(description), [])
+                thumb = candidates[0] if candidates else None
+            region_match = ARCADE_REGION.search(description)
+            region = {"US": "USA", "Euro": "Europe"}.get(region_match.group(1), region_match.group(1)) if region_match else None
+            game_id = builder.add_game(system, description, region, thumb=thumb)
+            builder.game(game_id)["priority"] = 200 if not row["parent"] else 100
+            builder.add_id(system, "id", row["romset"].upper(), game_id, row["parent"])
+            builder.add_name(system, description, game_id)
+            builder.add_name(system, row["romset"], game_id)
+
+
+def load_redump(source, builder):
+    for system, file_name in REDUMP_FILES.items():
+        with open(source / "redump" / file_name, encoding="utf-8-sig") as handle:
+            for row in csv.DictReader(handle):
+                names = [n.strip() for n in (row.get("Title") or "").split("\n") if n.strip()]
+                if not names:
+                    continue
+                for part in (row.get("Serial") or "").replace("…", "").split(","):
+                    serial = disc_serial(system, part)
+                    if serial and id_key(serial):
+                        game_id = link_or_add(builder, system, serial, names[0], row.get("Region"))
+                        if len(names) > 1:
+                            builder.add_name(system, names[1], game_id)
+                            builder.set_korean(game_id, names[1])
+
+
+def load_wiitdb(source, builder):
+    sheet = openpyxl.load_workbook(source / "wiitdb.xlsx", read_only=True).worksheets[0]
+    for row in list(sheet.iter_rows(values_only=True))[1:]:
+        code, name, name_en, region = row[0], row[1], row[2], row[8]
+        if not code or len(str(code)) < 4 or not (name_en or name):
+            continue
+        code = str(code)[:4].upper()
+        system = "GC" if code[0] in "GDP" else "WII"
+        game_id = builder.by_id.get((system, code))
+        if game_id is None:
+            continue
+        if name:
+            builder.add_name(system, str(name).strip(), game_id)
+        if region == "NTSC-K" and name:
+            builder.set_korean(game_id, str(name).strip())
 
 
 def fill_thumbnails(builder):
@@ -339,7 +417,11 @@ def build(source, output):
     apply_korean_by_name(source, builder)
     load_disc_and_ds(source, builder, load_korean_codes(source))
     apply_korean_by_name(source, builder)
+    load_redump(source, builder)
+    load_wiitdb(source, builder)
+    apply_korean_by_name(source, builder)
     load_arcade(source, builder)
+    load_naomi(source, builder)
     fill_thumbnails(builder)
     for game in builder.games:
         if game["title_ko"]:
