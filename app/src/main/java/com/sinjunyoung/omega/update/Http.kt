@@ -1,0 +1,82 @@
+package com.sinjunyoung.omega.update
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.coroutines.coroutineContext
+
+object Http {
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 30_000
+    private const val MAX_ATTEMPTS = 3
+    private const val RETRY_DELAY_MS = 2_000L
+
+    fun getText(url: String, timeoutMs: Int = CONNECT_TIMEOUT_MS): String {
+        val connection = open(url, timeoutMs)
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("HTTP ${connection.responseCode} for $url")
+            }
+            return connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun download(url: String, destination: File, onProgress: (Float) -> Unit) {
+        var lastError: IOException? = null
+        repeat(MAX_ATTEMPTS) { attempt ->
+            try {
+                fetch(url, destination, onProgress)
+                return
+            } catch (e: IOException) {
+                lastError = e
+                delay(RETRY_DELAY_MS * (attempt + 1))
+            }
+        }
+        throw lastError ?: IOException("Download failed: $url")
+    }
+
+    private suspend fun fetch(url: String, destination: File, onProgress: (Float) -> Unit) {
+        val connection = open(url, CONNECT_TIMEOUT_MS)
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("HTTP ${connection.responseCode} for $url")
+            }
+            val total = connection.contentLengthLong
+            var received = 0L
+            destination.parentFile?.mkdirs()
+            connection.inputStream.use { input ->
+                destination.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) {
+                            break
+                        }
+                        output.write(buffer, 0, read)
+                        received += read
+                        if (total > 0) {
+                            onProgress(received.toFloat() / total)
+                        }
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun open(url: String, timeoutMs: Int): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = timeoutMs
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/vnd.github+json, */*")
+            setRequestProperty("User-Agent", "Omega")
+        }
+}

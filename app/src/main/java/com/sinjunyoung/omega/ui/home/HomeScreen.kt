@@ -66,6 +66,11 @@ import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
+import com.sinjunyoung.omega.ui.updates.UpdatesScreen
+import com.sinjunyoung.omega.ui.updates.rememberAppInstaller
+import com.sinjunyoung.omega.ui.updates.updateTaskLabel
+import com.sinjunyoung.omega.update.UpdateCenter
+import com.sinjunyoung.omega.update.UpdateTask
 import com.sinjunyoung.omega.ui.theme.WallpaperText
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.launch
@@ -131,6 +136,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var menuExpanded by remember { mutableStateOf(false) }
     var addExpanded by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf<ControlsRequest?>(null) }
+    var showUpdates by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (addSource != null) {
@@ -138,7 +144,26 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         } else {
             controller.load()
         }
+        UpdateCenter.autoCheck(context)
     }
+
+    val gamedbRevision = UpdateCenter.gamedbRevision
+    val initialGamedbRevision = remember { gamedbRevision }
+    LaunchedEffect(gamedbRevision) {
+        if (gamedbRevision != initialGamedbRevision) {
+            controller.refresh()
+        }
+    }
+
+    val updateFailure = UpdateCenter.failure
+    val updateFailedMessage = stringResource(R.string.update_failed)
+    LaunchedEffect(updateFailure) {
+        if (updateFailure != null) {
+            Toast.makeText(context, updateFailedMessage, Toast.LENGTH_SHORT).show()
+            UpdateCenter.failure = null
+        }
+    }
+    val installApp = rememberAppInstaller()
 
     DisposableEffect(Unit) {
         ThumbnailManager.active = controller.scan == null
@@ -283,6 +308,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                         controls = ControlsRequest(listOf(ControlScope.Global), null)
                                     },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.update_title)) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        showUpdates = true
+                                    },
+                                )
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_tile_size)) },
@@ -343,6 +375,20 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                             progress = { progress.done.toFloat() / progress.total },
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                    }
+                }
+                val updating = UpdateCenter.running?.takeIf { it.task != UpdateTask.Check }
+                if (updating != null) {
+                    Text(
+                        updateTaskLabel(updating),
+                        style = MaterialTheme.typography.labelLarge.merge(WallpaperTextStyle),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                    val fraction = updating.progress
+                    if (fraction != null) {
+                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     }
@@ -419,7 +465,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         images = images,
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        focusEnabled = !folderOpen && controls == null,
+                        focusEnabled = !folderOpen && controls == null && !showUpdates,
                         focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
@@ -464,6 +510,20 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         controls?.let { request ->
             ControlsScreen(scopes = request.scopes, gameTitle = request.title, onClose = { controls = null })
         }
+
+        if (showUpdates) {
+            UpdatesScreen(onClose = { showUpdates = false })
+        }
+    }
+
+    val readyApp = UpdateCenter.readyApp
+    if (readyApp != null && !showUpdates && controls == null) {
+        ConfirmDialog(
+            title = stringResource(R.string.update_ready_title),
+            message = stringResource(R.string.update_ready_message, readyApp.release.version),
+            onConfirm = { installApp(readyApp) },
+            onDismiss = { UpdateCenter.dismissReadyApp() },
+        )
     }
 
     when (val current = dialog) {

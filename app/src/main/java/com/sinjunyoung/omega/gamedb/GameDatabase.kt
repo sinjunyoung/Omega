@@ -109,9 +109,13 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         else -> arrayOf(system.name)
     }
 
+    val isEmpty: Boolean get() = version == EMPTY_VERSION
+
     companion object {
-        private const val ASSET = "gamedb.sqlite"
-        private const val VERSION_ASSET = "gamedb.version"
+        const val EMPTY_VERSION = "empty"
+        private const val SCHEMA_ASSET = "gamedb.schema.sql"
+        private const val DIRECTORY = "gamedb"
+        private const val CURRENT = "current"
         private const val MIN_PREFIX = 6
         private const val PREFIX_END = "\uFFFF"
 
@@ -123,18 +127,49 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
                 instance ?: open(context.applicationContext).also { instance = it }
             }
 
-        private fun open(context: Context): GameDatabase {
-            val directory = File(context.filesDir, "gamedb").apply { mkdirs() }
-            val length = context.assets.openFd(ASSET).use { it.length }
-            val version = context.assets.open(VERSION_ASSET).bufferedReader().use { it.readText().trim() }
-            val target = File(directory, "gamedb-$version.sqlite")
-            if (!target.isFile || target.length() != length) {
-                directory.listFiles()?.forEach { it.delete() }
-                val temp = File(directory, "${target.name}.tmp")
-                context.assets.open(ASSET).use { input -> temp.outputStream().use { input.copyTo(it) } }
-                temp.renameTo(target)
+        fun installedVersion(context: Context): String? = installedFile(context.applicationContext)?.let(::versionOf)
+
+        fun install(context: Context, source: File, version: String) {
+            val directory = directory(context)
+            synchronized(this) {
+                val target = File(directory, fileName(version))
+                if (!source.renameTo(target)) {
+                    source.copyTo(target, overwrite = true)
+                    source.delete()
+                }
+                File(directory, CURRENT).writeText(version)
+                directory.listFiles()?.filter { it.name != target.name && it.name != CURRENT && !it.name.endsWith(".part") }?.forEach { it.delete() }
+                instance = GameDatabase(SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READONLY), version)
             }
-            return GameDatabase(SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READONLY), version)
         }
+
+        fun directory(context: Context): File = File(context.applicationContext.filesDir, DIRECTORY).apply { mkdirs() }
+
+        private fun open(context: Context): GameDatabase {
+            val installed = installedFile(context)
+            if (installed != null) {
+                return GameDatabase(SQLiteDatabase.openDatabase(installed.path, null, SQLiteDatabase.OPEN_READONLY), versionOf(installed))
+            }
+            val empty = SQLiteDatabase.create(null)
+            val schema = context.assets.open(SCHEMA_ASSET).bufferedReader().use { it.readText() }
+            schema.split(";").map { it.trim() }.filter { it.isNotEmpty() }.forEach(empty::execSQL)
+            return GameDatabase(empty, EMPTY_VERSION)
+        }
+
+        private fun installedFile(context: Context): File? {
+            val directory = directory(context)
+            val current = File(directory, CURRENT).takeIf { it.isFile }?.readText()?.trim()
+            current?.let { File(directory, fileName(it)) }?.takeIf { it.isFile }?.let { return it }
+            return directory.listFiles()
+                ?.filter { it.isFile && it.name.startsWith(PREFIX) && it.name.endsWith(SUFFIX) }
+                ?.maxByOrNull { it.lastModified() }
+        }
+
+        private fun fileName(version: String): String = "$PREFIX$version$SUFFIX"
+
+        private fun versionOf(file: File): String = file.name.removePrefix(PREFIX).removeSuffix(SUFFIX)
+
+        private const val PREFIX = "gamedb-"
+        private const val SUFFIX = ".sqlite"
     }
 }

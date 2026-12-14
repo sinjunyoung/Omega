@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -60,11 +59,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +73,7 @@ import com.sinjunyoung.omega.input.ControlScope
 import com.sinjunyoung.omega.input.InputCapture
 import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.input.ResolvedControl
+import com.sinjunyoung.omega.ui.common.pressable
 import com.sinjunyoung.omega.ui.home.ConfirmDialog
 import com.sinjunyoung.omega.ui.home.focusBorder
 import kotlin.math.ceil
@@ -234,7 +229,7 @@ private fun Header(scope: ControlScope, gameTitle: String?, onBack: () -> Unit) 
                 .size(48.dp)
                 .focusBorder(focused, corner = 24.dp)
                 .clip(CircleShape)
-                .pressable(interaction, onBack),
+                .pressable(interaction, onClick = onBack),
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
         }
@@ -301,7 +296,7 @@ private fun AutoCard(scope: ControlScope, customCount: Int, modifier: Modifier, 
             .focusBorder(focused, corner = 16.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(if (automatic) colors.primaryContainer else colors.surfaceVariant.copy(alpha = 0.6f))
-            .pressable(interaction, onClick)
+            .pressable(interaction, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         RadioButton(selected = automatic, onClick = null)
@@ -359,7 +354,7 @@ private fun ControlRow(
                 .clip(RoundedCornerShape(14.dp))
                 .background(colors.surfaceVariant.copy(alpha = if (own) 0.9f else 0.45f))
                 .then(if (own) Modifier.border(1.5.dp, colors.primary.copy(alpha = 0.6f), RoundedCornerShape(14.dp)) else Modifier)
-                .pressable(interaction, onClick)
+                .pressable(interaction, onClick = onClick)
                 .padding(horizontal = 10.dp),
         ) {
             Badge(item.badge, size = 40)
@@ -389,7 +384,7 @@ private fun ControlRow(
                     .size(44.dp)
                     .focusBorder(clearFocused, corner = 22.dp)
                     .clip(CircleShape)
-                    .pressable(clearInteraction, onClear),
+                    .pressable(clearInteraction, onClick = onClear),
             ) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.controls_clear), tint = colors.onSurfaceVariant)
             }
@@ -512,14 +507,3 @@ private fun originLabel(origin: ControlOrigin): String = stringResource(
         ControlOrigin.Game -> R.string.controls_origin_game
     },
 )
-
-private fun Modifier.pressable(interaction: MutableInteractionSource, onClick: () -> Unit): Modifier =
-    onKeyEvent { event ->
-        val confirm = event.key == Key.ButtonA || event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
-        if (confirm && event.type == KeyEventType.KeyUp) {
-            onClick()
-        }
-        confirm
-    }
-        .focusable(interactionSource = interaction)
-        .clickable(interactionSource = interaction, indication = null, onClick = onClick)

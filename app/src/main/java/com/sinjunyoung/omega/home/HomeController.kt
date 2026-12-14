@@ -14,6 +14,7 @@ import com.sinjunyoung.omega.library.RomLibrary
 import com.sinjunyoung.omega.library.RomSources
 import com.sinjunyoung.omega.library.ScanProgress
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
+import com.sinjunyoung.omega.update.UpdateCenter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -27,6 +28,7 @@ class HomeController(private val context: Context) {
     private val settings = HomeSettings(context)
     private val marksStore = GameMarksStore(paths.root)
     private var scanned: List<RomEntry> = emptyList()
+    private var pendingRefresh = false
     private val boards = mutableMapOf<String, String>()
     var loaded = false
         private set
@@ -67,6 +69,7 @@ class HomeController(private val context: Context) {
                 show(cached)
             }
         }
+        UpdateCenter.ensureGameDb(context)
         refresh()
     }
 
@@ -81,6 +84,7 @@ class HomeController(private val context: Context) {
 
     private suspend fun refresh(reidentify: (String) -> Boolean) {
         if (scan != null) {
+            pendingRefresh = true
             return
         }
         scan = ScanProgress(0, 0)
@@ -92,11 +96,16 @@ class HomeController(private val context: Context) {
             ThumbnailManager.active = true
         }
         ThumbnailManager.enqueue(roms.values.toList())
+        if (pendingRefresh) {
+            pendingRefresh = false
+            refresh { false }
+        }
     }
 
     private suspend fun show(list: List<RomEntry>) {
         val base = if (loaded) layout else withContext(Dispatchers.IO) { store.load() }
         loaded = true
+        boards.clear()
         scanned = list
         applyTitles()
         update(relabelSystemFolders(base.sync(refs(list), autoSystemFolders, ::folderNameFor, ::newId)).withCustomCollections(customCollectionIds()))

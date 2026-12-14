@@ -386,9 +386,20 @@ def build(source, output):
     return builder
 
 
+def write_schema(database: Path, schema: Path) -> None:
+    db = sqlite3.connect(database)
+    rows = db.execute(
+        "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' "
+        "ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name"
+    ).fetchall()
+    db.close()
+    schema.write_text(";\n".join(row[0] for row in rows) + ";\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
     source = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "data" / "gamedb"
-    output = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "app" / "src" / "main" / "assets" / "gamedb.sqlite"
+    output = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "data" / "gamedb.sqlite"
     result = build(source, output)
+    write_schema(output, root / "app" / "src" / "main" / "assets" / "gamedb.schema.sql")
     print(f"{output}: {len(result.games)} games, {len(result.ids)} ids, {len(result.names)} names")

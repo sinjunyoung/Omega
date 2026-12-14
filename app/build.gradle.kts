@@ -12,12 +12,13 @@ val omegaAbis = (findProperty("omega.abis") as String?)
 
 val omegaVersionName = (findProperty("omega.version") as String?)
     ?.removePrefix("v")
-    ?.takeIf { it.matches(Regex("""\d+\.\d+\.\d+""")) }
+    ?.takeIf { it.matches(Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?""")) }
     ?: "0.1.0"
 
-val omegaVersionCode = omegaVersionName.split(".")
-    .map { it.toInt() }
-    .let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
+val omegaVersionCode = (findProperty("omega.versionCode") as String?)?.toIntOrNull()
+    ?: omegaVersionName.substringBefore('-').split(".")
+        .map { it.toInt() }
+        .let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
 
 android {
     namespace = "com.sinjunyoung.omega"
@@ -45,7 +46,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "APP_UPDATES", "false")
+        }
         release {
+            buildConfigField("boolean", "APP_UPDATES", "true")
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -64,10 +69,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    androidResources {
-        noCompress += "sqlite"
     }
 
     externalNativeBuild {
