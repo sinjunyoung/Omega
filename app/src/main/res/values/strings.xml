@@ -307,4 +307,25 @@
     <string name="update_version_change">%1$s → %2$s</string>
     <string name="update_wifi_only">Wi-Fi only</string>
     <string name="update_wifi_only_hint">Skips automatic updates on mobile data</string>
+    <string name="backup_done">Backed up to Google Drive</string>
+    <string name="backup_download">Restore save (Google Drive)</string>
+    <string name="backup_entry">%1$s · %2$s</string>
+    <string name="backup_failed">Backup failed: %1$s</string>
+    <string name="backup_listing">Loading backups…</string>
+    <string name="backup_mode">Backup contents</string>
+    <string name="backup_mode_both">Save + save state</string>
+    <string name="backup_mode_menu">Backup contents: %1$s</string>
+    <string name="backup_mode_save">Save</string>
+    <string name="backup_mode_state">Save state</string>
+    <string name="backup_no_files">No save files to back up</string>
+    <string name="backup_none">No backups found</string>
+    <string name="backup_not_configured">Google client ID is not set in this build</string>
+    <string name="backup_restore_pick">Pick a backup to restore</string>
+    <string name="backup_restored">Restored</string>
+    <string name="backup_restoring">Restoring…</string>
+    <string name="backup_sign_in_failed">Google sign-in failed: %1$s</string>
+    <string name="backup_sign_out">Sign out of Google Drive</string>
+    <string name="backup_signed_out">Signed out of Google Drive</string>
+    <string name="backup_upload">Back up save (Google Drive)</string>
+    <string name="backup_uploading">Backing up…</string>
 </resources>

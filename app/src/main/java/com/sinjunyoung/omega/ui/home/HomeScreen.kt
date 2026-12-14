@@ -134,6 +134,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val neoGeoChoices = remember { NeoGeoBiosChoices(context) }
     val gameSettings = remember { GameSettings(context) }
     var autoLoadState by remember { mutableStateOf(gameSettings.autoLoadState) }
+    val backupUi = remember { SaveBackupUi(context, scope) }
 
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastPlayed by rememberSaveable { mutableStateOf<String?>(null) }
@@ -365,6 +366,24 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                         gameSettings.autoLoadState = autoLoadState
                                     },
                                 )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.backup_mode_menu, backupModeLabel(backupUi.mode))) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        backupUi.modePicker = true
+                                    },
+                                )
+                                if (backupUi.signedIn) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.backup_sign_out)) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            backupUi.signOut()
+                                        },
+                                    )
+                                }
+                                HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_group_by_system)) },
                                     onClick = {
@@ -565,6 +584,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         )
     }
 
+    SaveBackupDialogs(backupUi)
+
     when (val current = dialog) {
         null -> Unit
         is HomeDialog.GameMenu -> {
@@ -584,6 +605,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val controlsLabel = stringResource(R.string.controls_title)
             val shadersLabel = stringResource(R.string.shader_title)
             val gpuLabel = stringResource(R.string.gpu_title)
+            val backupLabel = stringResource(R.string.backup_upload)
+            val restoreLabel = stringResource(R.string.backup_download)
             val neoGeoLabel = stringResource(R.string.bios_neogeo)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collectionAddLabel = stringResource(R.string.home_add_to_collection)
@@ -610,6 +633,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 if (entry.system in VULKAN_SYSTEMS) {
                     actions += MenuAction(gpuLabel) { gpu = ScopeRequest(SettingScope.chainFor(entry), title) }
                 }
+                actions += MenuAction(backupLabel) { backupUi.backup(entry) }
+                actions += MenuAction(restoreLabel) { backupUi.chooseRestore(entry, title) }
             }
             when {
                 customCollection != null -> actions += MenuAction(collectionRemoveLabel) {

@@ -38,6 +38,21 @@ object CtrImage {
         return CtrInfo(code, smdh?.let(::title), smdh?.let(::icon))
     }
 
+    fun titleId(source: ByteSource): String? {
+        val image = unwrap(source) ?: return null
+        val head = image.read(0, 0x200)
+        val ncch = when (head.ascii(0x100, 4)) {
+            "NCSD" -> head.u32le(0x120) * MEDIA_UNIT
+            "NCCH" -> 0L
+            else -> return null
+        }
+        val header = image.read(ncch, 0x200)
+        if (header.ascii(0x100, 4) != "NCCH") {
+            return null
+        }
+        return "%08x%08x".format(header.u32le(0x11C), header.u32le(0x118))
+    }
+
     private fun unwrap(source: ByteSource, depth: Int = 0): ByteSource? {
         if (depth > 3) {
             return null

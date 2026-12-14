@@ -22,7 +22,7 @@ data class StateSlot(
 }
 
 class StateStore(root: File, rom: RomEntry, coreId: String) {
-    private val directory = File(File(File(root, rom.system.name), coreId), digest(rom.key)).also { target ->
+    private val directory = directory(root, rom, coreId).also { target ->
         val legacy = File(File(root, rom.system.name), digest(rom.key))
         if (!target.exists() && legacy.isDirectory && LEGACY_CORES[rom.system] == coreId) {
             target.parentFile?.mkdirs()
@@ -64,6 +64,15 @@ class StateStore(root: File, rom: RomEntry, coreId: String) {
 
     companion object {
         const val SLOT_COUNT = 9
+
+        fun directory(root: File, rom: RomEntry, coreId: String): File = File(File(File(root, rom.system.name), coreId), digest(rom.key))
+
+        fun directories(root: File, rom: RomEntry): Map<String, File> =
+            File(root, rom.system.name).listFiles()
+                ?.filter { it.isDirectory }
+                ?.associate { it.name to File(it, digest(rom.key)) }
+                ?.filterValues { it.isDirectory }
+                .orEmpty()
 
         private val LEGACY_CORES = mapOf(
             GameSystem.NES to "fceumm",

@@ -307,4 +307,25 @@
     <string name="update_version_change">%1$s → %2$s</string>
     <string name="update_wifi_only">와이파이에서만</string>
     <string name="update_wifi_only_hint">모바일 데이터에서는 자동 업데이트를 건너뛰어요</string>
+    <string name="backup_done">구글 드라이브에 백업했어요</string>
+    <string name="backup_download">세이브 복원 (구글 드라이브)</string>
+    <string name="backup_entry">%1$s · %2$s</string>
+    <string name="backup_failed">백업 작업 실패: %1$s</string>
+    <string name="backup_listing">백업 목록 불러오는 중…</string>
+    <string name="backup_mode">세이브 백업 대상</string>
+    <string name="backup_mode_both">세이브 + 스테이트</string>
+    <string name="backup_mode_menu">세이브 백업 대상: %1$s</string>
+    <string name="backup_mode_save">세이브</string>
+    <string name="backup_mode_state">스테이트</string>
+    <string name="backup_no_files">백업할 세이브 파일이 없어요</string>
+    <string name="backup_none">백업 파일을 찾을 수 없어요</string>
+    <string name="backup_not_configured">이 빌드에는 구글 클라이언트 ID가 설정되지 않았어요</string>
+    <string name="backup_restore_pick">복원할 백업을 고르세요</string>
+    <string name="backup_restored">복원 완료!</string>
+    <string name="backup_restoring">복원 중…</string>
+    <string name="backup_sign_in_failed">구글 로그인 실패: %1$s</string>
+    <string name="backup_sign_out">구글 드라이브 로그아웃</string>
+    <string name="backup_signed_out">구글 드라이브에서 로그아웃했어요</string>
+    <string name="backup_upload">세이브 백업 (구글 드라이브)</string>
+    <string name="backup_uploading">백업 중…</string>
 </resources>

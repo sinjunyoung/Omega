@@ -15,6 +15,8 @@ val omegaVersionName = (findProperty("omega.version") as String?)
     ?.takeIf { it.matches(Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?""")) }
     ?: "0.1.0"
 
+val omegaGoogleClientId = ((findProperty("omega.googleClientId") as String?) ?: System.getenv("GOOGLE_CLIENT_ID")).orEmpty().trim()
+
 val omegaVersionCode = (findProperty("omega.versionCode") as String?)?.toIntOrNull()
     ?: omegaVersionName.substringBefore('-').split(".")
         .map { it.toInt() }
@@ -34,6 +36,8 @@ android {
         ndk {
             abiFilters += omegaAbis
         }
+
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$omegaGoogleClientId\"")
     }
 
     signingConfigs {

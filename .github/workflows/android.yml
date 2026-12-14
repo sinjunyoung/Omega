@@ -9,6 +9,9 @@ on:
 permissions:
   contents: write
 
+env:
+  GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
