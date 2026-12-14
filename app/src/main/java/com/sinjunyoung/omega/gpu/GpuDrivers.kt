@@ -89,11 +89,11 @@ class GpuDrivers(context: Context) {
             }
     }
 
-    suspend fun download(remote: RemoteGpuDriver, onProgress: (Float) -> Unit): GpuDriver {
+    suspend fun download(remote: RemoteGpuDriver, onProgress: (Float) -> Unit): GpuDriver = withContext(Dispatchers.IO) {
         val archive = File(app.cacheDir, "gpu-driver.zip")
         try {
             Http.download(remote.url, archive, onProgress)
-            return install(archive.inputStream(), remote.name)
+            install(archive.inputStream(), remote.name)
         } finally {
             archive.delete()
         }
