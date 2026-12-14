@@ -202,6 +202,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     }
     val biosDone = stringResource(R.string.home_bios_done)
     val biosNone = stringResource(R.string.home_bios_none)
+    val biosRequired = stringResource(R.string.game_bios_required)
     val biosPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) {
             return@rememberLauncherForActivityResult
@@ -232,6 +233,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
 
     fun play(rom: String) {
         val entry = controller.roms[rom] ?: return
+        if (CoreRegistry.coresFor(entry.system).none { coreChoices.isUsable(it, entry) }) {
+            Toast.makeText(context, biosRequired.format(context.getString(entry.system.shortNameRes)), Toast.LENGTH_LONG).show()
+            return
+        }
         lastPlayed = rom
         controller.played(rom)
         onPlay(entry)
