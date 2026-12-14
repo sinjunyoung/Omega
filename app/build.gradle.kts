@@ -15,7 +15,10 @@ val omegaVersionName = (findProperty("omega.version") as String?)
     ?.takeIf { it.matches(Regex("""\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?""")) }
     ?: "0.1.0"
 
-val omegaGoogleClientId = ((findProperty("omega.googleClientId") as String?) ?: System.getenv("GOOGLE_CLIENT_ID")).orEmpty().trim()
+val omegaGoogleClientId = ((findProperty("omega.googleClientId") as String?) ?: System.getenv("GOOGLE_CLIENT_ID"))
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: "919671671274-886k2ec0b06g5i2rj1d1ej5doql71d05.apps.googleusercontent.com"
 
 val omegaVersionCode = (findProperty("omega.versionCode") as String?)?.toIntOrNull()
     ?: omegaVersionName.substringBefore('-').split(".")
