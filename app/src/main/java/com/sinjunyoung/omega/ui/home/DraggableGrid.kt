@@ -274,7 +274,7 @@ fun DraggableGrid(
                             }
                         }
                         .onFocusChanged { focused = it.isFocused }
-                        .clickable { onOpen(tile) },
+                        .clickable(enabled = dragKey == null) { onOpen(tile) },
                 )
             }
         }

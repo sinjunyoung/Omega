@@ -171,7 +171,7 @@ void blit(const uint32_t* source, const Rect& rect, int stride) {
         const uint32_t* src = source + static_cast<size_t>(sy) * kScreenWidth;
         for (int x = 0; x < rect.width; ++x) {
             uint32_t p = src[x * kScreenWidth / rect.width];
-            dst[x] = ((p & 0xFFu) << 16) | (p & 0xFF00u) | ((p >> 16) & 0xFFu);
+            dst[x] = p;
         }
     }
 }
@@ -303,6 +303,8 @@ bool createBlitter() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
     std::vector<uint32_t> blank(static_cast<size_t>(kScreenWidth) * (kScreenHeight * 2 + 2), 0xFF000000u);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kScreenWidth, kScreenHeight * 2 + 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, blank.data());
     glBindTexture(GL_TEXTURE_2D, 0);
