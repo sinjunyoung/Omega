@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.ui.gpu
 
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -122,7 +123,8 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
                 Toast.makeText(context, installedMessage.format(driver.name), Toast.LENGTH_SHORT).show()
                 choose(GpuDriverChoice.Custom(driver.id))
             }.onFailure {
-                Toast.makeText(context, failedMessage, Toast.LENGTH_SHORT).show()
+                Log.e("OmegaGpu", "Driver install failed", it)
+                Toast.makeText(context, "$failedMessage: ${it.message ?: it.javaClass.simpleName}", Toast.LENGTH_LONG).show()
             }
         }
     }

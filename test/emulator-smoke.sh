@@ -208,6 +208,22 @@ else
     echo "DS test ROM download failed; skipping dual screen check"
 fi
 
+echo "::group::GPU driver download"
+adb logcat -c
+adb shell am start -S -n "$PACKAGE/.MainActivity" --ez omega.gpuTest true || fail "start gpu test"
+gpu_done=0
+for _ in $(seq 1 60); do
+    if adb logcat -d | grep -qE "OmegaGpu: test (installed|failed)"; then
+        gpu_done=1
+        break
+    fi
+    sleep 2
+done
+adb logcat -d | grep -A12 "OmegaGpu" | head -40
+[ "$gpu_done" = 1 ] || fail "gpu driver test did not finish"
+adb logcat -d | grep -q "OmegaGpu: test installed" || fail "gpu driver download failed"
+echo "::endgroup::"
+
 echo "::group::Shaders"
 for preset in crt/crt-easymode-halation.glslp handheld/gameboy.glslp; do
     adb logcat -c

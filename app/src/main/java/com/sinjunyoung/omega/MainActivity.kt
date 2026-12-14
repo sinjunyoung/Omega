@@ -8,7 +8,12 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import com.sinjunyoung.omega.gamedb.GameDatabase
+import com.sinjunyoung.omega.gpu.GpuDrivers
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.input.InputCapture
@@ -31,10 +36,26 @@ class MainActivity : ComponentActivity() {
         Log.i(APP_TAG, "onCreate restored=${savedInstanceState != null} autoplay=$autoplay")
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
         val debugShader = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_SHADER) else null
+        if (savedInstanceState == null && BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_GPU_TEST, false)) {
+            lifecycleScope.launch { testGpuDrivers() }
+        }
         setContent {
             OmegaTheme {
                 OmegaApp(autoplayRomName = autoplay, addSource = addSource, debugShader = debugShader, onAutoplayDone = { autoplayDone = true })
             }
+        }
+    }
+
+    private suspend fun testGpuDrivers() {
+        val drivers = GpuDrivers(this)
+        try {
+            val remote = withContext(Dispatchers.IO) { drivers.remote() }
+            Log.i(GPU_TAG, "test list ${remote.size}: ${remote.take(4).joinToString { it.name }}")
+            val target = remote.firstOrNull { it.name.contains("turnip", ignoreCase = true) } ?: remote.first()
+            val driver = drivers.download(target) {}
+            Log.i(GPU_TAG, "test installed ${driver.name} ${driver.libraryName}")
+        } catch (e: Exception) {
+            Log.e(GPU_TAG, "test failed", e)
         }
     }
 
@@ -80,6 +101,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_AUTOPLAY = "omega.autoplay"
         const val EXTRA_ADD_SOURCE = "omega.addSource"
         const val EXTRA_SHADER = "omega.shader"
+        const val EXTRA_GPU_TEST = "omega.gpuTest"
+        private const val GPU_TAG = "OmegaGpu"
         private const val INPUT_TAG = "OmegaInput"
         private const val APP_TAG = "OmegaGame"
         private const val KEY_AUTOPLAY_DONE = "omega.autoplayDone"
