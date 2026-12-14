@@ -174,4 +174,5 @@
     <string name="neogeo_bios_aes_eur">AES 유럽/아시아</string>
     <string name="neogeo_bios_aes_jap">AES 일본</string>
     <string name="neogeo_bios_dipswitch">게임 기본값 (딥스위치)</string>
+    <string name="home_folder_menu">플랫폼 메뉴</string>
 </resources>

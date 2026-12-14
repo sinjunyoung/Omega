@@ -174,4 +174,5 @@
     <string name="neogeo_bios_aes_eur">AES Europe/Asia</string>
     <string name="neogeo_bios_aes_jap">AES Japan</string>
     <string name="neogeo_bios_dipswitch">Game default (DIP switch)</string>
+    <string name="home_folder_menu">Platform menu</string>
 </resources>

@@ -72,7 +72,7 @@ import java.io.File
 private sealed interface HomeDialog {
     data class GameMenu(val tile: HomeTile.Game, val folderId: String?) : HomeDialog
 
-    data class FolderMenu(val tile: HomeTile.Folder) : HomeDialog
+    data class FolderMenu(val tile: HomeTile.Folder, val inside: Boolean = false) : HomeDialog
 
     data class PickFolder(val rom: String) : HomeDialog
 
@@ -429,6 +429,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 },
                 onPlay = ::play,
                 onRename = { if (folder.collection == null) dialog = HomeDialog.Rename(folder) },
+                onFolderMenu = { dialog = HomeDialog.FolderMenu(HomeTile.Folder(folder, emptyList()), inside = true) },
                 onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
                 onReorder = { rom, index -> controller.reorderInFolder(folder.id, rom, index) },
                 refreshing = pullRefreshing,
@@ -507,6 +508,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val rename = MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) }
             val system = target.system?.let { name -> GameSystem.entries.firstOrNull { it.name == name } }
             val actions = when {
+                current.inside && target.collection != null -> emptyList()
                 target.collection != null -> listOf(open, move)
                 target.customCollectionId != null -> listOf(
                     open,
@@ -527,7 +529,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     add(MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) })
                 }
             }
-            ActionMenuDialog(target.name, actions) { if (dialog === current) dialog = null }
+            val shown = if (current.inside) actions.filter { it !== open && it !== move } else actions
+            ActionMenuDialog(target.name, shown) { if (dialog === current) dialog = null }
         }
         is HomeDialog.PickFolder -> {
             val currentFolder = controller.layout.folderOf(current.rom)?.id
@@ -694,6 +697,7 @@ private fun FolderOverlay(
     onClose: () -> Unit,
     onPlay: (String) -> Unit,
     onRename: () -> Unit,
+    onFolderMenu: () -> Unit,
     onMenu: (HomeTile.Game) -> Unit,
     onReorder: (String, Int) -> Unit,
     refreshing: Boolean,
@@ -712,6 +716,13 @@ private fun FolderOverlay(
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.common_back))
+                    }
+                },
+                actions = {
+                    if (folder.collection == null) {
+                        IconButton(onClick = onFolderMenu) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_folder_menu))
+                        }
                     }
                 },
             )
