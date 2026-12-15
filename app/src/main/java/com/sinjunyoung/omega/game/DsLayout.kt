@@ -15,6 +15,7 @@ enum class DsLayout(
     Hybrid("hybrid-top", "large_screen", "Large Screen, Small Screen", R.string.game_layout_hybrid),
     TopOnly("top", "single_screen", "Single Screen Only", R.string.game_layout_top_only),
     BottomOnly("bottom", "single_screen", "Single Screen Only", R.string.game_layout_bottom_only),
+    Custom("top-bottom", "default", "Default Top-Bottom Screen", R.string.game_layout_custom),
     ;
 
     fun options(system: GameSystem, coreId: String?): Map<String, String> = when {

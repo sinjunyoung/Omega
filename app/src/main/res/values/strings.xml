@@ -60,10 +60,16 @@
     <string name="game_graphics_restart">Applies the next time the game starts</string>
     <string name="game_graphics_software">Software (most accurate)</string>
     <string name="game_layout_bottom_only">Bottom screen only</string>
+    <string name="game_layout_bottom_screen">Bottom</string>
+    <string name="game_layout_custom">Custom</string>
+    <string name="game_layout_edit_hint">Drag to move · pinch to resize · D-pad 1px · L/R size · A switch</string>
+    <string name="game_layout_edit_reset">Reset</string>
+    <string name="game_layout_edit_save">Save</string>
     <string name="game_layout_hybrid">Hybrid (large top)</string>
     <string name="game_layout_left_right">Side by side</string>
     <string name="game_layout_top_bottom">Top / bottom</string>
     <string name="game_layout_top_only">Top screen only</string>
+    <string name="game_layout_top_screen">Top</string>
     <string name="game_loading">Loading game…</string>
     <string name="game_menu_controls">Controls</string>
     <string name="game_menu_disc">Change disc</string>

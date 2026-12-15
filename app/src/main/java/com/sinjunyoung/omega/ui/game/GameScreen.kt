@@ -58,6 +58,7 @@ import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
+import com.sinjunyoung.omega.game.ScreenPlacementStore
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
@@ -114,6 +115,9 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     val shaderPack = remember { ShaderPack(context) }
     val shaderChoices = remember { ShaderChoices(context) }
     var dsLayout by remember { mutableStateOf(settings.dsLayout) }
+    val placementStore = remember { ScreenPlacementStore(context) }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var layoutEditing by remember { mutableStateOf(false) }
     var coreId by remember { mutableStateOf<String?>(null) }
     val graphicsChoices = GraphicsMode.choicesFor(rom.system, coreId)
     var graphics by remember { mutableStateOf(settings.graphicsFor(rom.system)) }
@@ -140,6 +144,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             controlsOpen = false
             shadersOpen = false
             gpuOpen = false
+            layoutEditing = false
             menuPage = MenuPage.Main
         }
         if (menuOpen) {
@@ -195,6 +200,11 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             }
             Log.w(GAME_TAG, "Auto state could not be loaded")
         }
+    }
+
+    LaunchedEffect(dsLayout, landscape, coreId) {
+        val custom = dualCapable && dsLayout == DsLayout.Custom && coreId != null && DsLayout.supported(coreId)
+        holder.useCustomLayout(custom, if (custom) placementStore.load(rom.system, landscape) else null)
     }
 
     DisposableEffect(holder) {
@@ -264,6 +274,9 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             dsLayout = it
             settings.dsLayout = it
             holder.setOptions(it.options(rom.system, coreId))
+            if (it == DsLayout.Custom) {
+                layoutEditing = true
+            }
         },
         onScreenshot = {
             val frame = holder.capture()
@@ -304,7 +317,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         }
                     },
                 ) {
-                    RunningLayout(holder, holder.aspectRatio, showTouch)
+                    RunningLayout(holder, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen)
                 }
                 if (showFps) {
                     FpsCounter(belowShoulders = shoulderOverlap, frames = holder::framesRun)
@@ -316,7 +329,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )
-                if (menuOpen && !controlsOpen && !shadersOpen && !gpuOpen) {
+                if (menuOpen && !controlsOpen && !shadersOpen && !gpuOpen && !layoutEditing) {
                     GameMenu(
                         title = rom.displayTitle,
                         speed = speed,
@@ -333,6 +346,23 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         page = menuPage,
                         onPage = { menuPage = it },
                         actions = actions,
+                    )
+                }
+                if (menuOpen && layoutEditing && holder.customLayout) {
+                    ScreenLayoutEditor(
+                        aspects = holder.screenAspects,
+                        nativeWidths = rom.system.screenWidth.toFloat().let { floatArrayOf(it, it * (holder.bottomScreen.endInclusive - holder.bottomScreen.start)) },
+                        initial = holder.customPlacement,
+                        onPreview = { holder.useCustomLayout(true, it) },
+                        onCancel = {
+                            holder.useCustomLayout(true, placementStore.load(rom.system, landscape))
+                            layoutEditing = false
+                        },
+                        onSave = {
+                            placementStore.save(rom.system, landscape, it)
+                            holder.useCustomLayout(true, it)
+                            menuOpen = false
+                        },
                     )
                 }
                 if (menuOpen && shadersOpen) {
@@ -380,8 +410,22 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
 }
 
 @Composable
-private fun RunningLayout(holder: GameHolder, aspectRatio: Float, showTouch: Boolean) {
+private fun RunningLayout(holder: GameHolder, aspectRatio: Float, showTouch: Boolean, custom: Boolean) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    if (custom) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            GameSurface(holder = holder, modifier = Modifier.fillMaxSize())
+            if (showTouch) {
+                if (landscape) {
+                    LandscapeTouchControls(onButton = holder::setButton)
+                } else {
+                    PortraitTouchControls(onButton = holder::setButton, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+                }
+            }
+        }
+        return
+    }
 
     if (landscape) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

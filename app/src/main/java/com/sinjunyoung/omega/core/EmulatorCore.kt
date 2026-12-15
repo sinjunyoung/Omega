@@ -17,6 +17,10 @@ interface EmulatorCore {
 
     fun setCrop(output: Int, x0: Float, y0: Float, x1: Float, y1: Float)
 
+    fun setPlacement(piece: Int, x0: Float, y0: Float, x1: Float, y1: Float)
+
+    fun setSplit(enabled: Boolean)
+
     fun setOption(key: String, value: String)
 
     fun detachSurface()

@@ -33,6 +33,8 @@ public:
     void setWindow(ANativeWindow* window);
     void setSecondaryWindow(ANativeWindow* window);
     void setCrop(int output, float x0, float y0, float x1, float y1);
+    void setPlacement(int piece, float x0, float y0, float x1, float y1);
+    void setSplit(bool enabled);
     bool setHardware(retro_hw_render_callback* callback);
     void requestSharedContext();
     bool usesSharedContext() const;
@@ -68,7 +70,7 @@ private:
     void destroyCoreContext();
     bool ensureSecondarySurface();
     void destroySecondarySurface();
-    void draw(EGLSurface target, int output, VideoFilter filter, GLuint source, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop);
+    void draw(EGLSurface target, int output, VideoFilter filter, GLuint source, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop, const float* placement, bool clear);
     void applyShader();
     bool ensureFramebuffer(unsigned width, unsigned height);
     void destroyFramebuffer();
@@ -142,4 +144,6 @@ private:
     EGLSurface secondarySurface_ = EGL_NO_SURFACE;
     std::mutex cropMutex_;
     float crops_[2][4] = {{0.0f, 0.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}};
+    float placements_[2][4] = {{0.0f, 0.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f}};
+    bool split_ = false;
 };

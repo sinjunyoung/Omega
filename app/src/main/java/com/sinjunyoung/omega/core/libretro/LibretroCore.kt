@@ -22,6 +22,8 @@ class LibretroCore(
     private var pendingSurface: Surface? = null
     private var pendingSecondary: Surface? = null
     private val pendingCrops = HashMap<Int, FloatArray>()
+    private val pendingPlacements = HashMap<Int, FloatArray>()
+    private var pendingSplit = false
 
     override fun load(rom: File, systemDirectory: File, saveDirectory: File, options: Map<String, String>): Boolean {
         options.forEach { (key, value) -> LibretroNative.presetOption(key, value) }
@@ -46,6 +48,8 @@ class LibretroCore(
         pendingSurface?.let { LibretroNative.setSurface(it) }
         pendingSecondary?.let { LibretroNative.setSecondarySurface(it) }
         pendingCrops.forEach { (output, crop) -> LibretroNative.setCrop(output, crop[0], crop[1], crop[2], crop[3]) }
+        pendingPlacements.forEach { (piece, rect) -> LibretroNative.setPlacement(piece, rect[0], rect[1], rect[2], rect[3]) }
+        LibretroNative.setSplit(pendingSplit)
         return true
     }
 
@@ -60,6 +64,20 @@ class LibretroCore(
         pendingCrops[output] = floatArrayOf(x0, y0, x1, y1)
         if (loaded) {
             LibretroNative.setCrop(output, x0, y0, x1, y1)
+        }
+    }
+
+    override fun setPlacement(piece: Int, x0: Float, y0: Float, x1: Float, y1: Float) {
+        pendingPlacements[piece] = floatArrayOf(x0, y0, x1, y1)
+        if (loaded) {
+            LibretroNative.setPlacement(piece, x0, y0, x1, y1)
+        }
+    }
+
+    override fun setSplit(enabled: Boolean) {
+        pendingSplit = enabled
+        if (loaded) {
+            LibretroNative.setSplit(enabled)
         }
     }
 

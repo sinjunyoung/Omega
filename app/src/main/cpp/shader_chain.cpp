@@ -633,7 +633,11 @@ bool ShaderChain::draw(int output, const ShaderFrame& frame) {
             }
             glBindFramebuffer(GL_FRAMEBUFFER, state.passes[i].framebuffer);
         }
-        glViewport(0, 0, static_cast<GLsizei>(outputWidth), static_cast<GLsizei>(outputHeight));
+        if (screen) {
+            glViewport(frame.viewportX, frame.viewportY, static_cast<GLsizei>(outputWidth), static_cast<GLsizei>(outputHeight));
+        } else {
+            glViewport(0, 0, static_cast<GLsizei>(outputWidth), static_cast<GLsizei>(outputHeight));
+        }
         if (!screen) {
             glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
             glClear(GL_COLOR_BUFFER_BIT);
@@ -775,7 +779,7 @@ bool ShaderChain::draw(int output, const ShaderFrame& frame) {
 
     if (!rendersToScreen(passes - 1)) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        glViewport(0, 0, static_cast<GLsizei>(frame.viewportWidth), static_cast<GLsizei>(frame.viewportHeight));
+        glViewport(frame.viewportX, frame.viewportY, static_cast<GLsizei>(frame.viewportWidth), static_cast<GLsizei>(frame.viewportHeight));
         glUseProgram(blit_);
         glActiveTexture(GL_TEXTURE0);
         bindInput(input, inputFilter(passes), 0, false);

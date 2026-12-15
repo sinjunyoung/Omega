@@ -53,6 +53,8 @@ struct ShaderFrame {
     uint64_t frameCount;
     float aspect;
     int glesMajor;
+    int viewportX = 0;
+    int viewportY = 0;
 };
 
 class ShaderChain {

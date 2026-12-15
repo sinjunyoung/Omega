@@ -653,6 +653,20 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setCrop(JNIEnv*, jobject
 }
 
 JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setPlacement(JNIEnv*, jobject, jint piece, jfloat x0, jfloat y0, jfloat x1, jfloat y1) {
+    if (g_host != nullptr) {
+        g_host->video.setPlacement(piece, x0, y0, x1, y1);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSplit(JNIEnv*, jobject, jboolean enabled) {
+    if (g_host != nullptr) {
+        g_host->video.setSplit(enabled == JNI_TRUE);
+    }
+}
+
+JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_presetOption(JNIEnv* env, jobject, jstring key, jstring value) {
     if (key == nullptr || value == nullptr) {
         return;

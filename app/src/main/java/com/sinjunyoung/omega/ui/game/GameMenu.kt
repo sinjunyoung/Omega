@@ -247,7 +247,9 @@ fun GameMenu(
                             label = { stringResource(it.labelRes) },
                         ) {
                             actions.onLayout(it)
-                            actions.onResume()
+                            if (it != DsLayout.Custom) {
+                                actions.onResume()
+                            }
                         }
                     }
                     MenuPage.Disc -> if (discs != null) {

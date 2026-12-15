@@ -4,6 +4,7 @@
 #include <dlfcn.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -861,6 +862,22 @@ void VideoOutput::setCrop(int output, float x0, float y0, float x1, float y1) {
     crops_[output][3] = y1;
 }
 
+void VideoOutput::setPlacement(int piece, float x0, float y0, float x1, float y1) {
+    if (piece < 0 || piece > 1) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(cropMutex_);
+    placements_[piece][0] = x0;
+    placements_[piece][1] = y0;
+    placements_[piece][2] = x1;
+    placements_[piece][3] = y1;
+}
+
+void VideoOutput::setSplit(bool enabled) {
+    std::lock_guard<std::mutex> lock(cropMutex_);
+    split_ = enabled;
+}
+
 bool VideoOutput::ensureSecondarySurface() {
     {
         std::lock_guard<std::mutex> lock(windowMutex_);
@@ -900,7 +917,7 @@ void VideoOutput::destroySecondarySurface() {
     secondarySurface_ = EGL_NO_SURFACE;
 }
 
-void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint source, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop) {
+void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint source, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop, const float* placement, bool clear) {
     float cw = crop[2] - crop[0];
     float ch = crop[3] - crop[1];
     GLfloat transform[4] = {
@@ -916,9 +933,27 @@ void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint
     EGLint surfaceHeight = 0;
     eglQuerySurface(display_, target, EGL_WIDTH, &surfaceWidth);
     eglQuerySurface(display_, target, EGL_HEIGHT, &surfaceHeight);
+    GLint viewX = 0;
+    GLint viewY = 0;
+    GLint viewWidth = surfaceWidth;
+    GLint viewHeight = surfaceHeight;
+    if (placement != nullptr) {
+        auto left = static_cast<GLint>(std::lround(placement[0] * static_cast<float>(surfaceWidth)));
+        auto right = static_cast<GLint>(std::lround(placement[2] * static_cast<float>(surfaceWidth)));
+        auto top = static_cast<GLint>(std::lround(placement[1] * static_cast<float>(surfaceHeight)));
+        auto bottom = static_cast<GLint>(std::lround(placement[3] * static_cast<float>(surfaceHeight)));
+        viewX = left;
+        viewY = surfaceHeight - bottom;
+        viewWidth = std::max<GLint>(1, right - left);
+        viewHeight = std::max<GLint>(1, bottom - top);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, surfaceWidth, surfaceHeight);
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
+    if (clear) {
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glViewport(viewX, viewY, viewWidth, viewHeight);
 
     if (shaders_.active()) {
         ShaderFrame frame{
@@ -926,11 +961,13 @@ void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint
             static_cast<unsigned>(std::max(1.0f, croppedWidth + 0.5f)),
             static_cast<unsigned>(std::max(1.0f, croppedHeight + 0.5f)),
             transform,
-            static_cast<unsigned>(std::max<EGLint>(surfaceWidth, 1)),
-            static_cast<unsigned>(std::max<EGLint>(surfaceHeight, 1)),
+            static_cast<unsigned>(std::max<GLint>(viewWidth, 1)),
+            static_cast<unsigned>(std::max<GLint>(viewHeight, 1)),
             frameCount_.load(),
-            surfaceHeight > 0 ? static_cast<float>(surfaceWidth) / static_cast<float>(surfaceHeight) : 1.0f,
+            viewHeight > 0 ? static_cast<float>(viewWidth) / static_cast<float>(viewHeight) : 1.0f,
             glesMajor_,
+            viewX,
+            viewY,
         };
         bool drawn = shaders_.draw(output, frame);
         glActiveTexture(GL_TEXTURE0);
@@ -945,7 +982,10 @@ void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, surfaceWidth, surfaceHeight);
-        glClear(GL_COLOR_BUFFER_BIT);
+        if (clear) {
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        glViewport(viewX, viewY, viewWidth, viewHeight);
     }
 
     GLint sampling = filter == VideoFilter::Nearest || filter == VideoFilter::Lcd ? GL_NEAREST : GL_LINEAR;
@@ -968,7 +1008,7 @@ void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint
     }
     GLint outputSize = glGetUniformLocation(shader, "uOutputSize");
     if (outputSize >= 0) {
-        glUniform2f(outputSize, static_cast<GLfloat>(surfaceWidth), static_cast<GLfloat>(surfaceHeight));
+        glUniform2f(outputSize, static_cast<GLfloat>(viewWidth), static_cast<GLfloat>(viewHeight));
     }
     GLint gridSize = glGetUniformLocation(shader, "uGridSize");
     if (gridSize >= 0) {
@@ -1048,15 +1088,24 @@ void VideoOutput::render() {
     }
 
     float crops[2][4];
+    float placements[2][4];
+    bool split;
     {
         std::lock_guard<std::mutex> lock(cropMutex_);
         std::memcpy(crops, crops_, sizeof(crops));
+        std::memcpy(placements, placements_, sizeof(placements));
+        split = split_;
     }
 
     bool secondary = ensureSecondarySurface();
     if (onScreen || (hardware_ && offscreenPresent_)) {
         EGLSurface target = onScreen ? surface_ : pbuffer_;
-        draw(target, 0, filter, source, base, sourceWidth, sourceHeight, crops[0]);
+        if (split) {
+            draw(target, 0, filter, source, base, sourceWidth, sourceHeight, crops[0], placements[0], true);
+            draw(target, 1, filter, source, base, sourceWidth, sourceHeight, crops[1], placements[1], false);
+        } else {
+            draw(target, 0, filter, source, base, sourceWidth, sourceHeight, crops[0], nullptr, true);
+        }
         if (onScreen && !eglSwapBuffers(display_, surface_)) {
             EGLint error = eglGetError();
             if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {
@@ -1064,9 +1113,9 @@ void VideoOutput::render() {
             }
         }
     }
-    if (secondary && eglMakeCurrent(display_, secondarySurface_, secondarySurface_, context_)) {
+    if (secondary && !split && eglMakeCurrent(display_, secondarySurface_, secondarySurface_, context_)) {
         eglSwapInterval(display_, 0);
-        draw(secondarySurface_, 1, filter, source, base, sourceWidth, sourceHeight, crops[1]);
+        draw(secondarySurface_, 1, filter, source, base, sourceWidth, sourceHeight, crops[1], nullptr, true);
         if (!eglSwapBuffers(display_, secondarySurface_)) {
             EGLint error = eglGetError();
             if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW || error == EGL_CONTEXT_LOST) {
