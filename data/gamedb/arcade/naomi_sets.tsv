@@ -15,6 +15,8 @@ anpanman2		Soreike! Anpanman Popcorn Koujou 2	naomi
 anpanman2a	anpanman2	Soreike! Anpanman Popcorn Koujou 2 (Rev A)	naomi
 mushikeo	mushike	Mushiking The King Of Beetle (2K3 2ND Ver. 1.002-, World)	naomi
 mushikk	mushike	Mushiking The King Of Beetle (2K3 2ND Ver. 1.000-, Korea)	naomi
+mushikc	mushik2e	Mushiking The King Of Beetle (2K3 2ND Ver. 1.000-, China)	naomi
+mushi2k3		Mushiking The King Of Beetle (2K3 2ND, Japan)	naomi
 mushik2k	mushik2e	Mushiking The King Of Beetles - Mushiking II / III / III+ (Ver. 1.000-) (Korea)	naomi-ko-h
 18wheelr		18 Wheeler (deluxe, Rev A)	naomi
 18wheelro	18wheelr	18 Wheeler (deluxe)	naomi
@@ -37,8 +39,14 @@ cspike		Cannon Spike / Gun Spike	naomi
 deathcoxj	deathcox	Death Crimson OX (Japan, Rev A)	naomi
 deathcox		Death Crimson OX (USA)	naomi
 deathcoxo	deathcox	Death Crimson OX (Japan)	naomi
+derbyo2k		Derby Owners Club 2000 Ver.2 (Japan, Rev A)	naomi
 derbyoc		Derby Owners Club (Japan, Rev B)	naomi
 derbyoc2		Derby Owners Club II Ver.2.1 (Japan, Rev B)	naomi
+derbyocw		Derby Owners Club World Edition EX (Rev D)	naomi
+drbyocwa	derbyocw	Derby Owners Club World Edition (Rev A)	naomi
+drbyocwb	derbyocw	Derby Owners Club World Edition (Rev B)	naomi
+drbyocwc	derbyocw	Derby Owners Club World Edition (Rev C)	naomi
+drbyocwt	derbyocw	Derby Owners Club World Edition (Rev T)	naomi
 doa2	doa2m	Dead or Alive 2	naomi
 doa2a	doa2m	Dead or Alive 2 (Rev A)	naomi
 doa2m		Dead or Alive 2 Millennium	naomi
@@ -55,17 +63,25 @@ gunsur2		Gun Survivor 2 Biohazard Code: Veronica (World)	naomi
 gunsur2j	gunsur2	Gun Survivor 2 Biohazard Code: Veronica (Japan)	naomi
 gwing2		Giga Wing 2	naomi
 hmgeo		Heavy Metal: Geomatrix	naomi
+hotd2		The House of the Dead 2 (USA)	hod2bios
+hotd2o	hotd2	The House of the Dead 2	hod2bios
+hotd2e	hotd2	The House of the Dead 2 (Export)	hod2bios
+hotd2p	hotd2	The House of the Dead 2 (prototype)	hod2bios
 inunoos		Inu no Osanpo / Dog Walking	naomi
 jambo		Jambo! Safari	naomi
 marstv		Kasei Channel Mars TV	naomi-jp-d
 mazan		Mazan: Flash of the Blade (World)	naomi
 mazanu	mazan	Mazan: Flash of the Blade (US)	naomi
 mazanj	mazan	Mazan: Flash of the Blade (Japan)	naomi
+mushi2k4		Mushiking The King Of Beetles 2004 Second (Japan)	naomi
+mushi2k5		Mushiking The King Of Beetles 2005 First (Japan)	naomi
+mushikep	mushike	Mushiking The King Of Beetle (MUSHIUSA '04 1ST, Prototype)	naomi
 mvsc2u	mvsc2	Marvel vs. Capcom 2 New Age of Heroes (USA)	naomi
 ninjaslt		Ninja Assault (World, NJA2 Ver.A)	naomi
 ninjaslta	ninjaslt	Ninja Assault (Asia, NJA4 Ver.A)	naomi
 ninjasltj	ninjaslt	Ninja Assault (Japan, NJA1 Ver.A)	naomi
 ninjasltu	ninjaslt	Ninja Assault (US, NJA3 Ver.A)	naomi
+oinori		Oinori-daimyoujin Matsuri	naomi
 otrigger		OutTrigger	naomi
 pjustica	pjustic	Project Justice / Moero! Justice Gakuen (Rev A)	naomi
 pjustic		Project Justice / Moero! Justice Gakuen	naomi
@@ -80,17 +96,34 @@ sambaa	samba	Samba De Amigo (Rev A)	naomi
 sambap	samba	Samba De Amigo (USA, prototype)	naomi
 samba2k		Samba de Amigo ver. 2000 (Japan)	naomi
 sgtetris		Sega Tetris	naomi
+shangril		Dengen Tenshi Taisen Janshi Shangri-la	naomi
+shorse		Star Horse (satellite)	naomi
+shorsel	shorse	Star Horse (live and backup)	naomi
+shorsem	shorse	Star Horse (main screens)	naomi
+shorsep		Star Horse Progress (satellite, Rev A)	naomi
+shorsepb	shorsep	Star Horse Progress (backup data)	naomi
+shorsepl	shorsep	Star Horse Progress (live, Rev A)	naomi
+shorsepm	shorsep	Star Horse Progress (main screens, Rev B)	naomi
+shorseps	shorsep	Star Horse Progress (sound & backup, Rev A)	naomi
+shors2k1		Star Horse 2001 (satellite, Rev B)	naomi
+shors2k2m		Star Horse 2002 (main screens)	naomi
+shors2k2s		Star Horse 2002 (sound and backup)	naomi
+shors2k2l		Star Horse 2002 (live)	naomi
 shors2k2		Star Horse 2002 (sound, Export/Taiwan)	naomi
 smlg99		World Series 99 / Super Major League 99	naomi
 slasho		Slashout	naomi
+smarinef		Sega Marine Fishing	naomi
 spawn		Spawn: In the Demon's Hand	naomi
 sstrkfgt		Sega Strike Fighter	naomi
 sstrkfgta	sstrkfgt	Sega Strike Fighter (no training mode)	naomi
 suchie3		Idol Janshi Suchie-Pai 3	naomi
 tduno		Touch de Uno! / Unou Nouryoku Check Machine	naomi
 tokyobus		Tokyo Bus Guide	naomi
+totd		The Typing of the Dead (Rev A)	naomi
+totdo	totd	The Typing of the Dead	naomi
 toukon4		Shin Nihon Pro Wrestling Toukon Retsuden 4 Arcade Edition (Japan, TRF1 Ver.A)	naomi
 toyfight		Toy Fighter	naomi
+virnba		Virtua NBA (USA)	naomi
 virnbao	virnba	Virtua NBA	naomi
 virnbap	virnba	Virtua NBA (prototype)	naomi
 virnbapa	virnba	Virtua NBA (prototype, 15.11)	naomi
@@ -98,6 +131,7 @@ vonot		Virtual-On Oratorio Tangram M.S.B.S. Ver. 5.66	naomi
 vs2_2k		Virtua Striker 2 Ver. 2000 (Rev C)	naomi
 vs2_2ko	vs2_2k	Virtua Striker 2 Ver. 2000	naomi
 vtennis		Virtua Tennis / Power Smash	naomi
+wrungp		Wave Runner GP	naomi
 wrungpo	wrungp	Wave Runner GP (USA, Rev A)	naomi
 wldkicks		World Kicks (World, WK2 Ver.A)	naomi
 wldkicksj	wldkicks	World Kicks (Japan, WK1 Ver.A)	naomi
@@ -110,6 +144,7 @@ zombrvn		Zombie Revenge (Rev A)	naomi
 zombrvno	zombrvn	Zombie Revenge	naomi
 zombrvne	zombrvn	Zombie Revenge (Export)	naomi
 hopper		SWP Hopper Board	naomi
+dygolfp	dygolf	Virtua Golf / Dynamic Golf (prototype)	naomi
 ntvmys		Nittere Shiki! Mirai Yosou Studio / NTV Future Forecast Studio	naomi
 ausfache		Akatsuki Blitzkampf Ausf. Achse	naomi
 asndynmt		Asian Dynamite / Dynamite Deka EX	naomi
@@ -131,6 +166,86 @@ rhytngk		Rhythm Tengoku	naomi
 sl2007		Shooting Love 2007	naomi
 zunou		Touch De Zunou (Rev A)	naomi
 shorsepr		Star Horse Progress Returns (satellite)	naomi
+azumanga		Azumanga Daioh Puzzle Bobble	naomi
+bdrdown		Border Down	naomi
+cfield		Chaos Field	naomi
+chocomk		Musapey's Choco Marker (Rev A)	naomi
+cleoftp		Cleopatra Fortune Plus	naomi
+confmiss		Confidential Mission	naomi
+cvsgd		Capcom vs. SNK Millennium Fight 2000 Pro (Japan)	naomi
+cvs2		Capcom vs. SNK 2 Mark Of The Millennium 2001 (USA)	naomi
+cvs2mf	cvs2	Capcom vs. SNK 2 Millionaire Fighting 2001 (Japan, Rev A)	naomi
+dragntr		Dragon Treasure (Rev B)	naomi
+dragntra	dragntr	Dragon Treasure (Rev A)	naomi
+dragntr2		Dragon Treasure 2 (Rev A)	naomi
+dragntr3		Dragon Treasure 3 (Rev A)	naomi
+dygolf		Virtua Golf / Dynamic Golf	naomi
+ggxx		Guilty Gear XX	naomi
+ggxxac		Guilty Gear XX Accent Core	naomi
+ggxxrl		Guilty Gear XX #Reload (Rev A)	naomi
+ggxxrlo	ggxxrl	Guilty Gear XX #Reload	naomi
+ggxxsla		Guilty Gear XX Slash (Rev A)	naomi
+gundmgd		Mobile Suit Gundam: Federation vs. Zeon	naomi
+gundmxgd		Mobile Suit Gundam: Federation vs. Zeon DX	naomi
+ikaruga		Ikaruga	naomi
+jingystm		Jingi Storm - The Arcade	naomi
+karous		Karous	naomi
+keyboard		La Keyboard	naomi
+kurucham		Kurukuru Chameleon	naomi
+lupinsho		Lupin The Third - The Shooting (Rev A)	naomi
+lupinshoo	lupinsho	Lupin The Third - The Shooting	naomi
+luptype		Lupin The Third - The Typing	naomi
+meltyb		Melty Blood Act Cadenza (Ver. B2)	naomi
+meltybld		Melty Blood Act Cadenza (Ver. A)	naomi
+meltyblo	meltybld	Melty Blood Act Cadenza	naomi
+meltybo	meltyb	Melty Blood Act Cadenza (Ver. B)	naomi
+moeru		Moeru Casinyo	naomi
+mok		The Maze of the Kings	naomi
+monkeyba		Monkey Ball	naomi
+psyvar2		Psyvariar 2 - The Will To Fabricate	naomi
+puyofev		Puyo Pop Fever (World)	naomi
+puyofevj	puyofev	Puyo Puyo Fever (Japan)	naomi
+puyofevp	puyofev	Puyo Puyo Fever (Prototype)	naomi
+quizqgd		Quiz Keitai Q mode	naomi
+radirgy		Radirgy (Rev A)	naomi
+radirgyo	radirgy	Radirgy	naomi
+senko		Senko no Ronde (Rev A)	naomi
+senkoo	senko	Senko no Ronde	naomi
+senkosp		Senko no Ronde Special	naomi
+sfz3ugd		Street Fighter Zero 3 Upper	naomi
+shaktam		Shakatto Tambourine (Rev B)	naomi
+shaktamb		Shakatto Tambourine Cho Powerup Chu (2K1 AUT)	naomi
+shaktmsp		Shakatto Tambourine Motto Norinori Shinkyoku Tsuika (2K1 SPR)	naomi
+shikgam2		Shikigami no Shiro II / The Castle of Shikigami II	naomi
+slashout		Slashout	naomi
+spkrbtl		Spikers Battle	naomi
+sprtjam		Sports Jam	naomi
+ss2005		Super Shanghai 2005 (Rev A)	naomi
+ss2005o	ss2005	Super Shanghai 2005	naomi
+starseek		Doki Doki Idol Star Seeker	naomi
+takoron		Noukone Puzzle Takoron	naomi
+tetkiwam		Tetris Kiwamemichi	naomi
+trgheart		Trigger Heart Exelica (Ver. A)	naomi
+trghearto	trgheart	Trigger Heart Exelica	naomi
+trizeal		Trizeal	naomi
+undefeat		Under Defeat	naomi
+usagiym		Usagi - Yamashiro Mahjong Hen	naomi
+vathlete		Virtua Athletics / Virtua Athlete	naomi
+vtennis2		Virtua Tennis 2 / Power Smash 2	naomi
+vtennisg		Virtua Tennis / Power Smash	naomi
+wsbbgd		World Series Baseball / Super Major League	naomi
+mj1		Sega Yonin Uchi Mahjong MJ (Update Disc Ver.1.008, Japan) (CDP-10002B)	naomi
+wccf116		World Club Champion Football Serie A 2001-2002	naomi
+wccf1dup		World Club Champion Football Serie A 2001-2002 DIMM FIRM Ver.3.03	naomi
+wccf212e		World Club Champion Football Serie A 2002-2003 (Italy)	naomi
+wccf234j		World Club Champion Football Serie A 2002-2003 (Japan)	naomi
+wccf310j		World Club Champion Football European Clubs 2004-2005 (Asia)	naomi
+wccf331e	wccf322e	World Club Champion Football European Clubs 2004-2005 v1.1 (Export)	naomi
+wccf322e		World Club Champion Football European Clubs 2004-2005 (Export)	naomi
+wccf331j	wccf341j	World Club Champion Football European Clubs 2004-2005 v1.1 (Japan)	naomi
+wccf341j		World Club Champion Football European Clubs 2004-2005 (Japan)	naomi
+wccf400j		World Club Champion Football European Clubs 2005-2006 (Japan)	naomi
+wccf420e		World Club Champion Football European Clubs 2005-2006 (Export)	naomi
 anmlbskt		Animal Basket	awbios
 anmlbskta	anmlbskt	Animal Basket (19 Jan 2005)	awbios
 basschal		Sega Bass Fishing Challenge (Ver. A)	awbios
@@ -184,17 +299,57 @@ clubk2k3		Club Kart: European Session (2003, Rev A)	naomi2
 clubk2kp	clubk2k3	Club Kart: European Session (2003, prototype, set 1)	naomi2
 clubk2kpa	clubk2k3	Club Kart: European Session (2003, prototype, set 2)	naomi2
 sgdrvsim		Sega Driving Simulator	naomi2
+vstrik3		Virtua Striker 3	naomi2
+vf4o	vf4	Virtua Fighter 4	naomi2
+vf4b	vf4	Virtua Fighter 4 (Rev B)	naomi2
+vf4		Virtua Fighter 4 (Ver. C)	naomi2
+beachspi		Beach Spikers	naomi2
+initd		Initial D Arcade Stage (Japan, Rev B)	naomi2
+initdo	initd	Initial D Arcade Stage (Japan)	naomi2
+vf4evo		Virtua Fighter 4 Evolution (Japan, Ver. B)	naomi2
+vf4evob	vf4evo	Virtua Fighter 4 Evolution (Japan, Ver. B, GDS-0024B)	naomi2
+vf4evoa	vf4evo	Virtua Fighter 4 Evolution (Japan)	naomi2
+initdexp		Initial D Arcade Stage (Export, Rev A)	naomi2
+initdexpo	initdexp	Initial D Arcade Stage (Export)	naomi2
+initdv2j		Initial D Arcade Stage 2 (Japan, Rev B)	naomi2
+initdv2jo	initdv2j	Initial D Arcade Stage 2 (Japan)	naomi2
+initdv2ja	initdv2j	Initial D Arcade Stage 2 (Japan, Rev A)	naomi2
+initdv2e	initdv2j	Initial D Arcade Stage 2 (Export)	naomi2
+clubkcyco	clubkcyc	Club Kart for Cycraft	naomi2
+clubkcyc		Club Kart for Cycraft (Rev A)	naomi2
+initdv3j		Initial D Arcade Stage 3 (Japan, Rev C)	naomi2
+initdv3jb	initdv3j	Initial D Arcade Stage 3 (Japan, Rev B)	naomi2
+initdv3e		Initial D Arcade Stage 3 (Export)	naomi2
+vf4tuned		Virtua Fighter 4 Final Tuned (Ver. B)	naomi2
+vf4tunedd	vf4tuned	Virtua Fighter 4 Final Tuned (Ver. A)	naomi2
+vf4tuneda	vf4tuned	Virtua Fighter 4 Final Tuned (Rev A)	naomi2
+inidv3cy		Initial D Arcade Stage 3 Cycraft Edition (Rev B)	naomi2
+inidv3ca	inidv3cy	Initial D Arcade Stage 3 Cycraft Edition (Rev A)	naomi2
+brickppl		Brick People / Block PeePoo	segasp
 bingogal		Bingo Galaxy (main)	segasp
 bingogals		Bingo Galaxy (satellite)	segasp
 dinoking		Dinosaur King (USA)	segasp
 galilfac		Galileo Factory (main)	segasp
 isshoni		Isshoni Wanwan Waiwai Puppy 2008	segasp
+kingyo		Yataimura Kingyosukui	segasp
+lovebery		Love And Berry - 1st-2nd Collection (Export)	segasp
 lovebero	lovebery	Love And Berry - 1st-2nd Collection (Export, v1.003)	segasp
 magicpop		Magical Poppins	segasp
+manpuku		Manpuku Suizokukan	segasp
 ochaken		Ocha-Ken Hot Medal	segasp
 puyomedal		Puyo Puyo! The Medal Edition	segasp
+shateki		Yataimura Shateki	segasp
+tetgiant		Tetris Giant / Tetris Dekaris	segasp
 unomedal		UNO the Medal	segasp
 westdrmg		Western Dream Gold	segasp
+dinokior		Dinosaur King - Operation: Dinosaur Rescue (USA, Export)	segasp
+dinoki25		Dinosaur King - D-Team VS. the Alpha Fortress (Export)	segasp
+dinokich	dinoki25	Konglongwang - D-Kids VS Alpha Yaosai (China)	segasp
+dinoki4		Ancient Ruler Dinosaur King - Wake up! New Power!! (Japan)	segasp
+huhimage		Heat Up Hockey Image	segasp
+kingyoch	kingyo	Yataimura Kingyosukui (China)	segasp
+loveber3		Love And Berry - 3rd-5th Collection (USA, Export)	segasp
+loveber3cn	loveber3	Love And Berry - 3rd-5th Collection (China)	segasp
 tetgiano	tetgiant	Tetris Giant / Tetris Dekaris	segasp
 btlracer		Saikyou Saisoku Battle Racer	segasp
 monomedal		Monopoly the Medal 2nd Edition	segasp

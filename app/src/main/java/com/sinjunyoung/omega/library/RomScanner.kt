@@ -22,11 +22,19 @@ object RomScanner {
             val children = directory.listFiles() ?: continue
             val files = children.filter { it.isFile && !it.name.startsWith(".") && RomClassifier.isCandidate(it) }
             val referenced = referencedNames(files)
-            files.filterTo(result) { it.name.lowercase() !in referenced }
+            val romsetDisc = isRomsetDiscFolder(directory)
+            files.filterTo(result) { it.name.lowercase() !in referenced && !(romsetDisc && it.extension.equals("chd", ignoreCase = true)) }
             children.filterTo(pending) { it.isDirectory && !it.name.startsWith(".") }
         }
         return result
     }
+
+    private fun isRomsetDiscFolder(directory: File): Boolean {
+        val parent = directory.parentFile ?: return false
+        return ROMSET_ARCHIVES.any { File(parent, "${directory.name}.$it").isFile }
+    }
+
+    private val ROMSET_ARCHIVES = listOf("zip", "7z", "ZIP", "7Z")
 
     private fun referencedNames(files: List<File>): Set<String> {
         val names = HashSet<String>()

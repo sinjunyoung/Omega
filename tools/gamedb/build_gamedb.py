@@ -37,7 +37,7 @@ SYSTEMS = {
 }
 REDUMP_FILES = {"SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
 NINTENDO_DISC = {"GC", "WII"}
-NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "naomi2": "NAOMI2"}
+NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "hod2bios": "NAOMI", "naomi2": "NAOMI2"}
 NAOMI_THUMBS = {"NAOMI": "Sega_-_Naomi", "NAOMI2": "Sega_-_Naomi_2"}
 GB_FAMILY = {"GB", "GBC"}
 COMPANY_SPLIT = re.compile(r"\s+/\s+|\s*;\s*|,\s+(?!(?:Inc|Ltd|LLC|Co|Corp|S\.A|K\.K)\b)")
