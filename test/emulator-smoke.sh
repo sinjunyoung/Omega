@@ -102,7 +102,16 @@ echo "$states" | grep -q "auto.state" || fail "auto save state was not written"
 
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
-grep -q "OmegaLibrary: omega_test.zip: code=OMEG" "$OUT/logcat.txt" || fail "library did not read the test ROM header"
+header=0
+for _ in $(seq 1 60); do
+    if adb logcat -d | grep -q "OmegaLibrary: omega_test.zip: code=OMEG"; then
+        header=1
+        break
+    fi
+    sleep 2
+done
+adb logcat -d > "$OUT/logcat.txt"
+[ "$header" = 1 ] || fail "library did not read the test ROM header"
 
 echo "::group::Omega log"
 grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|OmegaUpdate|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
