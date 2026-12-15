@@ -81,6 +81,8 @@ import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.launch
 import java.io.File
 
+private enum class HomeMenuSection { Library, Game, Graphics, Boxart }
+
 private sealed interface HomeDialog {
     data class GameMenu(val tile: HomeTile.Game, val folderId: String?) : HomeDialog
 
@@ -150,6 +152,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
     var movingKey by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var menuSection by remember { mutableStateOf<HomeMenuSection?>(null) }
     var addExpanded by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf<ScopeRequest?>(null) }
     var shaders by remember { mutableStateOf<ScopeRequest?>(null) }
@@ -313,111 +316,168 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                             }
                         }
                         Box {
-                            IconButton(onClick = { menuExpanded = true }, enabled = !folderOpen) {
+                            IconButton(
+                                onClick = {
+                                    menuSection = null
+                                    menuExpanded = true
+                                },
+                                enabled = !folderOpen,
+                            ) {
                                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_settings))
                             }
-                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_folders_title)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        dialog = HomeDialog.LibraryFolders
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_rescan)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        scope.launch { controller.refresh() }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.controls_title)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        controls = ScopeRequest(listOf(SettingScope.Global), null)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.shader_title)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        shaders = ScopeRequest(listOf(SettingScope.Global), null)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.gpu_title)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        gpu = ScopeRequest(listOf(SettingScope.Global), null)
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.update_title)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        showUpdates = true
-                                    },
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_tile_size)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        dialog = HomeDialog.TileSizePicker
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_auto_folders)) },
-                                    trailingIcon = { MenuSwitch(controller.autoSystemFolders) },
-                                    onClick = { controller.updateAutoSystemFolders(!controller.autoSystemFolders) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_auto_load_state)) },
-                                    trailingIcon = { MenuSwitch(autoLoadState) },
-                                    onClick = {
-                                        autoLoadState = !autoLoadState
-                                        gameSettings.autoLoadState = autoLoadState
-                                    },
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_hidden_restore)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        dialog = HomeDialog.HiddenGames
-                                    },
-                                )
-                                if (backupUi.signedIn) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.backup_sign_out)) },
-                                        onClick = {
-                                            menuExpanded = false
-                                            backupUi.signOut()
-                                        },
-                                    )
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { if (menuSection != null) menuSection = null else menuExpanded = false },
+                            ) {
+                                when (menuSection) {
+                                    null -> {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_library))) },
+                                            onClick = {
+                                                menuSection = HomeMenuSection.Library
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_game))) },
+                                            onClick = {
+                                                menuSection = HomeMenuSection.Game
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))) },
+                                            onClick = {
+                                                menuSection = HomeMenuSection.Graphics
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_boxart))) },
+                                            onClick = {
+                                                menuSection = HomeMenuSection.Boxart
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.update_title)) },
+                                            onClick = {
+                                                menuExpanded = false
+                                                showUpdates = true
+                                            },
+                                        )
+                                        if (backupUi.signedIn) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.backup_sign_out)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    backupUi.signOut()
+                                                },
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        DropdownMenuItem(
+                                            text = { Text("‹ " + stringResource(R.string.common_back)) },
+                                            onClick = {
+                                                menuSection = null
+                                            },
+                                        )
+                                        HorizontalDivider()
+                                        when (menuSection) {
+                                            HomeMenuSection.Library -> {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_folders_title)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        dialog = HomeDialog.LibraryFolders
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_rescan)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        scope.launch { controller.refresh() }
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_group_by_system)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        controller.groupBySystem()
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_auto_folders)) },
+                                                    trailingIcon = { MenuSwitch(controller.autoSystemFolders) },
+                                                    onClick = {
+                                                        controller.updateAutoSystemFolders(!controller.autoSystemFolders)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_tile_size)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        dialog = HomeDialog.TileSizePicker
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_hidden_restore)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        dialog = HomeDialog.HiddenGames
+                                                    },
+                                                )
+                                            }
+                                            HomeMenuSection.Game -> {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.controls_title)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        controls = ScopeRequest(listOf(SettingScope.Global), null)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_auto_load_state)) },
+                                                    trailingIcon = { MenuSwitch(autoLoadState) },
+                                                    onClick = {
+                                                        autoLoadState = !autoLoadState
+                                                        gameSettings.autoLoadState = autoLoadState
+                                                    },
+                                                )
+                                            }
+                                            HomeMenuSection.Graphics -> {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.shader_title)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        shaders = ScopeRequest(listOf(SettingScope.Global), null)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.gpu_title)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        gpu = ScopeRequest(listOf(SettingScope.Global), null)
+                                                    },
+                                                )
+                                            }
+                                            HomeMenuSection.Boxart -> {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_thumbs_mobile)) },
+                                                    trailingIcon = { MenuSwitch(controller.thumbnailsOnMobile) },
+                                                    onClick = {
+                                                        controller.updateThumbnailsOnMobile(!controller.thumbnailsOnMobile)
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.home_thumbs_retry)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        controller.retryThumbnails()
+                                                    },
+                                                )
+                                            }
+                                            null -> Unit
+                                        }
+                                    }
                                 }
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_group_by_system)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        controller.groupBySystem()
-                                    },
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_thumbs_mobile)) },
-                                    trailingIcon = { MenuSwitch(controller.thumbnailsOnMobile) },
-                                    onClick = { controller.updateThumbnailsOnMobile(!controller.thumbnailsOnMobile) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.home_thumbs_retry)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        controller.retryThumbnails()
-                                    },
-                                )
                             }
                         }
                     },
