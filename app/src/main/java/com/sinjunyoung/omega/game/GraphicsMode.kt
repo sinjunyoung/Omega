@@ -47,6 +47,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             )
             GameSystem.PSP -> mapOf(PPSSPP_RESOLUTION_KEY to "${PSP_WIDTH * scale}x${PSP_HEIGHT * scale}")
             GameSystem.N3DS -> mapOf(AZAHAR_RESOLUTION_KEY to scale.toString())
+            GameSystem.GC, GameSystem.WII -> mapOf(DOLPHIN_RESOLUTION_KEY to scale.toString())
             else -> emptyMap()
         }
     }
@@ -57,6 +58,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val MELONDS_POTATO_KEY = "omega_melonds_potato"
         private const val PPSSPP_RESOLUTION_KEY = "ppsspp_internal_resolution"
         private const val AZAHAR_RESOLUTION_KEY = "citra_resolution_factor"
+        private const val DOLPHIN_RESOLUTION_KEY = "dolphin_efb_scale"
         private const val PSP_WIDTH = 480
         private const val PSP_HEIGHT = 272
         private const val LOW_END_GB = 7.0
@@ -66,7 +68,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
 
         fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA) emptyList() else when (system) {
             GameSystem.NDS -> entries
-            GameSystem.PSP, GameSystem.N3DS -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
+            GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
             else -> emptyList()
         }
 
