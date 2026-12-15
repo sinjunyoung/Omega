@@ -418,14 +418,21 @@ const char* glText(GLenum name) {
     return value != nullptr ? reinterpret_cast<const char*>(value) : "?";
 }
 
-const int kProbePoints[][2] = {{32, 32}, {128, 96}, {224, 160}, {128, 96 + kScreenHeight + 2}};
+const int kProbePoints[][2] = {{210, 121}, {128, 14}, {53, 89}, {128, 96}};
 
 std::string readTexture(GLuint texture, int scale) {
+    GLint packBuffer = 0;
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &packBuffer);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
     GLuint fbo = 0;
     glGenFramebuffers(1, &fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
     std::string out;
+    if (packBuffer != 0) {
+        out = " pbo";
+    }
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         out = " incomplete";
     } else {
@@ -439,6 +446,7 @@ std::string readTexture(GLuint texture, int scale) {
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDeleteFramebuffers(1, &fbo);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(packBuffer));
     return out;
 }
 
@@ -518,7 +526,7 @@ void probeBlitter() {
 
 void probeFrame(const char* path, GLuint texture, int scale) {
     ++g_probeFrame;
-    if (g_probeFrame != 300 && g_probeFrame != 900) {
+    if (g_probeFrame % 600 != 300 || g_probeFrame > 3300) {
         return;
     }
     std::string gpu = texture != 0 ? readTexture(texture, scale) : std::string(" -");
