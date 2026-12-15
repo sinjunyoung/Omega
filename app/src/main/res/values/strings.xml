@@ -31,6 +31,17 @@
     <string name="controls_origin_global">Global</string>
     <string name="controls_origin_own">Custom</string>
     <string name="controls_origin_platform">Platform</string>
+    <string name="controls_preset_apply">Load</string>
+    <string name="controls_preset_delete">Delete</string>
+    <string name="controls_preset_delete_message">Delete the \'%1$s\' key set?</string>
+    <string name="controls_preset_hint">Save button layouts you use often and swap them in</string>
+    <string name="controls_preset_new">New key set name</string>
+    <string name="controls_preset_none">Not selected</string>
+    <string name="controls_preset_overwrite">Overwrite with the current layout</string>
+    <string name="controls_preset_rename">Rename</string>
+    <string name="controls_preset_save">+ Save the current layout as a new key set</string>
+    <string name="controls_preset_subtitle">Loading replaces the buttons set at this level with the key set</string>
+    <string name="controls_preset_title">Key sets</string>
     <string name="controls_reset_message">Clear the %1$d buttons set here and go back to automatic?</string>
     <string name="controls_reset_title">Back to automatic</string>
     <string name="controls_title">Controls</string>

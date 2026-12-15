@@ -82,10 +82,18 @@ import com.sinjunyoung.omega.ui.common.pressable
 import com.sinjunyoung.omega.ui.home.ActionMenuDialog
 import com.sinjunyoung.omega.ui.home.ConfirmDialog
 import com.sinjunyoung.omega.ui.home.MenuAction
+import com.sinjunyoung.omega.ui.home.TextInputDialog
 import com.sinjunyoung.omega.ui.home.focusBorder
 import kotlin.math.ceil
 
 private const val CAPTURE_SECONDS = 5
+
+private sealed interface PresetMenu {
+    data object Root : PresetMenu
+    data class Item(val name: String) : PresetMenu
+}
+
+private data class PresetEditor(val original: String?)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -99,10 +107,16 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
     val wiiChoices = remember { WiiControllerChoices(context) }
     val wii = remember(scope, revision) { if (scope.system == GameSystem.WII) wiiChoices.resolve(scope) else WiiController.DEFAULT }
     val groups = remember(scope, wii) { ControlLayouts.groupsFor(scope.system, wii) }
+    val availableControls = remember(groups) { groups.flatMap { group -> group.items.map { it.control } }.toSet() }
     var pickWii by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf<ControlItem?>(null) }
     var lastControl by remember { mutableStateOf<InputControl?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
+    val presetNames = remember(revision) { profiles.presetNames() }
+    val matchingPreset = remember(scope, revision, availableControls) { profiles.matchingPreset(scope, availableControls) }
+    var presetMenu by remember { mutableStateOf<PresetMenu?>(null) }
+    var presetEditor by remember { mutableStateOf<PresetEditor?>(null) }
+    var confirmDeletePreset by remember { mutableStateOf<String?>(null) }
     val autoFocus = remember { FocusRequester() }
     val rowFocus = remember { mutableMapOf<InputControl, FocusRequester>() }
 
@@ -160,10 +174,21 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
                         onClick = { if (overrides.isNotEmpty()) confirmReset = true },
                     )
                 }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ChoiceCard(
+                        title = stringResource(R.string.controls_preset_title),
+                        value = matchingPreset ?: stringResource(R.string.controls_preset_none),
+                        hint = stringResource(R.string.controls_preset_hint),
+                        own = matchingPreset != null,
+                        onClick = { presetMenu = PresetMenu.Root },
+                    )
+                }
                 if (scope.system == GameSystem.WII) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        WiiControllerCard(
-                            controller = wii,
+                        ChoiceCard(
+                            title = stringResource(R.string.wii_controller_title),
+                            value = stringResource(wii.labelRes),
+                            hint = stringResource(wii.hintRes),
                             own = wiiChoices.own(scope) != null,
                             onClick = { pickWii = true },
                         )
@@ -246,6 +271,67 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
         )
     }
 
+    when (val menu = presetMenu) {
+        PresetMenu.Root -> {
+            val actions = mutableListOf(MenuAction(stringResource(R.string.controls_preset_save)) { presetEditor = PresetEditor(null) })
+            for (name in presetNames) {
+                actions += MenuAction(checked(name == matchingPreset, name)) { presetMenu = PresetMenu.Item(name) }
+            }
+            ActionMenuDialog(
+                title = stringResource(R.string.controls_preset_title),
+                actions = actions,
+                subtitle = stringResource(R.string.controls_preset_subtitle),
+                onDismiss = { presetMenu = null },
+            )
+        }
+        is PresetMenu.Item -> ActionMenuDialog(
+            title = menu.name,
+            actions = listOf(
+                MenuAction(stringResource(R.string.controls_preset_apply)) {
+                    profiles.applyPreset(menu.name, scope, availableControls)
+                    revision++
+                },
+                MenuAction(stringResource(R.string.controls_preset_overwrite)) {
+                    profiles.savePreset(menu.name, scope)
+                    revision++
+                },
+                MenuAction(stringResource(R.string.controls_preset_rename)) { presetEditor = PresetEditor(menu.name) },
+                MenuAction(stringResource(R.string.controls_preset_delete)) { confirmDeletePreset = menu.name },
+            ),
+            onBack = { presetMenu = PresetMenu.Root },
+            onDismiss = { presetMenu = null },
+        )
+        null -> Unit
+    }
+
+    presetEditor?.let { editor ->
+        TextInputDialog(
+            title = stringResource(if (editor.original == null) R.string.controls_preset_new else R.string.controls_preset_rename),
+            initial = editor.original.orEmpty(),
+            onConfirm = { name ->
+                if (editor.original == null) {
+                    profiles.savePreset(name, scope)
+                } else {
+                    profiles.renamePreset(editor.original, name)
+                }
+                revision++
+            },
+            onDismiss = { presetEditor = null },
+        )
+    }
+
+    confirmDeletePreset?.let { name ->
+        ConfirmDialog(
+            title = stringResource(R.string.controls_preset_delete),
+            message = stringResource(R.string.controls_preset_delete_message, name),
+            onConfirm = {
+                profiles.deletePreset(name)
+                revision++
+            },
+            onDismiss = { confirmDeletePreset = null },
+        )
+    }
+
     if (confirmReset) {
         ConfirmDialog(
             title = stringResource(R.string.controls_reset_title),
@@ -309,7 +395,7 @@ private fun AutoCard(scope: SettingScope, customCount: Int, modifier: Modifier, 
 }
 
 @Composable
-private fun WiiControllerCard(controller: WiiController, own: Boolean, onClick: () -> Unit) {
+private fun ChoiceCard(title: String, value: String, hint: String, own: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
@@ -326,14 +412,14 @@ private fun WiiControllerCard(controller: WiiController, own: Boolean, onClick: 
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.wii_controller_title), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             Text(
-                stringResource(controller.labelRes),
+                value,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface,
             )
-            Text(stringResource(controller.hintRes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         Text(
             "›",

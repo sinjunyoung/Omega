@@ -31,6 +31,17 @@
     <string name="controls_origin_global">전체</string>
     <string name="controls_origin_own">직접</string>
     <string name="controls_origin_platform">플랫폼</string>
+    <string name="controls_preset_apply">불러오기</string>
+    <string name="controls_preset_delete">삭제</string>
+    <string name="controls_preset_delete_message">\'%1$s\' 키셋을 삭제할까요?</string>
+    <string name="controls_preset_hint">자주 쓰는 버튼 배치를 저장해 두고 바꿔 끼워요</string>
+    <string name="controls_preset_new">새 키셋 이름</string>
+    <string name="controls_preset_none">선택 안 함</string>
+    <string name="controls_preset_overwrite">지금 배치로 덮어쓰기</string>
+    <string name="controls_preset_rename">이름 바꾸기</string>
+    <string name="controls_preset_save">+ 지금 배치를 새 키셋으로 저장</string>
+    <string name="controls_preset_subtitle">불러오면 이 단계에서 직접 지정한 버튼이 키셋 내용으로 바뀌어요</string>
+    <string name="controls_preset_title">키셋</string>
     <string name="controls_reset_message">여기서 직접 지정한 버튼 %1$d개를 지우고 자동으로 돌아갈까요?</string>
     <string name="controls_reset_title">자동으로 되돌리기</string>
     <string name="controls_title">키 설정</string>
