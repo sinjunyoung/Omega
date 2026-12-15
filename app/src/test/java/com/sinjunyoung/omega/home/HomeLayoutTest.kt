@@ -118,7 +118,8 @@ class HomeLayoutTest {
     fun groupBySystemBuildsOneFolderPerSystemKeepingOrder() {
         val roms = listOf(RomRef("a", "GBA"), RomRef("b", "GB"), RomRef("c", "GBA"))
         val layout = games("c", "b", "a").groupBySystem(roms, name)
-        assertEquals(collections, layout.items.take(2))
+        assertEquals(collections.take(2), layout.items.take(2))
+        assertEquals(HomeItem.Collection(CollectionKind.ALL), layout.items.last())
         assertEquals(listOf("GB", "GBA"), layout.content().map { (it as HomeItem.Folder).name })
         assertEquals(listOf("c", "a"), (layout.content()[1] as HomeItem.Folder).games)
     }
@@ -137,7 +138,7 @@ class HomeLayoutTest {
         val moved = start.move(HomeItem.Collection(CollectionKind.HISTORY).key, 2)
         val layout = moved.sync(listOf(RomRef("a", "FC")), true, name, newId)
         assertEquals(HomeItem.Collection(CollectionKind.HISTORY), layout.items[2])
-        assertEquals(3, layout.items.size)
+        assertEquals(4, layout.items.size)
     }
 
     @Test
@@ -160,6 +161,7 @@ class HomeLayoutTest {
         val start = HomeLayout().sync(listOf(RomRef("a", "FC")), true, name, newId).withCustomCollections(listOf("x", "y"))
         assertEquals(HomeItem.CustomCollectionItem("x"), start.items[2])
         assertEquals(HomeItem.CustomCollectionItem("y"), start.items[3])
+        assertEquals(HomeItem.Collection(CollectionKind.ALL), start.items.last())
         val grouped = start.groupBySystem(listOf(RomRef("a", "FC")), name)
         assertEquals(listOf("x", "y"), grouped.items.filterIsInstance<HomeItem.CustomCollectionItem>().map { it.id })
         val removed = grouped.withCustomCollections(listOf("y"))

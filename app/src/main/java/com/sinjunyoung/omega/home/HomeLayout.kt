@@ -164,7 +164,7 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         val list = items.filter { it !is HomeItem.CustomCollectionItem || it.id in ids }.toMutableList()
         for (id in ids) {
             if (list.none { it is HomeItem.CustomCollectionItem && it.id == id }) {
-                val position = list.indexOfLast { it is HomeItem.Collection || it is HomeItem.CustomCollectionItem } + 1
+                val position = list.indexOfLast { (it is HomeItem.Collection && it.kind != CollectionKind.ALL) || it is HomeItem.CustomCollectionItem } + 1
                 list.add(position, HomeItem.CustomCollectionItem(id))
             }
         }
