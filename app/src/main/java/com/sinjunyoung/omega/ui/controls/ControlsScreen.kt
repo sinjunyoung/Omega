@@ -67,6 +67,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.core.WiiController
+import com.sinjunyoung.omega.core.WiiControllerChoices
 import com.sinjunyoung.omega.scope.ScopeLevel
 import com.sinjunyoung.omega.input.ControlProfiles
 import com.sinjunyoung.omega.scope.SettingScope
@@ -76,7 +79,9 @@ import com.sinjunyoung.omega.input.ResolvedControl
 import com.sinjunyoung.omega.ui.common.ScopeHeader
 import com.sinjunyoung.omega.ui.common.ScopeTabs
 import com.sinjunyoung.omega.ui.common.pressable
+import com.sinjunyoung.omega.ui.home.ActionMenuDialog
 import com.sinjunyoung.omega.ui.home.ConfirmDialog
+import com.sinjunyoung.omega.ui.home.MenuAction
 import com.sinjunyoung.omega.ui.home.focusBorder
 import kotlin.math.ceil
 
@@ -91,7 +96,10 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
     var revision by remember { mutableIntStateOf(0) }
     val resolved = remember(scope, revision) { profiles.resolve(scope) }
     val overrides = remember(scope, revision) { profiles.overrides(scope) }
-    val groups = remember(scope) { ControlLayouts.groupsFor(scope.system) }
+    val wiiChoices = remember { WiiControllerChoices(context) }
+    val wii = remember(scope, revision) { if (scope.system == GameSystem.WII) wiiChoices.resolve(scope) else WiiController.DEFAULT }
+    val groups = remember(scope, wii) { ControlLayouts.groupsFor(scope.system, wii) }
+    var pickWii by remember { mutableStateOf(false) }
     var capturing by remember { mutableStateOf<ControlItem?>(null) }
     var lastControl by remember { mutableStateOf<InputControl?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
@@ -152,6 +160,15 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
                         onClick = { if (overrides.isNotEmpty()) confirmReset = true },
                     )
                 }
+                if (scope.system == GameSystem.WII) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        WiiControllerCard(
+                            controller = wii,
+                            own = wiiChoices.own(scope) != null,
+                            onClick = { pickWii = true },
+                        )
+                    }
+                }
                 for (group in groups) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
@@ -201,6 +218,31 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
                 stopCapture()
             },
             onCancel = ::stopCapture,
+        )
+    }
+
+    if (pickWii) {
+        val own = wiiChoices.own(scope)
+        val actions = mutableListOf<MenuAction>()
+        if (scope is SettingScope.Game) {
+            val label = stringResource(R.string.wii_controller_platform_default, stringResource(wiiChoices.inherited(scope).labelRes))
+            actions += MenuAction(checked(own == null, label)) {
+                wiiChoices.set(scope, null)
+                revision++
+            }
+        }
+        for (controller in WiiController.entries) {
+            val selected = if (scope is SettingScope.Game) own == controller else wii == controller
+            actions += MenuAction(checked(selected, stringResource(controller.labelRes))) {
+                wiiChoices.set(scope, if (scope !is SettingScope.Game && controller == WiiController.DEFAULT) null else controller)
+                revision++
+            }
+        }
+        ActionMenuDialog(
+            title = stringResource(R.string.wii_controller_title),
+            actions = actions,
+            subtitle = stringResource(R.string.wii_controller_subtitle),
+            onDismiss = { pickWii = false },
         )
     }
 
@@ -265,6 +307,44 @@ private fun AutoCard(scope: SettingScope, customCount: Int, modifier: Modifier, 
         }
     }
 }
+
+@Composable
+private fun WiiControllerCard(controller: WiiController, own: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .focusBorder(focused, corner = 16.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.surfaceVariant.copy(alpha = if (own) 0.9f else 0.6f))
+            .then(if (own) Modifier.border(1.5.dp, colors.primary.copy(alpha = 0.6f), RoundedCornerShape(16.dp)) else Modifier)
+            .pressable(interaction, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.wii_controller_title), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Text(
+                stringResource(controller.labelRes),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface,
+            )
+            Text(stringResource(controller.hintRes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        Text(
+            "›",
+            style = MaterialTheme.typography.titleLarge,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+private fun checked(selected: Boolean, label: String): String = if (selected) "✓ $label" else label
 
 @Composable
 private fun ControlRow(

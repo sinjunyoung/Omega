@@ -348,4 +348,17 @@
     <string name="home_hidden_restore">Restore removed games</string>
     <string name="home_hidden_restore_all">Restore all (%1$d)</string>
     <string name="home_submenu">%1$s ›</string>
+    <string name="wii_controller_title">Wii controller</string>
+    <string name="wii_controller_subtitle">Applies from the next launch</string>
+    <string name="wii_controller_platform_default">Platform setting (%1$s)</string>
+    <string name="wii_controller_classic_pro">Classic Controller Pro</string>
+    <string name="wii_controller_classic_pro_hint">Plays like a normal gamepad, for games that support it</string>
+    <string name="wii_controller_nunchuk">Wii Remote + Nunchuk</string>
+    <string name="wii_controller_nunchuk_hint">Left stick is the Nunchuk, right stick is the pointer</string>
+    <string name="wii_controller_sideways">Wii Remote (sideways)</string>
+    <string name="wii_controller_sideways_hint">For games held sideways like an NES pad</string>
+    <string name="wii_controller_upright">Wii Remote (upright)</string>
+    <string name="wii_controller_upright_hint">Remote only, right stick is the pointer</string>
+    <string name="wii_shake_remote">Shake Remote</string>
+    <string name="wii_shake_nunchuk">Shake Nunchuk</string>
 </resources>

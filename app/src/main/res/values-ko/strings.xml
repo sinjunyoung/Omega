@@ -348,4 +348,17 @@
     <string name="home_hidden_restore">뺀 게임 복구</string>
     <string name="home_hidden_restore_all">모두 복구 (%1$d개)</string>
     <string name="home_submenu">%1$s ›</string>
+    <string name="wii_controller_title">Wii 컨트롤러</string>
+    <string name="wii_controller_subtitle">다음 실행부터 적용돼요</string>
+    <string name="wii_controller_platform_default">플랫폼 설정 따름 (%1$s)</string>
+    <string name="wii_controller_classic_pro">클래식 컨트롤러 Pro</string>
+    <string name="wii_controller_classic_pro_hint">지원하는 게임은 일반 패드처럼 플레이해요</string>
+    <string name="wii_controller_nunchuk">리모컨 + 눈차크</string>
+    <string name="wii_controller_nunchuk_hint">왼쪽 스틱은 눈차크, 오른쪽 스틱은 포인터</string>
+    <string name="wii_controller_sideways">리모컨 (가로)</string>
+    <string name="wii_controller_sideways_hint">패미컴 패드처럼 가로로 쥐는 게임용</string>
+    <string name="wii_controller_upright">리모컨 (세로)</string>
+    <string name="wii_controller_upright_hint">리모컨만, 오른쪽 스틱은 포인터</string>
+    <string name="wii_shake_remote">리모컨 흔들기</string>
+    <string name="wii_shake_nunchuk">눈차크 흔들기</string>
 </resources>

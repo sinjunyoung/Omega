@@ -3,6 +3,7 @@ package com.sinjunyoung.omega.ui.controls
 import androidx.annotation.StringRes
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.core.WiiController
 import com.sinjunyoung.omega.input.InputControl
 
 data class ControlItem(val control: InputControl, val badge: String, @StringRes val caption: Int? = null)
@@ -10,10 +11,10 @@ data class ControlItem(val control: InputControl, val badge: String, @StringRes 
 data class ControlGroup(@StringRes val title: Int, val items: List<ControlItem>)
 
 object ControlLayouts {
-    fun groupsFor(system: GameSystem?): List<ControlGroup> {
-        val face = faceFor(system)
-        val shoulders = shouldersFor(system)
-        val systemButtons = systemButtonsFor(system)
+    fun groupsFor(system: GameSystem?, wii: WiiController = WiiController.DEFAULT): List<ControlGroup> {
+        val face = if (system == GameSystem.WII) wiiFace(wii) else faceFor(system)
+        val shoulders = if (system == GameSystem.WII) wiiShoulders(wii) else shouldersFor(system)
+        val systemButtons = if (system == GameSystem.WII) wiiSystemButtons(wii) else systemButtonsFor(system)
         return listOfNotNull(
             ControlGroup(R.string.controls_group_direction, DIRECTIONS),
             face.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_face, it) },
@@ -29,6 +30,33 @@ object ControlLayouts {
         ControlItem(InputControl.Left, "←"),
         ControlItem(InputControl.Right, "→"),
     )
+
+    private fun wiiFace(wii: WiiController): List<ControlItem> = when (wii) {
+        WiiController.CLASSIC_PRO -> items(InputControl.A to "A", InputControl.B to "B", InputControl.X to "X", InputControl.Y to "Y")
+        WiiController.NUNCHUK -> items(InputControl.A to "A", InputControl.B to "B", InputControl.X to "C", InputControl.Y to "Z")
+        WiiController.SIDEWAYS -> items(InputControl.B to "1", InputControl.A to "2", InputControl.X to "A", InputControl.Y to "B")
+        WiiController.UPRIGHT -> items(InputControl.A to "A", InputControl.B to "B", InputControl.X to "1", InputControl.Y to "2")
+    }
+
+    private fun wiiShoulders(wii: WiiController): List<ControlItem> = when (wii) {
+        WiiController.CLASSIC_PRO -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
+        WiiController.NUNCHUK -> listOf(
+            ControlItem(InputControl.R2, "≋", R.string.wii_shake_remote),
+            ControlItem(InputControl.L2, "≋", R.string.wii_shake_nunchuk),
+        )
+        WiiController.SIDEWAYS, WiiController.UPRIGHT -> listOf(ControlItem(InputControl.R2, "≋", R.string.wii_shake_remote))
+    }
+
+    private fun wiiSystemButtons(wii: WiiController): List<ControlItem> = when (wii) {
+        WiiController.NUNCHUK -> items(
+            InputControl.R to "+",
+            InputControl.L to "−",
+            InputControl.Start to "1",
+            InputControl.Select to "2",
+            InputControl.R3 to "HOME",
+        )
+        else -> items(InputControl.Start to "+", InputControl.Select to "−", InputControl.R3 to "HOME")
+    }
 
     private fun items(vararg pairs: Pair<InputControl, String>): List<ControlItem> = pairs.map { ControlItem(it.first, it.second) }
 
@@ -56,11 +84,10 @@ object ControlLayouts {
     }
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> emptyList()
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII -> emptyList()
         GameSystem.SATURN -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
         GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")
-        GameSystem.WII -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
         GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.N3DS -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
         GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
