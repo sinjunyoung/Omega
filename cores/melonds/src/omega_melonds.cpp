@@ -409,6 +409,8 @@ void logf(const char* format, ...) {
     vsnprintf(text, sizeof(text), format, args);
     va_end(args);
     OmegaMelonDS::log(1, text);
+    std::ofstream file(g_systemDirectory + "/omega_melonds_diag.txt", std::ios::app);
+    file << text << '\n';
 }
 
 const char* glText(GLenum name) {
