@@ -604,7 +604,9 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setOption(JNIEnv* env, j
     auto found = g_host->options.find(k);
     if (found != g_host->options.end() && found->second != v) {
         found->second = v;
-        g_host->optionsChanged = true;
+        if (g_host->gameLoaded) {
+            g_host->optionsChanged = true;
+        }
     }
     env->ReleaseStringUTFChars(value, v);
     env->ReleaseStringUTFChars(key, k);
