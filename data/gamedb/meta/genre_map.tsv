@@ -1,0 +1,243 @@
+term	codes
+** demo **
+2d fighting	FIGHTING
+2d platformer	PLATFORM
+3d fighting	FIGHTING
+3d platformer	PLATFORM
+action	ACTION
+action beat'em up	BEAT_EM_UP
+action fighting	ACTION FIGHTING
+action role-playing	ACTION_RPG
+action rpg	ACTION_RPG
+action shooter	ACTION SHOOTER
+action strategy	ACTION STRATEGY
+adult	ADULT
+adventure	ADVENTURE
+adventure data	ADVENTURE
+adventure mini games	ADVENTURE PARTY
+adventure simulation	ADVENTURE SIMULATION
+arcade
+arpg	ACTION_RPG
+backgammon	TABLE
+baseball	SPORTS
+basketball	SPORTS
+battle card	TABLE
+beach volleyball	SPORTS
+beat 'em up	BEAT_EM_UP
+beat'em up	BEAT_EM_UP
+bike racing	RACING
+billiards	SPORTS
+blackjack	GAMBLING
+board	TABLE
+board - *	TABLE
+board game	TABLE
+bowling	SPORTS
+boxing	SPORTS
+breakout	ACTION
+breeding	BREEDING
+browser
+building	SIMULATION
+business simulation	SIMULATION
+card	TABLE
+card battle	TABLE
+cards	TABLE
+casino	GAMBLING
+casual game
+chess	TABLE
+climbing	SPORTS
+coaching	SPORTS
+colouring book	EDUCATIONAL
+colouring game	EDUCATIONAL
+compilation	COMPILATION
+constructing	SIMULATION
+construction simulation	SIMULATION
+cooking	SIMULATION
+cricket	SPORTS
+crossword	PUZZLE
+dance	RHYTHM
+dancing	RHYTHM
+darts	SPORTS
+data
+data music	RHYTHM
+dating	DATING
+dating simulation	DATING
+demo
+drawing	EDUCATIONAL
+driving	RACING
+educational	EDUCATIONAL
+email
+emulator
+entertainment - young children
+exercise	FITNESS
+extreme sports - *	SPORTS
+fantasy
+fighter	FIGHTING
+fighting	FIGHTING
+first person action	ACTION
+first person rpg	RPG
+first person shooter	FPS
+first-person shooter	FPS
+fishing	SPORTS
+fitness	FITNESS
+flight simulation	SIMULATION
+flight simulator	SIMULATION
+football	SPORTS
+fps	FPS
+futuristic racing	RACING
+gambling	GAMBLING
+go	TABLE
+golf	SPORTS
+gun	GUN
+hack and slash	ACTION
+hanafuda	TABLE
+health	FITNESS
+hidden object	PUZZLE
+historic
+hockey	SPORTS
+horror	HORROR
+horse racing	SPORTS
+horse racing & ride	SPORTS
+horse ride	SPORTS
+horse riding	SPORTS
+hunting	SPORTS
+hunting and fishing	SPORTS
+igo	TABLE
+illustration puzzle	PUZZLE
+interactive comic	VISUAL_NOVEL
+interactive fiction	VISUAL_NOVEL
+interactive movie	ADVENTURE
+jigsaw	PUZZLE
+jigsaw puzzle	PUZZLE
+jogging	FITNESS
+jrpg	RPG
+karaoke	RHYTHM
+kart racing	RACING
+kendo	SPORTS
+laser disc
+life simulation	SIMULATION
+lightgun shooter	GUN
+mahjong	TABLE
+mahjong & puzzle	TABLE PUZZLE
+mahjong hanafuda	TABLE
+management simulation	SIMULATION
+martial arts	FIGHTING
+maze	ACTION
+mini games	PARTY
+mini golf	SPORTS
+miscellaneous
+mmorpg	RPG
+modern day
+motocross	SPORTS
+motorcycle racing	RACING
+mountain bike	SPORTS
+mountain biking	SPORTS
+multimedia
+music	RHYTHM
+off-road racing	RACING
+pachinko	GAMBLING
+party	PARTY
+party game	PARTY
+pda
+picture
+pictures
+pinball	PINBALL
+ping pong	SPORTS
+platform	PLATFORM
+platformer	PLATFORM
+point-and-click	ADVENTURE
+poker	GAMBLING
+pool	SPORTS
+puzzle	PUZZLE
+pétanque	SPORTS
+quiz	QUIZ
+racing	RACING
+racing - *	RACING
+rail shooter	GUN
+real-time strategy	STRATEGY
+reversi	TABLE
+rhythm	RHYTHM
+roguelike	ROGUELIKE
+role-playing	RPG
+role-playing (rpg)	RPG
+rpg	RPG
+rpg - roguelike	ROGUELIKE
+rugby	SPORTS
+run and gun	SHOOTER
+sampler
+sci-fi
+shogi	TABLE
+shoot 'em up	SHMUP
+shoot'em up	SHMUP
+shooter	SHOOTER
+shooting	SHOOTER
+sim racing	RACING
+simulation	SIMULATION
+simulation breeding	BREEDING
+sing	RHYTHM
+skate	SPORTS
+skateboarding	SPORTS
+ski	SPORTS
+slide puzzle	PUZZLE
+snowboard racing	SPORTS
+snowboarding	SPORTS
+soccer	SPORTS
+soccer manager	SPORTS SIMULATION
+software
+sound novel	VISUAL_NOVEL
+sports	SPORTS
+sports - *	SPORTS
+sports - compilation	SPORTS COMPILATION
+sports - racing	RACING
+sports - soccer manager	SPORTS SIMULATION
+sports with animals	SPORTS
+srpg	SRPG
+stealth action	ACTION
+strategy	STRATEGY
+strategy breeding constructing	STRATEGY BREEDING SIMULATION
+strategy rpg	SRPG
+sumo	SPORTS
+surfing	SPORTS
+survival horror	HORROR
+table hockey	SPORTS
+table tennis	SPORTS
+tactical rpg	SRPG
+tarot	TABLE
+tennis	SPORTS
+tetris	PUZZLE
+thinking	PUZZLE
+third-person shooter	SHOOTER
+tower defense	STRATEGY
+traditional
+train simulation	SIMULATION
+trivia	QUIZ
+truck racing	RACING
+turn-based strategy	STRATEGY
+tv game show	QUIZ
+utility
+various
+video
+videos
+virtual pet	BREEDING
+visual novel	VISUAL_NOVEL
+volleyball	SPORTS
+wargame	STRATEGY
+watercraft racing	RACING
+wrestling	SPORTS
+교육	EDUCATIONAL
+기타
+대전액션	FIGHTING
+댄스	RHYTHM
+드라이빙	RACING
+레이싱	RACING
+리듬	RHYTHM
+보드	TABLE
+슈팅	SHOOTER
+스포츠	SPORTS
+시뮬레이션	SIMULATION
+액션	ACTION
+어드벤처	ADVENTURE
+음악	RHYTHM
+전략	STRATEGY
+퀴즈	QUIZ
+퍼즐	PUZZLE
+플랫포머	PLATFORM

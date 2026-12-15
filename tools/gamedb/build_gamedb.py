@@ -40,6 +40,13 @@ NINTENDO_DISC = {"GC", "WII"}
 NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "naomi2": "NAOMI2"}
 NAOMI_THUMBS = {"NAOMI": "Sega_-_Naomi", "NAOMI2": "Sega_-_Naomi_2"}
 GB_FAMILY = {"GB", "GBC"}
+COMPANY_SPLIT = re.compile(r"\s+/\s+|\s*;\s*|,\s+(?!(?:Inc|Ltd|LLC|Co|Corp|S\.A|K\.K)\b)")
+COMPANY_SUFFIX = re.compile(r"[,\s]+(Inc\.?|Incorporated|Corporation|Corp\.?|Co\.?,?\s*Ltd\.?|Co\.|Ltd\.?|Limited|LLC|GmbH|K\.K\.|S\.A\.|S\.r\.l\.)$", re.I)
+COMPANY_SKIP = {"", "unknown", "<unknown>", "n/a", "none", "bootleg", "hack", "homebrew", "various", "-"}
+GENRE_SPLIT = re.compile(r"\s*[/,]\s*")
+GENRE_CLEAN = re.compile(r"\s*\([^)]*\)|;")
+GENRE_PRIMARY_ONLY = {"mini games"}
+YEAR = re.compile(r"^(19[5-9]\d|20[0-4]\d)")
 
 
 def base_title(name):
@@ -106,6 +113,7 @@ class Builder:
             "id": game_id, "system": system, "name": name, "title": base_title(name),
             "title_ko": title_ko, "region": region_of(name, region), "thumb": thumb,
             "priority": priority_of(name, region),
+            "year": None, "developer": [], "publisher": [], "genres": [],
         })
         return game_id
 
@@ -409,6 +417,182 @@ def apply_korean_by_name(source, builder):
             builder.set_korean(game["id"], files[name].get(game["title"]))
 
 
+class Metadata:
+    def __init__(self, source):
+        meta = source / "meta"
+        with open(meta / "genres.tsv", encoding="utf-8") as handle:
+            self.genres = list(csv.DictReader(handle, delimiter="\t"))
+        self.parents = {row["code"]: row["parent"] for row in self.genres}
+        self.exact = {}
+        self.prefix = []
+        with open(meta / "genre_map.tsv", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                codes = (row["codes"] or "").split()
+                unknown = [code for code in codes if code not in self.parents]
+                if unknown:
+                    raise SystemExit(f"genre_map.tsv: unknown code {unknown} for {row['term']}")
+                if row["term"].endswith("*"):
+                    self.prefix.append((row["term"][:-1], codes))
+                else:
+                    self.exact[row["term"]] = codes
+        self.prefix.sort(key=lambda item: -len(item[0]))
+        self.aliases = {}
+        alias_path = meta / "company_aliases.tsv"
+        if alias_path.exists():
+            with open(alias_path, encoding="utf-8") as handle:
+                for row in csv.DictReader(handle, delimiter="\t"):
+                    self.aliases[company_key(row["name"])] = row["canonical"]
+        self.unmapped = defaultdict(int)
+        self.spellings = defaultdict(lambda: defaultdict(int))
+
+    def genre_codes(self, text):
+        codes = []
+        for index, part in enumerate(GENRE_SPLIT.split(GENRE_CLEAN.sub("", str(text or "")).strip())):
+            term = re.sub(r"\s+", " ", part.strip().lower())
+            if not term or (index > 0 and term in GENRE_PRIMARY_ONLY):
+                continue
+            found = self.exact.get(term)
+            if found is None:
+                found = next((c for p, c in self.prefix if term.startswith(p)), None)
+            if found is None:
+                self.unmapped[term] += 1
+                continue
+            codes.extend(code for code in found if code not in codes)
+        implied = {self.parents[code] for code in codes if self.parents[code]}
+        return [code for code in codes if code not in implied]
+
+    def companies(self, text):
+        names = []
+        for part in COMPANY_SPLIT.split(str(text or "").strip()):
+            name = re.sub(r"\s+", " ", part).strip(" ,.?")
+            name = COMPANY_SUFFIX.sub("", name).strip(" ,")
+            if HANGUL.search(name) or name.lower() in COMPANY_SKIP:
+                continue
+            key = company_key(name)
+            if not key:
+                continue
+            name = self.aliases.get(key, name)
+            key = company_key(name)
+            self.spellings[key][name] += 1
+            if key not in names:
+                names.append(key)
+        return names
+
+    def display(self, key):
+        spellings = self.spellings[key]
+        return max(spellings, key=lambda name: (spellings[name], name))
+
+
+def company_key(name):
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", name).lower())
+
+
+def year_of(value):
+    match = YEAR.match(str(value or "").strip())
+    return int(match.group(1)) if match else None
+
+
+def apply_meta(builder, meta, game_id, developer=None, publisher=None, year=None, genre=None):
+    game = builder.game(game_id)
+    if not game["developer"]:
+        game["developer"] = meta.companies(developer)
+    if not game["publisher"]:
+        game["publisher"] = meta.companies(publisher)
+    if game["year"] is None:
+        game["year"] = year_of(year)
+    if not game["genres"]:
+        game["genres"] = meta.genre_codes(genre)
+
+
+TDB_FILES = {"nds_dstdb.xlsx": "NDS", "3dstdb.xlsx": "N3DS", "wiitdb.xlsx": None}
+KOREAN_META_SHEETS = {"PlayStation": "PS1", "PSP": "PSP"}
+
+
+def load_meta_tdb(source, builder, meta):
+    for file_name, fixed in TDB_FILES.items():
+        sheet = openpyxl.load_workbook(source / file_name, read_only=True).worksheets[0]
+        for row in list(sheet.iter_rows(values_only=True))[1:]:
+            code = str(row[0] or "")[:4].upper()
+            if len(code) < 4:
+                continue
+            system = fixed or ("GC" if code[0] in "GDP" else "WII")
+            game_id = builder.by_id.get((system, code))
+            if game_id:
+                apply_meta(builder, meta, game_id, row[3], row[4], row[5], row[6])
+
+
+def load_meta_korean(source, builder, meta):
+    path = source / "korean_titles.xlsx"
+    if not path.exists():
+        return
+    book = openpyxl.load_workbook(path, read_only=True)
+    for sheet_name, system in KOREAN_META_SHEETS.items():
+        for row in list(book[sheet_name].iter_rows(values_only=True))[1:]:
+            if not row[0] or "DEMO" in str(row[6] or ""):
+                continue
+            game_id = builder.by_id.get((system, id_key(str(row[0]))))
+            if game_id:
+                apply_meta(builder, meta, game_id, row[3], row[4], row[5], row[6])
+
+
+def load_meta_libretro(source, builder, meta):
+    for path in sorted((source / "meta" / "libretro").glob("*.tsv")):
+        system = path.stem
+        families = sorted(GB_FAMILY) if system in GB_FAMILY else [system]
+        with open(path, encoding="utf-8") as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                if row["kind"] == "crc":
+                    targets = [g for family in families for g in builder.by_crc.get((family, row["key"]), [])]
+                else:
+                    found = builder.by_id.get((system, id_key(row["key"])))
+                    targets = [found] if found else []
+                for game_id in targets:
+                    apply_meta(builder, meta, game_id, row["developer"], row["publisher"], row["releaseyear"], row["genre"])
+
+
+def load_meta_arcade(source, builder, meta):
+    path = source / "arcade" / ARCADE_DAT
+    if not path.exists():
+        return
+    by_set = {}
+    for system, kind, value, extra, game_id in builder.ids:
+        if system == "ARCADE" and kind == "id":
+            by_set[value] = game_id
+    with open(path, encoding="utf-8") as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            game_id = by_set.get(row["romset"].upper())
+            if game_id:
+                apply_meta(builder, meta, game_id, developer=row["manufacturer"], year=row["year"])
+
+
+def fill_meta_from_siblings(builder):
+    best = {}
+    for game in sorted(builder.games, key=lambda g: -g["priority"]):
+        key = (game["system"], name_key(game["title"]))
+        slot = best.setdefault(key, {})
+        for field in ("developer", "publisher", "year", "genres"):
+            if game[field] and field not in slot:
+                slot[field] = game[field]
+    for game in builder.games:
+        slot = best.get((game["system"], name_key(game["title"])), {})
+        for field, value in slot.items():
+            if not game[field]:
+                game[field] = list(value) if isinstance(value, list) else value
+
+
+def load_metadata(source, builder):
+    meta = Metadata(source)
+    load_meta_tdb(source, builder, meta)
+    load_meta_korean(source, builder, meta)
+    load_meta_libretro(source, builder, meta)
+    load_meta_arcade(source, builder, meta)
+    fill_meta_from_siblings(builder)
+    if meta.unmapped:
+        terms = ", ".join(f"{term} ({count})" for term, count in sorted(meta.unmapped.items(), key=lambda item: -item[1]))
+        raise SystemExit(f"genre_map.tsv: unmapped genre terms: {terms}")
+    return meta
+
+
 def build(source, output):
     builder = Builder()
     load_dat(source, builder)
@@ -423,6 +607,7 @@ def build(source, output):
     load_arcade(source, builder)
     load_naomi(source, builder)
     fill_thumbnails(builder)
+    meta = load_metadata(source, builder)
     for game in builder.games:
         if game["title_ko"]:
             builder.add_name(game["system"], game["title_ko"], game["id"])
@@ -439,16 +624,32 @@ def build(source, output):
             title_ko TEXT,
             region TEXT,
             thumb TEXT,
-            priority INTEGER NOT NULL
+            priority INTEGER NOT NULL,
+            year INTEGER
         );
+        CREATE TABLE genres (code TEXT PRIMARY KEY, parent TEXT, name_ko TEXT NOT NULL, sort INTEGER NOT NULL);
+        CREATE TABLE game_genres (game_id INTEGER NOT NULL, genre TEXT NOT NULL);
+        CREATE TABLE game_companies (game_id INTEGER NOT NULL, role TEXT NOT NULL, company TEXT NOT NULL);
         CREATE TABLE game_ids (system TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, extra TEXT NOT NULL, game_id INTEGER NOT NULL);
         CREATE TABLE game_names (system TEXT NOT NULL, key TEXT NOT NULL, game_id INTEGER NOT NULL);
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
         """
     )
     db.executemany(
-        "INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [(g["id"], g["system"], g["name"], g["title"], g["title_ko"], g["region"], g["thumb"], g["priority"]) for g in builder.games],
+        "INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [(g["id"], g["system"], g["name"], g["title"], g["title_ko"], g["region"], g["thumb"], g["priority"], g["year"]) for g in builder.games],
+    )
+    db.executemany(
+        "INSERT INTO genres VALUES (?, ?, ?, ?)",
+        [(row["code"], row["parent"] or None, row["name_ko"], int(row["sort"])) for row in meta.genres],
+    )
+    db.executemany(
+        "INSERT INTO game_genres VALUES (?, ?)",
+        [(g["id"], code) for g in builder.games for code in g["genres"]],
+    )
+    db.executemany(
+        "INSERT INTO game_companies VALUES (?, ?, ?)",
+        [(g["id"], role, meta.display(key)) for g in builder.games for role in ("developer", "publisher") for key in g[role]],
     )
     db.executemany("INSERT INTO game_ids VALUES (?, ?, ?, ?, ?)", sorted(builder.ids))
     db.executemany("INSERT INTO game_names VALUES (?, ?, ?)", sorted(builder.names))
@@ -456,9 +657,13 @@ def build(source, output):
         """
         CREATE INDEX game_ids_lookup ON game_ids (system, kind, value);
         CREATE INDEX game_names_lookup ON game_names (system, key);
+        CREATE INDEX game_genres_genre ON game_genres (genre, game_id);
+        CREATE INDEX game_genres_game ON game_genres (game_id);
+        CREATE INDEX game_companies_company ON game_companies (role, company, game_id);
+        CREATE INDEX game_companies_game ON game_companies (game_id, role, company);
         """
     )
-    db.execute("INSERT INTO meta VALUES ('schema', '2')")
+    db.execute("INSERT INTO meta VALUES ('schema', '3')")
     db.execute("INSERT INTO meta VALUES ('games', ?)", (str(len(builder.games)),))
     db.commit()
     db.execute("VACUUM")
