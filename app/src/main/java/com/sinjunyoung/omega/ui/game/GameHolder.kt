@@ -30,6 +30,7 @@ class GameHolder : GamepadInput.Sink {
     private var backgroundPaused = false
     private var menuPaused = false
     private var filter = VideoFilter.Sharp
+    private var sourceScale = 1
     private var shader: LoadedShader? = null
     private var fastForward = FastForwardSpeed.Normal
 
@@ -97,6 +98,7 @@ class GameHolder : GamepadInput.Sink {
         this.store = store
         this.filter = filter
         core.setFilter(filter)
+        core.setSourceScale(sourceScale)
         core.setShader(shader)
         surface?.let { core.attachSurface(it, surfaceWidth, surfaceHeight) }
         useDualScreen(dualScreen)
@@ -142,6 +144,13 @@ class GameHolder : GamepadInput.Sink {
         this.filter = filter
         val target = core ?: return
         session?.post { target.setFilter(filter) }
+        session?.requestRedraw()
+    }
+
+    fun setSourceScale(scale: Int) {
+        sourceScale = scale
+        val target = core ?: return
+        session?.post { target.setSourceScale(scale) }
         session?.requestRedraw()
     }
 

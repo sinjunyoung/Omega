@@ -49,6 +49,8 @@ internal object LibretroNative {
 
     external fun setFilter(filter: Int)
 
+    external fun setSourceScale(scale: Int)
+
     external fun setShader(
         sources: Array<String>?,
         passInts: IntArray,

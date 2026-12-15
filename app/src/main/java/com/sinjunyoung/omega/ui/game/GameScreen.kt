@@ -162,6 +162,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         val graphicsOptions = graphics.options(context, rom.system, descriptor.id).also {
             Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
         }
+        holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
         val options = layoutOptions + graphicsOptions + renderer.options(rom.system, descriptor.id) + NeoGeoBiosChoices(context).options(rom) + WiiControllerChoices(context).options(rom)
         state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
@@ -241,6 +242,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             settings.setGraphics(rom.system, it)
             if (GraphicsMode.appliesLive(rom.system)) {
                 holder.setOptions(it.options(context, rom.system, coreId))
+                holder.setSourceScale(it.sourceScale(context, rom.system, coreId))
             } else {
                 Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
             }

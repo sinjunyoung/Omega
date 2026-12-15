@@ -45,6 +45,8 @@ interface EmulatorCore {
 
     fun setFilter(filter: VideoFilter)
 
+    fun setSourceScale(scale: Int)
+
     fun setShader(shader: LoadedShader?)
 
     fun setShaderParameter(name: String, value: Float)

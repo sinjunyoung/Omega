@@ -48,9 +48,13 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             GameSystem.PSP -> mapOf(PPSSPP_RESOLUTION_KEY to "${PSP_WIDTH * scale}x${PSP_HEIGHT * scale}")
             GameSystem.N3DS -> mapOf(AZAHAR_RESOLUTION_KEY to scale.toString())
             GameSystem.GC, GameSystem.WII -> mapOf(DOLPHIN_RESOLUTION_KEY to scale.toString())
+            GameSystem.N64 -> mapOf(MUPEN_RESOLUTION_KEY to "${N64_WIDTH * scale}x${N64_HEIGHT * scale}")
             else -> emptyMap()
         }
     }
+
+    fun sourceScale(context: Context, system: GameSystem, coreId: String?): Int =
+        if (choicesFor(system, coreId).isEmpty()) 1 else resolve(context, system).scale.coerceAtLeast(1)
 
     companion object {
         private const val MELONDS_RENDERER_KEY = "omega_melonds_renderer"
@@ -59,19 +63,23 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val PPSSPP_RESOLUTION_KEY = "ppsspp_internal_resolution"
         private const val AZAHAR_RESOLUTION_KEY = "citra_resolution_factor"
         private const val DOLPHIN_RESOLUTION_KEY = "dolphin_efb_scale"
+        private const val MUPEN_RESOLUTION_KEY = "mupen64plus-43screensize"
         private const val PSP_WIDTH = 480
         private const val PSP_HEIGHT = 272
+        private const val N64_WIDTH = 320
+        private const val N64_HEIGHT = 240
         private const val LOW_END_GB = 7.0
 
         private const val CITRA = "citra"
         private const val PANDA = "panda3ds"
+        private const val MELONDS_DS = "melonds-ds"
 
-        fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA) emptyList() else when (system) {
+        fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA || coreId == MELONDS_DS) emptyList() else when (system) {
             GameSystem.NDS -> entries
-            GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
+            GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII, GameSystem.N64 -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
             else -> emptyList()
         }
 
-        fun appliesLive(system: GameSystem): Boolean = system != GameSystem.NDS
+        fun appliesLive(system: GameSystem): Boolean = system != GameSystem.NDS && system != GameSystem.N64
     }
 }

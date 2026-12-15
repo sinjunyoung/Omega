@@ -783,6 +783,13 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFilter(JNIEnv*, jobje
 
 
 JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setSourceScale(JNIEnv*, jobject, jint scale) {
+    if (g_host != nullptr) {
+        g_host->video.setSourceScale(scale);
+    }
+}
+
+JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShader(
     JNIEnv* env, jobject, jobjectArray sources, jintArray passInts, jfloatArray passFloats, jobjectArray aliases,
     jobjectArray lutNames, jobjectArray lutPixels, jintArray lutInts, jobjectArray parameterNames, jfloatArray parameterValues,

@@ -138,6 +138,12 @@ class LibretroCore(
         }
     }
 
+    override fun setSourceScale(scale: Int) {
+        if (loaded) {
+            LibretroNative.setSourceScale(scale)
+        }
+    }
+
     override fun setShader(shader: LoadedShader?) {
         if (!loaded) {
             return

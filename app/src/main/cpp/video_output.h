@@ -41,6 +41,7 @@ public:
     bool beginFrame(unsigned maxWidth, unsigned maxHeight);
     void setPixelFormat(retro_pixel_format format);
     void setFilter(int filter);
+    void setSourceScale(int scale);
     void setShader(std::shared_ptr<const ShaderConfig> config);
     void setShaderParameter(const std::string& name, float value);
     int shaderState() const { return shaderState_.load(); }
@@ -90,6 +91,7 @@ private:
     retro_pixel_format format_ = RETRO_PIXEL_FORMAT_0RGB1555;
 
     std::atomic<int> filter_{static_cast<int>(VideoFilter::Sharp)};
+    std::atomic<int> sourceScale_{1};
     std::atomic<uint64_t> frameCount_{0};
 
     std::mutex shaderMutex_;

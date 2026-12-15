@@ -61,6 +61,7 @@ precision highp float;
 uniform sampler2D uSource;
 uniform vec2 uSourceSize;
 uniform vec2 uOutputSize;
+uniform vec2 uGridSize;
 varying vec2 vTexCoord;
 void main() {
     vec2 scale = max(uOutputSize / uSourceSize, vec2(1.0));
@@ -72,8 +73,9 @@ void main() {
     vec2 coord = vec2(x, floor(texel.y) + 0.5) / uSourceSize;
     vec3 color = source(uSource, coord).rgb;
     color = pow(color, vec3(2.2));
-    float distance = abs(fract(texel.y) - 0.5) * 2.0;
-    float strength = clamp((scale.y - 1.0) / 2.0, 0.0, 1.0);
+    vec2 gridScale = max(uOutputSize / uGridSize, vec2(1.0));
+    float distance = abs(fract(vTexCoord.y * uGridSize.y) - 0.5) * 2.0;
+    float strength = clamp((gridScale.y - 1.0) / 2.0, 0.0, 1.0);
     float scanline = mix(1.0, 1.0 - 0.6 * distance * distance, strength);
     float slot = mod(floor(gl_FragCoord.x), 3.0);
     vec3 mask = slot < 1.0 ? vec3(1.0, 0.82, 0.82) : (slot < 2.0 ? vec3(0.82, 1.0, 0.82) : vec3(0.82, 0.82, 1.0));
@@ -88,12 +90,13 @@ precision highp float;
 uniform sampler2D uSource;
 uniform vec2 uSourceSize;
 uniform vec2 uOutputSize;
+uniform vec2 uGridSize;
 varying vec2 vTexCoord;
 void main() {
-    vec2 scale = max(uOutputSize / uSourceSize, vec2(1.0));
+    vec2 scale = max(uOutputSize / uGridSize, vec2(1.0));
     vec2 texel = vTexCoord * uSourceSize;
     vec3 color = source(uSource, (floor(texel) + 0.5) / uSourceSize).rgb;
-    vec2 edge = abs(fract(texel) - 0.5) * 2.0;
+    vec2 edge = abs(fract(vTexCoord * uGridSize) - 0.5) * 2.0;
     vec2 width = clamp(1.0 - 1.5 / scale, 0.0, 0.95);
     vec2 line = smoothstep(width, vec2(1.0), edge);
     float strength = clamp((min(scale.x, scale.y) - 1.5) / 2.0, 0.0, 1.0);
@@ -476,6 +479,10 @@ void VideoOutput::setFilter(int filter) {
     if (filter >= 0 && filter < static_cast<int>(VideoFilter::Count)) {
         filter_ = filter;
     }
+}
+
+void VideoOutput::setSourceScale(int scale) {
+    sourceScale_ = std::max(scale, 1);
 }
 
 void VideoOutput::setShader(std::shared_ptr<const ShaderConfig> config) {
@@ -962,6 +969,11 @@ void VideoOutput::draw(EGLSurface target, int output, VideoFilter filter, GLuint
     GLint outputSize = glGetUniformLocation(shader, "uOutputSize");
     if (outputSize >= 0) {
         glUniform2f(outputSize, static_cast<GLfloat>(surfaceWidth), static_cast<GLfloat>(surfaceHeight));
+    }
+    GLint gridSize = glGetUniformLocation(shader, "uGridSize");
+    if (gridSize >= 0) {
+        GLfloat scale = static_cast<GLfloat>(sourceScale_.load());
+        glUniform2f(gridSize, croppedWidth / scale, croppedHeight / scale);
     }
 
     glEnableVertexAttribArray(0);
