@@ -247,7 +247,7 @@ uniform sampler2D uSource;
 in vec2 vTexCoord;
 out vec4 fragColor;
 void main() {
-    fragColor = vec4(texture(uSource, vTexCoord).rgb, 1.0);
+    fragColor = vec4(texture(uSource, vTexCoord).bgr, 1.0);
 }
 )";
 
@@ -303,8 +303,6 @@ bool createBlitter() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
     std::vector<uint32_t> blank(static_cast<size_t>(kScreenWidth) * (kScreenHeight * 2 + 2), 0xFF000000u);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kScreenWidth, kScreenHeight * 2 + 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, blank.data());
     glBindTexture(GL_TEXTURE_2D, 0);
