@@ -524,6 +524,106 @@ void probeBlitter() {
          output[8], output[9], output[10], output[11], output[12], output[13], output[14], output[15]);
 }
 
+std::string probeShader(const char* fragment, GLenum internalFormat, GLenum format, const uint8_t* texel) {
+    GLuint vs = compileShader(GL_VERTEX_SHADER, kBlitVertex);
+    GLuint fs = compileShader(GL_FRAGMENT_SHADER, fragment);
+    if (vs == 0 || fs == 0) {
+        return "compile-failed";
+    }
+    GLuint program = glCreateProgram();
+    glAttachShader(program, vs);
+    glAttachShader(program, fs);
+    glLinkProgram(program);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+    GLuint source = 0;
+    GLuint target = 0;
+    GLuint fbo = 0;
+    glGenTextures(1, &source);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, 1, 1, 0, format, GL_UNSIGNED_BYTE, texel);
+    glGenTextures(1, &target);
+    glBindTexture(GL_TEXTURE_2D, target);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+    const float quad[] = {
+        -1.0f, -1.0f, 0.0f, 0.0f, 1.0f, -1.0f, 1.0f, 0.0f, -1.0f, 1.0f, 0.0f, 1.0f,
+        1.0f, -1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f, 1.0f, 0.0f, 1.0f,
+    };
+    glViewport(0, 0, 1, 1);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "uSource"), 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glBindVertexArray(g_blitVao);
+    glBindBuffer(GL_ARRAY_BUFFER, g_blitBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STREAM_DRAW);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    uint8_t px[4] = {0, 0, 0, 0};
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glUseProgram(0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDeleteFramebuffers(1, &fbo);
+    glDeleteTextures(1, &target);
+    glDeleteTextures(1, &source);
+    glDeleteProgram(program);
+    char text[16];
+    snprintf(text, sizeof(text), "%02X%02X%02X%02X", px[0], px[1], px[2], px[3]);
+    return text;
+}
+
+void probeShaders() {
+    const uint8_t texel[4] = {0xC0, 0x40, 0x10, 0x80};
+    const char* integerFragment = R"(#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+uniform usampler2D uSource;
+out vec4 fragColor;
+void main() {
+    ivec4 p = ivec4(texelFetch(uSource, ivec2(0, 0), 0));
+    fragColor = vec4(p) / 255.0;
+}
+)";
+    const char* integerSwizzleFragment = R"(#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+uniform usampler2D uSource;
+out vec4 fragColor;
+void main() {
+    ivec4 p = ivec4(texelFetch(uSource, ivec2(0, 0), 0));
+    fragColor = vec4(vec3(p.bgr) / 255.0, 1.0);
+}
+)";
+    const char* floatSwizzleFragment = R"(#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+out vec4 fragColor;
+void main() {
+    ivec4 p = ivec4(texelFetch(uSource, ivec2(0, 0), 0).bgra * vec4(255.0, 255.0, 255.0, 255.0));
+    fragColor = vec4(p) / 255.0;
+}
+)";
+    std::string a = probeShader(integerFragment, GL_RGBA8UI, GL_RGBA_INTEGER, texel);
+    std::string b = probeShader(integerSwizzleFragment, GL_RGBA8UI, GL_RGBA_INTEGER, texel);
+    std::string c = probeShader(floatSwizzleFragment, GL_RGBA, GL_RGBA, texel);
+    logf("diag shader in=C0401080 uint=%s (expect C0401080) uint.bgr=%s (expect 1040C0FF) float.bgra=%s (expect 1040C080)", a.c_str(), b.c_str(), c.c_str());
+}
+
 void probeFrame(const char* path, GLuint texture, int scale) {
     ++g_probeFrame;
     if (g_probeFrame % 600 != 300 || g_probeFrame > 3300) {
@@ -543,6 +643,7 @@ void contextReset() {
     g_blitReady = createBlitter();
     if (g_blitReady) {
         probeBlitter();
+        probeShaders();
     }
     if (!g_blitReady) {
         OmegaMelonDS::log(3, "OpenGL presentation unavailable");
