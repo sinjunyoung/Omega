@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -77,6 +78,7 @@ struct HostState {
 };
 
 constexpr const char* kHardwareApiKey = "omega_hw_api";
+constexpr const char* kPortDeviceKey = "omega_port_device";
 
 HostState* g_host = nullptr;
 std::map<std::string, std::string> g_pendingOverrides;
@@ -535,7 +537,12 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(JNIEnv* env, jo
         return JNI_FALSE;
     }
     g_host->gameLoaded = true;
-    g_host->api.setControllerPortDevice(0, RETRO_DEVICE_JOYPAD);
+    unsigned portDevice = RETRO_DEVICE_JOYPAD;
+    auto requestedDevice = g_host->overrides.find(kPortDeviceKey);
+    if (requestedDevice != g_host->overrides.end()) {
+        portDevice = static_cast<unsigned>(std::strtoul(requestedDevice->second.c_str(), nullptr, 10));
+    }
+    g_host->api.setControllerPortDevice(0, portDevice);
     g_host->api.getSystemAvInfo(&g_host->avInfo);
     loadSram();
     g_host->audio.start(g_host->avInfo.timing.sample_rate);
