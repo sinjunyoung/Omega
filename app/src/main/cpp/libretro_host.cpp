@@ -221,6 +221,9 @@ bool environment(unsigned cmd, void* data) {
         }
         case RETRO_ENVIRONMENT_SET_HW_RENDER:
             return data != nullptr && g_host->video.setHardware(static_cast<retro_hw_render_callback*>(data));
+        case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
+            g_host->video.requestSharedContext();
+            return true;
         case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER: {
             auto api = g_host->overrides.find(kHardwareApiKey);
             bool vulkan = api != g_host->overrides.end() && api->second == "vulkan";
@@ -301,6 +304,12 @@ void videoRefresh(const void* data, unsigned width, unsigned height, size_t pitc
         return;
     }
     g_host->video.present(data, width, height, pitch);
+}
+
+void bindCoreContext() {
+    if (g_host->video.usesSharedContext()) {
+        g_host->video.makeCoreCurrent();
+    }
 }
 
 void presentPendingFrame() {
@@ -685,6 +694,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobjec
 JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_reset(JNIEnv*, jobject) {
     if (g_host != nullptr && g_host->gameLoaded) {
+        bindCoreContext();
         g_host->api.reset();
     }
 }
@@ -730,6 +740,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_serialize(JNIEnv* env, j
     if (g_host == nullptr || !g_host->gameLoaded) {
         return nullptr;
     }
+    bindCoreContext();
     size_t size = g_host->api.serializeSize();
     if (size == 0) {
         return nullptr;
@@ -751,6 +762,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unserialize(JNIEnv* env,
     jsize size = env->GetArrayLength(data);
     std::vector<uint8_t> buffer(static_cast<size_t>(size));
     env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(buffer.data()));
+    bindCoreContext();
     return g_host->api.unserialize(buffer.data(), buffer.size()) ? JNI_TRUE : JNI_FALSE;
 }
 

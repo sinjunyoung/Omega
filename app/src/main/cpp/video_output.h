@@ -34,6 +34,9 @@ public:
     void setSecondaryWindow(ANativeWindow* window);
     void setCrop(int output, float x0, float y0, float x1, float y1);
     bool setHardware(retro_hw_render_callback* callback);
+    void requestSharedContext();
+    bool usesSharedContext() const;
+    bool makeCoreCurrent();
     bool hardware() const { return hardware_; }
     bool beginFrame(unsigned maxWidth, unsigned maxHeight);
     void setPixelFormat(retro_pixel_format format);
@@ -60,6 +63,8 @@ private:
     void destroyContext();
     GLuint program(VideoFilter filter);
     bool makeCurrent();
+    void syncCoreFrame();
+    void destroyCoreContext();
     bool ensureSecondarySurface();
     void destroySecondarySurface();
     void draw(EGLSurface target, int output, VideoFilter filter, GLuint source, const GLfloat* base, unsigned sourceWidth, unsigned sourceHeight, const float* crop);
@@ -99,6 +104,9 @@ private:
     EGLDisplay display_ = EGL_NO_DISPLAY;
     EGLConfig config_ = nullptr;
     EGLContext context_ = EGL_NO_CONTEXT;
+    EGLContext coreContext_ = EGL_NO_CONTEXT;
+    EGLSurface coreSurface_ = EGL_NO_SURFACE;
+    bool sharedContext_ = false;
     EGLSurface surface_ = EGL_NO_SURFACE;
     GLuint texture_ = 0;
     GLuint programs_[static_cast<int>(VideoFilter::Count)]{};

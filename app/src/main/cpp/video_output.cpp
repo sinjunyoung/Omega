@@ -241,6 +241,80 @@ bool VideoOutput::setHardware(retro_hw_render_callback* callback) {
     return true;
 }
 
+void VideoOutput::requestSharedContext() {
+    sharedContext_ = true;
+    LOGI("Core requested a shared OpenGL ES context");
+}
+
+bool VideoOutput::usesSharedContext() const {
+    return sharedContext_ && hardware_ && !vulkan_;
+}
+
+bool VideoOutput::makeCoreCurrent() {
+    if (!usesSharedContext()) {
+        return makeCurrent();
+    }
+    if (!ensureContext()) {
+        return false;
+    }
+    if (coreContext_ == EGL_NO_CONTEXT) {
+        const EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, glesMajor_ >= 3 ? 3 : 2, EGL_NONE};
+        coreContext_ = eglCreateContext(display_, config_, context_, contextAttributes);
+        if (coreContext_ == EGL_NO_CONTEXT) {
+            LOGE("eglCreateContext (core, shared) failed: 0x%x", eglGetError());
+            return false;
+        }
+    }
+    if (coreSurface_ == EGL_NO_SURFACE) {
+        const EGLint attributes[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+        coreSurface_ = eglCreatePbufferSurface(display_, config_, attributes);
+        if (coreSurface_ == EGL_NO_SURFACE) {
+            LOGE("eglCreatePbufferSurface (core) failed: 0x%x", eglGetError());
+            return false;
+        }
+    }
+    if (eglGetCurrentContext() != coreContext_ && !eglMakeCurrent(display_, coreSurface_, coreSurface_, coreContext_)) {
+        LOGE("eglMakeCurrent (core) failed: 0x%x", eglGetError());
+        return false;
+    }
+    return true;
+}
+
+void VideoOutput::syncCoreFrame() {
+    if (!usesSharedContext() || coreContext_ == EGL_NO_CONTEXT || eglGetCurrentContext() != coreContext_) {
+        return;
+    }
+    if (glesMajor_ >= 3) {
+        GLsync fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        glFlush();
+        if (fence != nullptr && makeCurrent()) {
+            glWaitSync(fence, 0, GL_TIMEOUT_IGNORED);
+        }
+        if (fence != nullptr) {
+            glDeleteSync(fence);
+        }
+    } else {
+        glFinish();
+    }
+}
+
+void VideoOutput::destroyCoreContext() {
+    if (display_ == EGL_NO_DISPLAY) {
+        return;
+    }
+    if (coreContext_ != EGL_NO_CONTEXT && eglGetCurrentContext() == coreContext_) {
+        eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    }
+    if (coreSurface_ != EGL_NO_SURFACE) {
+        eglDestroySurface(display_, coreSurface_);
+        coreSurface_ = EGL_NO_SURFACE;
+    }
+    if (coreContext_ != EGL_NO_CONTEXT) {
+        eglDestroyContext(display_, coreContext_);
+        coreContext_ = EGL_NO_CONTEXT;
+    }
+}
+
 uintptr_t VideoOutput::currentFramebuffer() {
     return g_active != nullptr ? g_active->framebuffer_ : 0;
 }
@@ -261,7 +335,7 @@ bool VideoOutput::beginFrame(unsigned maxWidth, unsigned maxHeight) {
     if (!hardware_) {
         return true;
     }
-    if (!makeCurrent()) {
+    if (!makeCoreCurrent()) {
         return false;
     }
     if (vulkan_) {
@@ -453,7 +527,12 @@ void VideoOutput::present(const void* data, unsigned width, unsigned height, siz
     } else if (data != nullptr && width != 0 && height != 0) {
         convert(data, width, height, pitch);
     }
+    bool coreBound = usesSharedContext() && coreContext_ != EGL_NO_CONTEXT && eglGetCurrentContext() == coreContext_;
+    syncCoreFrame();
     render();
+    if (coreBound) {
+        makeCoreCurrent();
+    }
 }
 
 void VideoOutput::redraw() {
@@ -516,7 +595,7 @@ void VideoOutput::convert(const void* data, unsigned width, unsigned height, siz
 }
 
 bool VideoOutput::captureHardware(std::vector<uint32_t>& pixels, unsigned& width, unsigned& height) {
-    if (!hardwareFrame_ || framebuffer_ == 0 || !makeCurrent()) {
+    if (!hardwareFrame_ || framebuffer_ == 0 || !makeCoreCurrent()) {
         return false;
     }
     width = hardwareWidth_;
@@ -671,7 +750,7 @@ void VideoOutput::destroyHardwareContext() {
     if (display_ == EGL_NO_DISPLAY || !hardwareReady_) {
         return;
     }
-    if (makeCurrent() && hw_.context_destroy != nullptr) {
+    if (makeCoreCurrent() && hw_.context_destroy != nullptr) {
         hw_.context_destroy();
     }
     if (vulkan_) {
@@ -687,6 +766,9 @@ void VideoOutput::destroyContext() {
         return;
     }
     destroyHardwareContext();
+    if (usesSharedContext() && context_ != EGL_NO_CONTEXT) {
+        makeCurrent();
+    }
     bool current = eglGetCurrentContext() == context_ && context_ != EGL_NO_CONTEXT;
     shaders_.releaseGl(current);
     if (current) {
@@ -704,6 +786,7 @@ void VideoOutput::destroyContext() {
         program = 0;
     }
     eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    destroyCoreContext();
     if (surface_ != EGL_NO_SURFACE) {
         eglDestroySurface(display_, surface_);
         surface_ = EGL_NO_SURFACE;
