@@ -43,6 +43,7 @@ import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
+import com.sinjunyoung.omega.ui.theme.wallpaperInk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -176,9 +177,9 @@ private fun FolderIcon(previews: List<RomEntry>, glyph: String?, border: Modifie
     if (glyph != null && previews.isEmpty()) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(size).then(border).clip(shape).background(Color.White.copy(alpha = 0.28f)),
+            modifier = Modifier.size(size).then(border).clip(shape).background(wallpaperInk.folder),
         ) {
-            Text(glyph, color = Color.White, fontSize = (size.value * 0.38f).sp, style = WallpaperTextStyle)
+            Text(glyph, fontSize = (size.value * 0.38f).sp, style = WallpaperTextStyle)
         }
         return
     }
@@ -188,7 +189,7 @@ private fun FolderIcon(previews: List<RomEntry>, glyph: String?, border: Modifie
             .size(size)
             .then(border)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.28f))
+            .background(wallpaperInk.folder)
             .padding(size * 0.1f),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {

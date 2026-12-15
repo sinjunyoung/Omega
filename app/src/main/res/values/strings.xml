@@ -51,7 +51,7 @@
     <string name="game_filter_nearest">None</string>
     <string name="game_filter_sharp">Sharp pixel</string>
     <string name="game_graphics_auto">Automatic</string>
-    <string name="game_graphics_gpu_1x">GPU 1x (light)</string>
+    <string name="game_graphics_gpu_1x">GPU 1x</string>
     <string name="game_graphics_gpu_2x">GPU 2x</string>
     <string name="game_graphics_gpu_3x">GPU 3x</string>
     <string name="game_graphics_gpu_4x">GPU 4x</string>
@@ -160,6 +160,7 @@
     <string name="home_menu_boxart">Box art</string>
     <string name="home_menu_game">Game</string>
     <string name="home_menu_library">Library</string>
+    <string name="home_menu_theme">Theme</string>
     <string name="home_move_hint">Move with the D-pad, confirm with A</string>
     <string name="home_new_folder">New folder</string>
     <string name="home_new_folder_name">Folder</string>
@@ -369,4 +370,7 @@
     <string name="wii_controller_upright_hint">Remote only, right stick is the pointer</string>
     <string name="wii_shake_remote">Shake Remote</string>
     <string name="wii_shake_nunchuk">Shake Nunchuk</string>
+    <string name="theme_dark">Dark theme</string>
+    <string name="theme_light">Light theme</string>
+    <string name="theme_system">Use device theme</string>
 </resources>

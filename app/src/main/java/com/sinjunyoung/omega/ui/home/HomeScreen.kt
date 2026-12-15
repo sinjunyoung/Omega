@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -71,6 +72,9 @@ import com.sinjunyoung.omega.ui.common.MenuSwitch
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
+import com.sinjunyoung.omega.ui.theme.ThemeMode
+import com.sinjunyoung.omega.ui.theme.ThemeSettings
+import com.sinjunyoung.omega.ui.theme.wallpaperInk
 import com.sinjunyoung.omega.ui.updates.UpdatesScreen
 import com.sinjunyoung.omega.ui.updates.rememberAppInstaller
 import com.sinjunyoung.omega.ui.updates.updateTaskLabel
@@ -81,7 +85,13 @@ import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.launch
 import java.io.File
 
-private enum class HomeMenuSection { Library, Game, Graphics, Boxart }
+private enum class HomeMenuSection { Library, Game, Graphics, Boxart, Theme }
+
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.System -> R.string.theme_system
+    ThemeMode.Dark -> R.string.theme_dark
+    ThemeMode.Light -> R.string.theme_light
+}
 
 private sealed interface HomeDialog {
     data class GameMenu(val tile: HomeTile.Game, val folderId: String?) : HomeDialog
@@ -273,7 +283,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.graphicsLayer { alpha = if (folderOpen) 0f else 1f },
-            containerColor = Color.Transparent,
+            containerColor = wallpaperInk.backdrop,
             topBar = {
                 RandomGameBar(enabled = !folderOpen && controller.roms.isNotEmpty(), onRandom = { playRandom(controller.roms.keys) }) {
                 TopAppBar(
@@ -353,6 +363,12 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                             text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_boxart))) },
                                             onClick = {
                                                 menuSection = HomeMenuSection.Boxart
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_theme))) },
+                                            onClick = {
+                                                menuSection = HomeMenuSection.Theme
                                             },
                                         )
                                         DropdownMenuItem(
@@ -473,6 +489,15 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                         controller.retryThumbnails()
                                                     },
                                                 )
+                                            }
+                                            HomeMenuSection.Theme -> {
+                                                ThemeMode.entries.forEach { mode ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(mode.labelRes())) },
+                                                        trailingIcon = { RadioButton(selected = ThemeSettings.mode == mode, onClick = null) },
+                                                        onClick = { ThemeSettings.update(context, mode) },
+                                                    )
+                                                }
                                             }
                                             null -> Unit
                                         }
@@ -1000,7 +1025,7 @@ private fun FolderOverlay(
 ) {
     BackHandler(onBack = onClose)
     val tiles = folder.games.map { HomeTile.Game(it, roms[it]) }
-    Surface(modifier = Modifier.fillMaxSize(), color = Color.Black.copy(alpha = 0.4f)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = wallpaperInk.scrim) {
         Column(modifier = Modifier.fillMaxSize()) {
             RandomGameBar(enabled = tiles.any { it.entry != null }, onRandom = onRandom) {
             TopAppBar(

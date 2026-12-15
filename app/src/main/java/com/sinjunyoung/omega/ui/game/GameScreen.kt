@@ -355,6 +355,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         layout = if (dualCapable && !holder.dualScreen && DsLayout.supported(coreId)) dsLayout else null,
                         graphics = graphics.takeIf { graphicsChoices.isNotEmpty() },
                         graphicsChoices = graphicsChoices,
+                        graphicsLabel = { it.label(context, rom.system) },
                         renderer = renderer.takeIf { rendererChoices.isNotEmpty() },
                         rendererChoices = rendererChoices,
                         dualScreen = if (dualCapable && (secondaryName != null || !dualScreenEnabled)) dualScreenEnabled else null,

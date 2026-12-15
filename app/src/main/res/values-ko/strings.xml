@@ -51,7 +51,7 @@
     <string name="game_filter_nearest">없음</string>
     <string name="game_filter_sharp">선명한 픽셀</string>
     <string name="game_graphics_auto">자동</string>
-    <string name="game_graphics_gpu_1x">GPU 1배 (가벼움)</string>
+    <string name="game_graphics_gpu_1x">GPU 1배</string>
     <string name="game_graphics_gpu_2x">GPU 2배</string>
     <string name="game_graphics_gpu_3x">GPU 3배</string>
     <string name="game_graphics_gpu_4x">GPU 4배</string>
@@ -160,6 +160,7 @@
     <string name="home_menu_boxart">박스아트</string>
     <string name="home_menu_game">게임</string>
     <string name="home_menu_library">라이브러리</string>
+    <string name="home_menu_theme">테마</string>
     <string name="home_move_hint">방향키로 옮기고 A로 확정</string>
     <string name="home_new_folder">새 폴더</string>
     <string name="home_new_folder_name">폴더</string>
@@ -369,4 +370,7 @@
     <string name="wii_controller_upright_hint">리모컨만, 오른쪽 스틱은 포인터</string>
     <string name="wii_shake_remote">리모컨 흔들기</string>
     <string name="wii_shake_nunchuk">눈차크 흔들기</string>
+    <string name="theme_dark">어두운 테마</string>
+    <string name="theme_light">밝은 테마</string>
+    <string name="theme_system">기기 테마 사용</string>
 </resources>

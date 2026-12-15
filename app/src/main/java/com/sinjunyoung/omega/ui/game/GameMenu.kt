@@ -130,6 +130,7 @@ fun GameMenu(
     layout: DsLayout?,
     graphics: GraphicsMode?,
     graphicsChoices: List<GraphicsMode>,
+    graphicsLabel: (GraphicsMode) -> String,
     renderer: RendererMode?,
     rendererChoices: List<RendererMode>,
     dualScreen: Boolean?,
@@ -202,7 +203,7 @@ fun GameMenu(
                 Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
                     MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
-                    MenuPage.Display -> DisplayPage(filter, layout, graphics, renderer, dualScreen, showFps, shaderName, actions, onPage)
+                    MenuPage.Display -> DisplayPage(filter, layout, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, actions, onPage)
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { onPage(MenuPage.Main) }
                     MenuPage.Speed -> ChoicePage(
@@ -225,7 +226,7 @@ fun GameMenu(
                         ChoicePage(
                             options = graphicsChoices,
                             selected = graphics,
-                            label = { stringResource(it.labelRes) },
+                            label = { graphicsLabel(it) },
                         ) {
                             actions.onGraphics(it)
                             onPage(MenuPage.Display)
@@ -311,6 +312,7 @@ private fun DisplayPage(
     filter: VideoFilter,
     layout: DsLayout?,
     graphics: GraphicsMode?,
+    graphicsLabel: (GraphicsMode) -> String,
     renderer: RendererMode?,
     dualScreen: Boolean?,
     showFps: Boolean,
@@ -319,7 +321,7 @@ private fun DisplayPage(
     onPage: (MenuPage) -> Unit,
 ) {
     val items = listOfNotNull(
-        graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_scale), stringResource(it.labelRes)) { onPage(MenuPage.Graphics) } },
+        graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_scale), graphicsLabel(it)) { onPage(MenuPage.Graphics) } },
         renderer?.let { MenuItem("▣", stringResource(R.string.game_menu_renderer), stringResource(it.labelRes)) { onPage(MenuPage.Renderer) } },
         MenuItem("◐", stringResource(R.string.game_menu_filter), filterLabel(filter)) { onPage(MenuPage.Filter) },
         MenuItem("✦", stringResource(R.string.game_menu_shader), shaderName ?: stringResource(R.string.shader_none)) { actions.onShaders() },

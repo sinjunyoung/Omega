@@ -53,6 +53,16 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         }
     }
 
+    fun label(context: Context, system: GameSystem): String {
+        val name = context.getString(labelRes)
+        if (this == Potato || this == Software) {
+            return name
+        }
+        val native = nativeSize(system) ?: return name
+        val scale = resolve(context, system).scale.coerceAtLeast(1)
+        return "$name (${native.first * scale}x${native.second * scale})"
+    }
+
     fun sourceScale(context: Context, system: GameSystem, coreId: String?): Int =
         if (choicesFor(system, coreId).isEmpty()) 1 else resolve(context, system).scale.coerceAtLeast(1)
 
@@ -68,6 +78,12 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val PSP_HEIGHT = 272
         private const val N64_WIDTH = 320
         private const val N64_HEIGHT = 240
+        private const val NDS_WIDTH = 256
+        private const val NDS_HEIGHT = 192
+        private const val N3DS_WIDTH = 400
+        private const val N3DS_HEIGHT = 240
+        private const val DOLPHIN_WIDTH = 640
+        private const val DOLPHIN_HEIGHT = 528
         private const val LOW_END_GB = 7.0
 
         private const val CITRA = "citra"
@@ -78,6 +94,15 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             GameSystem.NDS -> entries
             GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII, GameSystem.N64 -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
             else -> emptyList()
+        }
+
+        private fun nativeSize(system: GameSystem): Pair<Int, Int>? = when (system) {
+            GameSystem.NDS -> NDS_WIDTH to NDS_HEIGHT
+            GameSystem.PSP -> PSP_WIDTH to PSP_HEIGHT
+            GameSystem.N3DS -> N3DS_WIDTH to N3DS_HEIGHT
+            GameSystem.GC, GameSystem.WII -> DOLPHIN_WIDTH to DOLPHIN_HEIGHT
+            GameSystem.N64 -> N64_WIDTH to N64_HEIGHT
+            else -> null
         }
 
         fun appliesLive(system: GameSystem): Boolean = system != GameSystem.NDS && system != GameSystem.N64

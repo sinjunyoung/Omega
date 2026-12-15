@@ -23,6 +23,7 @@ import com.sinjunyoung.omega.library.RomClassifier
 import com.sinjunyoung.omega.thumbnail.ThumbnailWorker
 import com.sinjunyoung.omega.ui.OmegaApp
 import com.sinjunyoung.omega.ui.theme.OmegaTheme
+import com.sinjunyoung.omega.ui.theme.ThemeSettings
 
 class MainActivity : ComponentActivity() {
     private var autoplayDone = false
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_GPU_TEST, false)) {
             lifecycleScope.launch { testGpuDrivers() }
         }
+        ThemeSettings.load(this)
         setContent {
             OmegaTheme {
                 OmegaApp(autoplayRomName = autoplay, addSource = addSource, debugShader = debugShader, onAutoplayDone = { autoplayDone = true })

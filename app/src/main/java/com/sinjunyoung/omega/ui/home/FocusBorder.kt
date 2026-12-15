@@ -9,27 +9,25 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-private val FocusFill = Color(0xFFFFFFFF)
-private val FocusStroke = Color(0xFFD9D9DE)
+import com.sinjunyoung.omega.ui.theme.wallpaperInk
 
 @Composable
 fun Modifier.focusBorder(visible: Boolean, corner: Dp = 12.dp, width: Dp = 2.dp): Modifier {
     val amount by animateFloatAsState(if (visible) 1f else 0f, tween(140), label = "focus")
+    val ink = wallpaperInk
     if (amount == 0f) {
         return this
     }
     return drawWithContent {
         val radius = CornerRadius(corner.toPx(), corner.toPx())
-        drawRoundRect(color = FocusFill, cornerRadius = radius, alpha = 0.16f * amount)
+        drawRoundRect(color = ink.focusFill, cornerRadius = radius, alpha = 0.16f * amount)
         drawContent()
         val stroke = width.toPx()
         drawRoundRect(
-            color = FocusStroke,
+            color = ink.focusStroke,
             topLeft = Offset(stroke / 2f, stroke / 2f),
             size = Size(size.width - stroke, size.height - stroke),
             cornerRadius = radius,
