@@ -368,6 +368,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         onClose = {
                             controlsOpen = false
                             GamepadInput.bindings = controlProfiles.bindings(rom)
+                            holder.setOptions(WiiControllerChoices(context).options(rom))
                         },
                     )
                 }

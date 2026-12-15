@@ -667,7 +667,11 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setOption(JNIEnv* env, j
     }
     const char* k = env->GetStringUTFChars(key, nullptr);
     const char* v = env->GetStringUTFChars(value, nullptr);
+    bool portDeviceChanged = std::strcmp(k, kPortDeviceKey) == 0 && g_host->overrides[k] != v;
     g_host->overrides[k] = v;
+    if (portDeviceChanged && g_host->gameLoaded) {
+        g_host->api.setControllerPortDevice(0, static_cast<unsigned>(std::strtoul(v, nullptr, 10)));
+    }
     auto found = g_host->options.find(k);
     if (found != g_host->options.end() && found->second != v) {
         found->second = v;
