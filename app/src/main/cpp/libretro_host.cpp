@@ -10,6 +10,7 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,11 @@ constexpr int kButtonCount = 16;
 
 struct HostState {
     CoreApi api;
+    std::thread::id runThread;
+    std::mutex pendingMutex;
+    bool pendingHardwareFrame = false;
+    unsigned pendingWidth = 0;
+    unsigned pendingHeight = 0;
     bool coreInitialized = false;
     bool gameLoaded = false;
     std::string systemDirectory;
@@ -286,7 +292,30 @@ bool environment(unsigned cmd, void* data) {
 }
 
 void videoRefresh(const void* data, unsigned width, unsigned height, size_t pitch) {
+    if (data == RETRO_HW_FRAME_BUFFER_VALID && g_host->runThread != std::thread::id() &&
+        std::this_thread::get_id() != g_host->runThread) {
+        std::lock_guard<std::mutex> lock(g_host->pendingMutex);
+        g_host->pendingHardwareFrame = true;
+        g_host->pendingWidth = width;
+        g_host->pendingHeight = height;
+        return;
+    }
     g_host->video.present(data, width, height, pitch);
+}
+
+void presentPendingFrame() {
+    unsigned width = 0;
+    unsigned height = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_host->pendingMutex);
+        if (!g_host->pendingHardwareFrame) {
+            return;
+        }
+        g_host->pendingHardwareFrame = false;
+        width = g_host->pendingWidth;
+        height = g_host->pendingHeight;
+    }
+    g_host->video.present(RETRO_HW_FRAME_BUFFER_VALID, width, height, 0);
 }
 
 void writeAudio(const int16_t* data, size_t frames) {
@@ -639,7 +668,9 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobjec
     if (g_host != nullptr && g_host->gameLoaded) {
         const auto& geometry = g_host->avInfo.geometry;
         if (g_host->video.beginFrame(geometry.max_width, geometry.max_height)) {
+            g_host->runThread = std::this_thread::get_id();
             g_host->api.run();
+            presentPendingFrame();
         }
     }
 }

@@ -31,7 +31,7 @@ class GameSettings(context: Context) {
 
     fun rendererFor(system: GameSystem): RendererMode {
         val stored = preferences.getString(rendererKey(system), null)
-        return RendererMode.entries.firstOrNull { it.name == stored } ?: RendererMode.Vulkan
+        return RendererMode.entries.firstOrNull { it.name == stored } ?: RendererMode.defaultFor(system)
     }
 
     fun setRenderer(system: GameSystem, mode: RendererMode) {

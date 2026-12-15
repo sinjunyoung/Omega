@@ -20,6 +20,7 @@ enum class RendererMode(@StringRes val labelRes: Int, private val hostValue: Str
             HOST_KEY to hostValue,
             PPSSPP_KEY to hostValue,
         )
+        GameSystem.GC, GameSystem.WII -> mapOf(HOST_KEY to hostValue)
         else -> emptyMap()
     }
 
@@ -31,9 +32,14 @@ enum class RendererMode(@StringRes val labelRes: Int, private val hostValue: Str
         private const val CITRA = "citra"
         private const val PANDA = "panda3ds"
 
+        fun defaultFor(system: GameSystem): RendererMode = when (system) {
+            GameSystem.GC, GameSystem.WII -> OpenGL
+            else -> Vulkan
+        }
+
         fun choicesFor(system: GameSystem, coreId: String?): List<RendererMode> = when {
             coreId == CITRA || coreId == PANDA -> emptyList()
-            system == GameSystem.N3DS || system == GameSystem.PSP -> entries
+            system == GameSystem.N3DS || system == GameSystem.PSP || system == GameSystem.GC || system == GameSystem.WII -> entries
             else -> emptyList()
         }
     }
