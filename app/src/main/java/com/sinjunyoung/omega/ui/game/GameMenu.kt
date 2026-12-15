@@ -73,6 +73,7 @@ import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
+import com.sinjunyoung.omega.ui.common.MenuSwitch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -325,11 +326,11 @@ private fun DisplayPage(
         renderer?.let { MenuItem("⚙", stringResource(R.string.gpu_title), null) { actions.onGpuDriver() } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
         dualScreen?.let {
-            MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), stringResource(if (it) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
+            MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), null, toggle = it) {
                 actions.onDualScreen()
             }
         },
-        MenuItem("#", stringResource(R.string.game_menu_show_fps), stringResource(if (showFps) R.string.game_dual_screen_on else R.string.game_dual_screen_off)) {
+        MenuItem("#", stringResource(R.string.game_menu_show_fps), null, toggle = showFps) {
             actions.onShowFps()
         },
     )
@@ -364,7 +365,7 @@ private fun menuBackground(focused: Boolean): Color {
 private fun menuBorder(focused: Boolean): Color =
     if (focused) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f) else Color.Transparent
 
-private class MenuItem(val glyph: String, val label: String, val detail: String?, val onClick: () -> Unit)
+private class MenuItem(val glyph: String, val label: String, val detail: String?, val toggle: Boolean? = null, val onClick: () -> Unit)
 
 @Composable
 private fun MenuRow(item: MenuItem, modifier: Modifier = Modifier) {
@@ -408,6 +409,7 @@ private fun MenuRow(item: MenuItem, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
+        item.toggle?.let { MenuSwitch(it) }
     }
 }
 

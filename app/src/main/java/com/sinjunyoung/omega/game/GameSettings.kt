@@ -55,7 +55,7 @@ class GameSettings(context: Context) {
         }
 
     var dsDualScreen: Boolean
-        get() = preferences.getBoolean(KEY_DS_DUAL_SCREEN, true)
+        get() = preferences.getBoolean(KEY_DS_DUAL_SCREEN, false)
         set(value) {
             preferences.edit().putBoolean(KEY_DS_DUAL_SCREEN, value).apply()
         }

@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +67,7 @@ import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
+import com.sinjunyoung.omega.ui.common.MenuSwitch
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
@@ -369,12 +369,12 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_auto_folders)) },
-                                    leadingIcon = { Checkbox(checked = controller.autoSystemFolders, onCheckedChange = null) },
+                                    trailingIcon = { MenuSwitch(controller.autoSystemFolders) },
                                     onClick = { controller.updateAutoSystemFolders(!controller.autoSystemFolders) },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_auto_load_state)) },
-                                    leadingIcon = { Checkbox(checked = autoLoadState, onCheckedChange = null) },
+                                    trailingIcon = { MenuSwitch(autoLoadState) },
                                     onClick = {
                                         autoLoadState = !autoLoadState
                                         gameSettings.autoLoadState = autoLoadState
@@ -408,7 +408,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                 HorizontalDivider()
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_thumbs_mobile)) },
-                                    leadingIcon = { Checkbox(checked = controller.thumbnailsOnMobile, onCheckedChange = null) },
+                                    trailingIcon = { MenuSwitch(controller.thumbnailsOnMobile) },
                                     onClick = { controller.updateThumbnailsOnMobile(!controller.thumbnailsOnMobile) },
                                 )
                                 DropdownMenuItem(
