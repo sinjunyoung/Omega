@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,9 +53,9 @@ import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import com.sinjunyoung.omega.ui.theme.wallpaperInk
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class TileImages(val thumbnail: (RomEntry) -> File?, val icon: (RomEntry) -> File?)
 
@@ -215,7 +218,7 @@ private fun GameIcon(
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.45f)),
                 ) {
-                    Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = (button.value * 0.42f).sp)
+                    Icon(Icons.Filled.MoreVert, contentDescription = null, tint = Color.White, modifier = Modifier.size(button * 0.5f))
                 }
             }
         }

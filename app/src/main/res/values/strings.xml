@@ -259,7 +259,7 @@
     <string name="system_wii_badge">Wii</string>
     <string name="system_wii_short">Wii</string>
     <string name="system_snes">SNES</string>
-    <string name="system_snes_badge">SNS</string>
+    <string name="system_snes_badge">SNES</string>
     <string name="system_snes_short">SNES</string>
     <string name="home_cores">Cores</string>
     <string name="home_core_pick">Core</string>
