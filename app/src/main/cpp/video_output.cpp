@@ -667,21 +667,26 @@ void VideoOutput::destroySurface() {
     }
 }
 
+void VideoOutput::destroyHardwareContext() {
+    if (display_ == EGL_NO_DISPLAY || !hardwareReady_) {
+        return;
+    }
+    if (makeCurrent() && hw_.context_destroy != nullptr) {
+        hw_.context_destroy();
+    }
+    if (vulkan_) {
+        destroyVulkanImage();
+    }
+    destroyFramebuffer();
+    hardwareReady_ = false;
+    hardwareFrame_ = false;
+}
+
 void VideoOutput::destroyContext() {
     if (display_ == EGL_NO_DISPLAY) {
         return;
     }
-    if (hardwareReady_) {
-        if (makeCurrent() && hw_.context_destroy != nullptr) {
-            hw_.context_destroy();
-        }
-        if (vulkan_) {
-            destroyVulkanImage();
-        }
-        destroyFramebuffer();
-        hardwareReady_ = false;
-        hardwareFrame_ = false;
-    }
+    destroyHardwareContext();
     bool current = eglGetCurrentContext() == context_ && context_ != EGL_NO_CONTEXT;
     shaders_.releaseGl(current);
     if (current) {

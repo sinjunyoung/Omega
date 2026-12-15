@@ -253,8 +253,11 @@ class GameHolder : GamepadInput.Sink {
         store = null
         CoreLifecycle.run {
             saveAutoState(target, running, stateStore)
-            running?.stop()
-            target?.unload()
+            if (running != null) {
+                running.stop(unloadCore = true)
+            } else {
+                target?.unload()
+            }
         }
     }
 

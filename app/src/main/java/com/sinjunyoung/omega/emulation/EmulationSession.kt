@@ -22,6 +22,9 @@ class EmulationSession(private val core: EmulatorCore) {
     private var redrawRequested = false
 
     @Volatile
+    private var unloadCore = false
+
+    @Volatile
     var framesRun = 0L
         private set
 
@@ -71,9 +74,17 @@ class EmulationSession(private val core: EmulatorCore) {
         redrawRequested = true
     }
 
-    fun stop() {
+    fun stop(unloadCore: Boolean = false) {
+        this.unloadCore = unloadCore
         running = false
-        thread?.join()
+        val current = thread
+        if (current == null) {
+            if (unloadCore) {
+                core.unload()
+            }
+            return
+        }
+        current.join()
         thread = null
         drainTasks()
     }
@@ -123,7 +134,12 @@ class EmulationSession(private val core: EmulatorCore) {
                 next = System.nanoTime()
             }
         }
-        core.releaseRenderer()
+        drainTasks()
+        if (unloadCore) {
+            core.unload()
+        } else {
+            core.releaseRenderer()
+        }
     }
 
     private fun checkAspect() {

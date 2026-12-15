@@ -462,6 +462,7 @@ void releaseCore() {
     }
     if (g_host->gameLoaded) {
         saveSram();
+        g_host->video.destroyHardwareContext();
         g_host->api.unloadGame();
         g_host->gameLoaded = false;
     }
@@ -469,6 +470,7 @@ void releaseCore() {
         g_host->api.deinit();
         g_host->coreInitialized = false;
     }
+    g_host->video.releaseRenderer();
     g_host->video.releaseVulkan();
     g_host->audio.stop();
     if (g_host->api.handle != nullptr) {
