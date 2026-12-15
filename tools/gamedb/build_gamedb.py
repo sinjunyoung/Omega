@@ -133,8 +133,8 @@ class Builder:
         if key:
             self.names.add((system, key, game_id))
 
-    def set_korean(self, game_id, title):
-        if title and HANGUL.search(title):
+    def set_korean(self, game_id, title, any_script=False):
+        if title and (any_script or HANGUL.search(title)):
             game = self.game(game_id)
             if not game["title_ko"]:
                 game["title_ko"] = title.strip()
@@ -286,7 +286,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
 
 
 def load_title_file(path):
@@ -415,7 +415,7 @@ def apply_korean_by_name(source, builder):
     for game in builder.games:
         name = KOREAN_TITLE_FILES.get(game["system"])
         if name:
-            builder.set_korean(game["id"], files[name].get(game["title"]))
+            builder.set_korean(game["id"], files[name].get(game["title"]), True)
 
 
 class Metadata:
