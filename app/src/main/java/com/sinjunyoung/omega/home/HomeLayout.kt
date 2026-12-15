@@ -189,7 +189,8 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         val position = when {
             before >= 0 -> before + 1
             items.any(isSystemFolder) -> items.indexOfFirst(isSystemFolder)
-            else -> items.indexOfLast { it !is HomeItem.Game } + 1
+            else -> items.indexOfFirst { it is HomeItem.Collection && it.kind == CollectionKind.ALL }
+                .takeIf { it >= 0 } ?: (items.indexOfLast { it !is HomeItem.Game } + 1)
         }
         val list = items.toMutableList()
         list.add(position, folder)
