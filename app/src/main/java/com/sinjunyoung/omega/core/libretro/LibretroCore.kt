@@ -183,6 +183,12 @@ class LibretroCore(
         }
     }
 
+    override fun setAudioTempo(tempo: Double) {
+        if (loaded) {
+            LibretroNative.setAudioTempo(tempo)
+        }
+    }
+
     override fun redraw() {
         if (loaded) {
             LibretroNative.redraw()

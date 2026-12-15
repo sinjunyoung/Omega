@@ -931,6 +931,14 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, 
     g_host->stretch.reset();
 }
 
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setAudioTempo(JNIEnv*, jobject, jdouble tempo) {
+    if (g_host == nullptr || !g_host->stretchAudio) {
+        return;
+    }
+    g_host->stretch.setTempo(std::min(static_cast<double>(kMaxStretchTempo), static_cast<double>(tempo)));
+}
+
 JNIEXPORT jintArray JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_diskInfo(JNIEnv* env, jobject) {
     jint values[2] = {0, 0};

@@ -57,6 +57,8 @@ interface EmulatorCore {
 
     fun setFastForward(multiplier: Int)
 
+    fun setAudioTempo(tempo: Double)
+
     fun redraw()
 
     fun releaseRenderer()

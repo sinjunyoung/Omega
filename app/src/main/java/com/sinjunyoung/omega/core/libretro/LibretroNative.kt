@@ -81,6 +81,8 @@ internal object LibretroNative {
 
     external fun setFastForward(multiplier: Int)
 
+    external fun setAudioTempo(tempo: Double)
+
     external fun captureFrame(): IntArray?
 
     external fun unload()
