@@ -484,6 +484,10 @@ void VulkanBridge::destroyTarget() {
 
 bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
     if (!ready() || !hasImage_ || width == 0 || height == 0) {
+        static int skipped = 0;
+        if (skipped++ < 5) {
+            LOGI("Vulkan frame skipped: ready %d image %d size %ux%u", ready() ? 1 : 0, hasImage_ ? 1 : 0, width, height);
+        }
         return false;
     }
     if (!ensureTarget(width, height)) {
@@ -648,6 +652,11 @@ void VulkanBridge::destroy() {
 
 void VulkanBridge::setImage(void* handle, const retro_vulkan_image* image, uint32_t count, const VkSemaphore* semaphores, uint32_t) {
     VulkanBridge* bridge = self(handle);
+    static int logged = 0;
+    if (logged++ < 3) {
+        LOGI("Vulkan set_image %p view %p layout %d format %d semaphores %u", image, image != nullptr ? reinterpret_cast<void*>(image->image_view) : nullptr,
+             image != nullptr ? static_cast<int>(image->image_layout) : -1, image != nullptr ? static_cast<int>(image->create_info.format) : -1, count);
+    }
     if (image == nullptr) {
         bridge->hasImage_ = false;
         return;

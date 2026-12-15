@@ -295,6 +295,10 @@ bool environment(unsigned cmd, void* data) {
 }
 
 void videoRefresh(const void* data, unsigned width, unsigned height, size_t pitch) {
+    static int logged = 0;
+    if (data == RETRO_HW_FRAME_BUFFER_VALID && logged++ < 3) {
+        LOGI("Hardware frame %ux%u on %s thread", width, height, std::this_thread::get_id() == g_host->runThread ? "run" : "other");
+    }
     if (data == RETRO_HW_FRAME_BUFFER_VALID && g_host->runThread != std::thread::id() &&
         std::this_thread::get_id() != g_host->runThread) {
         std::lock_guard<std::mutex> lock(g_host->pendingMutex);
