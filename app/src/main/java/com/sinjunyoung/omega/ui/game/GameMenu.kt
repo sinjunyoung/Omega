@@ -161,6 +161,7 @@ fun GameMenu(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .padding(16.dp)
                 .widthIn(max = 600.dp)

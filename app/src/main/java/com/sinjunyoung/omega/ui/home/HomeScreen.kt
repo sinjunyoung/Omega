@@ -134,7 +134,7 @@ private sealed interface HomeDialog {
 
     data class GameSave(val rom: RomEntry, val title: String, val parent: HomeDialog) : HomeDialog
 
-    data class PlatformGraphics(val system: GameSystem, val parent: HomeDialog) : HomeDialog
+    data class PlatformGraphics(val system: GameSystem, val parent: HomeDialog?) : HomeDialog
 
     data object HiddenGames : HomeDialog
 }
@@ -280,6 +280,37 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val folderOpen = openFolderId != null
     var pullRefreshing by remember { mutableStateOf(false) }
     var returnFocusKey by remember { mutableStateOf<String?>(null) }
+    val folderMenuActions: @Composable (HomeItem.Folder, Boolean, HomeDialog?) -> List<MenuAction> = { target, inside, parent ->
+        val open = MenuAction(stringResource(R.string.home_action_open)) { openFolderId = target.id }
+        val move = MenuAction(stringResource(R.string.home_action_move)) { movingKey = target.key }
+        val rename = MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) }
+        val system = target.system?.let { name -> GameSystem.entries.firstOrNull { it.name == name } }
+            ?: target.games.mapNotNull { controller.roms[it]?.system }.distinct().singleOrNull()
+        val actions = when {
+            inside && target.collection != null -> emptyList()
+            target.collection != null -> listOf(open, move)
+            target.customCollectionId != null -> listOf(
+                open,
+                rename,
+                move,
+                MenuAction(stringResource(R.string.home_action_delete_collection)) { dialog = HomeDialog.DeleteCollection(target) },
+            )
+            else -> buildList {
+                add(open)
+                if (system != null) {
+                    add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
+                    add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
+                    add(MenuAction(stringResource(R.string.controls_title)) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
+                    add(MenuAction(stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))) { dialog = HomeDialog.PlatformGraphics(system, parent) })
+                }
+                add(rename)
+                add(move)
+                add(MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) })
+            }
+        }
+        if (inside) actions.filter { it !== open && it !== move } else actions
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.graphicsLayer { alpha = if (folderOpen) 0f else 1f },
@@ -636,7 +667,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 onPlay = ::play,
                 onRandom = { playRandom(folder.games) },
                 onRename = { if (folder.collection == null) dialog = HomeDialog.Rename(folder) },
-                onFolderMenu = { dialog = HomeDialog.FolderMenu(HomeTile.Folder(folder, emptyList()), inside = true) },
+                menuActions = folderMenuActions(folder, true, null),
                 onMenu = { tile -> dialog = HomeDialog.GameMenu(tile, folder.id) },
                 onReorder = { rom, index -> controller.reorderInFolder(folder.id, rom, index) },
                 refreshing = pullRefreshing,
@@ -736,7 +767,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 collection == CollectionKind.HISTORY -> actions += MenuAction(historyRemoveLabel) {
                     controller.removeFromCollection(tile.rom, CollectionKind.HISTORY)
                 }
-                collection == CollectionKind.FAVORITES -> Unit
+                collection == CollectionKind.FAVORITES || collection == CollectionKind.ALL -> Unit
                 current.folderId != null -> actions += MenuAction(removeLabel) { controller.removeFromFolder(tile.rom) }
                 else -> actions += MenuAction(moveLabel) { movingKey = tile.key }
             }
@@ -746,35 +777,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         }
         is HomeDialog.FolderMenu -> {
             val target = current.tile.folder
-            val open = MenuAction(stringResource(R.string.home_action_open)) { openFolderId = target.id }
-            val move = MenuAction(stringResource(R.string.home_action_move)) { movingKey = target.key }
-            val rename = MenuAction(stringResource(R.string.home_action_rename)) { dialog = HomeDialog.Rename(target) }
-            val system = target.system?.let { name -> GameSystem.entries.firstOrNull { it.name == name } }
-                ?: target.games.mapNotNull { controller.roms[it]?.system }.distinct().singleOrNull()
-            val actions = when {
-                current.inside && target.collection != null -> emptyList()
-                target.collection != null -> listOf(open, move)
-                target.customCollectionId != null -> listOf(
-                    open,
-                    rename,
-                    move,
-                    MenuAction(stringResource(R.string.home_action_delete_collection)) { dialog = HomeDialog.DeleteCollection(target) },
-                )
-                else -> buildList {
-                    add(open)
-                    if (system != null) {
-                        add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
-                        add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
-                        add(MenuAction(stringResource(R.string.controls_title)) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
-                        add(MenuAction(stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))) { dialog = HomeDialog.PlatformGraphics(system, current) })
-                    }
-                    add(rename)
-                    add(move)
-                    add(MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) })
-                }
-            }
-            val shown = if (current.inside) actions.filter { it !== open && it !== move } else actions
-            ActionMenuDialog(target.name, shown) { if (dialog === current) dialog = null }
+            ActionMenuDialog(target.name, folderMenuActions(target, current.inside, current)) { if (dialog === current) dialog = null }
         }
         is HomeDialog.PickFolder -> {
             val currentFolder = controller.layout.folderOf(current.rom)?.id
@@ -895,7 +898,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 }
             },
             subtitle = stringResource(R.string.game_menu_graphics),
-            onBack = { dialog = current.parent },
+            onBack = current.parent?.let { parent -> { dialog = parent } },
             onDismiss = { if (dialog === current) dialog = null },
         )
         is HomeDialog.GameSave -> ActionMenuDialog(
@@ -1016,7 +1019,7 @@ private fun FolderOverlay(
     onPlay: (String) -> Unit,
     onRandom: () -> Unit,
     onRename: () -> Unit,
-    onFolderMenu: () -> Unit,
+    menuActions: List<MenuAction>,
     onMenu: (HomeTile.Game) -> Unit,
     onReorder: (String, Int) -> Unit,
     refreshing: Boolean,
@@ -1024,7 +1027,8 @@ private fun FolderOverlay(
     focusKey: String?,
 ) {
     BackHandler(onBack = onClose)
-    val tiles = folder.games.map { HomeTile.Game(it, roms[it]) }
+    val tiles = remember(folder.games, roms) { folder.games.map { HomeTile.Game(it, roms[it]) } }
+    var menuExpanded by remember { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize(), color = wallpaperInk.scrim) {
         Column(modifier = Modifier.fillMaxSize()) {
             RandomGameBar(enabled = tiles.any { it.entry != null }, onRandom = onRandom) {
@@ -1039,9 +1043,22 @@ private fun FolderOverlay(
                     }
                 },
                 actions = {
-                    if (folder.collection == null) {
-                        IconButton(onClick = onFolderMenu) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_folder_menu))
+                    if (menuActions.isNotEmpty()) {
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.home_folder_menu))
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                menuActions.forEach { action ->
+                                    DropdownMenuItem(
+                                        text = { Text(action.label) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            action.onClick()
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 },
@@ -1058,6 +1075,7 @@ private fun FolderOverlay(
                 movingKey = null,
                 onOpen = { tile -> if (tile is HomeTile.Game) onPlay(tile.rom) },
                 onMenu = { tile -> if (tile is HomeTile.Game) onMenu(tile) },
+                showSystem = folder.collection != null || folder.customCollectionId != null,
                 onDrop = { dragged, target ->
                     if (dragged is HomeTile.Game) {
                         when (target) {

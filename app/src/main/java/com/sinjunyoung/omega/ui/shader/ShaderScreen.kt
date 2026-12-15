@@ -185,6 +185,7 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
         val panelWidth = if (live != null) min(maxWidth, maxOf(maxWidth * 0.5f, 360.dp)) else maxWidth
         Surface(
             color = MaterialTheme.colorScheme.surface.copy(alpha = if (live != null) 0.95f else 1f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()

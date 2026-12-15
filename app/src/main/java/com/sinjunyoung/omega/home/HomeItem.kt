@@ -50,6 +50,7 @@ sealed interface HomeItem {
 enum class CollectionKind(val id: String) {
     FAVORITES("favorites"),
     HISTORY("history"),
+    ALL("all"),
     ;
 
     val folderId: String get() = "@$id"

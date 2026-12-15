@@ -68,6 +68,7 @@ fun DraggableGrid(
     movingKey: String?,
     onOpen: (HomeTile) -> Unit,
     onMenu: (HomeTile) -> Unit,
+    showSystem: Boolean = false,
     onDrop: (HomeTile, DropTarget) -> Unit,
     onMoveStep: (HomeTile, Int) -> Unit,
     onMoveDone: () -> Unit,
@@ -254,6 +255,8 @@ fun DraggableGrid(
                     highlighted = tile.key == hoverMergeKey || tile.key == movingKey,
                     cell = cell,
                     images = images,
+                    showSystem = showSystem,
+                    onMenu = if (tile is HomeTile.Game && dragKey == null) ({ onMenu(tile) }) else null,
                     modifier = Modifier
                         .animateItem()
                         .alpha(if (tile.key == dragKey) 0.25f else 1f)

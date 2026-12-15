@@ -15,6 +15,7 @@ import com.sinjunyoung.omega.library.RomSources
 import com.sinjunyoung.omega.library.ScanProgress
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.update.UpdateCenter
+import java.text.Collator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -37,6 +38,7 @@ class HomeController(private val context: Context) {
         private set
 
     var roms by mutableStateOf<Map<String, RomEntry>>(emptyMap())
+    private var allGamesCache: Pair<Map<String, RomEntry>, List<String>>? = null
         private set
 
     var marks by mutableStateOf(marksStore.load())
@@ -211,7 +213,7 @@ class HomeController(private val context: Context) {
         }
         when (CollectionKind.ofFolderId(folderId)) {
             CollectionKind.FAVORITES -> updateMarks(marks.addFavorite(rom))
-            CollectionKind.HISTORY -> Unit
+            CollectionKind.HISTORY, CollectionKind.ALL -> Unit
             null -> update(layout.addToFolder(rom, folderId))
         }
     }
@@ -220,6 +222,7 @@ class HomeController(private val context: Context) {
         when (kind) {
             CollectionKind.FAVORITES -> marks.toggleFavorite(rom)
             CollectionKind.HISTORY -> marks.removeHistory(rom)
+            CollectionKind.ALL -> marks
         },
     )
 
@@ -269,7 +272,7 @@ class HomeController(private val context: Context) {
         is HomeItem.Collection -> HomeItem.Folder(
             id = item.kind.folderId,
             name = collectionName(item.kind),
-            games = marks.games(item.kind).filter { it in roms },
+            games = if (item.kind == CollectionKind.ALL) allGames() else marks.games(item.kind).filter { it in roms },
         )
         is HomeItem.CustomCollectionItem -> {
             val collection = marks.collection(item.id)
@@ -307,7 +310,7 @@ class HomeController(private val context: Context) {
                 val target = others.filter { it in roms }.getOrNull(index)
                 updateMarks(marks.moveFavorite(rom, target?.let { others.indexOf(it) } ?: others.size))
             }
-            CollectionKind.HISTORY -> Unit
+            CollectionKind.HISTORY, CollectionKind.ALL -> Unit
             null -> update(layout.reorderInFolder(folderId, rom, index))
         }
     }
@@ -323,6 +326,15 @@ class HomeController(private val context: Context) {
 
     fun ungroup(folderId: String) = update(layout.ungroup(folderId))
 
+    private fun allGames(): List<String> {
+        val current = roms
+        allGamesCache?.takeIf { it.first === current }?.let { return it.second }
+        val collator = Collator.getInstance()
+        val games = current.values.sortedWith(compareBy(collator) { it.displayTitle }).map { it.key }
+        allGamesCache = current to games
+        return games
+    }
+
     private fun applyTitles() {
         roms = scanned.map { entry -> marks.titles[entry.key]?.let { entry.copy(customTitle = it) } ?: entry }.associateBy { it.key }
     }
@@ -336,6 +348,7 @@ class HomeController(private val context: Context) {
         when (kind) {
             CollectionKind.FAVORITES -> R.string.home_favorites
             CollectionKind.HISTORY -> R.string.home_history
+            CollectionKind.ALL -> R.string.home_all
         },
     )
 

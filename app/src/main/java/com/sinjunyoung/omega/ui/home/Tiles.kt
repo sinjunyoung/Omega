@@ -5,6 +5,8 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,9 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -86,7 +90,15 @@ private fun load(file: File): ImageBitmap? {
 }
 
 @Composable
-fun TileView(tile: HomeTile, highlighted: Boolean, cell: Dp, images: TileImages, modifier: Modifier = Modifier) {
+fun TileView(
+    tile: HomeTile,
+    highlighted: Boolean,
+    cell: Dp,
+    images: TileImages,
+    modifier: Modifier = Modifier,
+    showSystem: Boolean = false,
+    onMenu: (() -> Unit)? = null,
+) {
     val iconSize = cell * 0.78f
     val shape = RoundedCornerShape(iconSize * 0.16f)
     Column(
@@ -95,7 +107,7 @@ fun TileView(tile: HomeTile, highlighted: Boolean, cell: Dp, images: TileImages,
     ) {
         val border = if (highlighted) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
         when (tile) {
-            is HomeTile.Game -> GameIcon(tile.entry, border, iconSize, shape, images)
+            is HomeTile.Game -> GameIcon(tile.entry, border, iconSize, shape, images, showSystem, onMenu)
             is HomeTile.Folder -> FolderIcon(tile.previews, tile.folder.glyph, border, iconSize, shape, images)
         }
         Spacer(modifier = Modifier.height(cell * 0.05f))
@@ -151,15 +163,65 @@ private fun RomImage(entry: RomEntry?, images: TileImages, size: Dp, modifier: M
 }
 
 @Composable
-private fun GameIcon(entry: RomEntry?, border: Modifier, size: Dp, shape: RoundedCornerShape, images: TileImages) {
+private fun GameIcon(
+    entry: RomEntry?,
+    border: Modifier,
+    size: Dp,
+    shape: RoundedCornerShape,
+    images: TileImages,
+    showSystem: Boolean,
+    onMenu: (() -> Unit)?,
+) {
     Box(modifier = Modifier.size(size)) {
         RomImage(entry, images, size, Modifier.fillMaxSize().then(border).clip(shape))
+        val system = entry?.system
+        if (showSystem && system != null) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(size * 0.04f)
+                    .clip(RoundedCornerShape(size * 0.06f))
+                    .background(system.tileColor())
+                    .padding(horizontal = size * 0.04f, vertical = size * 0.01f),
+            ) {
+                Text(
+                    stringResource(system.shortNameRes),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = (size.value * 0.11f).coerceAtLeast(7f).sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        if (onMenu != null) {
+            val button = size * 0.3f
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(button)
+                    .focusProperties { canFocus = false }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onMenu),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(button * 0.72f)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                ) {
+                    Text("⋮", color = Color.White, fontWeight = FontWeight.Bold, fontSize = (button.value * 0.42f).sp)
+                }
+            }
+        }
         if (entry != null && !entry.identified) {
             val badge = size * 0.28f
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.BottomEnd)
                     .size(badge)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error),
@@ -229,4 +291,5 @@ private val CollectionKind.glyph: String
     get() = when (this) {
         CollectionKind.FAVORITES -> "★"
         CollectionKind.HISTORY -> "↺"
+        CollectionKind.ALL -> "▦"
     }

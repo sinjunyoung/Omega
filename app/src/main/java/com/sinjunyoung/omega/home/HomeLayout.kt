@@ -135,21 +135,26 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
             .groupBy { it.system }
         val folders = bySystem.map { (system, roms) -> HomeItem.Folder("system-$system", folderName(system), roms.map { it.name }, system) }
             .sortedWith(compareBy(collator) { it.name })
-        return HomeLayout(CollectionKind.entries.map { HomeItem.Collection(it) } + customCollections() + folders).normalized()
+        return HomeLayout(leadingCollections() + customCollections() + folders + HomeItem.Collection(CollectionKind.ALL)).normalized()
     }
 
     fun sortedByName(): HomeLayout {
-        val collections = CollectionKind.entries.map { HomeItem.Collection(it) } + customCollections()
+        val collections = leadingCollections() + customCollections()
         val folders = items.filterIsInstance<HomeItem.Folder>().sortedWith(compareBy(collator) { it.name })
         val games = items.filterIsInstance<HomeItem.Game>()
-        return HomeLayout(collections + folders + games)
+        return HomeLayout(collections + folders + HomeItem.Collection(CollectionKind.ALL) + games)
     }
 
     fun withCollections(): HomeLayout {
         val list = items.toMutableList()
         for (kind in CollectionKind.entries) {
             if (list.none { it is HomeItem.Collection && it.kind == kind }) {
-                list.add(kind.ordinal.coerceAtMost(list.size), HomeItem.Collection(kind))
+                val position = if (kind == CollectionKind.ALL) {
+                    list.indexOfLast { it is HomeItem.Folder || it is HomeItem.Collection || it is HomeItem.CustomCollectionItem } + 1
+                } else {
+                    kind.ordinal.coerceAtMost(list.size)
+                }
+                list.add(position, HomeItem.Collection(kind))
             }
         }
         return HomeLayout(list)
@@ -165,6 +170,9 @@ data class HomeLayout(val items: List<HomeItem> = emptyList()) {
         }
         return HomeLayout(list)
     }
+
+    private fun leadingCollections(): List<HomeItem.Collection> =
+        CollectionKind.entries.filter { it != CollectionKind.ALL }.map { HomeItem.Collection(it) }
 
     private fun customCollections(): List<HomeItem.CustomCollectionItem> = items.filterIsInstance<HomeItem.CustomCollectionItem>()
 

@@ -136,6 +136,7 @@
     <string name="home_add_files">Add files</string>
     <string name="home_add_folder">Add folder</string>
     <string name="home_add_to_folder">Add to folder</string>
+    <string name="home_all">All games</string>
     <string name="home_auto_folders">Sort new ROMs into system folders</string>
     <string name="home_auto_load_state">Auto-load save on start</string>
     <string name="home_random_game">Random game</string>

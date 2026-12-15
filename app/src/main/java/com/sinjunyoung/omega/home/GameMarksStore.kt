@@ -71,6 +71,7 @@ data class GameMarks(
     fun games(kind: CollectionKind): List<String> = when (kind) {
         CollectionKind.FAVORITES -> favorites
         CollectionKind.HISTORY -> history
+        CollectionKind.ALL -> emptyList()
     }
 
     companion object {
