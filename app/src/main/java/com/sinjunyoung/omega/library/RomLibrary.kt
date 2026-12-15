@@ -28,6 +28,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
     @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun scan(reidentify: (String) -> Boolean = { false }, onProgress: (ScanProgress) -> Unit): List<RomEntry> = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
+        LocalBoxart.clear()
         val roots = listOf(paths.roms) + sources.folders().map(::File)
         val hidden = sources.hidden()
         val files = RomScanner.collect(roots).filter { it.path !in hidden }

@@ -9,6 +9,7 @@ import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.GameDatabase
+import com.sinjunyoung.omega.library.LocalBoxart
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomLibrary
 import com.sinjunyoung.omega.library.RomSources
@@ -177,6 +178,8 @@ class HomeController(private val context: Context) {
     fun iconFor(rom: RomEntry): File? = library.iconFor(rom)
 
     fun thumbnailFor(rom: RomEntry): File? = ThumbnailManager.store()?.fileFor(rom)
+
+    fun boxartFor(rom: RomEntry): File? = LocalBoxart.find(rom)
 
     fun updateAutoSystemFolders(enabled: Boolean) {
         settings.autoSystemFolders = enabled

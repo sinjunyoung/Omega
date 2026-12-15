@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.library.LocalBoxart
 import com.sinjunyoung.omega.library.RomEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,7 @@ object ThumbnailManager {
     fun enqueue(roms: List<RomEntry>) {
         val target = store ?: return
         synchronized(queue) {
-            roms.filter { it.info?.thumb != null && !it.prefersIcon && it.key !in queue && target.needsDownload(it) }.forEach { queue[it.key] = it }
+            roms.filter { it.info?.thumb != null && !it.prefersIcon && it.key !in queue && !LocalBoxart.hasFolder(it) && target.needsDownload(it) }.forEach { queue[it.key] = it }
         }
         wake.trySend(Unit)
     }
@@ -65,7 +66,7 @@ object ThumbnailManager {
     fun prioritize(roms: List<RomEntry>) {
         val target = store ?: return
         synchronized(queue) {
-            val front = roms.filter { it.info?.thumb != null && !it.prefersIcon && target.needsDownload(it) }
+            val front = roms.filter { it.info?.thumb != null && !it.prefersIcon && !LocalBoxart.hasFolder(it) && target.needsDownload(it) }
             if (front.isEmpty()) {
                 return
             }

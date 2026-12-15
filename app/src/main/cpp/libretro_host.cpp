@@ -78,6 +78,8 @@ struct HostState {
     std::vector<int16_t> stretched;
     retro_disk_control_ext_callback disk{};
     bool hasDisk = false;
+    retro_audio_callback audioCallback{};
+    retro_frame_time_callback frameTime{};
     std::map<std::string, std::string> options;
     std::map<std::string, std::string> overrides;
     bool optionsChanged = false;
@@ -282,6 +284,12 @@ bool environment(unsigned cmd, void* data) {
             }
             g_host->disk = *static_cast<const retro_disk_control_ext_callback*>(data);
             g_host->hasDisk = true;
+            return true;
+        case RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK:
+            g_host->audioCallback = data != nullptr ? *static_cast<const retro_audio_callback*>(data) : retro_audio_callback{};
+            return true;
+        case RETRO_ENVIRONMENT_SET_FRAME_TIME_CALLBACK:
+            g_host->frameTime = data != nullptr ? *static_cast<const retro_frame_time_callback*>(data) : retro_frame_time_callback{};
             return true;
         case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
             const auto* info = static_cast<const retro_system_av_info*>(data);
@@ -596,6 +604,9 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadGame(JNIEnv* env, jo
     loadSram();
     g_host->audio.start(g_host->avInfo.timing.sample_rate);
     g_host->stretch.configure(g_host->avInfo.timing.sample_rate);
+    if (g_host->audioCallback.set_state != nullptr) {
+        g_host->audioCallback.set_state(true);
+    }
     LOGI("Loaded %s with %s %s", path.c_str(), systemInfo.library_name, systemInfo.library_version);
     return JNI_TRUE;
 }
@@ -707,7 +718,13 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobjec
         const auto& geometry = g_host->avInfo.geometry;
         if (g_host->video.beginFrame(geometry.max_width, geometry.max_height)) {
             g_host->runThread = std::this_thread::get_id();
+            if (g_host->frameTime.callback != nullptr) {
+                g_host->frameTime.callback(g_host->frameTime.reference);
+            }
             g_host->api.run();
+            if (g_host->audioCallback.callback != nullptr) {
+                g_host->audioCallback.callback();
+            }
             presentPendingFrame();
         }
     }

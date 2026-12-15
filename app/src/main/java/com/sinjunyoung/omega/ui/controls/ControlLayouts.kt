@@ -89,7 +89,7 @@ object ControlLayouts {
     }
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII -> emptyList()
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG -> emptyList()
         GameSystem.SATURN -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
         GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")

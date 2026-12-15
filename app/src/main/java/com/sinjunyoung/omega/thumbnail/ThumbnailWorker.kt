@@ -9,13 +9,14 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.library.LocalBoxart
 import com.sinjunyoung.omega.library.RomMetadataStore
 
 class ThumbnailWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val paths = AppPaths(applicationContext)
         val store = ThumbnailStore(paths.thumbnails)
-        val pending = RomMetadataStore(paths.root).all().filter { !it.prefersIcon && store.needsDownload(it) }
+        val pending = RomMetadataStore(paths.root).all().filter { !it.prefersIcon && !LocalBoxart.hasFolder(it) && store.needsDownload(it) }
         var failures = 0
         for (rom in pending) {
             if (isStopped) {

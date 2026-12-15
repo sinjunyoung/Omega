@@ -20,7 +20,15 @@ object RomScanner {
             }
             onDirectory(directory)
             val children = directory.listFiles() ?: continue
-            val files = children.filter { it.isFile && !it.name.startsWith(".") && RomClassifier.isCandidate(it) }
+            val easyRpg = FolderGames.easyRpgDatabase(children)
+            if (easyRpg != null) {
+                result += easyRpg
+                continue
+            }
+            val visible = children.filter { it.isFile && !it.name.startsWith(".") }
+            val pc98 = visible.filter(FolderGames::isPc98)
+            result += FolderGames.pc98Games(directory, pc98)
+            val files = (visible - pc98.toSet()).filter(RomClassifier::isCandidate)
             val referenced = referencedNames(files)
             val romsetDisc = isRomsetDiscFolder(directory)
             files.filterTo(result) { it.name.lowercase() !in referenced && !(romsetDisc && it.extension.equals("chd", ignoreCase = true)) }

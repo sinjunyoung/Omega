@@ -57,7 +57,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class TileImages(val thumbnail: (RomEntry) -> File?, val icon: (RomEntry) -> File?)
+class TileImages(val thumbnail: (RomEntry) -> File?, val icon: (RomEntry) -> File?, val boxart: (RomEntry) -> File?)
 
 private object ImageCache {
     val bitmaps = object : LruCache<String, ImageBitmap>(48 * 1024 * 1024) {
@@ -68,6 +68,8 @@ private object ImageCache {
 private data class LoadedImage(val bitmap: ImageBitmap, val pixelArt: Boolean)
 
 private const val PIXEL_ART_MAX = 32
+
+private const val MAX_DECODE_SIZE = 512
 
 @Composable
 private fun rememberRomImage(entry: RomEntry?, images: TileImages): LoadedImage? {
@@ -80,7 +82,8 @@ private fun rememberRomImage(entry: RomEntry?, images: TileImages): LoadedImage?
         value = withContext(Dispatchers.IO) {
             val thumbnail = { images.thumbnail(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, false) } } }
             val icon = { images.icon(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, true) } } }
-            if (entry.prefersIcon) icon() ?: thumbnail() else thumbnail() ?: icon()
+            val boxart = images.boxart(entry)?.takeIf { it.isFile }?.let { load(it)?.let { bitmap -> LoadedImage(bitmap, false) } }
+            boxart ?: if (entry.prefersIcon) icon() ?: thumbnail() else thumbnail() ?: icon()
         }
     }
     return result
@@ -89,7 +92,13 @@ private fun rememberRomImage(entry: RomEntry?, images: TileImages): LoadedImage?
 private fun load(file: File): ImageBitmap? {
     val key = "${file.path}:${file.lastModified()}"
     ImageCache.bitmaps.get(key)?.let { return it }
-    val bitmap = BitmapFactory.decodeFile(file.path)?.asImageBitmap() ?: return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_DECODE_SIZE) {
+        sample *= 2
+    }
+    val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap() ?: return null
     ImageCache.bitmaps.put(key, bitmap)
     return bitmap
 }

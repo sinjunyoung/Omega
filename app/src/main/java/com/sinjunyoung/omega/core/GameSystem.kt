@@ -10,6 +10,7 @@ enum class GameSystem(
     val thumbnailSystem: String,
     val bottomScreen: ClosedFloatingPointRange<Float>? = null,
     val screenWidth: Int = 0,
+    val identifiable: Boolean = true,
 ) {
     NES(R.string.system_nes, R.string.system_nes_short, setOf("nes", "fds", "unf", "unif"), "Nintendo - Nintendo Entertainment System"),
     SNES(R.string.system_snes, R.string.system_snes_short, setOf("sfc", "smc", "fig", "swc"), "Nintendo - Super Nintendo Entertainment System"),
@@ -29,7 +30,9 @@ enum class GameSystem(
     NAOMI2(R.string.system_naomi2, R.string.system_naomi2_short, emptySet(), "Sega - Naomi 2"),
     GC(R.string.system_gc, R.string.system_gc_short, setOf("gcm"), "Nintendo - GameCube"),
     WII(R.string.system_wii, R.string.system_wii_short, setOf("wbfs", "wad"), "Nintendo - Wii"),
-    ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games");
+    ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games"),
+    PC98(R.string.system_pc98, R.string.system_pc98_short, emptySet(), "NEC - PC-98", identifiable = false),
+    EASYRPG(R.string.system_easyrpg, R.string.system_easyrpg_short, emptySet(), "RPG Maker 2000 - 2003", identifiable = false);
 
     val isDualScreen: Boolean get() = bottomScreen != null
 

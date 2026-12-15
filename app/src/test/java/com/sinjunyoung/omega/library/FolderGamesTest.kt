@@ -1,0 +1,144 @@
+package com.sinjunyoung.omega.library
+
+import com.sinjunyoung.omega.core.GameSystem
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import java.nio.charset.Charset
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class FolderGamesTest {
+    private lateinit var root: File
+
+    @Before
+    fun setUp() {
+        root = Files.createTempDirectory("omega-folder-games").toFile()
+        LocalBoxart.clear()
+    }
+
+    @After
+    fun tearDown() {
+        root.deleteRecursively()
+    }
+
+    private fun file(path: String, text: String = "x"): File =
+        File(root, path).apply {
+            parentFile?.mkdirs()
+            writeText(text)
+        }
+
+    private fun zip(path: String, charset: Charset, vararg entries: String): File {
+        val target = File(root, path).apply { parentFile?.mkdirs() }
+        ZipOutputStream(target.outputStream(), charset).use { out ->
+            entries.forEach {
+                out.putNextEntry(ZipEntry(it))
+                out.write(1)
+                out.closeEntry()
+            }
+        }
+        return target
+    }
+
+    private fun scan(): List<RomEntry> = RomScanner.collect(listOf(root)).mapNotNull(RomResolver::resolve)
+
+    @Test
+    fun easyRpgFolderIsOneGameNamedAfterTheFolder() {
+        file("easyrpg/그림의 공터/RPG_RT.ldb")
+        file("easyrpg/그림의 공터/RPG_RT.lmt")
+        file("easyrpg/그림의 공터/Music/theme.wav")
+
+        val games = scan()
+
+        assertEquals(1, games.size)
+        assertEquals(GameSystem.EASYRPG, games[0].system)
+        assertEquals("그림의 공터", games[0].title)
+        assertEquals(games[0].file, FolderGames.launchPath(games[0]))
+    }
+
+    @Test
+    fun easyRpgZipAtRootLaunchesTheZip() {
+        val archive = zip("easyrpg/던전 원더러.zip", Charset.forName("MS949"), "RPG_RT.ldb", "Battle/2003검.png")
+
+        val games = scan()
+
+        assertEquals(1, games.size)
+        assertEquals(GameSystem.EASYRPG, games[0].system)
+        assertEquals("던전 원더러", games[0].title)
+        assertEquals(archive, FolderGames.launchPath(games[0]))
+    }
+
+    @Test
+    fun easyRpgZipWithOneFolderLaunchesInsideIt() {
+        val archive = zip("easyrpg/달.zip", Charset.forName("MS949"), "달의 이야기/RPG_RT.ldb", "달의 이야기/Title/t.png")
+
+        val games = scan()
+
+        assertEquals(1, games.size)
+        assertEquals("${archive.path}#달의 이야기/RPG_RT.ldb", FolderGames.launchPath(games[0]).path)
+    }
+
+    @Test
+    fun pc98CommandFolderIsOneGame() {
+        file("PC98/노부나가/Nobunaga.cmd", "np2kai \"Nobunaga.hdi\" \"Boot.hdm\"")
+        file("PC98/노부나가/Nobunaga.hdi")
+        file("PC98/노부나가/Boot.hdm")
+        file("PC98/노부나가/np2kai/font.bmp")
+
+        val games = scan()
+
+        assertEquals(1, games.size)
+        assertEquals(GameSystem.PC98, games[0].system)
+        assertEquals("Nobunaga.cmd", games[0].file.name)
+        assertEquals("노부나가", games[0].title)
+    }
+
+    @Test
+    fun pc98FolderWithoutCommandPrefersTheHardDisk() {
+        file("PC98/7 영웅 이야기/Boot.fdi")
+        file("PC98/7 영웅 이야기/7 영웅 이야기.hdi")
+
+        val games = scan()
+
+        assertEquals(1, games.size)
+        assertEquals("7 영웅 이야기.hdi", games[0].file.name)
+        assertEquals("7 영웅 이야기", games[0].title)
+    }
+
+    @Test
+    fun pc98DisksLooseInTheSystemFolderAreSeparateGames() {
+        file("PC98/Ys.hdi")
+        file("PC98/Sorcerian.fdi")
+
+        val games = scan().sortedBy { it.title }
+
+        assertEquals(listOf("Sorcerian", "Ys"), games.map { it.title })
+    }
+
+    @Test
+    fun otherCmdFilesAreIgnored() {
+        file("PC98/Game/run.cmd", "@echo off")
+
+        assertTrue(scan().isEmpty())
+    }
+
+    @Test
+    fun boxartFolderIsMatchedByTitle() {
+        file("easyrpg/그림의 공터/RPG_RT.ldb")
+        val art = file("easyrpg/boxart/그림의 공터.jpg")
+        file("snes/Mario.sfc")
+
+        val games = scan().associateBy { it.system }
+
+        assertEquals(art, LocalBoxart.find(games.getValue(GameSystem.EASYRPG)))
+        assertTrue(LocalBoxart.hasFolder(games.getValue(GameSystem.EASYRPG)))
+        assertNull(LocalBoxart.find(games.getValue(GameSystem.SNES)))
+        assertFalse(LocalBoxart.hasFolder(games.getValue(GameSystem.SNES)))
+    }
+}

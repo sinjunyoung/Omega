@@ -14,6 +14,9 @@ import com.sinjunyoung.omega.probe.NintendoDisc
 
 class RomIdentifier(private val database: GameDatabase, private val icons: IconStore) {
     fun identify(rom: RomEntry): Identification {
+        if (!rom.system.identifiable) {
+            return Identification()
+        }
         val entryName = rom.archiveEntry?.substringAfterLast('/')
         val region = entryName?.let(NameKey::regionHint) ?: NameKey.regionHint(rom.file.name)
         var header = CartridgeHeader()

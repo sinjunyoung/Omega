@@ -25,6 +25,8 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.NAOMI2 -> Color(0xFF8D6E63)
     GameSystem.GC -> Color(0xFF4527A0)
     GameSystem.WII -> Color(0xFF78909C)
+    GameSystem.PC98 -> Color(0xFF1565C0)
+    GameSystem.EASYRPG -> Color(0xFF00695C)
 }
 
 @get:StringRes
@@ -49,4 +51,6 @@ val GameSystem.badgeRes: Int
         GameSystem.NAOMI2 -> R.string.system_naomi2_badge
         GameSystem.GC -> R.string.system_gc_badge
         GameSystem.WII -> R.string.system_wii_badge
+        GameSystem.PC98 -> R.string.system_pc98_badge
+        GameSystem.EASYRPG -> R.string.system_easyrpg_badge
     }

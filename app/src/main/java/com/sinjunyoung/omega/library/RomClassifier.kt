@@ -16,7 +16,7 @@ object RomClassifier {
 
     private val arcadeExtensions = setOf("zip", "7z")
 
-    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + arcadeExtensions + NintendoDisc.extensions + setOf("bin")
+    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + arcadeExtensions + NintendoDisc.extensions + FolderGames.pc98Disks + setOf("bin")
 
     @Volatile
     var arcade: ((String) -> ArcadeKind?)? = null
@@ -28,7 +28,13 @@ object RomClassifier {
 
     fun isCandidate(file: File): Boolean = file.extension.lowercase() in candidateExtensions
 
-    fun classify(file: File): Result? = classifyByContent(file) ?: classifyByFolder(file)
+    fun classify(file: File): Result? = classifyFolderGame(file) ?: classifyByContent(file) ?: classifyByFolder(file)
+
+    private fun classifyFolderGame(file: File): Result? = when {
+        FolderGames.isEasyRpgDatabase(file) -> Result(GameSystem.EASYRPG, null)
+        FolderGames.isPc98(file) -> Result(GameSystem.PC98, null)
+        else -> null
+    }
 
     private fun classifyByFolder(file: File): Result? {
         val extension = file.extension.lowercase()
@@ -77,7 +83,7 @@ object RomClassifier {
             arcadeKind == ArcadeKind.GAME -> Result(GameSystem.ARCADE, null)
             romsetSystem != null -> Result(romsetSystem, null)
             extension == "7z" -> null
-            extension == "zip" -> zip(file)
+            extension == "zip" -> FolderGames.easyRpgZipEntry(file)?.let { Result(GameSystem.EASYRPG, it) } ?: zip(file)
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
             extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }

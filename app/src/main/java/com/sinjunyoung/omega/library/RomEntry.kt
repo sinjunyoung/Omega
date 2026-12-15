@@ -23,7 +23,7 @@ data class RomEntry(
 
     val prefersIcon: Boolean get() = (system == GameSystem.NDS || system == GameSystem.N3DS) && identification?.hasIcon == true
 
-    val title: String get() = file.nameWithoutExtension
+    val title: String get() = if (system.identifiable) file.nameWithoutExtension else FolderGames.title(this)
 
     val displayTitle: String get() = customTitle ?: defaultTitle
 

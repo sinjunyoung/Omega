@@ -272,6 +272,12 @@
     <string name="system_snes">SNES</string>
     <string name="system_snes_badge">SNES</string>
     <string name="system_snes_short">SNES</string>
+    <string name="system_pc98">PC-98</string>
+    <string name="system_pc98_badge">PC98</string>
+    <string name="system_pc98_short">PC98</string>
+    <string name="system_easyrpg">EasyRPG</string>
+    <string name="system_easyrpg_badge">RPG</string>
+    <string name="system_easyrpg_short">RPG</string>
     <string name="home_cores">Cores</string>
     <string name="home_core_pick">Core</string>
     <string name="core_automatic">Automatic (%1$s)</string>
