@@ -27,6 +27,8 @@ const char* const kSharedExtensions[] = {
 const char* const kInstanceExtensions[] = {
     VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME,
     VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME,
+    VK_KHR_SURFACE_EXTENSION_NAME,
+    VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
 };
 
 VulkanBridge* self(void* handle) {
@@ -209,6 +211,31 @@ bool VulkanBridge::createInstance() {
     return true;
 }
 
+void VulkanBridge::createSurface() {
+    if (surface_ != VK_NULL_HANDLE || vkCreateAndroidSurfaceKHR == nullptr) {
+        return;
+    }
+    if (surfaceReader_ == nullptr && AImageReader_new(640, 480, AIMAGE_FORMAT_RGBA_8888, 2, &surfaceReader_) != AMEDIA_OK) {
+        surfaceReader_ = nullptr;
+        LOGE("AImageReader_new failed");
+        return;
+    }
+    ANativeWindow* window = nullptr;
+    if (AImageReader_getWindow(surfaceReader_, &window) != AMEDIA_OK || window == nullptr) {
+        LOGE("AImageReader_getWindow failed");
+        return;
+    }
+    VkAndroidSurfaceCreateInfoKHR info{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+    info.window = window;
+    VkResult result = vkCreateAndroidSurfaceKHR(instance_, &info, nullptr, &surface_);
+    if (result != VK_SUCCESS) {
+        surface_ = VK_NULL_HANDLE;
+        LOGE("vkCreateAndroidSurfaceKHR failed: %d", result);
+        return;
+    }
+    LOGI("Vulkan surface for the core created");
+}
+
 bool VulkanBridge::createDevice() {
     uint32_t count = 0;
     vkEnumeratePhysicalDevices(instance_, &count, nullptr);
@@ -242,8 +269,9 @@ bool VulkanBridge::createDevice() {
     foreignQueue_ = sharedSupported_;
 
     if (negotiation_ != nullptr && negotiation_->create_device != nullptr) {
+        createSurface();
         retro_vulkan_context context{};
-        if (!negotiation_->create_device(&context, instance_, gpu_, VK_NULL_HANDLE, vkGetInstanceProcAddr,
+        if (!negotiation_->create_device(&context, instance_, gpu_, surface_, vkGetInstanceProcAddr,
                                          required.data(), static_cast<unsigned>(required.size()), nullptr, 0, nullptr)) {
             LOGE("Core could not create the Vulkan device");
             return false;
@@ -631,6 +659,14 @@ void VulkanBridge::destroy() {
             negotiation_->destroy_device();
         }
         vkDestroyDevice(device_, nullptr);
+    }
+    if (surface_ != VK_NULL_HANDLE && instance_ != VK_NULL_HANDLE) {
+        vkDestroySurfaceKHR(instance_, surface_, nullptr);
+    }
+    surface_ = VK_NULL_HANDLE;
+    if (surfaceReader_ != nullptr) {
+        AImageReader_delete(surfaceReader_);
+        surfaceReader_ = nullptr;
     }
     fence_ = VK_NULL_HANDLE;
     pool_ = VK_NULL_HANDLE;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <android/hardware_buffer.h>
+#include <media/NdkImageReader.h>
 #include "volk.h"
 
 #include <cstdint>
@@ -44,6 +45,7 @@ private:
 
     bool createInstance();
     bool createDevice();
+    void createSurface();
     void describeDevice();
     bool ensureTarget(unsigned width, unsigned height);
     bool createSharedTarget(unsigned width, unsigned height);
@@ -56,6 +58,8 @@ private:
     retro_hw_render_interface_vulkan interface_{};
 
     VkInstance instance_ = VK_NULL_HANDLE;
+    VkSurfaceKHR surface_ = VK_NULL_HANDLE;
+    AImageReader* surfaceReader_ = nullptr;
     VkPhysicalDevice gpu_ = VK_NULL_HANDLE;
     VkDevice device_ = VK_NULL_HANDLE;
     VkQueue queue_ = VK_NULL_HANDLE;

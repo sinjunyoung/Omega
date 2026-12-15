@@ -45,6 +45,7 @@ target_link_libraries(omega_libretro
     GLESv3
     nativewindow
     aaudio
+    mediandk
     log
     dl
 )
