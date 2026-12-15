@@ -33,9 +33,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -182,12 +184,13 @@ private fun GameIcon(
                     .align(Alignment.TopStart)
                     .padding(size * 0.04f)
                     .clip(RoundedCornerShape(size * 0.06f))
-                    .background(system.tileColor())
-                    .padding(horizontal = size * 0.04f, vertical = size * 0.01f),
+                    .background(system.tileColor().copy(alpha = 0.55f))
+                    .padding(horizontal = size * 0.035f, vertical = size * 0.005f),
             ) {
                 Text(
-                    stringResource(system.shortNameRes),
+                    stringResource(system.badgeRes),
                     color = Color.White,
+                    style = TextStyle(shadow = Shadow(color = Color.Black.copy(alpha = 0.6f), blurRadius = 3f)),
                     fontWeight = FontWeight.Bold,
                     fontSize = (size.value * 0.11f).coerceAtLeast(7f).sp,
                     maxLines = 1,

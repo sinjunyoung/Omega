@@ -1,6 +1,8 @@
 package com.sinjunyoung.omega.ui.home
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.GameSystem
 
 fun GameSystem.tileColor(): Color = when (this) {
@@ -24,3 +26,27 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.GC -> Color(0xFF4527A0)
     GameSystem.WII -> Color(0xFF78909C)
 }
+
+@get:StringRes
+val GameSystem.badgeRes: Int
+    get() = when (this) {
+        GameSystem.NES -> R.string.system_nes_badge
+        GameSystem.SNES -> R.string.system_snes_badge
+        GameSystem.GB -> R.string.system_gb_badge
+        GameSystem.GBC -> R.string.system_gbc_badge
+        GameSystem.GBA -> R.string.system_gba_badge
+        GameSystem.N64 -> R.string.system_n64_badge
+        GameSystem.NDS -> R.string.system_nds_badge
+        GameSystem.N3DS -> R.string.system_3ds_badge
+        GameSystem.GENESIS -> R.string.system_genesis_badge
+        GameSystem.PS1 -> R.string.system_ps1_badge
+        GameSystem.PSP -> R.string.system_psp_badge
+        GameSystem.ARCADE -> R.string.system_arcade_badge
+        GameSystem.SEGACD -> R.string.system_segacd_badge
+        GameSystem.SATURN -> R.string.system_saturn_badge
+        GameSystem.DC -> R.string.system_dc_badge
+        GameSystem.NAOMI -> R.string.system_naomi_badge
+        GameSystem.NAOMI2 -> R.string.system_naomi2_badge
+        GameSystem.GC -> R.string.system_gc_badge
+        GameSystem.WII -> R.string.system_wii_badge
+    }
