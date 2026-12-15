@@ -86,7 +86,7 @@ class GameHolder : GamepadInput.Sink {
         applyScreens()
     }
 
-    fun setScreensSwapped(swapped: Boolean) {
+    fun applySwap(swapped: Boolean) {
         screensSwapped = swapped
         updateAspect(coreAspect)
     }

@@ -218,7 +218,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     }
 
     LaunchedEffect(screensSwapped) {
-        holder.setScreensSwapped(screensSwapped)
+        holder.applySwap(screensSwapped)
         if (dualCapable && !holder.dualScreen) {
             holder.setOptions(dsLayout.options(rom.system, coreId, screensSwapped))
         }
