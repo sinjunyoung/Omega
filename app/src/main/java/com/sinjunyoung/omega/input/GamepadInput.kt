@@ -12,14 +12,15 @@ object GamepadInput {
 
         fun onAnalog(stick: Int, x: Float, y: Float)
 
-        fun onMenuRequested()
+        fun onHotkey(control: InputControl)
     }
 
     private val buttons = EmulatorButton.entries
     private val keyPressed = BooleanArray(buttons.size)
     private val axisPressed = BooleanArray(buttons.size)
     private val emitted = BooleanArray(buttons.size)
-    private var menuAxisHeld = false
+    private val hotkeysByKey = mutableSetOf<InputControl>()
+    private var hotkeysByAxis = emptySet<InputControl>()
 
     private var sink: Sink? = null
 
@@ -63,19 +64,17 @@ object GamepadInput {
             KeyEvent.ACTION_UP -> false
             else -> return true
         }
-        var menu = false
+        val before = heldHotkeys()
         for (control in controls) {
             val button = control.button
             if (button == null) {
-                menu = menu || !pressed
+                if (pressed) hotkeysByKey.add(control) else hotkeysByKey.remove(control)
             } else {
                 keyPressed[button.ordinal] = pressed
             }
         }
         publish(target)
-        if (menu) {
-            target.onMenuRequested()
-        }
+        fireHotkeys(target, before)
         return true
     }
 
@@ -92,26 +91,38 @@ object GamepadInput {
         target.onAnalog(1, centered(event, MotionEvent.AXIS_Z), centered(event, MotionEvent.AXIS_RZ))
 
         axisPressed.fill(false)
-        var menuHeld = false
+        val before = heldHotkeys()
+        val held = mutableSetOf<InputControl>()
         for ((input, control) in bindings.axes) {
             if (!input.isPressed(event)) {
                 continue
             }
             val button = control.button
             if (button == null) {
-                menuHeld = true
+                held.add(control)
             } else {
                 axisPressed[button.ordinal] = true
             }
         }
-        val menuReleased = menuAxisHeld && !menuHeld
-        menuAxisHeld = menuHeld
+        hotkeysByAxis = held
 
         publish(target)
-        if (menuReleased) {
-            target.onMenuRequested()
-        }
+        fireHotkeys(target, before)
         return true
+    }
+
+    private fun heldHotkeys(): Set<InputControl> = hotkeysByKey + hotkeysByAxis
+
+    private fun fireHotkeys(target: Sink, before: Set<InputControl>) {
+        val after = heldHotkeys()
+        for (control in after - before) {
+            if (control != InputControl.Menu) {
+                target.onHotkey(control)
+            }
+        }
+        if (InputControl.Menu in before && InputControl.Menu !in after) {
+            target.onHotkey(InputControl.Menu)
+        }
     }
 
     private fun centered(event: MotionEvent, axis: Int): Float {
@@ -132,7 +143,7 @@ object GamepadInput {
                     target.onButton(button, false)
                 }
             }
-            target.onMenuRequested()
+            target.onHotkey(InputControl.Menu)
             return
         }
         for (button in buttons) {
@@ -148,7 +159,8 @@ object GamepadInput {
     private fun releaseAll() {
         keyPressed.fill(false)
         axisPressed.fill(false)
-        menuAxisHeld = false
+        hotkeysByKey.clear()
+        hotkeysByAxis = emptySet()
         sink?.let { target ->
             publish(target)
             target.onAnalog(0, 0f, 0f)

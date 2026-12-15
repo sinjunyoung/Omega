@@ -20,6 +20,7 @@ enum class InputControl(val button: EmulatorButton?) {
     Start(EmulatorButton.Start),
     Select(EmulatorButton.Select),
     Menu(null),
+    SwapScreens(null),
     ;
 
     companion object {

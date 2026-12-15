@@ -125,13 +125,23 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     var renderer by remember { mutableStateOf(settings.rendererFor(rom.system)) }
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
 
+    var screensSwapped by remember { mutableStateOf(false) }
+    DisposableEffect(holder) {
+        holder.onSwapRequested = {
+            if (state is GameUiState.Running && dualCapable && DsLayout.supported(coreId)) {
+                screensSwapped = !screensSwapped
+            }
+        }
+        onDispose { holder.onSwapRequested = null }
+    }
+
     var dualScreenEnabled by remember { mutableStateOf(settings.dsDualScreen) }
     var showFps by remember { mutableStateOf(settings.showFps) }
     var secondaryName by remember { mutableStateOf<String?>(null) }
     val dualScreenShown = stringResource(R.string.game_dual_screen_shown)
     DualScreenEffect(enabled = dualCapable && dualScreenEnabled, holder = holder) { display ->
         secondaryName = display?.name
-        holder.setOptions((if (display != null) DsLayout.TopBottom else dsLayout).options(rom.system, coreId))
+        holder.setOptions(if (display != null) DsLayout.TopBottom.options(rom.system, coreId) else dsLayout.options(rom.system, coreId, screensSwapped))
         if (display != null) {
             Toast.makeText(context, dualScreenShown.format(display.name), Toast.LENGTH_SHORT).show()
         }
@@ -207,6 +217,13 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         holder.useCustomLayout(custom, if (custom) placementStore.load(rom.system, landscape) else null)
     }
 
+    LaunchedEffect(screensSwapped) {
+        holder.setScreensSwapped(screensSwapped)
+        if (dualCapable && !holder.dualScreen) {
+            holder.setOptions(dsLayout.options(rom.system, coreId, screensSwapped))
+        }
+    }
+
     DisposableEffect(holder) {
         onDispose { holder.release() }
     }
@@ -273,7 +290,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         onLayout = {
             dsLayout = it
             settings.dsLayout = it
-            holder.setOptions(it.options(rom.system, coreId))
+            holder.setOptions(it.options(rom.system, coreId, screensSwapped))
             if (it == DsLayout.Custom) {
                 layoutEditing = true
             }

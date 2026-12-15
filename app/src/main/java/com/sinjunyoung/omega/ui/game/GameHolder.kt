@@ -15,9 +15,11 @@ import com.sinjunyoung.omega.emulation.EmulationSession
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.ScreenLayoutGeometry
 import com.sinjunyoung.omega.game.ScreenPlacement
+import com.sinjunyoung.omega.game.ScreenRect
 import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.GamepadInput
+import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.shader.LoadedShader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +40,8 @@ class GameHolder : GamepadInput.Sink {
 
     var onMenuRequested: (() -> Unit)? = null
 
+    var onSwapRequested: (() -> Unit)? = null
+
     var aspectRatio by mutableFloatStateOf(4f / 3f)
         private set
 
@@ -52,8 +56,11 @@ class GameHolder : GamepadInput.Sink {
     var customPlacement: ScreenPlacement? = null
         private set
 
+    var screensSwapped by mutableStateOf(false)
+        private set
+
     private var coreAspect by mutableFloatStateOf(4f / 3f)
-    private var appliedPlacement: ScreenPlacement? = null
+    private var touchRect: ScreenRect? = null
     private var secondarySurface: Surface? = null
 
     val screenAspects: FloatArray
@@ -61,7 +68,7 @@ class GameHolder : GamepadInput.Sink {
 
     private fun updateAspect(value: Float) {
         coreAspect = value
-        aspectRatio = if (dualScreen) value * 2f else value
+        aspectRatio = if (dualScreen) screenAspects[if (screensSwapped) 1 else 0] else value
         applyScreens()
     }
 
@@ -79,28 +86,41 @@ class GameHolder : GamepadInput.Sink {
         applyScreens()
     }
 
+    fun setScreensSwapped(swapped: Boolean) {
+        screensSwapped = swapped
+        updateAspect(coreAspect)
+    }
+
     private fun applyScreens() {
         val target = core
         val split = !dualScreen && customLayout && surfaceWidth > 0 && surfaceHeight > 0
+        val bottomIndex = if (screensSwapped) 0 else 1
         if (dualScreen || split) {
-            target?.setCrop(0, 0f, 0f, 1f, 0.5f)
-            target?.setCrop(1, bottomScreen.start, 0.5f, bottomScreen.endInclusive, 1f)
+            target?.setCrop(1 - bottomIndex, 0f, 0f, 1f, 0.5f)
+            target?.setCrop(bottomIndex, bottomScreen.start, 0.5f, bottomScreen.endInclusive, 1f)
         } else {
             target?.setCrop(0, 0f, 0f, 1f, 1f)
         }
-        appliedPlacement = if (split) {
-            val geometry = ScreenLayoutGeometry(surfaceWidth.toFloat(), surfaceHeight.toFloat(), screenAspects)
-            geometry.normalize(geometry.fit(customPlacement)).also { placement ->
-                for (index in 0..1) {
-                    val rect = placement[index]
-                    target?.setPlacement(index, rect.left, rect.top, rect.right, rect.bottom)
-                }
+        touchRect = if (split) {
+            val aspects = screenAspects
+            val geometry = ScreenLayoutGeometry(surfaceWidth.toFloat(), surfaceHeight.toFloat(), aspects)
+            val placement = geometry.fit(customPlacement)
+            val rects = (0..1).map { index ->
+                val screen = if (screensSwapped) 1 - index else index
+                fitInside(placement[index], aspects[screen]).scaled(1f / surfaceWidth, 1f / surfaceHeight)
             }
+            rects.forEachIndexed { index, rect -> target?.setPlacement(index, rect.left, rect.top, rect.right, rect.bottom) }
+            rects[bottomIndex]
         } else {
             null
         }
         target?.setSplit(split)
         session?.requestRedraw()
+    }
+
+    private fun fitInside(rect: ScreenRect, aspect: Float): ScreenRect {
+        val width = minOf(rect.width, rect.height * aspect)
+        return ScreenRect.centered(rect.centerX, rect.centerY, width, width / aspect)
     }
 
     fun onSecondarySurfaceChanged(surface: Surface?) {
@@ -110,10 +130,14 @@ class GameHolder : GamepadInput.Sink {
     }
 
     fun setSecondaryTouch(x: Float, y: Float, pressed: Boolean) {
-        if (dualScreen) {
-            val left = bottomScreen.start
-            core?.setTouch(left + x * (bottomScreen.endInclusive - left), 0.5f + y * 0.5f, pressed)
+        if (dualScreen && !screensSwapped) {
+            touchBottomScreen(x, y, pressed)
         }
+    }
+
+    private fun touchBottomScreen(u: Float, v: Float, pressed: Boolean) {
+        val left = bottomScreen.start
+        core?.setTouch(left + u * (bottomScreen.endInclusive - left), 0.5f + v * 0.5f, pressed)
     }
 
     fun setOptions(options: Map<String, String>) {
@@ -268,18 +292,19 @@ class GameHolder : GamepadInput.Sink {
 
     fun setTouch(x: Float, y: Float, pressed: Boolean) {
         if (dualScreen) {
+            if (screensSwapped) {
+                touchBottomScreen(x, y, pressed)
+            }
             return
         }
-        val placement = appliedPlacement
-        if (placement == null) {
+        val rect = touchRect
+        if (rect == null) {
             core?.setTouch(x, y, pressed)
             return
         }
-        val rect = placement.bottom
         val u = ((x - rect.left) / rect.width).coerceIn(0f, 1f)
         val v = ((y - rect.top) / rect.height).coerceIn(0f, 1f)
-        val left = bottomScreen.start
-        core?.setTouch(left + u * (bottomScreen.endInclusive - left), 0.5f + v * 0.5f, pressed && rect.contains(x, y))
+        touchBottomScreen(u, v, pressed && rect.contains(x, y))
     }
 
     fun setButton(button: EmulatorButton, pressed: Boolean) {
@@ -294,8 +319,12 @@ class GameHolder : GamepadInput.Sink {
         core?.setAnalog(0, stick, x, y)
     }
 
-    override fun onMenuRequested() {
-        onMenuRequested?.invoke()
+    override fun onHotkey(control: InputControl) {
+        when (control) {
+            InputControl.Menu -> onMenuRequested?.invoke()
+            InputControl.SwapScreens -> onSwapRequested?.invoke()
+            else -> Unit
+        }
     }
 
     fun release() {

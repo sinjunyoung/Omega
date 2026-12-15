@@ -25,6 +25,7 @@
     <string name="controls_input_right_stick">Right stick %1$s</string>
     <string name="controls_input_right_trigger">Right trigger</string>
     <string name="controls_menu">Open menu</string>
+    <string name="controls_swap_screens">Swap screens</string>
     <string name="controls_origin_auto">Auto</string>
     <string name="controls_origin_game">Game</string>
     <string name="controls_origin_global">Global</string>

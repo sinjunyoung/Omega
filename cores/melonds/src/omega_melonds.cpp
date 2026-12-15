@@ -38,7 +38,7 @@ constexpr const char* kScaleKey = "omega_melonds_scale";
 constexpr const char* kPotatoKey = "omega_melonds_potato";
 constexpr int kMaxScale = 4;
 
-enum class Layout { TopBottom, LeftRight, Hybrid, TopOnly, BottomOnly };
+enum class Layout { TopBottom, BottomTop, LeftRight, RightLeft, Hybrid, HybridBottom, TopOnly, BottomOnly };
 
 struct Rect {
     int x;
@@ -56,6 +56,7 @@ struct LayoutGeometry {
     bool hasTop;
     bool hasBottom;
     bool hasExtra;
+    bool extraIsBottom;
 };
 
 retro_environment_t environ_cb;
@@ -90,7 +91,7 @@ bool g_blitReady = false;
 #endif
 
 const retro_variable kVariables[] = {
-    {kLayoutKey, "Screen layout; top-bottom|left-right|hybrid-top|top|bottom"},
+    {kLayoutKey, "Screen layout; top-bottom|bottom-top|left-right|right-left|hybrid-top|hybrid-bottom|top|bottom"},
     {kRendererKey, "Renderer; opengl|software"},
     {kScaleKey, "Internal resolution; 2|1|3|4"},
     {kPotatoKey, "Render 3D every other frame; disabled|enabled"},
@@ -113,8 +114,11 @@ std::string optionValue(const char* key) {
 
 Layout parseLayout(const char* value) {
     std::string text = value != nullptr ? value : "";
+    if (text == "bottom-top") return Layout::BottomTop;
     if (text == "left-right") return Layout::LeftRight;
+    if (text == "right-left") return Layout::RightLeft;
     if (text == "hybrid-top") return Layout::Hybrid;
+    if (text == "hybrid-bottom") return Layout::HybridBottom;
     if (text == "top") return Layout::TopOnly;
     if (text == "bottom") return Layout::BottomOnly;
     return Layout::TopBottom;
@@ -122,17 +126,23 @@ Layout parseLayout(const char* value) {
 
 LayoutGeometry geometryFor(Layout layout) {
     switch (layout) {
+        case Layout::BottomTop:
+            return {kScreenWidth, kScreenHeight * 2, {0, kScreenHeight, kScreenWidth, kScreenHeight}, {0, 0, kScreenWidth, kScreenHeight}, {}, true, true, false, false};
         case Layout::LeftRight:
-            return {kScreenWidth * 2, kScreenHeight, {0, 0, kScreenWidth, kScreenHeight}, {kScreenWidth, 0, kScreenWidth, kScreenHeight}, {}, true, true, false};
+            return {kScreenWidth * 2, kScreenHeight, {0, 0, kScreenWidth, kScreenHeight}, {kScreenWidth, 0, kScreenWidth, kScreenHeight}, {}, true, true, false, false};
+        case Layout::RightLeft:
+            return {kScreenWidth * 2, kScreenHeight, {kScreenWidth, 0, kScreenWidth, kScreenHeight}, {0, 0, kScreenWidth, kScreenHeight}, {}, true, true, false, false};
         case Layout::Hybrid:
-            return {kScreenWidth * 3, kScreenHeight * 2, {0, 0, kScreenWidth * 2, kScreenHeight * 2}, {kScreenWidth * 2, kScreenHeight, kScreenWidth, kScreenHeight}, {kScreenWidth * 2, 0, kScreenWidth, kScreenHeight}, true, true, true};
+            return {kScreenWidth * 3, kScreenHeight * 2, {0, 0, kScreenWidth * 2, kScreenHeight * 2}, {kScreenWidth * 2, kScreenHeight, kScreenWidth, kScreenHeight}, {kScreenWidth * 2, 0, kScreenWidth, kScreenHeight}, true, true, true, false};
+        case Layout::HybridBottom:
+            return {kScreenWidth * 3, kScreenHeight * 2, {kScreenWidth * 2, 0, kScreenWidth, kScreenHeight}, {0, 0, kScreenWidth * 2, kScreenHeight * 2}, {kScreenWidth * 2, kScreenHeight, kScreenWidth, kScreenHeight}, true, true, true, true};
         case Layout::TopOnly:
-            return {kScreenWidth, kScreenHeight, {0, 0, kScreenWidth, kScreenHeight}, {}, {}, true, false, false};
+            return {kScreenWidth, kScreenHeight, {0, 0, kScreenWidth, kScreenHeight}, {}, {}, true, false, false, false};
         case Layout::BottomOnly:
-            return {kScreenWidth, kScreenHeight, {}, {0, 0, kScreenWidth, kScreenHeight}, {}, false, true, false};
+            return {kScreenWidth, kScreenHeight, {}, {0, 0, kScreenWidth, kScreenHeight}, {}, false, true, false, false};
         case Layout::TopBottom:
         default:
-            return {kScreenWidth, kScreenHeight * 2, {0, 0, kScreenWidth, kScreenHeight}, {0, kScreenHeight, kScreenWidth, kScreenHeight}, {}, true, true, false};
+            return {kScreenWidth, kScreenHeight * 2, {0, 0, kScreenWidth, kScreenHeight}, {0, kScreenHeight, kScreenWidth, kScreenHeight}, {}, true, true, false, false};
     }
 }
 
@@ -184,7 +194,7 @@ void presentSoftware() {
     const uint32_t* bottom = g_nds->GPU.Framebuffer[front][1].get();
     if (geometry.hasTop) blit(top, geometry.top, geometry.width);
     if (geometry.hasBottom) blit(bottom, geometry.bottom, geometry.width);
-    if (geometry.hasExtra) blit(top, geometry.extra, geometry.width);
+    if (geometry.hasExtra) blit(geometry.extraIsBottom ? bottom : top, geometry.extra, geometry.width);
     video_cb(g_frame.data(), static_cast<unsigned>(geometry.width), static_cast<unsigned>(geometry.height), static_cast<size_t>(geometry.width) * sizeof(uint32_t));
 }
 
@@ -365,7 +375,7 @@ void presentHardware(GLuint texture, int scale) {
     std::vector<float> vertices;
     if (geometry.hasTop) appendQuad(vertices, geometry.top, geometry.width, geometry.height, bottomHigh, 0.0f);
     if (geometry.hasBottom) appendQuad(vertices, geometry.bottom, geometry.width, geometry.height, 1.0f, topLow);
-    if (geometry.hasExtra) appendQuad(vertices, geometry.extra, geometry.width, geometry.height, bottomHigh, 0.0f);
+    if (geometry.hasExtra) appendQuad(vertices, geometry.extra, geometry.width, geometry.height, geometry.extraIsBottom ? 1.0f : bottomHigh, geometry.extraIsBottom ? topLow : 0.0f);
 
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(g_hw.get_current_framebuffer()));
     glViewport(0, 0, width, height);

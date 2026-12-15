@@ -24,6 +24,8 @@ class InputBindings(val table: Map<InputControl, List<PhysicalInput>>) {
     companion object {
         fun automatic(system: GameSystem?): Map<InputControl, List<PhysicalInput>> {
             val stickAsDpad = system?.hasAnalogStick != true
+            val dualScreen = system?.isDualScreen == true
+            val thumbLeft = listOf(PhysicalInput.Key(KeyEvent.KEYCODE_BUTTON_THUMBL))
             fun dpad(key: Int, hat: Int, hatPositive: Boolean, stick: Int): List<PhysicalInput> = listOfNotNull(
                 PhysicalInput.Key(key),
                 PhysicalInput.Axis(hat, hatPositive),
@@ -50,11 +52,12 @@ class InputBindings(val table: Map<InputControl, List<PhysicalInput>>) {
                     PhysicalInput.Axis(MotionEvent.AXIS_RTRIGGER, true),
                     PhysicalInput.Axis(MotionEvent.AXIS_GAS, true),
                 ),
-                InputControl.L3 to listOf(PhysicalInput.Key(KeyEvent.KEYCODE_BUTTON_THUMBL)),
+                InputControl.L3 to if (dualScreen) emptyList() else thumbLeft,
                 InputControl.R3 to listOf(PhysicalInput.Key(KeyEvent.KEYCODE_BUTTON_THUMBR)),
                 InputControl.Start to listOf(PhysicalInput.Key(KeyEvent.KEYCODE_BUTTON_START)),
                 InputControl.Select to listOf(PhysicalInput.Key(KeyEvent.KEYCODE_BUTTON_SELECT)),
                 InputControl.Menu to listOf(PhysicalInput.Key(KeyEvent.KEYCODE_BUTTON_MODE)),
+                InputControl.SwapScreens to if (dualScreen) thumbLeft else emptyList(),
             )
         }
     }

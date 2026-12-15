@@ -25,6 +25,7 @@
     <string name="controls_input_right_stick">오른쪽 스틱 %1$s</string>
     <string name="controls_input_right_trigger">오른쪽 트리거</string>
     <string name="controls_menu">메뉴 열기</string>
+    <string name="controls_swap_screens">화면 전환</string>
     <string name="controls_origin_auto">자동</string>
     <string name="controls_origin_game">게임</string>
     <string name="controls_origin_global">전체</string>

@@ -6,26 +6,32 @@ import com.sinjunyoung.omega.core.GameSystem
 
 enum class DsLayout(
     val optionValue: String,
+    private val swappedValue: String,
     private val azaharValue: String,
     private val citraValue: String,
     @StringRes val labelRes: Int,
 ) {
-    TopBottom("top-bottom", "default", "Default Top-Bottom Screen", R.string.game_layout_top_bottom),
-    LeftRight("left-right", "side_by_side", "Side by Side", R.string.game_layout_left_right),
-    Hybrid("hybrid-top", "large_screen", "Large Screen, Small Screen", R.string.game_layout_hybrid),
-    TopOnly("top", "single_screen", "Single Screen Only", R.string.game_layout_top_only),
-    BottomOnly("bottom", "single_screen", "Single Screen Only", R.string.game_layout_bottom_only),
-    Custom("top-bottom", "default", "Default Top-Bottom Screen", R.string.game_layout_custom),
+    TopBottom("top-bottom", "bottom-top", "default", "Default Top-Bottom Screen", R.string.game_layout_top_bottom),
+    LeftRight("left-right", "right-left", "side_by_side", "Side by Side", R.string.game_layout_left_right),
+    Hybrid("hybrid-top", "hybrid-bottom", "large_screen", "Large Screen, Small Screen", R.string.game_layout_hybrid),
+    TopOnly("top", "bottom", "single_screen", "Single Screen Only", R.string.game_layout_top_only),
+    BottomOnly("bottom", "top", "single_screen", "Single Screen Only", R.string.game_layout_bottom_only),
+    Custom("top-bottom", "top-bottom", "default", "Default Top-Bottom Screen", R.string.game_layout_custom),
     ;
 
-    fun options(system: GameSystem, coreId: String?): Map<String, String> = when {
-        coreId == CITRA -> mapOf(CITRA_LAYOUT_KEY to citraValue, CITRA_SWAP_KEY to swapValue())
-        coreId == PANDA -> emptyMap()
-        system == GameSystem.N3DS -> mapOf(CITRA_LAYOUT_KEY to azaharValue, CITRA_SWAP_KEY to swapValue())
-        else -> mapOf(OPTION_KEY to optionValue)
+    val composedByApp: Boolean get() = this == Custom
+
+    fun options(system: GameSystem, coreId: String?, swapped: Boolean = false): Map<String, String> {
+        val swap = swapped && !composedByApp
+        return when {
+            coreId == CITRA -> mapOf(CITRA_LAYOUT_KEY to citraValue, CITRA_SWAP_KEY to swapValue(swap))
+            coreId == PANDA -> emptyMap()
+            system == GameSystem.N3DS -> mapOf(CITRA_LAYOUT_KEY to azaharValue, CITRA_SWAP_KEY to swapValue(swap))
+            else -> mapOf(OPTION_KEY to if (swap) swappedValue else optionValue)
+        }
     }
 
-    private fun swapValue(): String = if (this == BottomOnly) "Bottom" else "Top"
+    private fun swapValue(swap: Boolean): String = if ((this == BottomOnly) != swap) "Bottom" else "Top"
 
     companion object {
         const val OPTION_KEY = "melonds_screen_layout1"

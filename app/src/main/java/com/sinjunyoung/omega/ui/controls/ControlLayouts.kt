@@ -20,9 +20,14 @@ object ControlLayouts {
             face.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_face, it) },
             shoulders.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_shoulder, it) },
             ControlGroup(R.string.controls_group_system, systemButtons),
-            ControlGroup(R.string.controls_group_app, listOf(ControlItem(InputControl.Menu, "≡", R.string.controls_menu))),
+            ControlGroup(R.string.controls_group_app, appItems(system)),
         )
     }
+
+    private fun appItems(system: GameSystem?): List<ControlItem> = listOfNotNull(
+        ControlItem(InputControl.Menu, "≡", R.string.controls_menu),
+        if (system?.isDualScreen == true) ControlItem(InputControl.SwapScreens, "⇅", R.string.controls_swap_screens) else null,
+    )
 
     private val DIRECTIONS = listOf(
         ControlItem(InputControl.Up, "↑"),
