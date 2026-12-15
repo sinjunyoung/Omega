@@ -24,6 +24,7 @@ class LibretroCore(
     private val pendingCrops = HashMap<Int, FloatArray>()
 
     override fun load(rom: File, systemDirectory: File, saveDirectory: File, options: Map<String, String>): Boolean {
+        options.forEach { (key, value) -> LibretroNative.presetOption(key, value) }
         if (!LibretroNative.loadCore(coreFile.path, systemDirectory.absolutePath, saveDirectory.absolutePath)) {
             return false
         }

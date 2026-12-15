@@ -79,6 +79,7 @@ struct HostState {
 constexpr const char* kHardwareApiKey = "omega_hw_api";
 
 HostState* g_host = nullptr;
+std::map<std::string, std::string> g_pendingOverrides;
 
 void coreLog(retro_log_level level, const char* fmt, ...) {
     char message[1024];
@@ -479,6 +480,8 @@ JNIEXPORT jboolean JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv* env, jobject, jstring corePath, jstring systemDir, jstring saveDir) {
     releaseCore();
     g_host = new HostState();
+    g_host->overrides.swap(g_pendingOverrides);
+    g_pendingOverrides.clear();
     g_host->systemDirectory = toString(env, systemDir);
     g_host->saveDirectory = toString(env, saveDir);
 
@@ -591,6 +594,18 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setCrop(JNIEnv*, jobject
     if (g_host != nullptr) {
         g_host->video.setCrop(output, x0, y0, x1, y1);
     }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_presetOption(JNIEnv* env, jobject, jstring key, jstring value) {
+    if (key == nullptr || value == nullptr) {
+        return;
+    }
+    const char* k = env->GetStringUTFChars(key, nullptr);
+    const char* v = env->GetStringUTFChars(value, nullptr);
+    g_pendingOverrides[k] = v;
+    env->ReleaseStringUTFChars(value, v);
+    env->ReleaseStringUTFChars(key, k);
 }
 
 JNIEXPORT void JNICALL

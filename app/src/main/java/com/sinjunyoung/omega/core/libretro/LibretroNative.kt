@@ -19,6 +19,8 @@ internal object LibretroNative {
 
     external fun setCrop(output: Int, x0: Float, y0: Float, x1: Float, y1: Float)
 
+    external fun presetOption(key: String, value: String)
+
     external fun setOption(key: String, value: String)
 
     external fun diskInfo(): IntArray
