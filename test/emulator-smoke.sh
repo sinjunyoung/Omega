@@ -193,7 +193,7 @@ if curl -fsSL -o "$NDS_ROM" "https://raw.githubusercontent.com/JesseTG/melonds-d
     adb push "$NDS_ROM" /data/local/tmp/omega_ds_test.nds > /dev/null || fail "push ds rom"
     adb shell "cat /data/local/tmp/omega_ds_test.nds | run-as $PACKAGE sh -c 'cat > files/roms/omega_ds_test.nds'" || fail "copy ds rom"
     adb logcat -c
-    adb shell am start -S -n "$PACKAGE/.MainActivity" --es omega.autoplay omega_ds_test.nds || fail "start ds"
+    adb shell am start -S -n "$PACKAGE/.MainActivity" --es omega.autoplay omega_ds_test.nds --ez omega.dualScreen true || fail "start ds"
     ds_loaded=0
     for _ in $(seq 1 150); do
         if adb logcat -d | grep -q "Loaded .*omega_ds_test.nds"; then

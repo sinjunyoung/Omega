@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gpu.GpuDrivers
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,9 @@ class MainActivity : ComponentActivity() {
         Log.i(APP_TAG, "onCreate restored=${savedInstanceState != null} autoplay=$autoplay")
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
         val debugShader = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_SHADER) else null
+        if (savedInstanceState == null && BuildConfig.DEBUG && intent.hasExtra(EXTRA_DUAL_SCREEN)) {
+            GameSettings(this).dsDualScreen = intent.getBooleanExtra(EXTRA_DUAL_SCREEN, false)
+        }
         if (savedInstanceState == null && BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_GPU_TEST, false)) {
             lifecycleScope.launch { testGpuDrivers() }
         }
@@ -107,6 +111,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ADD_SOURCE = "omega.addSource"
         const val EXTRA_SHADER = "omega.shader"
         const val EXTRA_GPU_TEST = "omega.gpuTest"
+        const val EXTRA_DUAL_SCREEN = "omega.dualScreen"
         private const val GPU_TAG = "OmegaGpu"
         private const val INPUT_TAG = "OmegaInput"
         private const val APP_TAG = "OmegaGame"
