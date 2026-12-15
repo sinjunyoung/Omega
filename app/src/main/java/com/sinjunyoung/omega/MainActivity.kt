@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega
 
 import android.os.Bundle
+import android.system.Os
 import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appContext = applicationContext
+        runCatching { Os.setenv("TMPDIR", cacheDir.absolutePath, true) }
         RomClassifier.arcade = { GameDatabase.get(appContext).arcadeKind(it) }
         RomClassifier.romset = { GameDatabase.get(appContext).romsetSystem(it) }
         enableEdgeToEdge()

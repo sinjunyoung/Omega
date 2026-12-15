@@ -24,6 +24,11 @@ add_library(omega_libretro SHARED
     third_party/volk/volk.c
 )
 
+add_library(omega_tmpfile SHARED tmpfile_shim.c)
+target_link_options(omega_tmpfile PRIVATE "-Wl,-z,global")
+
+add_dependencies(omega_libretro omega_tmpfile)
+
 target_compile_definitions(omega_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR VK_NO_PROTOTYPES)
 
 target_include_directories(omega_libretro PRIVATE

@@ -516,6 +516,11 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv* env, jo
     g_host->systemDirectory = toString(env, systemDir);
     g_host->saveDirectory = toString(env, saveDir);
 
+    static void* tmpfileShim = dlopen("libomega_tmpfile.so", RTLD_NOW | RTLD_GLOBAL);
+    if (tmpfileShim == nullptr) {
+        LOGE("tmpfile shim dlopen failed: %s", dlerror());
+    }
+
     std::string path = toString(env, corePath);
     g_host->api.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (g_host->api.handle == nullptr) {
