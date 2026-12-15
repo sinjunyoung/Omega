@@ -50,6 +50,7 @@ colouring book	EDUCATIONAL
 colouring game	EDUCATIONAL
 compilation	COMPILATION
 constructing	SIMULATION
+construction and management simulation	SIMULATION
 construction simulation	SIMULATION
 cooking	SIMULATION
 cricket	SPORTS
@@ -64,6 +65,7 @@ dating simulation	DATING
 demo
 drawing	EDUCATIONAL
 driving	RACING
+education	EDUCATIONAL
 educational	EDUCATIONAL
 email
 emulator
@@ -125,6 +127,7 @@ maze	ACTION
 mini games	PARTY
 mini golf	SPORTS
 miscellaneous
+mmo	
 mmorpg	RPG
 modern day
 motocross	SPORTS
@@ -164,6 +167,7 @@ rpg - roguelike	ROGUELIKE
 rugby	SPORTS
 run and gun	SHOOTER
 sampler
+sandbox	
 sci-fi
 shogi	TABLE
 shoot 'em up	SHMUP
@@ -191,6 +195,7 @@ sports - racing	RACING
 sports - soccer manager	SPORTS SIMULATION
 sports with animals	SPORTS
 srpg	SRPG
+stealth	ACTION
 stealth action	ACTION
 strategy	STRATEGY
 strategy breeding constructing	STRATEGY BREEDING SIMULATION
@@ -215,6 +220,7 @@ turn-based strategy	STRATEGY
 tv game show	QUIZ
 utility
 various
+vehicle simulation	SIMULATION
 video
 videos
 virtual pet	BREEDING

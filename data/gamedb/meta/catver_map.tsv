@@ -1,0 +1,45 @@
+category	codes
+Arcade / Pinball	PINBALL
+Arcade / *	
+Ball & Paddle / *	ACTION
+Climbing / *	ACTION
+Driving / *	RACING
+Electromechanical / *	
+Fighter / 2.5D	BEAT_EM_UP
+Fighter / Driving Vertical	ACTION
+Fighter / Field	ACTION
+Fighter / Vertical	BEAT_EM_UP
+Fighter / *	FIGHTING
+Gambling / *	GAMBLING
+Game Console / *	
+Maze / Shooter Large	SHOOTER
+Maze / Shooter Small	SHOOTER
+Maze / *	ACTION
+Medal Game / *	GAMBLING
+Misc. / Mini-Games	PARTY
+Misc. / *	
+MultiGame / Compilation	COMPILATION
+MultiGame / *	PARTY
+Multiplay / Compilation	COMPILATION
+Multiplay / *	PARTY
+Music Game / *	RHYTHM
+Platform / Fighter	BEAT_EM_UP
+Platform / Fighter Scrolling	BEAT_EM_UP
+Platform / Shooter	SHOOTER
+Platform / Shooter Scrolling	SHOOTER
+Platform / *	PLATFORM
+Puzzle / *	PUZZLE
+Quiz / *	QUIZ
+Redemption Game / *	
+Shooter / Firelock	GUN
+Shooter / Flying*	SHMUP
+Shooter / Gun	GUN
+Shooter / *	SHOOTER
+Slot Machine / *	GAMBLING
+Sports / Cards	TABLE
+Sports / *	SPORTS
+System / *	
+Tabletop / *	TABLE
+TTL *	
+Utilities / *	
+Whac-A-Mole / *	ACTION

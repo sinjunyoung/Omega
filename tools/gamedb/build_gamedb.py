@@ -43,9 +43,10 @@ GB_FAMILY = {"GB", "GBC"}
 COMPANY_SPLIT = re.compile(r"\s+/\s+|\s*;\s*|,\s+(?!(?:Inc|Ltd|LLC|Co|Corp|S\.A|K\.K)\b)")
 COMPANY_SUFFIX = re.compile(r"[,\s]+(Inc\.?|Incorporated|Corporation|Corp\.?|Co\.?,?\s*Ltd\.?|Co\.|Ltd\.?|Limited|LLC|GmbH|K\.K\.|S\.A\.|S\.r\.l\.)$", re.I)
 COMPANY_SKIP = {"", "unknown", "<unknown>", "n/a", "none", "bootleg", "hack", "homebrew", "various", "-"}
-GENRE_SPLIT = re.compile(r"\s*[/,]\s*")
-GENRE_CLEAN = re.compile(r"\s*\([^)]*\)|;")
+GENRE_SPLIT = re.compile(r"\s*[/,;]\s*")
+GENRE_CLEAN = re.compile(r"\s*\([^)]*\)")
 GENRE_PRIMARY_ONLY = {"mini games"}
+CATVER_MATURE = re.compile(r"\s*\*\s*Mature\s*\*\s*")
 YEAR = re.compile(r"^(19[5-9]\d|20[0-4]\d)")
 
 
@@ -436,6 +437,19 @@ class Metadata:
                 else:
                     self.exact[row["term"]] = codes
         self.prefix.sort(key=lambda item: -len(item[0]))
+        self.catver_exact = {}
+        self.catver_prefix = []
+        with open(meta / "catver_map.tsv", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                codes = (row["codes"] or "").split()
+                unknown = [code for code in codes if code not in self.parents]
+                if unknown:
+                    raise SystemExit(f"catver_map.tsv: unknown code {unknown} for {row['category']}")
+                if row["category"].endswith("*"):
+                    self.catver_prefix.append((row["category"][:-1], codes))
+                else:
+                    self.catver_exact[row["category"]] = codes
+        self.catver_prefix.sort(key=lambda item: -len(item[0]))
         self.aliases = {}
         alias_path = meta / "company_aliases.tsv"
         if alias_path.exists():
@@ -460,6 +474,20 @@ class Metadata:
             codes.extend(code for code in found if code not in codes)
         implied = {self.parents[code] for code in codes if self.parents[code]}
         return [code for code in codes if code not in implied]
+
+    def catver_codes(self, category):
+        mature = bool(CATVER_MATURE.search(category))
+        category = CATVER_MATURE.sub(" ", category).strip()
+        found = self.catver_exact.get(category)
+        if found is None:
+            found = next((c for p, c in self.catver_prefix if category.startswith(p)), None)
+        if found is None:
+            self.unmapped[f"catver: {category}"] += 1
+            return []
+        codes = list(found)
+        if mature and codes:
+            codes.append("ADULT")
+        return codes
 
     def companies(self, text):
         names = []
@@ -551,18 +579,54 @@ def load_meta_libretro(source, builder, meta):
 
 
 def load_meta_arcade(source, builder, meta):
-    path = source / "arcade" / ARCADE_DAT
-    if not path.exists():
-        return
     by_set = {}
     for system, kind, value, extra, game_id in builder.ids:
-        if system == "ARCADE" and kind == "id":
+        if system in ("ARCADE", "NAOMI", "NAOMI2") and kind == "id":
             by_set[value] = game_id
+    path = source / "arcade" / ARCADE_DAT
+    if path.exists():
+        with open(path, encoding="utf-8") as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                game_id = by_set.get(row["romset"].upper())
+                if game_id:
+                    apply_meta(builder, meta, game_id, developer=row["manufacturer"], year=row["year"])
+    path = source / "arcade" / "catver.tsv"
+    if path.exists():
+        with open(path, encoding="utf-8") as handle:
+            for row in csv.DictReader(handle, delimiter="\t"):
+                game_id = by_set.get(row["romset"].upper())
+                if game_id and not builder.game(game_id)["genres"]:
+                    builder.game(game_id)["genres"] = meta.catver_codes(row["category"])
+
+
+def load_meta_launchbox(source, builder, meta):
+    meta_dir = source / "meta"
+    path = meta_dir / "launchbox.tsv"
+    if not path.exists():
+        return
     with open(path, encoding="utf-8") as handle:
-        for row in csv.DictReader(handle, delimiter="\t"):
-            game_id = by_set.get(row["romset"].upper())
-            if game_id:
-                apply_meta(builder, meta, game_id, developer=row["manufacturer"], year=row["year"])
+        rows = {row["id"]: row for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)}
+    names = defaultdict(set)
+    for row in rows.values():
+        names[(row["system"], name_key(row["name"]))].add(row["id"])
+    alt_path = meta_dir / "launchbox_alt.tsv"
+    if alt_path.exists():
+        with open(alt_path, encoding="utf-8") as handle:
+            for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE):
+                game = rows.get(row["id"])
+                if game:
+                    names[(game["system"], name_key(row["name"]))].add(row["id"])
+    for game in builder.games:
+        if game["developer"] and game["publisher"] and game["year"] and game["genres"]:
+            continue
+        found = names.get((game["system"], name_key(game["title"])))
+        if found is None and game["system"] in GB_FAMILY:
+            other = next(iter(GB_FAMILY - {game["system"]}))
+            found = names.get((other, name_key(game["title"])))
+        if not found or len(found) != 1:
+            continue
+        row = rows[next(iter(found))]
+        apply_meta(builder, meta, game["id"], row["developer"], row["publisher"], row["year"], row["genres"])
 
 
 def fill_meta_from_siblings(builder):
@@ -586,6 +650,7 @@ def load_metadata(source, builder):
     load_meta_korean(source, builder, meta)
     load_meta_libretro(source, builder, meta)
     load_meta_arcade(source, builder, meta)
+    load_meta_launchbox(source, builder, meta)
     fill_meta_from_siblings(builder)
     if meta.unmapped:
         terms = ", ".join(f"{term} ({count})" for term, count in sorted(meta.unmapped.items(), key=lambda item: -item[1]))
