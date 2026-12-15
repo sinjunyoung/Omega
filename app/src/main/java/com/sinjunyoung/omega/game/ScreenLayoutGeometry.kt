@@ -30,8 +30,10 @@ class ScreenLayoutGeometry(
         }
         val pixels = normalized.scaled(width, height)
         val top = clampToBounds(sized(0, pixels.top.centerX, pixels.top.centerY, pixels.top.width)) ?: return defaultPlacement()
-        val placed = ScreenPlacement(top, sized(1, pixels.bottom.centerX, pixels.bottom.centerY, pixels.bottom.width))
-        val bottom = resolve(1, placed.bottom, placed) ?: return defaultPlacement()
+        val stored = sized(1, pixels.bottom.centerX, pixels.bottom.centerY, pixels.bottom.width)
+        clampToBounds(stored)?.takeIf { !it.overlaps(top, FIT_TOLERANCE) }?.let { return ScreenPlacement(top, it) }
+        val placed = ScreenPlacement(top, stored)
+        val bottom = resolve(1, stored, placed) ?: return defaultPlacement()
         return placed.with(1, bottom)
     }
 
@@ -160,6 +162,7 @@ class ScreenLayoutGeometry(
 
     private companion object {
         const val TOLERANCE = 0.5f
+        const val FIT_TOLERANCE = 2f
         const val SEARCH_STEPS = 20
     }
 }
