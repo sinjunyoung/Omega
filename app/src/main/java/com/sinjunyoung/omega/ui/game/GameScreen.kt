@@ -248,7 +248,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     ImmersiveMode()
 
     var textInputRequested by remember { mutableStateOf(false) }
-    var manualKeyboard by remember { mutableStateOf(false) }
+    var keyboardVisible by remember { mutableStateOf(false) }
     var acceptsKeyboard by remember { mutableStateOf(false) }
     LaunchedEffect(state is GameUiState.Running) {
         if (state !is GameUiState.Running) {
@@ -257,8 +257,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         acceptsKeyboard = holder.acceptsKeyboard()
         while (acceptsKeyboard) {
             val requested = holder.textInputRequested()
-            if (textInputRequested && !requested) {
-                manualKeyboard = false
+            if (requested != textInputRequested) {
+                keyboardVisible = requested
             }
             textInputRequested = requested
             delay(KEYBOARD_POLL_MS)
@@ -320,7 +320,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         onReset = { holder.reset() },
         onKeyboard = if (acceptsKeyboard) {
             {
-                manualKeyboard = !manualKeyboard
+                keyboardVisible = !keyboardVisible
                 menuOpen = false
             }
         } else {
@@ -366,9 +366,11 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                     FpsCounter(belowShoulders = shoulderOverlap, frames = holder::framesRun)
                 }
                 GameKeyboard(
-                    visible = (textInputRequested || manualKeyboard) && !menuOpen,
-                    onText = holder::typeText,
-                    onKey = holder::pressKey,
+                    visible = keyboardVisible && !menuOpen,
+                    onText = holder.keyboard::sync,
+                    onKey = holder.keyboard::press,
+                    onOpened = holder.keyboard::reset,
+                    onDismissed = { keyboardVisible = false },
                 )
                 GameOverlayButtons(
                     fastForward = speed != FastForwardSpeed.Normal,

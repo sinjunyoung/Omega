@@ -1,0 +1,221 @@
+diff --git a/src/physfs_archiver_zip.c b/src/physfs_archiver_zip.c
+index 7327a61..7e1b6cc 100644
+--- a/src/physfs_archiver_zip.c
++++ b/src/physfs_archiver_zip.c
+@@ -993,6 +993,171 @@ static PHYSFS_sint64 zip_dos_time_to_physfs_time(PHYSFS_uint32 dostime)
+ } /* zip_dos_time_to_physfs_time */
+ 
+ 
++#include "physfs_cp949.h"
++
++#define ZIP_GENERAL_BITS_UTF8 (1 << 11)
++#define ZIP_UNICODE_PATH_EXTRA_FIELD_SIG 0x7075
++
++static PHYSFS_uint32 zip_name_crc32(const PHYSFS_uint8 *data, PHYSFS_uint32 len)
++{
++    PHYSFS_uint32 crc = 0xFFFFFFFF;
++    PHYSFS_uint32 i;
++    int bit;
++    for (i = 0; i < len; i++)
++    {
++        crc ^= data[i];
++        for (bit = 0; bit < 8; bit++)
++            crc = (crc >> 1) ^ (0xEDB88320 & (0 - (crc & 1)));
++    } /* for */
++    return ~crc;
++} /* zip_name_crc32 */
++
++static int zip_is_utf8(const PHYSFS_uint8 *s, PHYSFS_uint32 len)
++{
++    PHYSFS_uint32 i = 0;
++    while (i < len)
++    {
++        const PHYSFS_uint8 c = s[i];
++        PHYSFS_uint32 need, cp, min, k;
++        if (c < 0x80)
++        {
++            i++;
++            continue;
++        } /* if */
++        else if ((c & 0xE0) == 0xC0) { need = 1; cp = c & 0x1F; min = 0x80; }
++        else if ((c & 0xF0) == 0xE0) { need = 2; cp = c & 0x0F; min = 0x800; }
++        else if ((c & 0xF8) == 0xF0) { need = 3; cp = c & 0x07; min = 0x10000; }
++        else return 0;
++        for (k = 1; k <= need; k++)
++        {
++            if (i + k >= len || (s[i + k] & 0xC0) != 0x80)
++                return 0;
++            cp = (cp << 6) | (s[i + k] & 0x3F);
++        } /* for */
++        if (cp < min || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
++            return 0;
++        i += need + 1;
++    } /* while */
++    return 1;
++} /* zip_is_utf8 */
++
++static char *zip_utf8_put(char *dst, PHYSFS_uint32 cp)
++{
++    if (cp < 0x80)
++        *dst++ = (char) cp;
++    else if (cp < 0x800)
++    {
++        *dst++ = (char) (0xC0 | (cp >> 6));
++        *dst++ = (char) (0x80 | (cp & 0x3F));
++    } /* else if */
++    else
++    {
++        *dst++ = (char) (0xE0 | (cp >> 12));
++        *dst++ = (char) (0x80 | ((cp >> 6) & 0x3F));
++        *dst++ = (char) (0x80 | (cp & 0x3F));
++    } /* else */
++    return dst;
++} /* zip_utf8_put */
++
++static char *zip_cp949_to_utf8(const PHYSFS_uint8 *src, PHYSFS_uint32 len)
++{
++    char *retval = (char *) allocator.Malloc((PHYSFS_uint64) len * 3 + 1);
++    char *dst = retval;
++    PHYSFS_uint32 i = 0;
++    BAIL_IF(!retval, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
++    while (i < len)
++    {
++        const PHYSFS_uint8 lead = src[i];
++        PHYSFS_uint32 cp = 0xFFFD;
++        if (lead < 0x80)
++        {
++            cp = lead;
++            i++;
++        } /* if */
++        else if (lead >= ZIP_CP949_LEAD_MIN && lead <= ZIP_CP949_LEAD_MAX && i + 1 < len &&
++                 src[i + 1] >= ZIP_CP949_TRAIL_MIN && src[i + 1] <= ZIP_CP949_TRAIL_MAX)
++        {
++            const PHYSFS_uint16 mapped = zip_cp949_table[(lead - ZIP_CP949_LEAD_MIN) * ZIP_CP949_TRAIL_COUNT + (src[i + 1] - ZIP_CP949_TRAIL_MIN)];
++            if (mapped != 0)
++                cp = mapped;
++            i += 2;
++        } /* else if */
++        else
++            i++;
++        dst = zip_utf8_put(dst, cp);
++    } /* while */
++    *dst = '\0';
++    return retval;
++} /* zip_cp949_to_utf8 */
++
++static char *zip_unicode_path(PHYSFS_Io *io, PHYSFS_uint16 extralen,
++                              const PHYSFS_uint8 *raw, PHYSFS_uint32 rawlen)
++{
++    const PHYSFS_sint64 start = io->tell(io);
++    PHYSFS_uint8 *extra;
++    char *retval = NULL;
++    PHYSFS_uint32 pos = 0;
++    if (start == -1 || extralen == 0)
++        return NULL;
++    extra = (PHYSFS_uint8 *) allocator.Malloc(extralen);
++    if (!extra)
++        return NULL;
++    if (__PHYSFS_readAll(io, extra, extralen))
++    {
++        while (pos + 4 <= extralen)
++        {
++            const PHYSFS_uint32 sig = (PHYSFS_uint32) extra[pos] | ((PHYSFS_uint32) extra[pos + 1] << 8);
++            const PHYSFS_uint32 len = (PHYSFS_uint32) extra[pos + 2] | ((PHYSFS_uint32) extra[pos + 3] << 8);
++            const PHYSFS_uint8 *field = extra + pos + 4;
++            if (pos + 4 + len > extralen)
++                break;
++            if (sig == ZIP_UNICODE_PATH_EXTRA_FIELD_SIG && len > 5 && field[0] == 1)
++            {
++                const PHYSFS_uint32 crc = (PHYSFS_uint32) field[1] | ((PHYSFS_uint32) field[2] << 8) |
++                                          ((PHYSFS_uint32) field[3] << 16) | ((PHYSFS_uint32) field[4] << 24);
++                if (crc == zip_name_crc32(raw, rawlen) && zip_is_utf8(field + 5, len - 5))
++                {
++                    retval = (char *) allocator.Malloc(len - 5 + 1);
++                    if (retval)
++                    {
++                        memcpy(retval, field + 5, len - 5);
++                        retval[len - 5] = '\0';
++                    } /* if */
++                } /* if */
++                break;
++            } /* if */
++            pos += 4 + len;
++        } /* while */
++    } /* if */
++    allocator.Free(extra);
++    if (!io->seek(io, start))
++    {
++        if (retval)
++            allocator.Free(retval);
++        return NULL;
++    } /* if */
++    return retval;
++} /* zip_unicode_path */
++
++static char *zip_entry_name(PHYSFS_Io *io, PHYSFS_uint16 general_bits, PHYSFS_uint16 extralen,
++                            const char *raw, PHYSFS_uint32 rawlen)
++{
++    char *retval;
++    if ((general_bits & ZIP_GENERAL_BITS_UTF8) == 0)
++    {
++        retval = zip_unicode_path(io, extralen, (const PHYSFS_uint8 *) raw, rawlen);
++        if (retval)
++            return retval;
++        if (!zip_is_utf8((const PHYSFS_uint8 *) raw, rawlen))
++            return zip_cp949_to_utf8((const PHYSFS_uint8 *) raw, rawlen);
++    } /* if */
++    retval = (char *) allocator.Malloc(rawlen + 1);
++    BAIL_IF(!retval, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
++    memcpy(retval, raw, rawlen);
++    retval[rawlen] = '\0';
++    return retval;
++} /* zip_entry_name */
++
+ static ZIPentry *zip_load_entry(ZIPinfo *info, const int zip64,
+                                 const PHYSFS_uint64 ofs_fixup)
+ {
+@@ -1037,25 +1202,32 @@ static ZIPentry *zip_load_entry(ZIPinfo *info, const int zip64,
+     BAIL_IF_ERRPASS(!readui32(io, &ui32), NULL);
+     offset = (PHYSFS_uint64) ui32;
+ 
+-    name = (char *) __PHYSFS_smallAlloc(fnamelen + 1);
+-    BAIL_IF(!name, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
+-    if (!__PHYSFS_readAll(io, name, fnamelen))
+     {
+-        __PHYSFS_smallFree(name);
+-        return NULL;
+-    } /* if */
++        char *raw = (char *) __PHYSFS_smallAlloc(fnamelen + 1);
++        BAIL_IF(!raw, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
++        if (!__PHYSFS_readAll(io, raw, fnamelen))
++        {
++            __PHYSFS_smallFree(raw);
++            return NULL;
++        } /* if */
++        name = zip_entry_name(io, entry.general_bits, extralen, raw, fnamelen);
++        __PHYSFS_smallFree(raw);
++        BAIL_IF_ERRPASS(!name, NULL);
++    }
+ 
+-    if (name[fnamelen - 1] == '/')
+     {
+-        name[fnamelen - 1] = '\0';
+-        isdir = 1;
+-    } /* if */
+-    name[fnamelen] = '\0';  /* null-terminate the filename. */
++        const size_t namelen = strlen(name);
++        if (namelen > 0 && name[namelen - 1] == '/')
++        {
++            name[namelen - 1] = '\0';
++            isdir = 1;
++        } /* if */
++    }
+ 
+     zip_convert_dos_path(entry.version, name);
+ 
+     retval = (ZIPentry *) __PHYSFS_DirTreeAdd(&info->tree, name, isdir);
+-    __PHYSFS_smallFree(name);
++    allocator.Free(name);
+ 
+     BAIL_IF(!retval, PHYSFS_ERR_OUT_OF_MEMORY, NULL);
+ 
