@@ -16,6 +16,7 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.N3DS -> Color(0xFFC62828)
     GameSystem.GENESIS -> Color(0xFF212121)
     GameSystem.PS1 -> Color(0xFF455A64)
+    GameSystem.PS2 -> Color(0xFF1A237E)
     GameSystem.PSP -> Color(0xFF263238)
     GameSystem.ARCADE -> Color(0xFF6A1B9A)
     GameSystem.SEGACD -> Color(0xFF37474F)
@@ -43,6 +44,7 @@ val GameSystem.badgeRes: Int
         GameSystem.N3DS -> R.string.system_3ds_badge
         GameSystem.GENESIS -> R.string.system_genesis_badge
         GameSystem.PS1 -> R.string.system_ps1_badge
+        GameSystem.PS2 -> R.string.system_ps2_badge
         GameSystem.PSP -> R.string.system_psp_badge
         GameSystem.ARCADE -> R.string.system_arcade_badge
         GameSystem.SEGACD -> R.string.system_segacd_badge

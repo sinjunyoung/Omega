@@ -46,6 +46,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
                 MELONDS_POTATO_KEY to if (resolved.potato) "enabled" else "disabled",
             )
             GameSystem.PSP -> mapOf(PPSSPP_RESOLUTION_KEY to "${PSP_WIDTH * scale}x${PSP_HEIGHT * scale}")
+            GameSystem.PS2 -> mapOf(ARMSX2_RESOLUTION_KEY to "${scale}x")
             GameSystem.N3DS -> mapOf(AZAHAR_RESOLUTION_KEY to scale.toString())
             GameSystem.GC, GameSystem.WII -> mapOf(DOLPHIN_RESOLUTION_KEY to scale.toString())
             GameSystem.N64 -> mapOf(MUPEN_RESOLUTION_KEY to "${N64_WIDTH * scale}x${N64_HEIGHT * scale}")
@@ -74,10 +75,13 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val AZAHAR_RESOLUTION_KEY = "citra_resolution_factor"
         private const val DOLPHIN_RESOLUTION_KEY = "dolphin_efb_scale"
         private const val MUPEN_RESOLUTION_KEY = "mupen64plus-43screensize"
+        private const val ARMSX2_RESOLUTION_KEY = "armsx2_upscale"
         private const val PSP_WIDTH = 480
         private const val PSP_HEIGHT = 272
         private const val N64_WIDTH = 320
         private const val N64_HEIGHT = 240
+        private const val PS2_WIDTH = 640
+        private const val PS2_HEIGHT = 448
         private const val NDS_WIDTH = 256
         private const val NDS_HEIGHT = 192
         private const val N3DS_WIDTH = 400
@@ -92,13 +96,14 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
 
         fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA || coreId == MELONDS_DS) emptyList() else when (system) {
             GameSystem.NDS -> entries
-            GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII, GameSystem.N64 -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
+            GameSystem.PS2, GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII, GameSystem.N64 -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
             else -> emptyList()
         }
 
         private fun nativeSize(system: GameSystem): Pair<Int, Int>? = when (system) {
             GameSystem.NDS -> NDS_WIDTH to NDS_HEIGHT
             GameSystem.PSP -> PSP_WIDTH to PSP_HEIGHT
+            GameSystem.PS2 -> PS2_WIDTH to PS2_HEIGHT
             GameSystem.N3DS -> N3DS_WIDTH to N3DS_HEIGHT
             GameSystem.GC, GameSystem.WII -> DOLPHIN_WIDTH to DOLPHIN_HEIGHT
             GameSystem.N64 -> N64_WIDTH to N64_HEIGHT

@@ -22,6 +22,7 @@ enum class GameSystem(
     N3DS(R.string.system_3ds, R.string.system_3ds_short, setOf("3ds", "cci", "cxi", "bcci", "bcxi", "3dsx", "zcci", "zcxi", "z3dsx"), "Nintendo - Nintendo 3DS", 0.1f..0.9f, 400),
     GENESIS(R.string.system_genesis, R.string.system_genesis_short, setOf("md", "gen", "smd"), "Sega - Mega Drive - Genesis"),
     PS1(R.string.system_ps1, R.string.system_ps1_short, emptySet(), "Sony - PlayStation"),
+    PS2(R.string.system_ps2, R.string.system_ps2_short, emptySet(), "Sony - PlayStation 2"),
     PSP(R.string.system_psp, R.string.system_psp_short, setOf("cso"), "Sony - PlayStation Portable"),
     SEGACD(R.string.system_segacd, R.string.system_segacd_short, emptySet(), "Sega - Mega-CD - Sega CD"),
     SATURN(R.string.system_saturn, R.string.system_saturn_short, emptySet(), "Sega - Saturn"),
@@ -42,7 +43,7 @@ enum class GameSystem(
     val isRomsetArcade: Boolean get() = this == ARCADE || this == NAOMI || this == NAOMI2
 
     companion object {
-        private val ANALOG = setOf(N64, PSP, N3DS, DC, NAOMI, NAOMI2, GC, WII)
+        private val ANALOG = setOf(N64, PS2, PSP, N3DS, DC, NAOMI, NAOMI2, GC, WII)
 
         fun fromExtension(extension: String): GameSystem? {
             val ext = extension.lowercase()

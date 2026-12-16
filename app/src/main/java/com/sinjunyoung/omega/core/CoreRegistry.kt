@@ -31,6 +31,7 @@ object CoreRegistry {
         ),
         CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so"), ps1Bios),
         CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so")),
+        CoreDescriptor("armsx2", "ARMSX2", GameSystem.PS2, CoreSource.Omega("libomega_armsx2.so")),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),
         CoreDescriptor("melonds-ds", "melonDS DS", GameSystem.NDS, CoreSource.Libretro("melondsds_libretro_android.so")),
         CoreDescriptor("azahar", "Azahar", GameSystem.N3DS, CoreSource.Omega("libomega_azahar.so")),

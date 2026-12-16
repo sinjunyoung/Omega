@@ -13,6 +13,8 @@ data class DiscInfo(
 )
 
 object DiscProbe {
+    private val ps2BootLine = Regex("^\\s*BOOT2\\s*=", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+
     private val bootLine = Regex("BOOT2?\\s*=\\s*cdrom0?:\\\\*([^;\\s]+)", RegexOption.IGNORE_CASE)
 
     fun probe(file: File): DiscInfo? = try {
@@ -58,7 +60,7 @@ object DiscProbe {
         val system = iso.systemId ?: return null
         return when {
             system.contains("PSP", ignoreCase = true) -> psp(iso)
-            system.contains("PLAYSTATION", ignoreCase = true) -> DiscInfo(GameSystem.PS1, ps1Serial(iso))
+            system.contains("PLAYSTATION", ignoreCase = true) -> playStation(iso)
             else -> null
         }
     }
@@ -93,10 +95,12 @@ object DiscProbe {
         return RawImage(track, sectorSize, if (sectorSize == 2352) 16 else 0)
     }
 
-    private fun ps1Serial(iso: Iso9660): String? {
-        val config = iso.readFile("SYSTEM.CNF") ?: return null
-        val path = bootLine.find(String(config, Charsets.ISO_8859_1))?.groupValues?.get(1) ?: return null
-        return path.substringAfterLast('\\').substringAfterLast('/').filter { it.isLetterOrDigit() }.uppercase().takeIf { it.length >= 7 }
+    private fun playStation(iso: Iso9660): DiscInfo {
+        val config = iso.readFile("SYSTEM.CNF")?.let { String(it, Charsets.ISO_8859_1) } ?: return DiscInfo(GameSystem.PS1, null)
+        val system = if (ps2BootLine.containsMatchIn(config)) GameSystem.PS2 else GameSystem.PS1
+        val path = bootLine.find(config)?.groupValues?.get(1)
+        val serial = path?.substringAfterLast('\\')?.substringAfterLast('/')?.filter { it.isLetterOrDigit() }?.uppercase()?.takeIf { it.length >= 7 }
+        return DiscInfo(system, serial)
     }
 
     private fun psp(iso: Iso9660): DiscInfo {

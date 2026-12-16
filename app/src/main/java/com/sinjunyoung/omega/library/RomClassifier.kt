@@ -87,6 +87,7 @@ object RomClassifier {
             extension == "zip" -> FolderGames.archiveGame(file)?.let { Result(it.system, it.entry) } ?: zip(file)
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
+            extension == "cso" -> Result(DiscProbe.probe(file)?.system ?: GameSystem.PSP, null)
             extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }
             extension in NintendoDisc.extensions -> NintendoDisc.probe(file)?.let { Result(it.system, null) }
             else -> GameSystem.fromExtension(extension)?.let { Result(it, null) }

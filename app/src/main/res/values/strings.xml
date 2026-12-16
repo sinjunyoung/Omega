@@ -263,6 +263,9 @@
     <string name="system_ps1">PlayStation</string>
     <string name="system_ps1_badge">PS1</string>
     <string name="system_ps1_short">PS1</string>
+    <string name="system_ps2">PlayStation 2</string>
+    <string name="system_ps2_badge">PS2</string>
+    <string name="system_ps2_short">PS2</string>
     <string name="system_psp">PlayStation Portable</string>
     <string name="system_psp_badge">PSP</string>
     <string name="system_psp_short">PSP</string>

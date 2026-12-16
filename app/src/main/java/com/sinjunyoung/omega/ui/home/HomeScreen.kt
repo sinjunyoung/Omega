@@ -141,7 +141,7 @@ private sealed interface HomeDialog {
     data object HiddenGames : HomeDialog
 }
 
-private val VULKAN_SYSTEMS = setOf(GameSystem.N3DS, GameSystem.PSP)
+private val VULKAN_SYSTEMS = setOf(GameSystem.N3DS, GameSystem.PSP, GameSystem.PS2)
 
 private data class ScopeRequest(val scopes: List<SettingScope>, val title: String?)
 
