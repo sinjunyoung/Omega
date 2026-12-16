@@ -67,6 +67,7 @@ import com.sinjunyoung.omega.ui.home.focusBorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.sinjunyoung.omega.ui.common.BusyBar
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -222,7 +223,7 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
                             Text(stringResource(R.string.gpu_installing, name), style = MaterialTheme.typography.bodySmall)
                             val value = progress
                             if (value == null) {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                BusyBar(modifier = Modifier.fillMaxWidth())
                             } else {
                                 LinearProgressIndicator(progress = { value }, modifier = Modifier.fillMaxWidth())
                             }

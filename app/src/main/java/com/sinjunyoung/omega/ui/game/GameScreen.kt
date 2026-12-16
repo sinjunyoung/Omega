@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,6 +90,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.sinjunyoung.omega.ui.common.BusyCircle
 
 @Composable
 fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
@@ -650,7 +650,7 @@ private fun CenterStatus(message: String, progress: Float?) {
         if (progress != null) {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.width(200.dp))
         } else {
-            CircularProgressIndicator()
+            BusyCircle()
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(message, color = Color.White)

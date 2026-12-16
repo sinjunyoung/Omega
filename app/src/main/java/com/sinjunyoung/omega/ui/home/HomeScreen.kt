@@ -85,6 +85,7 @@ import com.sinjunyoung.omega.ui.theme.WallpaperText
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.launch
 import java.io.File
+import com.sinjunyoung.omega.ui.common.BusyBar
 
 private enum class HomeMenuSection { Library, Game, Graphics, Boxart, Theme }
 
@@ -564,7 +565,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         )
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        BusyBar(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     }
                 }
                 val updating = UpdateCenter.running?.takeIf { it.task != UpdateTask.Check }
@@ -578,7 +579,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     if (fraction != null) {
                         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     } else {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        BusyBar(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     }
                 }
                 if (movingKey != null) {

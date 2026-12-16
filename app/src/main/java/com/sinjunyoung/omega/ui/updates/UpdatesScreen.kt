@@ -62,6 +62,7 @@ import com.sinjunyoung.omega.update.UpdateTask
 import com.sinjunyoung.omega.ui.common.pressable
 import com.sinjunyoung.omega.ui.home.ConfirmDialog
 import com.sinjunyoung.omega.ui.home.focusBorder
+import com.sinjunyoung.omega.ui.common.BusyBar
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -295,7 +296,7 @@ private fun ProgressCard(running: TaskProgress) {
         Spacer(modifier = Modifier.height(8.dp))
         val progress = running.progress
         if (progress == null) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            BusyBar(modifier = Modifier.fillMaxWidth())
         } else {
             LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }

@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.FileNotFoundException
 import java.util.Date
+import com.sinjunyoung.omega.ui.common.BusyCircle
 
 class SaveBackupUi(private val context: Context, private val scope: CoroutineScope) {
     private val backup = SaveBackup(context)
@@ -116,7 +116,7 @@ fun SaveBackupDialogs(ui: SaveBackupUi) {
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CircularProgressIndicator()
+                    BusyCircle()
                     Text(stringResource(message))
                 }
             },

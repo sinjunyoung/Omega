@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.sinjunyoung.omega.ui.common.BusyBar
 
 interface ShaderLive {
     fun apply(shader: LoadedShader?)
@@ -344,7 +345,7 @@ private fun PackCard() {
                 fontWeight = FontWeight.Bold,
                 color = colors.primary,
             )
-            progress == null -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            progress == null -> BusyBar(modifier = Modifier.fillMaxWidth())
             else -> LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         }
     }
