@@ -80,6 +80,8 @@ struct HostState {
     bool hasDisk = false;
     retro_audio_callback audioCallback{};
     retro_frame_time_callback frameTime{};
+    uint64_t audioFramesWritten = 0;
+    double audioFramesOwed = 0.0;
     std::map<std::string, std::string> options;
     std::map<std::string, std::string> overrides;
     bool optionsChanged = false;
@@ -340,6 +342,7 @@ void presentPendingFrame() {
 }
 
 void writeAudio(const int16_t* data, size_t frames) {
+    g_host->audioFramesWritten += frames;
     if (g_host->muteAudio) {
         return;
     }
@@ -361,6 +364,31 @@ void audioSample(int16_t left, int16_t right) {
 size_t audioSampleBatch(const int16_t* data, size_t frames) {
     writeAudio(data, frames);
     return frames;
+}
+
+double hostFrameRate() {
+    double fps = g_host->avInfo.timing.fps;
+    return fps > 1.0 ? fps : 60.0;
+}
+
+void pullCallbackAudio() {
+    double sampleRate = g_host->avInfo.timing.sample_rate;
+    if (sampleRate <= 0.0) {
+        return;
+    }
+    g_host->audioFramesOwed += sampleRate / hostFrameRate();
+    for (int calls = 0; calls < 64 && g_host->audioFramesOwed > 0.0; ++calls) {
+        uint64_t before = g_host->audioFramesWritten;
+        g_host->audioCallback.callback();
+        uint64_t produced = g_host->audioFramesWritten - before;
+        if (produced == 0) {
+            break;
+        }
+        g_host->audioFramesOwed -= static_cast<double>(produced);
+    }
+    if (g_host->audioFramesOwed > sampleRate) {
+        g_host->audioFramesOwed = 0.0;
+    }
 }
 
 void inputPoll() {}
@@ -719,11 +747,11 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobjec
         if (g_host->video.beginFrame(geometry.max_width, geometry.max_height)) {
             g_host->runThread = std::this_thread::get_id();
             if (g_host->frameTime.callback != nullptr) {
-                g_host->frameTime.callback(g_host->frameTime.reference);
+                g_host->frameTime.callback(static_cast<retro_usec_t>(1000000.0 / hostFrameRate() + 0.5));
             }
             g_host->api.run();
             if (g_host->audioCallback.callback != nullptr) {
-                g_host->audioCallback.callback();
+                pullCallbackAudio();
             }
             presentPendingFrame();
         }
