@@ -31,6 +31,7 @@ import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomResolver
+import com.sinjunyoung.omega.storage.FileLog
 import com.sinjunyoung.omega.storage.StorageMigration
 import com.sinjunyoung.omega.storage.UserStorage
 import com.sinjunyoung.omega.ui.game.GameScreen
@@ -60,6 +61,7 @@ fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, debugSh
             }
             migrating = false
             storageRoot = UserStorage.root(context).path
+            FileLog.start(context.applicationContext)
         }
     }
 

@@ -21,6 +21,7 @@ import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.input.InputCapture
 import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.library.RomClassifier
+import com.sinjunyoung.omega.storage.FileLog
 import com.sinjunyoung.omega.thumbnail.ThumbnailWorker
 import com.sinjunyoung.omega.ui.OmegaApp
 import com.sinjunyoung.omega.ui.theme.OmegaTheme
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appContext = applicationContext
+        FileLog.start(appContext)
         runCatching { Os.setenv("TMPDIR", cacheDir.absolutePath, true) }
         RomClassifier.arcade = { GameDatabase.get(appContext).arcadeKind(it) }
         RomClassifier.romset = { GameDatabase.get(appContext).romsetSystem(it) }
