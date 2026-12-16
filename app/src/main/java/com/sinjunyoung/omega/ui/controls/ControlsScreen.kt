@@ -1,9 +1,7 @@
 package com.sinjunyoung.omega.ui.controls
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -85,6 +84,7 @@ import com.sinjunyoung.omega.ui.home.MenuAction
 import com.sinjunyoung.omega.ui.home.TextInputDialog
 import com.sinjunyoung.omega.ui.home.focusBorder
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 
 private const val CAPTURE_SECONDS = 5
 
@@ -532,9 +532,16 @@ private fun Badge(text: String, size: Int) {
 
 @Composable
 private fun CaptureOverlay(item: ControlItem, onUnbind: () -> Unit, onCancel: () -> Unit) {
-    val progress = remember(item) { Animatable(1f) }
+    val progress = remember(item) { mutableFloatStateOf(1f) }
     LaunchedEffect(item) {
-        progress.animateTo(0f, tween(CAPTURE_SECONDS * 1000, easing = LinearEasing))
+        val total = CAPTURE_SECONDS * 1000L
+        val start = SystemClock.uptimeMillis()
+        while (true) {
+            val left = total - (SystemClock.uptimeMillis() - start)
+            if (left <= 0L) break
+            progress.floatValue = left.toFloat() / total
+            delay(50)
+        }
         onCancel()
     }
     Box(
@@ -568,9 +575,9 @@ private fun CaptureOverlay(item: ControlItem, onUnbind: () -> Unit, onCancel: ()
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { progress.floatValue }, modifier = Modifier.fillMaxWidth())
                 Text(
-                    stringResource(R.string.controls_capture_timeout, ceil(progress.value * CAPTURE_SECONDS).toInt()),
+                    stringResource(R.string.controls_capture_timeout, ceil(progress.floatValue * CAPTURE_SECONDS).toInt()),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
