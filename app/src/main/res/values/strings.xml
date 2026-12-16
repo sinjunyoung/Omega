@@ -189,7 +189,7 @@
     <string name="home_move_hint">Move with the D-pad, confirm with A</string>
     <string name="home_new_folder">New folder</string>
     <string name="home_new_folder_name">Folder</string>
-    <string name="home_permission_message">To scan your ROM folders, Omega needs access to all files. Allow it on the next screen, then pick the folder again.</string>
+    <string name="home_permission_message">Omega needs all-files access to search ROM folders and to keep saves, save states and BIOS files in the Omega folder in internal storage, so they survive an uninstall. Allow it on the next screen.</string>
     <string name="home_permission_title">File access needed</string>
     <string name="home_rename_game">Rename game</string>
     <string name="home_rescan">Rescan library</string>
@@ -228,6 +228,8 @@
     <string name="shader_pick">Choose a shader</string>
     <string name="shader_title">Shaders</string>
     <string name="shader_up">Parent folder</string>
+    <string name="storage_migrating">Moving your data…</string>
+    <string name="storage_migrating_hint">Saves, save states and BIOS files are moving to the %1$s folder in internal storage. Please don\'t close the app.</string>
     <string name="system_3ds">Nintendo 3DS</string>
     <string name="system_3ds_badge">3DS</string>
     <string name="system_3ds_short">3DS</string>

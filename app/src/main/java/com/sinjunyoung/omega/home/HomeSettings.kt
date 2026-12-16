@@ -29,9 +29,16 @@ class HomeSettings(context: Context) {
             preferences.edit().putBoolean(KEY_THUMBS_MOBILE, value).apply()
         }
 
+    var storagePrompted: Boolean
+        get() = preferences.getBoolean(KEY_STORAGE_PROMPTED, false)
+        set(value) {
+            preferences.edit().putBoolean(KEY_STORAGE_PROMPTED, value).apply()
+        }
+
     private companion object {
         const val KEY_AUTO_FOLDERS = "auto_system_folders"
         const val KEY_TILE_SIZE = "tile_size"
         const val KEY_THUMBS_MOBILE = "thumbnails_on_mobile"
+        const val KEY_STORAGE_PROMPTED = "storage_prompted"
     }
 }

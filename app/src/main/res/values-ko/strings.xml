@@ -189,7 +189,7 @@
     <string name="home_move_hint">방향키로 옮기고 A로 확정</string>
     <string name="home_new_folder">새 폴더</string>
     <string name="home_new_folder_name">폴더</string>
-    <string name="home_permission_message">ROM 폴더를 검색하려면 모든 파일 접근 권한이 필요해요. 다음 화면에서 허용한 뒤 폴더를 다시 선택해 주세요.</string>
+    <string name="home_permission_message">ROM 폴더를 검색하고, 세이브·상태 저장·BIOS를 내부 저장소 Omega 폴더에 두려면 모든 파일 접근 권한이 필요해요. Omega 폴더에 두면 앱을 지워도 남아요. 다음 화면에서 허용해 주세요.</string>
     <string name="home_permission_title">파일 접근 권한 필요</string>
     <string name="home_rename_game">게임 이름 변경</string>
     <string name="home_rescan">라이브러리 다시 검색</string>
@@ -228,6 +228,8 @@
     <string name="shader_pick">셰이더 고르기</string>
     <string name="shader_title">셰이더</string>
     <string name="shader_up">상위 폴더</string>
+    <string name="storage_migrating">데이터를 옮기는 중…</string>
+    <string name="storage_migrating_hint">세이브, 상태 저장, BIOS를 내부 저장소의 %1$s 폴더로 옮기고 있어요. 앱을 끄지 말아 주세요.</string>
     <string name="system_3ds">닌텐도 3DS</string>
     <string name="system_3ds_badge">3DS</string>
     <string name="system_3ds_short">3DS</string>

@@ -19,7 +19,7 @@ object StorageAccess {
             context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         }
 
-    val legacyPermission: String = Manifest.permission.READ_EXTERNAL_STORAGE
+    val legacyPermission: String = Manifest.permission.WRITE_EXTERNAL_STORAGE
 
     fun settingsIntent(context: Context): Intent? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -7,6 +7,7 @@ import android.util.Log
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gamedb.RomIdentifier
+import com.sinjunyoung.omega.storage.UserStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -30,9 +31,10 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         val started = System.currentTimeMillis()
         LocalBoxart.clear()
         ScanLog.reset()
-        val roots = listOf(paths.roms) + sources.folders().map(::File)
+        val roots = listOf(paths.roms, paths.legacyRoms).distinctBy { it.path }.filter { it.isDirectory } + sources.folders().map(::File)
         val hidden = sources.hidden()
-        val files = RomScanner.collect(roots).filter { it.path !in hidden }
+        val excluded = UserStorage.MOVED.map { File(paths.userRoot, it) }
+        val files = RomScanner.collect(roots, excluded).filter { it.path !in hidden }
         val database = GameDatabase.get(context)
         val identifier = RomIdentifier(database, icons)
         val done = AtomicInteger()
@@ -77,7 +79,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         }
     }
 
-    fun isImported(rom: RomEntry): Boolean = rom.file.parentFile?.path == paths.roms.path
+    fun isImported(rom: RomEntry): Boolean = rom.file.parentFile?.path.let { it == paths.roms.path || it == paths.legacyRoms.path }
 
     fun iconFor(rom: RomEntry): File? = if (rom.identification?.hasIcon == true) icons.fileFor(rom.key) else null
 

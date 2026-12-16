@@ -64,6 +64,7 @@ import com.sinjunyoung.omega.backup.BackupMode
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
+import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
@@ -176,6 +177,14 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             controller.load()
         }
         UpdateCenter.autoCheck(context)
+    }
+
+    LaunchedEffect(Unit) {
+        val settings = HomeSettings(context)
+        if (!StorageAccess.granted(context) && !settings.storagePrompted) {
+            settings.storagePrompted = true
+            dialog = HomeDialog.Permission
+        }
     }
 
     val gamedbRevision = UpdateCenter.gamedbRevision

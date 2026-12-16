@@ -4,8 +4,8 @@ import com.sinjunyoung.omega.probe.DiscProbe
 import java.io.File
 
 object RomScanner {
-    fun collect(roots: List<File>, onDirectory: (File) -> Unit = {}): List<File> {
-        val visited = HashSet<String>()
+    fun collect(roots: List<File>, excluded: List<File> = emptyList(), onDirectory: (File) -> Unit = {}): List<File> {
+        val visited = excluded.mapNotNullTo(HashSet()) { runCatching { it.canonicalPath }.getOrNull() }
         val result = ArrayList<File>()
         val pending = ArrayDeque(roots.filter { it.isDirectory })
         while (pending.isNotEmpty()) {
