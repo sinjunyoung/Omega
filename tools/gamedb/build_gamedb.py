@@ -28,6 +28,7 @@ SYSTEMS = {
     "N3DS": ("Nintendo - Nintendo 3DS", "Nintendo_-_Nintendo_3DS"),
     "GENESIS": ("Sega - Mega Drive - Genesis", "Sega_-_Mega_Drive_-_Genesis"),
     "PS1": ("Sony - PlayStation", "Sony_-_PlayStation"),
+    "PS2": ("Sony - PlayStation 2", "Sony_-_PlayStation_2"),
     "PSP": ("Sony - PlayStation Portable", "Sony_-_PlayStation_Portable"),
     "SEGACD": ("Sega - Mega-CD - Sega CD", "Sega_-_Mega-CD_-_Sega_CD"),
     "SATURN": ("Sega - Saturn", "Sega_-_Saturn"),
@@ -35,7 +36,7 @@ SYSTEMS = {
     "GC": ("Nintendo - GameCube", "Nintendo_-_GameCube"),
     "WII": ("Nintendo - Wii", "Nintendo_-_Wii"),
 }
-REDUMP_FILES = {"SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
+REDUMP_FILES = {"PS2": "redump_ps2.csv", "SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
 NINTENDO_DISC = {"GC", "WII"}
 NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "hod2bios": "NAOMI", "naomi2": "NAOMI2"}
 NAOMI_THUMBS = {"NAOMI": "Sega_-_Naomi", "NAOMI2": "Sega_-_Naomi_2"}
@@ -254,6 +255,16 @@ def load_redump(source, builder):
                             builder.set_korean(game_id, names[1])
 
 
+def load_pcsx2_index(source, builder):
+    with open(source / "pcsx2_gameindex.tsv", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            name = row["name"].strip()
+            game_id = link_or_add(builder, "PS2", row["serial"], row["name_en"].strip() or name, row["region"] or None)
+            builder.add_name("PS2", base_title(name), game_id)
+            if row["region"] == "Korea":
+                builder.set_korean(game_id, base_title(name))
+
+
 def load_wiitdb(source, builder):
     sheet = openpyxl.load_workbook(source / "wiitdb.xlsx", read_only=True).worksheets[0]
     for row in list(sheet.iter_rows(values_only=True))[1:]:
@@ -286,7 +297,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
 
 
 def load_title_file(path):
@@ -667,6 +678,7 @@ def build(source, output):
     load_disc_and_ds(source, builder, load_korean_codes(source))
     apply_korean_by_name(source, builder)
     load_redump(source, builder)
+    load_pcsx2_index(source, builder)
     load_wiitdb(source, builder)
     apply_korean_by_name(source, builder)
     load_arcade(source, builder)
