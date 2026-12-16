@@ -73,6 +73,7 @@ import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
 import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.rememberGamepadConnected
+import com.sinjunyoung.omega.library.CustomBoxart
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomPreparer
 import com.sinjunyoung.omega.shader.LoadedShader
@@ -323,6 +324,10 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         onScreenshot = {
             val frame = holder.capture()
             frame != null && withContext(Dispatchers.IO) { ScreenshotSaver(context).save(frame, rom.displayTitle) }
+        },
+        onThumbnail = {
+            val frame = holder.capture()
+            frame != null && withContext(Dispatchers.IO) { CustomBoxart.save(paths.userRoot, rom, frame) }
         },
         onReset = {
             scope.launch {

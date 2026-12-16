@@ -92,6 +92,7 @@
     <string name="game_layout_top_only">Top screen only</string>
     <string name="game_layout_top_screen">Top</string>
     <string name="game_loading">Loading game…</string>
+    <string name="game_menu_thumbnail">Set as thumbnail</string>
     <string name="game_restarting">Restarting…</string>
     <string name="game_menu_controls">Controls</string>
     <string name="game_menu_keyboard">Keyboard</string>
@@ -124,6 +125,8 @@
     <string name="game_state_loaded">State loaded.</string>
     <string name="game_state_saved">State saved.</string>
     <string name="game_state_slot">Slot %1$d</string>
+    <string name="game_thumbnail_failed">Could not set the thumbnail.</string>
+    <string name="game_thumbnail_saved">Set as the thumbnail.</string>
     <string name="gpu_add">Add a driver</string>
     <string name="gpu_add_file">Add from a file</string>
     <string name="gpu_add_file_hint">AdrenoTools driver .zip (with meta.json)</string>

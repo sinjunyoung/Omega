@@ -92,6 +92,7 @@
     <string name="game_layout_top_only">위 화면만</string>
     <string name="game_layout_top_screen">위</string>
     <string name="game_loading">게임 불러오는 중…</string>
+    <string name="game_menu_thumbnail">썸네일로 지정</string>
     <string name="game_restarting">재시작 중…</string>
     <string name="game_menu_controls">키 설정</string>
     <string name="game_menu_keyboard">키보드</string>
@@ -124,6 +125,8 @@
     <string name="game_state_loaded">상태를 불러왔습니다.</string>
     <string name="game_state_saved">상태를 저장했습니다.</string>
     <string name="game_state_slot">슬롯 %1$d</string>
+    <string name="game_thumbnail_failed">썸네일을 저장하지 못했습니다.</string>
+    <string name="game_thumbnail_saved">썸네일로 지정했습니다.</string>
     <string name="gpu_add">드라이버 추가</string>
     <string name="gpu_add_file">파일에서 추가</string>
     <string name="gpu_add_file_hint">AdrenoTools 드라이버 .zip (meta.json 포함)</string>

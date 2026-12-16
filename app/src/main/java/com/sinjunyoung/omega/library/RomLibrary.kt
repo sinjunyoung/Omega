@@ -33,7 +33,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         ScanLog.reset()
         val roots = listOf(paths.roms, paths.legacyRoms).distinctBy { it.path }.filter { it.isDirectory } + sources.folders().map(::File)
         val hidden = sources.hidden()
-        val excluded = UserStorage.MOVED.map { File(paths.userRoot, it) }
+        val excluded = (UserStorage.MOVED + CustomBoxart.FOLDER).map { File(paths.userRoot, it) }
         val files = RomScanner.collect(roots, excluded).filter { it.path !in hidden }
         val database = GameDatabase.get(context)
         val identifier = RomIdentifier(database, icons)

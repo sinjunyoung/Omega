@@ -112,6 +112,7 @@ class GameMenuActions(
     val onDualScreen: () -> Unit,
     val onShowFps: () -> Unit,
     val onScreenshot: suspend () -> Boolean,
+    val onThumbnail: suspend () -> Boolean,
     val onReset: () -> Unit,
     val onKeyboard: (() -> Unit)?,
     val onControls: () -> Unit,
@@ -287,6 +288,8 @@ private fun MainPage(
     val scope = rememberCoroutineScope()
     val screenshotSaved = stringResource(R.string.game_screenshot_saved)
     val screenshotFailed = stringResource(R.string.game_screenshot_failed)
+    val thumbnailSaved = stringResource(R.string.game_thumbnail_saved)
+    val thumbnailFailed = stringResource(R.string.game_thumbnail_failed)
     val items = listOfNotNull(
         MenuItem("▶", stringResource(R.string.game_menu_resume), null) { actions.onResume() },
         MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) },
@@ -299,6 +302,11 @@ private fun MainPage(
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)
+            }
+        },
+        MenuItem("▤", stringResource(R.string.game_menu_thumbnail), null) {
+            scope.launch {
+                actions.onMessage(if (actions.onThumbnail()) thumbnailSaved else thumbnailFailed)
             }
         },
         MenuItem("↺", stringResource(R.string.game_menu_reset), null) {
