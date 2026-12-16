@@ -3,7 +3,6 @@ package com.sinjunyoung.omega.library
 import com.sinjunyoung.omega.core.GameSystem
 import java.io.File
 import java.nio.charset.Charset
-import java.util.zip.ZipFile
 
 object FolderGames {
     const val EASYRPG_DATABASE = "rpg_rt.ldb"
@@ -42,12 +41,11 @@ object FolderGames {
 
     data class ArchiveGame(val system: GameSystem, val entry: String?)
 
-    fun archiveGame(file: File): ArchiveGame? = ZipFile(file, Charsets.ISO_8859_1).use { zip ->
-        val names = zip.entries().asSequence()
-            .filter { !it.isDirectory }
-            .map { it.name.replace('\\', '/') }
-            .toList()
-        easyRpgEntry(names)?.let { ArchiveGame(GameSystem.EASYRPG, decodeEntryName(it)) }
+    fun archiveGame(file: File): ArchiveGame? {
+        val names = ZipNames.read(file)
+            .map { it.replace('\\', '/') }
+            .filter { !it.endsWith('/') }
+        return easyRpgEntry(names)?.let { ArchiveGame(GameSystem.EASYRPG, decodeEntryName(it)) }
             ?: ArchiveGame(GameSystem.RGSS, null).takeIf { isRgssArchive(names) }
     }
 

@@ -185,4 +185,24 @@ class FolderGamesTest {
 
         assertTrue(scan().isEmpty())
     }
+
+    @Test
+    fun rgssZipWithDuplicateEntryNamesIsStillFound() {
+        val target = zip("mkxp/Duplicate.zip", Charsets.UTF_8, "Game.ini", "Data/Scripts.rxdata", "Audio/a.ogg", "Audio/b.ogg")
+        val bytes = target.readBytes()
+        val from = "Audio/b.ogg".toByteArray()
+        val to = "Audio/a.ogg".toByteArray()
+        var index = 0
+        while (index <= bytes.size - from.size) {
+            if ((from.indices).all { bytes[index + it] == from[it] }) {
+                to.copyInto(bytes, index)
+            }
+            index++
+        }
+        target.writeBytes(bytes)
+
+        assertEquals(4, ZipNames.read(target).size)
+        assertEquals(2, ZipNames.read(target).count { it == "Audio/a.ogg" })
+        assertEquals(GameSystem.RGSS, RomResolver.resolve(target)?.system)
+    }
 }
