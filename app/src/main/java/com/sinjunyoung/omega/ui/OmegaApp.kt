@@ -44,10 +44,15 @@ import java.io.File
 fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, debugShader: String? = null, onAutoplayDone: () -> Unit = {}) {
     val context = LocalContext.current
     var playing by remember {
-        mutableStateOf<RomEntry?>(autoplayRomName?.let { RomResolver.resolve(File(AppPaths(context).roms, it)) })
+        mutableStateOf<RomEntry?>(
+            autoplayRomName?.let { name ->
+                val paths = AppPaths(context)
+                listOf(paths.roms, paths.legacyRoms).map { File(it, name) }.firstOrNull { it.isFile }?.let(RomResolver::resolve)
+            },
+        )
     }
     var storageRoot by remember { mutableStateOf(UserStorage.root(context).path) }
-    var migrating by remember { mutableStateOf(StorageMigration.pending(context)) }
+    var migrating by remember { mutableStateOf(playing == null && StorageMigration.pending(context)) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
