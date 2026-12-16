@@ -22,11 +22,28 @@ jobs:
     outputs:
       cores: ${{ steps.cores.outputs.cores }}
     steps:
+      - uses: actions/checkout@v4
+        if: ${{ github.event_name == 'push' }}
+        with:
+          fetch-depth: 0
+
       - id: cores
         env:
-          REQUESTED: ${{ inputs.cores || 'melonds,ppsspp,azahar,fbneo,mkxpz' }}
+          ALL: melonds,ppsspp,azahar,fbneo,mkxpz
+          REQUESTED: ${{ inputs.cores }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          echo "cores=$(echo "$REQUESTED" | tr -d ' ' | jq -Rc 'split(",") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+          requested="$REQUESTED"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" 2>/dev/null || echo ALL)"
+            if [ "$changed" = "ALL" ] || echo "$changed" | grep -q '^app/src/main/cpp/libretro/'; then
+              requested="$ALL"
+            else
+              requested="$(echo "$changed" | sed -n 's|^cores/\([^/]*\)/.*|\1|p' | sort -u | grep -xF -f <(echo "$ALL" | tr ',' '\n') | paste -sd, -)"
+            fi
+          fi
+          requested="${requested:-$ALL}"
+          echo "cores=$(echo "$requested" | tr -d ' ' | jq -Rc 'split(",") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
