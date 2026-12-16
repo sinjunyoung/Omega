@@ -124,8 +124,9 @@ object GamepadInput {
                     handler.removeCallbacks(forwardEnabler)
                     enabler = Enabler.Consumed
                 }
+                val fresh = actions.filter { action -> bindings.table[action].orEmpty().none { it != input && it in swallowed } }
                 swallowed.add(input)
-                actions.forEach(target::onHotkey)
+                fresh.forEach(target::onHotkey)
                 return
             }
         }
