@@ -2,7 +2,7 @@ package com.sinjunyoung.omega.input
 
 import com.sinjunyoung.omega.core.EmulatorButton
 
-enum class InputControl(val button: EmulatorButton?) {
+enum class InputControl(val button: EmulatorButton?, val combo: Boolean = false) {
     Up(EmulatorButton.Up),
     Down(EmulatorButton.Down),
     Left(EmulatorButton.Left),
@@ -21,6 +21,13 @@ enum class InputControl(val button: EmulatorButton?) {
     Select(EmulatorButton.Select),
     Menu(null),
     SwapScreens(null),
+    Hotkey(null, true),
+    Quit(null, true),
+    SaveState(null, true),
+    LoadState(null, true),
+    SlotPrevious(null, true),
+    SlotNext(null, true),
+    FastForward(null, true),
     ;
 
     companion object {

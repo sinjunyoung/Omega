@@ -13,13 +13,17 @@ object RomScanner {
             val canonical = try {
                 directory.canonicalPath
             } catch (e: Exception) {
+                ScanLog.failed("folder path", directory, e)
                 continue
             }
             if (!visited.add(canonical)) {
                 continue
             }
             onDirectory(directory)
-            val children = directory.listFiles() ?: continue
+            val children = directory.listFiles() ?: run {
+                ScanLog.unreadable(directory, "listFiles returned null")
+                continue
+            }
             val folderGame = FolderGames.folderGame(children)
             if (folderGame != null) {
                 result += folderGame

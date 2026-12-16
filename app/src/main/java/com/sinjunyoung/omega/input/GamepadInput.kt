@@ -1,5 +1,7 @@
 package com.sinjunyoung.omega.input
 
+import android.os.Handler
+import android.os.Looper
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -15,12 +17,27 @@ object GamepadInput {
         fun onHotkey(control: InputControl)
     }
 
+    private enum class Enabler { Idle, Pending, Forwarded, Consumed }
+
+    private const val ENABLER_HOLD_MS = 500L
+    private const val TAP_MS = 80L
+
     private val buttons = EmulatorButton.entries
-    private val keyPressed = BooleanArray(buttons.size)
-    private val axisPressed = BooleanArray(buttons.size)
     private val emitted = BooleanArray(buttons.size)
-    private val hotkeysByKey = mutableSetOf<InputControl>()
-    private var hotkeysByAxis = emptySet<InputControl>()
+    private val held = LinkedHashSet<PhysicalInput>()
+    private val swallowed = HashSet<PhysicalInput>()
+    private val tapping = HashSet<PhysicalInput>()
+    private var appHeld = emptySet<InputControl>()
+    private var enabler = Enabler.Idle
+    private var menuCombo = false
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val forwardEnabler = Runnable {
+        if (enabler == Enabler.Pending) {
+            enabler = Enabler.Forwarded
+            sink?.let(::publish)
+        }
+    }
 
     private var sink: Sink? = null
 
@@ -55,26 +72,14 @@ object GamepadInput {
         if (suspended) {
             return false
         }
-        val controls = bindings.controlsForKey(event.keyCode)
-        if (controls.isEmpty()) {
+        val input = PhysicalInput.Key(event.keyCode)
+        if (!bindings.isBound(input)) {
             return false
         }
-        val pressed = when (event.action) {
-            KeyEvent.ACTION_DOWN -> true
-            KeyEvent.ACTION_UP -> false
-            else -> return true
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> onInput(target, input, true)
+            KeyEvent.ACTION_UP -> onInput(target, input, false)
         }
-        val before = heldHotkeys()
-        for (control in controls) {
-            val button = control.button
-            if (button == null) {
-                if (pressed) hotkeysByKey.add(control) else hotkeysByKey.remove(control)
-            } else {
-                keyPressed[button.ordinal] = pressed
-            }
-        }
-        publish(target)
-        fireHotkeys(target, before)
         return true
     }
 
@@ -90,39 +95,91 @@ object GamepadInput {
         target.onAnalog(0, centered(event, MotionEvent.AXIS_X), centered(event, MotionEvent.AXIS_Y))
         target.onAnalog(1, centered(event, MotionEvent.AXIS_Z), centered(event, MotionEvent.AXIS_RZ))
 
-        axisPressed.fill(false)
-        val before = heldHotkeys()
-        val held = mutableSetOf<InputControl>()
-        for ((input, control) in bindings.axes) {
-            if (!input.isPressed(event)) {
-                continue
-            }
-            val button = control.button
-            if (button == null) {
-                held.add(control)
-            } else {
-                axisPressed[button.ordinal] = true
-            }
+        for (axis in bindings.axes) {
+            onInput(target, axis, axis.isPressed(event))
         }
-        hotkeysByAxis = held
-
-        publish(target)
-        fireHotkeys(target, before)
         return true
     }
 
-    private fun heldHotkeys(): Set<InputControl> = hotkeysByKey + hotkeysByAxis
+    private fun onInput(target: Sink, input: PhysicalInput, pressed: Boolean) {
+        if (pressed) {
+            if (!held.add(input)) return
+        } else {
+            if (!held.remove(input)) return
+        }
 
-    private fun fireHotkeys(target: Sink, before: Set<InputControl>) {
-        val after = heldHotkeys()
-        for (control in after - before) {
-            if (control != InputControl.Menu) {
-                target.onHotkey(control)
+        if (input in bindings.enablers) {
+            onEnabler(target, input, pressed)
+            return
+        }
+
+        if (!pressed && swallowed.remove(input)) {
+            return
+        }
+
+        if (pressed && enablerHeld()) {
+            val actions = bindings.actionsFor(input)
+            if (actions.isNotEmpty()) {
+                if (enabler == Enabler.Pending) {
+                    handler.removeCallbacks(forwardEnabler)
+                    enabler = Enabler.Consumed
+                }
+                swallowed.add(input)
+                actions.forEach(target::onHotkey)
+                return
             }
         }
-        if (InputControl.Menu in before && InputControl.Menu !in after) {
-            target.onHotkey(InputControl.Menu)
+
+        if (pressed && enabler == Enabler.Pending) {
+            handler.removeCallbacks(forwardEnabler)
+            enabler = Enabler.Forwarded
         }
+        publish(target)
+    }
+
+    private fun onEnabler(target: Sink, input: PhysicalInput, pressed: Boolean) {
+        if (pressed) {
+            if (enabler == Enabler.Idle) {
+                enabler = Enabler.Pending
+                handler.postDelayed(forwardEnabler, ENABLER_HOLD_MS)
+            }
+            publish(target)
+            return
+        }
+        if (enablerHeld()) {
+            publish(target)
+            return
+        }
+        handler.removeCallbacks(forwardEnabler)
+        val wasPending = enabler == Enabler.Pending
+        enabler = Enabler.Idle
+        if (wasPending) {
+            tap(target, input)
+        } else {
+            publish(target)
+        }
+    }
+
+    private fun tap(target: Sink, input: PhysicalInput) {
+        tapping.add(input)
+        publish(target)
+        handler.postDelayed({
+            if (tapping.remove(input)) {
+                sink?.let(::publish)
+            }
+        }, TAP_MS)
+    }
+
+    private fun enablerHeld(): Boolean = held.any { it in bindings.enablers }
+
+    private fun effective(): Set<PhysicalInput> {
+        val result = LinkedHashSet(held)
+        result.removeAll(swallowed)
+        if (enabler == Enabler.Pending || enabler == Enabler.Consumed) {
+            result.removeAll(bindings.enablers)
+        }
+        result.addAll(tapping)
+        return result
     }
 
     private fun centered(event: MotionEvent, axis: Int): Float {
@@ -132,35 +189,51 @@ object GamepadInput {
     }
 
     private fun publish(target: Sink) {
-        val select = keyPressed[EmulatorButton.Select.ordinal] || axisPressed[EmulatorButton.Select.ordinal]
-        val start = keyPressed[EmulatorButton.Start.ordinal] || axisPressed[EmulatorButton.Start.ordinal]
-        if (select && start) {
-            keyPressed.fill(false)
-            axisPressed.fill(false)
-            for (button in buttons) {
-                if (emitted[button.ordinal]) {
-                    emitted[button.ordinal] = false
-                    target.onButton(button, false)
-                }
+        val pressed = BooleanArray(buttons.size)
+        val app = mutableSetOf<InputControl>()
+        for (input in effective()) {
+            for (control in bindings.controlsFor(input)) {
+                val button = control.button
+                if (button == null) app.add(control) else pressed[button.ordinal] = true
             }
-            target.onHotkey(InputControl.Menu)
-            return
+        }
+
+        val combo = pressed[EmulatorButton.Select.ordinal] && pressed[EmulatorButton.Start.ordinal]
+        if (combo) {
+            pressed.fill(false)
         }
         for (button in buttons) {
             val index = button.ordinal
-            val pressed = keyPressed[index] || axisPressed[index]
-            if (pressed != emitted[index]) {
-                emitted[index] = pressed
-                target.onButton(button, pressed)
+            if (pressed[index] != emitted[index]) {
+                emitted[index] = pressed[index]
+                target.onButton(button, pressed[index])
             }
+        }
+        if (combo && !menuCombo) {
+            target.onHotkey(InputControl.Menu)
+        }
+        menuCombo = combo
+
+        val before = appHeld
+        appHeld = app
+        for (control in app - before) {
+            if (control != InputControl.Menu) {
+                target.onHotkey(control)
+            }
+        }
+        if (InputControl.Menu in before && InputControl.Menu !in app) {
+            target.onHotkey(InputControl.Menu)
         }
     }
 
     private fun releaseAll() {
-        keyPressed.fill(false)
-        axisPressed.fill(false)
-        hotkeysByKey.clear()
-        hotkeysByAxis = emptySet()
+        handler.removeCallbacks(forwardEnabler)
+        held.clear()
+        swallowed.clear()
+        tapping.clear()
+        enabler = Enabler.Idle
+        appHeld = emptySet()
+        menuCombo = false
         sink?.let { target ->
             publish(target)
             target.onAnalog(0, 0f, 0f)

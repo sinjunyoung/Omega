@@ -21,8 +21,19 @@ object ControlLayouts {
             shoulders.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_shoulder, it) },
             ControlGroup(R.string.controls_group_system, systemButtons),
             ControlGroup(R.string.controls_group_app, appItems(system)),
+            ControlGroup(R.string.controls_group_hotkeys, HOTKEYS),
         )
     }
+
+    private val HOTKEYS = listOf(
+        ControlItem(InputControl.Hotkey, "HK", R.string.controls_hotkey_enable),
+        ControlItem(InputControl.SaveState, "S", R.string.controls_hotkey_save),
+        ControlItem(InputControl.LoadState, "L", R.string.controls_hotkey_load),
+        ControlItem(InputControl.SlotPrevious, "◀", R.string.controls_hotkey_slot_previous),
+        ControlItem(InputControl.SlotNext, "▶", R.string.controls_hotkey_slot_next),
+        ControlItem(InputControl.FastForward, "»", R.string.controls_hotkey_fast_forward),
+        ControlItem(InputControl.Quit, "⏻", R.string.controls_hotkey_quit),
+    )
 
     private fun appItems(system: GameSystem?): List<ControlItem> = listOfNotNull(
         ControlItem(InputControl.Menu, "≡", R.string.controls_menu),

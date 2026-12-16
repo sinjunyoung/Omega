@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.probe
 
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.library.ScanLog
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.zip.Inflater
@@ -33,6 +34,7 @@ object NintendoDisc {
             DiscInfo(system, code)
         }
     } catch (e: Exception) {
+        ScanLog.failed("disc probe", file, e)
         null
     }
 

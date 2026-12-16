@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.probe
 
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.library.ScanLog
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -26,6 +27,7 @@ object DiscProbe {
             else -> null
         }
     } catch (e: Throwable) {
+        ScanLog.failed("disc probe", file, e)
         null
     }
 
@@ -37,6 +39,7 @@ object DiscProbe {
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .map { File(m3u.parentFile, it) }
     } catch (e: Exception) {
+        ScanLog.failed("m3u read", m3u, e)
         emptyList()
     }
 
@@ -45,6 +48,7 @@ object DiscProbe {
             Regex("^\\s*FILE\\s+\"?(.+?)\"?\\s+\\S+\\s*$", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1)
         }
     } catch (e: Exception) {
+        ScanLog.failed("cue read", cue, e)
         emptyList()
     }
 

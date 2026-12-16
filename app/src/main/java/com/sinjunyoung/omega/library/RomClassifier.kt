@@ -92,6 +92,7 @@ object RomClassifier {
             else -> GameSystem.fromExtension(extension)?.let { Result(it, null) }
         }
     } catch (e: Exception) {
+        ScanLog.failed("classify", file, e)
         null
     }
 

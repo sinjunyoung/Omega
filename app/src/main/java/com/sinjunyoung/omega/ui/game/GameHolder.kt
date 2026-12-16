@@ -42,6 +42,8 @@ class GameHolder : GamepadInput.Sink {
 
     var onSwapRequested: (() -> Unit)? = null
 
+    var onHotkeyAction: ((InputControl) -> Unit)? = null
+
     var aspectRatio by mutableFloatStateOf(4f / 3f)
         private set
 
@@ -330,6 +332,13 @@ class GameHolder : GamepadInput.Sink {
         when (control) {
             InputControl.Menu -> onMenuRequested?.invoke()
             InputControl.SwapScreens -> onSwapRequested?.invoke()
+            InputControl.Quit,
+            InputControl.SaveState,
+            InputControl.LoadState,
+            InputControl.SlotPrevious,
+            InputControl.SlotNext,
+            InputControl.FastForward,
+            -> onHotkeyAction?.invoke(control)
             else -> Unit
         }
     }

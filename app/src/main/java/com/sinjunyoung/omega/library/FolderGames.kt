@@ -42,17 +42,13 @@ object FolderGames {
 
     data class ArchiveGame(val system: GameSystem, val entry: String?)
 
-    fun archiveGame(file: File): ArchiveGame? = try {
-        ZipFile(file, Charsets.ISO_8859_1).use { zip ->
-            val names = zip.entries().asSequence()
-                .filter { !it.isDirectory }
-                .map { it.name.replace('\\', '/') }
-                .toList()
-            easyRpgEntry(names)?.let { ArchiveGame(GameSystem.EASYRPG, decodeEntryName(it)) }
-                ?: ArchiveGame(GameSystem.RGSS, null).takeIf { isRgssArchive(names) }
-        }
-    } catch (e: Exception) {
-        null
+    fun archiveGame(file: File): ArchiveGame? = ZipFile(file, Charsets.ISO_8859_1).use { zip ->
+        val names = zip.entries().asSequence()
+            .filter { !it.isDirectory }
+            .map { it.name.replace('\\', '/') }
+            .toList()
+        easyRpgEntry(names)?.let { ArchiveGame(GameSystem.EASYRPG, decodeEntryName(it)) }
+            ?: ArchiveGame(GameSystem.RGSS, null).takeIf { isRgssArchive(names) }
     }
 
     private fun easyRpgEntry(names: List<String>): String? = names
@@ -79,7 +75,9 @@ object FolderGames {
     fun isPc98Disk(file: File): Boolean = file.extension.lowercase() in pc98Disks
 
     fun isPc98Command(file: File): Boolean = file.extension.lowercase() == PC98_COMMAND && file.length() < 4096 &&
-        runCatching { file.readText().trimStart().startsWith("np2kai", ignoreCase = true) }.getOrDefault(false)
+        runCatching { file.readText().trimStart().startsWith("np2kai", ignoreCase = true) }
+            .onFailure { ScanLog.failed("pc98 command read", file, it) }
+            .getOrDefault(false)
 
     fun isPc98(file: File): Boolean = isPc98Disk(file) || isPc98Command(file)
 
@@ -105,7 +103,7 @@ object FolderGames {
             ?: disks.minByOrNull { it.name.lowercase() }
 
     private fun commandDisks(command: File): List<String> =
-        Regex("\"([^\"]+)\"").findAll(runCatching { command.readText() }.getOrDefault(""))
+        Regex("\"([^\"]+)\"").findAll(runCatching { command.readText() }.onFailure { ScanLog.failed("pc98 command read", command, it) }.getOrDefault(""))
             .map { it.groupValues[1].substringAfterLast('/').substringAfterLast('\\').lowercase() }
             .toList()
 

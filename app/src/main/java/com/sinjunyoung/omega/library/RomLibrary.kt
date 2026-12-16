@@ -29,6 +29,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
     suspend fun scan(reidentify: (String) -> Boolean = { false }, onProgress: (ScanProgress) -> Unit): List<RomEntry> = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         LocalBoxart.clear()
+        ScanLog.reset()
         val roots = listOf(paths.roms) + sources.folders().map(::File)
         val hidden = sources.hidden()
         val files = RomScanner.collect(roots).filter { it.path !in hidden }
@@ -43,6 +44,9 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
                     val cached = if (reidentify(file.path)) null else store.get(file, database.version)
                     val entry = cached ?: RomResolver.resolve(file)?.let { rom ->
                         rom.copy(identification = identifier.identify(rom)).also { store.put(it, database.version) }
+                    } ?: run {
+                        ScanLog.skipped(file)
+                        null
                     }
                     val count = done.incrementAndGet()
                     if (count % 25 == 0 || count == files.size) {
@@ -54,7 +58,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         }
         store.retainOnly(roms.map { it.file.path }.toSet())
         store.save()
-        Log.i(TAG, "scan done: ${roms.size} roms from ${files.size} files in ${roots.size} roots (${System.currentTimeMillis() - started} ms)")
+        Log.i(TAG, "scan done: ${roms.size} roms from ${files.size} files in ${roots.size} roots (${System.currentTimeMillis() - started} ms), ${ScanLog.summary()}")
         roms.sortedWith(ORDER)
     }
 

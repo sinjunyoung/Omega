@@ -48,7 +48,7 @@ class ControlProfiles(context: Context) {
     fun bind(scope: SettingScope, control: InputControl, input: PhysicalInput?) {
         val updated = overrides(scope).toMutableMap()
         if (input != null) {
-            updated.entries.removeAll { it.key != control && it.value == input }
+            updated.entries.removeAll { it.key != control && it.key.combo == control.combo && it.value == input }
         }
         updated[control] = input
         save(scope, updated)
@@ -67,7 +67,7 @@ class ControlProfiles(context: Context) {
         for (layer in layersFor(scope)) {
             for ((control, input) in overrides(layer)) {
                 if (input != null) {
-                    for (other in table.keys.toList()) {
+                    for (other in table.keys.filter { it.combo == control.combo }) {
                         val resolved = table.getValue(other)
                         if (input in resolved.inputs) {
                             table[other] = resolved.copy(inputs = resolved.inputs - input)

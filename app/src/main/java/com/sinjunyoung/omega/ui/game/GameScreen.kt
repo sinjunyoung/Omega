@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.ui.game
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -28,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +68,7 @@ import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.input.ControlProfiles
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.input.GamepadInput
+import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.game.ScreenshotSaver
 import com.sinjunyoung.omega.game.StateStore
@@ -352,6 +355,53 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         holder.setFastForward(next)
     }
 
+    var hotkeySlot by remember { mutableIntStateOf(1) }
+    var quitArmedAt by remember { mutableLongStateOf(0L) }
+    DisposableEffect(holder) {
+        holder.onHotkeyAction = action@{ control ->
+            if (state !is GameUiState.Running || menuOpen) {
+                return@action
+            }
+            val toast = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+            when (control) {
+                InputControl.Quit -> {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - quitArmedAt < QUIT_CONFIRM_MS) {
+                        onExit()
+                    } else {
+                        quitArmedAt = now
+                        toast(context.getString(R.string.game_hotkey_quit_confirm))
+                    }
+                }
+                InputControl.SaveState, InputControl.LoadState -> {
+                    val index = hotkeySlot
+                    scope.launch {
+                        val slot = holder.slots().firstOrNull { it.index == index } ?: return@launch
+                        val saving = control == InputControl.SaveState
+                        val ok = if (saving) holder.saveState(slot) else holder.loadState(slot)
+                        Log.i(GAME_TAG, "Hotkey ${if (saving) "save" else "load"} slot $index: $ok")
+                        toast(
+                            when {
+                                !ok -> context.getString(R.string.game_state_failed)
+                                saving -> context.getString(R.string.game_hotkey_saved, index)
+                                else -> context.getString(R.string.game_hotkey_loaded, index)
+                            },
+                        )
+                    }
+                }
+                InputControl.SlotPrevious, InputControl.SlotNext -> {
+                    val count = StateStore.SLOT_COUNT
+                    val step = if (control == InputControl.SlotNext) 1 else -1
+                    hotkeySlot = (hotkeySlot - 1 + step + count) % count + 1
+                    toast(context.getString(R.string.game_state_slot, hotkeySlot))
+                }
+                InputControl.FastForward -> toggleFastForward()
+                else -> Unit
+            }
+        }
+        onDispose { holder.onHotkeyAction = null }
+    }
+
     val showTouch = !rememberGamepadConnected()
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val current = state) {
@@ -628,6 +678,8 @@ private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
 private const val GAME_TAG = "OmegaGame"
 
 private const val KEYBOARD_POLL_MS = 150L
+
+private const val QUIT_CONFIRM_MS = 2000L
 
 private const val RESTART_OVERLAY_DELAY_MS = 300L
 
