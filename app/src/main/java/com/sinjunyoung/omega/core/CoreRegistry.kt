@@ -68,6 +68,7 @@ object CoreRegistry {
         CoreDescriptor("dolphin-wii", "Dolphin", GameSystem.WII, CoreSource.Libretro("dolphin_libretro_android.so", DOLPHIN_SYSTEM)),
         CoreDescriptor("np2kai", "Neko Project II Kai", GameSystem.PC98, CoreSource.Libretro("np2kai_libretro_android.so")),
         CoreDescriptor("easyrpg", "EasyRPG Player", GameSystem.EASYRPG, CoreSource.Libretro("easyrpg_libretro_android.so")),
+        CoreDescriptor("mkxp-z", "mkxp-z", GameSystem.RGSS, CoreSource.Omega("libomega_mkxpz.so")),
     )
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }

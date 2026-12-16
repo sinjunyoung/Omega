@@ -20,9 +20,9 @@ object RomScanner {
             }
             onDirectory(directory)
             val children = directory.listFiles() ?: continue
-            val easyRpg = FolderGames.easyRpgDatabase(children)
-            if (easyRpg != null) {
-                result += easyRpg
+            val folderGame = FolderGames.folderGame(children)
+            if (folderGame != null) {
+                result += folderGame
                 continue
             }
             val visible = children.filter { it.isFile && !it.name.startsWith(".") }

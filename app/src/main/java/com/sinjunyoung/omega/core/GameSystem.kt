@@ -32,7 +32,8 @@ enum class GameSystem(
     WII(R.string.system_wii, R.string.system_wii_short, setOf("wbfs", "wad"), "Nintendo - Wii"),
     ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games"),
     PC98(R.string.system_pc98, R.string.system_pc98_short, emptySet(), "NEC - PC-98", identifiable = false),
-    EASYRPG(R.string.system_easyrpg, R.string.system_easyrpg_short, emptySet(), "RPG Maker 2000 - 2003", identifiable = false);
+    EASYRPG(R.string.system_easyrpg, R.string.system_easyrpg_short, emptySet(), "RPG Maker 2000 - 2003", identifiable = false),
+    RGSS(R.string.system_rgss, R.string.system_rgss_short, emptySet(), "RPG Maker XP - VX - VX Ace", identifiable = false);
 
     val isDualScreen: Boolean get() = bottomScreen != null
 

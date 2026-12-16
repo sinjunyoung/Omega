@@ -141,4 +141,48 @@ class FolderGamesTest {
         assertNull(LocalBoxart.find(games.getValue(GameSystem.SNES)))
         assertFalse(LocalBoxart.hasFolder(games.getValue(GameSystem.SNES)))
     }
+
+    @Test
+    fun rgssFolderLaunchesGameIni() {
+        file("mkxp/포켓몬/Game.ini", "[Game]")
+        file("mkxp/포켓몬/Game.rgssad")
+        file("mkxp/포켓몬/Audio/BGM/숲.ogg")
+
+        val games = scan()
+
+        assertEquals(1, games.size)
+        assertEquals(GameSystem.RGSS, games[0].system)
+        assertEquals("Game.ini", games[0].file.name)
+        assertEquals("포켓몬", games[0].title)
+        assertEquals(games[0].file, FolderGames.launchPath(games[0]))
+    }
+
+    @Test
+    fun rgssFolderWithScriptsOnlyIsDetected() {
+        file("mkxp/Another Red/Game.ini", "[Game]")
+        file("mkxp/Another Red/Data/Scripts.rxdata")
+
+        val games = scan()
+
+        assertEquals(listOf(GameSystem.RGSS), games.map { it.system })
+    }
+
+    @Test
+    fun rgssZipLaunchesTheZip() {
+        val archive = zip("mkxp/PokemonAnotherRed.zip", Charsets.UTF_8, "Game.ini", "Data/Scripts.rxdata", "Audio/BGM/숲을 따라서.ogg")
+
+        val games = scan()
+
+        assertEquals(1, games.size)
+        assertEquals(GameSystem.RGSS, games[0].system)
+        assertEquals("PokemonAnotherRed", games[0].title)
+        assertEquals(archive, FolderGames.launchPath(games[0]))
+    }
+
+    @Test
+    fun gameIniWithoutRgssDataIsIgnored() {
+        file("pc/Something/Game.ini", "[Game]")
+
+        assertTrue(scan().isEmpty())
+    }
 }

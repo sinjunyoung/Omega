@@ -32,6 +32,7 @@ object RomClassifier {
 
     private fun classifyFolderGame(file: File): Result? = when {
         FolderGames.isEasyRpgDatabase(file) -> Result(GameSystem.EASYRPG, null)
+        FolderGames.isRgssIni(file) -> Result(GameSystem.RGSS, null)
         FolderGames.isPc98(file) -> Result(GameSystem.PC98, null)
         else -> null
     }
@@ -83,7 +84,7 @@ object RomClassifier {
             arcadeKind == ArcadeKind.GAME -> Result(GameSystem.ARCADE, null)
             romsetSystem != null -> Result(romsetSystem, null)
             extension == "7z" -> null
-            extension == "zip" -> FolderGames.easyRpgZipEntry(file)?.let { Result(GameSystem.EASYRPG, it) } ?: zip(file)
+            extension == "zip" -> FolderGames.archiveGame(file)?.let { Result(it.system, it.entry) } ?: zip(file)
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
             extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }

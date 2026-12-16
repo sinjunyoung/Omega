@@ -278,6 +278,9 @@
     <string name="system_easyrpg">EasyRPG</string>
     <string name="system_easyrpg_badge">RPG</string>
     <string name="system_easyrpg_short">RPG</string>
+    <string name="system_rgss">RPG 만들기 XP/VX/VX Ace</string>
+    <string name="system_rgss_badge">XP</string>
+    <string name="system_rgss_short">XP</string>
     <string name="home_cores">코어 설정</string>
     <string name="home_core_pick">코어 선택</string>
     <string name="core_automatic">자동 (%1$s)</string>

@@ -9,7 +9,7 @@ import java.util.zip.ZipFile
 class RomPreparer(private val paths: AppPaths) {
     fun prepare(rom: RomEntry): File {
         when (rom.system) {
-            GameSystem.EASYRPG -> return FolderGames.launchPath(rom)
+            GameSystem.EASYRPG, GameSystem.RGSS -> return FolderGames.launchPath(rom)
             GameSystem.PC98 -> Pc98Font(paths.system).select(FolderGames.gameRoot(rom).takeIf { FolderGames.isFolderGame(rom) })
             else -> Unit
         }

@@ -278,6 +278,9 @@
     <string name="system_easyrpg">EasyRPG</string>
     <string name="system_easyrpg_badge">RPG</string>
     <string name="system_easyrpg_short">RPG</string>
+    <string name="system_rgss">RPG Maker XP/VX/VX Ace</string>
+    <string name="system_rgss_badge">XP</string>
+    <string name="system_rgss_short">XP</string>
     <string name="home_cores">Cores</string>
     <string name="home_core_pick">Core</string>
     <string name="core_automatic">Automatic (%1$s)</string>

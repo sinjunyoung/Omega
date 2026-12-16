@@ -7,6 +7,9 @@ import java.util.zip.ZipFile
 
 object FolderGames {
     const val EASYRPG_DATABASE = "rpg_rt.ldb"
+    private const val RGSS_INI = "game.ini"
+    private val rgssArchives = setOf("rgssad", "rgss2a", "rgss3a")
+    private val rgssScripts = setOf("scripts.rxdata", "scripts.rvdata", "scripts.rvdata2")
 
     private val pc98HardDisks = setOf("hdi", "nhd", "thd", "hdn", "slh", "hd4", "hd5", "hd9", "h01", "hdb", "vhd")
     private val pc98Floppies = setOf("hdm", "fdi", "fdd", "d88", "88d", "d98", "98d", "nfd", "2hd", "tfd", "dup", "xdf", "fim", "ddb", "dd6", "dcp", "dcu")
@@ -16,20 +19,50 @@ object FolderGames {
 
     fun isEasyRpgDatabase(file: File): Boolean = file.name.lowercase() == EASYRPG_DATABASE
 
-    fun easyRpgDatabase(children: Array<File>): File? =
-        children.firstOrNull { it.isFile && isEasyRpgDatabase(it) }
+    fun isRgssIni(file: File): Boolean = file.name.lowercase() == RGSS_INI && isRgssFolder(file.parentFile)
 
-    fun easyRpgZipEntry(file: File): String? = try {
+    fun folderGame(children: Array<File>): File? {
+        val files = children.filter { it.isFile }
+        files.firstOrNull(::isEasyRpgDatabase)?.let { return it }
+        val ini = files.firstOrNull { it.name.lowercase() == RGSS_INI } ?: return null
+        return ini.takeIf { isRgssFolder(it.parentFile) }
+    }
+
+    private fun isRgssFolder(directory: File?): Boolean {
+        val children = directory?.listFiles() ?: return false
+        if (children.none { it.isFile && it.name.lowercase() == RGSS_INI }) {
+            return false
+        }
+        if (children.any { it.isFile && it.extension.lowercase() in rgssArchives }) {
+            return true
+        }
+        val data = children.firstOrNull { it.isDirectory && it.name.equals("data", ignoreCase = true) } ?: return false
+        return data.listFiles().orEmpty().any { it.isFile && it.name.lowercase() in rgssScripts }
+    }
+
+    data class ArchiveGame(val system: GameSystem, val entry: String?)
+
+    fun archiveGame(file: File): ArchiveGame? = try {
         ZipFile(file, Charsets.ISO_8859_1).use { zip ->
-            zip.entries().asSequence()
+            val names = zip.entries().asSequence()
                 .filter { !it.isDirectory }
                 .map { it.name.replace('\\', '/') }
-                .filter { it.substringAfterLast('/').lowercase() == EASYRPG_DATABASE && it.count { ch -> ch == '/' } <= 1 }
-                .minByOrNull { it.length }
-                ?.let(::decodeEntryName)
+                .toList()
+            easyRpgEntry(names)?.let { ArchiveGame(GameSystem.EASYRPG, decodeEntryName(it)) }
+                ?: ArchiveGame(GameSystem.RGSS, null).takeIf { isRgssArchive(names) }
         }
     } catch (e: Exception) {
         null
+    }
+
+    private fun easyRpgEntry(names: List<String>): String? = names
+        .filter { it.substringAfterLast('/').lowercase() == EASYRPG_DATABASE && it.count { ch -> ch == '/' } <= 1 }
+        .minByOrNull { it.length }
+
+    private fun isRgssArchive(names: List<String>): Boolean {
+        val lower = names.map { it.lowercase() }
+        return RGSS_INI in lower &&
+            lower.any { (!it.contains('/') && it.substringAfterLast('.') in rgssArchives) || (it.startsWith("data/") && it.removePrefix("data/") in rgssScripts) }
     }
 
     private fun decodeEntryName(raw: String): String {
@@ -77,7 +110,7 @@ object FolderGames {
             .toList()
 
     fun isFolderGame(rom: RomEntry): Boolean = when (rom.system) {
-        GameSystem.EASYRPG -> !rom.file.extension.equals("zip", ignoreCase = true)
+        GameSystem.EASYRPG, GameSystem.RGSS -> !rom.file.extension.equals("zip", ignoreCase = true)
         GameSystem.PC98 -> !isSystemFolder(rom.file.parentFile)
         else -> false
     }

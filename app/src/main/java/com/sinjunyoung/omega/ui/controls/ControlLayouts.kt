@@ -93,7 +93,7 @@ object ControlLayouts {
         GameSystem.SATURN -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
         GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")
-        GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP -> items(InputControl.L to "L", InputControl.R to "R")
+        GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP, GameSystem.RGSS -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.N3DS -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
         GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
         GameSystem.PS1 -> items(
