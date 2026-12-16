@@ -36,6 +36,7 @@ if [ ! -d "$source_dir/.git" ]; then
 fi
 git -C "$source_dir" fetch -q --depth 1 origin "$commit"
 git -C "$source_dir" checkout -q --force FETCH_HEAD
+git -C "$source_dir" apply "$here/text-input.patch"
 
 curl -sSLo "$tools/wasi-sdk.tar.gz" https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-30/wasi-sdk-30.0-x86_64-linux.tar.gz
 mkdir "$tools/wasi-sdk"

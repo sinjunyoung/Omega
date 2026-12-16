@@ -146,6 +146,16 @@ class LibretroCore(
         LibretroNative.setPointer(x, y, pressed)
     }
 
+    override fun acceptsKeyboard(): Boolean = loaded && LibretroNative.acceptsKeyboard()
+
+    override fun textInputRequested(): Boolean = loaded && LibretroNative.textInputRequested()
+
+    override fun sendKey(down: Boolean, keycode: Int, character: Int) {
+        if (loaded) {
+            LibretroNative.keyboardEvent(down, keycode, character, 0)
+        }
+    }
+
     override fun saveState(): ByteArray? = if (loaded) LibretroNative.serialize() else null
 
     override fun loadState(data: ByteArray): Boolean = loaded && LibretroNative.unserialize(data)

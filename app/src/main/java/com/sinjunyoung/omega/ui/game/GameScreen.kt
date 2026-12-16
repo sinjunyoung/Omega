@@ -247,6 +247,24 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     }
     ImmersiveMode()
 
+    var textInputRequested by remember { mutableStateOf(false) }
+    var manualKeyboard by remember { mutableStateOf(false) }
+    var acceptsKeyboard by remember { mutableStateOf(false) }
+    LaunchedEffect(state is GameUiState.Running) {
+        if (state !is GameUiState.Running) {
+            return@LaunchedEffect
+        }
+        acceptsKeyboard = holder.acceptsKeyboard()
+        while (acceptsKeyboard) {
+            val requested = holder.textInputRequested()
+            if (textInputRequested && !requested) {
+                manualKeyboard = false
+            }
+            textInputRequested = requested
+            delay(KEYBOARD_POLL_MS)
+        }
+    }
+
     val actions = GameMenuActions(
         onResume = { menuOpen = false },
         onSave = { slot -> holder.saveState(slot).also { Log.i(GAME_TAG, "Save state slot ${slot.index}: $it") } },
@@ -300,6 +318,14 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             frame != null && withContext(Dispatchers.IO) { ScreenshotSaver(context).save(frame, rom.displayTitle) }
         },
         onReset = { holder.reset() },
+        onKeyboard = if (acceptsKeyboard) {
+            {
+                manualKeyboard = !manualKeyboard
+                menuOpen = false
+            }
+        } else {
+            null
+        },
         onControls = { controlsOpen = true },
         onShaders = { shadersOpen = true },
         onGpuDriver = { gpuOpen = true },
@@ -339,6 +365,11 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                 if (showFps) {
                     FpsCounter(belowShoulders = shoulderOverlap, frames = holder::framesRun)
                 }
+                GameKeyboard(
+                    visible = (textInputRequested || manualKeyboard) && !menuOpen,
+                    onText = holder::typeText,
+                    onKey = holder::pressKey,
+                )
                 GameOverlayButtons(
                     fastForward = speed != FastForwardSpeed.Normal,
                     touches = touches,
@@ -562,6 +593,8 @@ private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
 }
 
 private const val GAME_TAG = "OmegaGame"
+
+private const val KEYBOARD_POLL_MS = 150L
 
 private const val AUTO_LOAD_ATTEMPTS = 10
 private const val AUTO_LOAD_RETRY_MS = 500L

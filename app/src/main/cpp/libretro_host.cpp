@@ -3,6 +3,7 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -80,6 +81,8 @@ struct HostState {
     bool hasDisk = false;
     retro_audio_callback audioCallback{};
     retro_frame_time_callback frameTime{};
+    retro_keyboard_event_t keyboardEvent = nullptr;
+    std::atomic<bool> textInputRequested{false};
     uint64_t audioFramesWritten = 0;
     double audioFramesOwed = 0.0;
     std::map<std::string, std::string> options;
@@ -87,6 +90,7 @@ struct HostState {
     bool optionsChanged = false;
 };
 
+constexpr unsigned kEnvironmentSetTextInput = RETRO_ENVIRONMENT_PRIVATE | 0x4F01;
 constexpr const char* kHardwareApiKey = "omega_hw_api";
 constexpr const char* kPortDeviceKey = "omega_port_device";
 
@@ -286,6 +290,15 @@ bool environment(unsigned cmd, void* data) {
             }
             g_host->disk = *static_cast<const retro_disk_control_ext_callback*>(data);
             g_host->hasDisk = true;
+            return true;
+        case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
+            g_host->keyboardEvent = data != nullptr ? static_cast<const retro_keyboard_callback*>(data)->callback : nullptr;
+            return true;
+        case kEnvironmentSetTextInput:
+            if (data == nullptr) {
+                return false;
+            }
+            g_host->textInputRequested.store(*static_cast<const bool*>(data));
             return true;
         case RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK:
             g_host->audioCallback = data != nullptr ? *static_cast<const retro_audio_callback*>(data) : retro_audio_callback{};
@@ -782,6 +795,23 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setButton(JNIEnv*, jobje
     if (g_host != nullptr && port >= 0 && port < kMaxPorts && id >= 0 && id < kButtonCount) {
         g_host->buttons[port][id] = pressed == JNI_TRUE ? 1 : 0;
     }
+}
+
+JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_keyboardEvent(JNIEnv*, jobject, jboolean down, jint keycode, jint character, jint modifiers) {
+    if (g_host != nullptr && g_host->gameLoaded && g_host->keyboardEvent != nullptr) {
+        g_host->keyboardEvent(down == JNI_TRUE, static_cast<unsigned>(keycode), static_cast<uint32_t>(character), static_cast<uint16_t>(modifiers));
+    }
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_acceptsKeyboard(JNIEnv*, jobject) {
+    return g_host != nullptr && g_host->keyboardEvent != nullptr ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_textInputRequested(JNIEnv*, jobject) {
+    return g_host != nullptr && g_host->textInputRequested.load() ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL

@@ -45,6 +45,12 @@ internal object LibretroNative {
 
     external fun setAnalog(port: Int, stick: Int, x: Float, y: Float)
 
+    external fun keyboardEvent(down: Boolean, keycode: Int, character: Int, modifiers: Int)
+
+    external fun acceptsKeyboard(): Boolean
+
+    external fun textInputRequested(): Boolean
+
     external fun setPointer(x: Float, y: Float, pressed: Boolean)
 
     external fun serialize(): ByteArray?

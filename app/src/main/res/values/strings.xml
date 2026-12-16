@@ -82,6 +82,7 @@
     <string name="game_layout_top_screen">Top</string>
     <string name="game_loading">Loading game…</string>
     <string name="game_menu_controls">Controls</string>
+    <string name="game_menu_keyboard">Keyboard</string>
     <string name="game_menu_disc">Change disc</string>
     <string name="game_menu_dual_screen">Dual screen</string>
     <string name="game_menu_show_fps">Show FPS</string>

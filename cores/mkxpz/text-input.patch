@@ -1,0 +1,129 @@
+diff --git a/src/core.cpp b/src/core.cpp
+index c9475ce..820f4c6 100644
+--- a/src/core.cpp
++++ b/src/core.cpp
+@@ -249,6 +249,9 @@ namespace mkxp_retro {
+     retro_input_state_t input_state;
+     struct retro_hw_render_callback hw_render;
+     bool keyboard_state[RETROK_LAST];
++    std::mutex text_input_mutex;
++    std::string text_input_buffer;
++    bool text_input_mode = false;
+     bool input_polled;
+     unsigned int sample_rate;
+ 
+@@ -1459,9 +1462,41 @@ extern "C" RETRO_API void retro_init() {
+             if (keycode < RETROK_LAST) {
+                 keyboard_state[keycode] = down;
+             }
++            if (down && character >= 0x20 && character != 0x7F && character <= 0x10FFFF && !(character >= 0xD800 && character <= 0xDFFF)) {
++                char encoded[4];
++                size_t length;
++                if (character < 0x80) {
++                    encoded[0] = (char)character;
++                    length = 1;
++                } else if (character < 0x800) {
++                    encoded[0] = (char)(0xC0 | (character >> 6));
++                    encoded[1] = (char)(0x80 | (character & 0x3F));
++                    length = 2;
++                } else if (character < 0x10000) {
++                    encoded[0] = (char)(0xE0 | (character >> 12));
++                    encoded[1] = (char)(0x80 | ((character >> 6) & 0x3F));
++                    encoded[2] = (char)(0x80 | (character & 0x3F));
++                    length = 3;
++                } else {
++                    encoded[0] = (char)(0xF0 | (character >> 18));
++                    encoded[1] = (char)(0x80 | ((character >> 12) & 0x3F));
++                    encoded[2] = (char)(0x80 | ((character >> 6) & 0x3F));
++                    encoded[3] = (char)(0x80 | (character & 0x3F));
++                    length = 4;
++                }
++                std::lock_guard<std::mutex> guard(text_input_mutex);
++                if (text_input_mode && text_input_buffer.size() < 512) {
++                    text_input_buffer.append(encoded, length);
++                }
++            }
+         }
+     };
+     std::memset(keyboard_state, 0, sizeof keyboard_state);
++    {
++        std::lock_guard<std::mutex> guard(text_input_mutex);
++        text_input_buffer.clear();
++        text_input_mode = false;
++    }
+     environment(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, (void *)&keyboard);
+ }
+ 
+diff --git a/src/core.h b/src/core.h
+index 1a7ab1c..7e774fc 100644
+--- a/src/core.h
++++ b/src/core.h
+@@ -23,6 +23,8 @@
+ #define MKXPZ_CORE_H
+ 
+ #include <libretro.h>
++#include <mutex>
++#include <string>
+ #include "sandbox.h"
+ #include "audio.h"
+ #include "filesystem.h"
+@@ -43,6 +45,9 @@ namespace mkxp_retro {
+     extern retro_input_state_t input_state;
+     extern struct retro_hw_render_callback hw_render;
+     extern bool keyboard_state[RETROK_LAST];
++    extern std::mutex text_input_mutex;
++    extern std::string text_input_buffer;
++    extern bool text_input_mode;
+     extern bool input_polled;
+     extern unsigned int sample_rate;
+ 
+diff --git a/src/input/input-retro.cpp b/src/input/input-retro.cpp
+index 14d2508..a56094d 100644
+--- a/src/input/input-retro.cpp
++++ b/src/input/input-retro.cpp
+@@ -1598,24 +1598,41 @@ int Input::getControllerPowerLevel()
+     return (int)SDL_JOYSTICK_POWER_UNKNOWN;
+ }
+ 
++#define MKXPZ_ENVIRONMENT_SET_TEXT_INPUT (RETRO_ENVIRONMENT_PRIVATE | 0x4F01)
++
+ bool Input::getTextInputMode()
+ {
+-    return false;
++    std::lock_guard<std::mutex> guard(mkxp_retro::text_input_mutex);
++    return mkxp_retro::text_input_mode;
+ }
+ 
+ void Input::setTextInputMode(bool mode)
+ {
+-
++    {
++        std::lock_guard<std::mutex> guard(mkxp_retro::text_input_mutex);
++        if (mkxp_retro::text_input_mode == mode) {
++            return;
++        }
++        mkxp_retro::text_input_mode = mode;
++        mkxp_retro::text_input_buffer.clear();
++    }
++    bool requested = mode;
++    mkxp_retro::environment(MKXPZ_ENVIRONMENT_SET_TEXT_INPUT, &requested);
+ }
+ 
+ const char *Input::getText()
+ {
+-    return "";
++    static std::string snapshot;
++    std::lock_guard<std::mutex> guard(mkxp_retro::text_input_mutex);
++    snapshot.swap(mkxp_retro::text_input_buffer);
++    mkxp_retro::text_input_buffer.clear();
++    return snapshot.c_str();
+ }
+ 
+ void Input::clearText()
+ {
+-
++    std::lock_guard<std::mutex> guard(mkxp_retro::text_input_mutex);
++    mkxp_retro::text_input_buffer.clear();
+ }
+ 
+ std::string Input::getClipboardText()

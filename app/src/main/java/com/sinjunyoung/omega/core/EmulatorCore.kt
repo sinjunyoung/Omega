@@ -43,6 +43,12 @@ interface EmulatorCore {
 
     fun setTouch(x: Float, y: Float, pressed: Boolean)
 
+    fun acceptsKeyboard(): Boolean
+
+    fun textInputRequested(): Boolean
+
+    fun sendKey(down: Boolean, keycode: Int, character: Int)
+
     fun saveState(): ByteArray?
 
     fun loadState(data: ByteArray): Boolean

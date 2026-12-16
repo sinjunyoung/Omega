@@ -82,6 +82,7 @@
     <string name="game_layout_top_screen">위</string>
     <string name="game_loading">게임 불러오는 중…</string>
     <string name="game_menu_controls">키 설정</string>
+    <string name="game_menu_keyboard">키보드</string>
     <string name="game_menu_disc">디스크 교체</string>
     <string name="game_menu_dual_screen">듀얼 스크린</string>
     <string name="game_menu_show_fps">FPS 표시</string>

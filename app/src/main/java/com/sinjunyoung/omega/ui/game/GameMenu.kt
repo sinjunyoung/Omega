@@ -113,6 +113,7 @@ class GameMenuActions(
     val onShowFps: () -> Unit,
     val onScreenshot: suspend () -> Boolean,
     val onReset: () -> Unit,
+    val onKeyboard: (() -> Unit)?,
     val onControls: () -> Unit,
     val onShaders: () -> Unit,
     val onGpuDriver: () -> Unit,
@@ -294,6 +295,7 @@ private fun MainPage(
         MenuItem("▣", stringResource(R.string.game_menu_graphics), null) { onPage(MenuPage.Display) },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), stringResource(R.string.game_disc_number, it.current + 1, it.count)) { onPage(MenuPage.Disc) } },
         MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },
+        actions.onKeyboard?.let { MenuItem("Aa", stringResource(R.string.game_menu_keyboard), null) { it() } },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)

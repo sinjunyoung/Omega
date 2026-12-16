@@ -1,5 +1,7 @@
 package com.sinjunyoung.omega.ui.game
 
+import android.os.Handler
+import android.os.Looper
 import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -9,6 +11,7 @@ import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
+import com.sinjunyoung.omega.core.KeyboardCodes
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.emulation.EmulationSession
@@ -307,6 +310,29 @@ class GameHolder : GamepadInput.Sink {
         touchBottomScreen(u, v, pressed && rect.contains(x, y))
     }
 
+    fun acceptsKeyboard(): Boolean = core?.acceptsKeyboard() == true
+
+    fun textInputRequested(): Boolean = core?.textInputRequested() == true
+
+    fun typeText(text: String) {
+        val target = core ?: return
+        val running = session ?: return
+        val codePoints = text.codePoints().toArray()
+        if (target.textInputRequested()) {
+            running.post { codePoints.forEach { target.sendKey(true, KeyboardCodes.UNKNOWN, it) } }
+            return
+        }
+        running.post { codePoints.forEach { target.sendKey(true, KeyboardCodes.forCharacter(it), it) } }
+        keyRelease.postDelayed({ running.post { codePoints.forEach { target.sendKey(false, KeyboardCodes.forCharacter(it), 0) } } }, KEY_HOLD_MS)
+    }
+
+    fun pressKey(keycode: Int) {
+        val target = core ?: return
+        val running = session ?: return
+        running.post { target.sendKey(true, keycode, 0) }
+        keyRelease.postDelayed({ running.post { target.sendKey(false, keycode, 0) } }, KEY_HOLD_MS)
+    }
+
     fun setButton(button: EmulatorButton, pressed: Boolean) {
         core?.setButton(0, button, pressed)
     }
@@ -362,7 +388,10 @@ class GameHolder : GamepadInput.Sink {
         runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), data, captured.second) }
     }
 
+    private val keyRelease = Handler(Looper.getMainLooper())
+
     private companion object {
+        const val KEY_HOLD_MS = 60L
         const val MIN_FRAMES_FOR_AUTO_SAVE = 300L
         const val AUTO_SAVE_TIMEOUT_MS = 3000L
     }
