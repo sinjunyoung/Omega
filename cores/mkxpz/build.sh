@@ -37,6 +37,7 @@ fi
 git -C "$source_dir" fetch -q --depth 1 origin "$commit"
 git -C "$source_dir" checkout -q --force FETCH_HEAD
 git -C "$source_dir" apply "$here/text-input.patch"
+git -C "$source_dir" apply "$here/input-ex-names.patch"
 cp "$here/physfs-legacy-names.patch" "$source_dir/subprojects/packagefiles/"
 python3 "$here/gen_cp949.py" "$source_dir/subprojects/packagefiles/physfs/src/physfs_cp949.h"
 sed -i 's/^    end-of-diff-files.patch$/    physfs-legacy-names.patch,\n    end-of-diff-files.patch/' "$source_dir/subprojects/physfs.wrap"

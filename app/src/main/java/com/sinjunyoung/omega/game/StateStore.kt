@@ -3,6 +3,7 @@ package com.sinjunyoung.omega.game
 import android.graphics.Bitmap
 import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.core.SavedState
 import com.sinjunyoung.omega.library.RomEntry
 import java.io.File
 import java.security.MessageDigest
@@ -38,22 +39,24 @@ class StateStore(root: File, rom: RomEntry, coreId: String) {
         thumbnailFile = File(directory, "${name(index)}.png"),
     )
 
-    fun write(slot: StateSlot, data: ByteArray, frame: CapturedFrame?) {
+    fun write(slot: StateSlot, state: SavedState, frame: CapturedFrame?): Boolean {
         directory.mkdirs()
         val temporary = File(directory, "${slot.stateFile.name}.tmp")
-        temporary.writeBytes(data)
+        if (!state.writeTo(temporary)) {
+            temporary.delete()
+            return false
+        }
         if (!temporary.renameTo(slot.stateFile)) {
             slot.stateFile.delete()
             temporary.renameTo(slot.stateFile)
         }
         if (frame == null) {
             slot.thumbnailFile.delete()
-            return
+            return true
         }
         slot.thumbnailFile.outputStream().use { frame.toBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return true
     }
-
-    fun read(slot: StateSlot): ByteArray? = slot.stateFile.takeIf { it.isFile }?.readBytes()
 
     fun delete(slot: StateSlot) {
         slot.stateFile.delete()

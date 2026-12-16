@@ -81,6 +81,7 @@
     <string name="game_layout_top_only">위 화면만</string>
     <string name="game_layout_top_screen">위</string>
     <string name="game_loading">게임 불러오는 중…</string>
+    <string name="game_restarting">재시작 중…</string>
     <string name="game_menu_controls">키 설정</string>
     <string name="game_menu_keyboard">키보드</string>
     <string name="game_menu_disc">디스크 교체</string>

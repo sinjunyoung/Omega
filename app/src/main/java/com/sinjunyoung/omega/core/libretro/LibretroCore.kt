@@ -8,6 +8,7 @@ import com.sinjunyoung.omega.core.CoreVideoInfo
 import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
+import com.sinjunyoung.omega.core.SavedState
 import com.sinjunyoung.omega.core.VideoFilter
 import java.io.File
 
@@ -156,9 +157,11 @@ class LibretroCore(
         }
     }
 
-    override fun saveState(): ByteArray? = if (loaded) LibretroNative.serialize() else null
+    override fun saveState(): SavedState? = if (loaded) LibretroNative.serializeState().takeIf { it != 0L }?.let(::LibretroSavedState) else null
 
-    override fun loadState(data: ByteArray): Boolean = loaded && LibretroNative.unserialize(data)
+    override fun readState(file: File): SavedState? = LibretroSavedState.read(file)
+
+    override fun loadState(state: SavedState): Boolean = loaded && state is LibretroSavedState && state.handle != 0L && LibretroNative.unserializeState(state.handle)
 
     override fun setFilter(filter: VideoFilter) {
         if (loaded) {

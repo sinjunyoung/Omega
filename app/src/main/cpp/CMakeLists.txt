@@ -20,6 +20,7 @@ add_library(omega_libretro SHARED
     chd_reader.c
     chd_jni.cpp
     zstd_jni.cpp
+    state_file.cpp
     vulkan_bridge.cpp
     third_party/volk/volk.c
 )
@@ -48,6 +49,7 @@ target_link_libraries(omega_libretro
     mediandk
     log
     dl
+    z
 )
 
 if(ANDROID_ABI STREQUAL "arm64-v8a")

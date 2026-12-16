@@ -53,9 +53,15 @@ internal object LibretroNative {
 
     external fun setPointer(x: Float, y: Float, pressed: Boolean)
 
-    external fun serialize(): ByteArray?
+    external fun serializeState(): Long
 
-    external fun unserialize(data: ByteArray): Boolean
+    external fun unserializeState(handle: Long): Boolean
+
+    external fun writeState(handle: Long, path: String): Boolean
+
+    external fun readState(path: String): Long
+
+    external fun freeState(handle: Long)
 
     external fun setFilter(filter: Int)
 

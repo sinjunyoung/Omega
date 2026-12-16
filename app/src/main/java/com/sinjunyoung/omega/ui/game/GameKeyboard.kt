@@ -183,7 +183,6 @@ private class KeyboardSinkView(context: Context) : View(context) {
             }
 
             override fun performEditorAction(editorAction: Int): Boolean {
-                finishComposingText()
                 Log.d(TAG, "action $editorAction")
                 onKey(KeyboardCodes.RETURN)
                 return true

@@ -61,9 +61,9 @@ class KeyboardFeed(private val core: () -> EmulatorCore?, private val session: (
                 emulation.post {
                     step.codePoints.forEach { target.sendKey(true, if (textMode) KeyboardCodes.UNKNOWN else KeyboardCodes.forCharacter(it), it) }
                 }
-                if (!textMode) {
-                    handler.postDelayed({ emulation.post { step.codePoints.forEach { target.sendKey(false, KeyboardCodes.forCharacter(it), 0) } } }, HOLD_MS)
-                }
+                handler.postDelayed({
+                    emulation.post { step.codePoints.forEach { target.sendKey(false, if (textMode) KeyboardCodes.UNKNOWN else KeyboardCodes.forCharacter(it), 0) } }
+                }, HOLD_MS)
             }
         }
         handler.postDelayed({

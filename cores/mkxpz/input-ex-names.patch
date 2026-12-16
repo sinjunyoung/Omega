@@ -1,0 +1,462 @@
+diff --git a/binding-sandbox/input-binding.cpp b/binding-sandbox/input-binding.cpp
+index 6b7f3e5d..35294a1f 100644
+--- a/binding-sandbox/input-binding.cpp
++++ b/binding-sandbox/input-binding.cpp
+@@ -88,6 +88,312 @@ struct get_button_arg : boost::asio::coroutine {
+     }
+ };
+ 
++static VALUE scancodehash;
++static VALUE controllerhash;
++
++#define KEY_ARG_VKEY 0x10000
++
++struct {
++    const char *str;
++    int32_t val;
++} static scancodes[] = {
++    {"NUMBER_0", 39},
++    {"NUMBER_1", 30},
++    {"NUMBER_2", 31},
++    {"NUMBER_3", 32},
++    {"NUMBER_4", 33},
++    {"NUMBER_5", 34},
++    {"NUMBER_6", 35},
++    {"NUMBER_7", 36},
++    {"NUMBER_8", 37},
++    {"NUMBER_9", 38},
++    {"A", 4},
++    {"AC_BACK", 270},
++    {"AC_BOOKMARKS", 274},
++    {"AC_FORWARD", 271},
++    {"AC_HOME", 269},
++    {"AC_REFRESH", 273},
++    {"AC_SEARCH", 268},
++    {"AC_STOP", 272},
++    {"AGAIN", 121},
++    {"ALTERASE", 153},
++    {"APOSTROPHE", 52},
++    {"APPLICATION", 101},
++    {"AUDIOMUTE", 262},
++    {"AUDIONEXT", 258},
++    {"AUDIOPLAY", 261},
++    {"AUDIOPREV", 259},
++    {"AUDIOSTOP", 260},
++    {"B", 5},
++    {"BACKSLASH", 49},
++    {"BACKSPACE", 42},
++    {"BRIGHTNESSDOWN", 275},
++    {"BRIGHTNESSUP", 276},
++    {"C", 6},
++    {"CALCULATOR", 266},
++    {"CANCEL", 155},
++    {"CAPSLOCK", 57},
++    {"CLEAR", 156},
++    {"CLEARAGAIN", 162},
++    {"COMMA", 54},
++    {"COMPUTER", 267},
++    {"COPY", 124},
++    {"CRSEL", 163},
++    {"CURRENCYSUBUNIT", 181},
++    {"CURRENCYUNIT", 180},
++    {"CUT", 123},
++    {"D", 7},
++    {"DECIMALSEPARATOR", 179},
++    {"DELETE", 76},
++    {"DISPLAYSWITCH", 277},
++    {"DOWN", 81},
++    {"E", 8},
++    {"EJECT", 281},
++    {"END", 77},
++    {"EQUALS", 46},
++    {"ESCAPE", 41},
++    {"EXECUTE", 116},
++    {"EXSEL", 164},
++    {"F", 9},
++    {"F1", 58},
++    {"F2", 59},
++    {"F3", 60},
++    {"F4", 61},
++    {"F5", 62},
++    {"F6", 63},
++    {"F7", 64},
++    {"F8", 65},
++    {"F9", 66},
++    {"F10", 67},
++    {"F11", 68},
++    {"F12", 69},
++    {"F13", 104},
++    {"F14", 105},
++    {"F15", 106},
++    {"F16", 107},
++    {"F17", 108},
++    {"F18", 109},
++    {"F19", 110},
++    {"F20", 111},
++    {"F21", 112},
++    {"F22", 113},
++    {"F23", 114},
++    {"F24", 115},
++    {"FIND", 126},
++    {"G", 10},
++    {"GRAVE", 53},
++    {"H", 11},
++    {"HELP", 117},
++    {"HOME", 74},
++    {"I", 12},
++    {"INSERT", 73},
++    {"J", 13},
++    {"K", 14},
++    {"KBDILLUMDOWN", 279},
++    {"KBDILLUMTOGGLE", 278},
++    {"KBDILLUMUP", 280},
++    {"KP_0", 98},
++    {"KP_00", 176},
++    {"KP_000", 177},
++    {"KP_1", 89},
++    {"KP_2", 90},
++    {"KP_3", 91},
++    {"KP_4", 92},
++    {"KP_5", 93},
++    {"KP_6", 94},
++    {"KP_7", 95},
++    {"KP_8", 96},
++    {"KP_9", 97},
++    {"KP_A", 188},
++    {"KP_AMPERSAND", 199},
++    {"KP_AT", 206},
++    {"KP_B", 189},
++    {"KP_BACKSPACE", 187},
++    {"KP_BINARY", 218},
++    {"KP_C", 190},
++    {"KP_CLEAR", 216},
++    {"KP_CLEARENTRY", 217},
++    {"KP_COLON", 203},
++    {"KP_COMMA", 133},
++    {"KP_D", 191},
++    {"KP_DBLAMPERSAND", 200},
++    {"KP_DBLVERTICALBAR", 202},
++    {"KP_DECIMAL", 220},
++    {"KP_DIVIDE", 84},
++    {"KP_E", 192},
++    {"KP_ENTER", 88},
++    {"KP_EQUALS", 103},
++    {"KP_EQUALSAS400", 134},
++    {"KP_EXCLAM", 207},
++    {"KP_F", 193},
++    {"KP_GREATER", 198},
++    {"KP_HASH", 204},
++    {"KP_HEXADECIMAL", 221},
++    {"KP_LEFTBRACE", 184},
++    {"KP_LEFTPAREN", 182},
++    {"KP_LESS", 197},
++    {"KP_MEMADD", 211},
++    {"KP_MEMCLEAR", 210},
++    {"KP_MEMDIVIDE", 214},
++    {"KP_MEMMULTIPLY", 213},
++    {"KP_MEMRECALL", 209},
++    {"KP_MEMSTORE", 208},
++    {"KP_MEMSUBTRACT", 212},
++    {"KP_MINUS", 86},
++    {"KP_MULTIPLY", 85},
++    {"KP_OCTAL", 219},
++    {"KP_PERCENT", 196},
++    {"KP_PERIOD", 99},
++    {"KP_PLUS", 87},
++    {"KP_PLUSMINUS", 215},
++    {"KP_POWER", 195},
++    {"KP_RIGHTBRACE", 185},
++    {"KP_RIGHTPAREN", 183},
++    {"KP_SPACE", 205},
++    {"KP_TAB", 186},
++    {"KP_VERTICALBAR", 201},
++    {"KP_XOR", 194},
++    {"L", 15},
++    {"LALT", 226},
++    {"LCTRL", 224},
++    {"LEFT", 80},
++    {"LEFTBRACKET", 47},
++    {"LGUI", 227},
++    {"LSHIFT", 225},
++    {"M", 16},
++    {"MAIL", 265},
++    {"MEDIASELECT", 263},
++    {"MENU", 118},
++    {"MINUS", 45},
++    {"MODE", 257},
++    {"MUTE", 127},
++    {"N", 17},
++    {"NUMLOCKCLEAR", 83},
++    {"O", 18},
++    {"OPER", 161},
++    {"OUT", 160},
++    {"P", 19},
++    {"PAGEDOWN", 78},
++    {"PAGEUP", 75},
++    {"PASTE", 125},
++    {"PAUSE", 72},
++    {"PERIOD", 55},
++    {"POWER", 102},
++    {"PRINTSCREEN", 70},
++    {"PRIOR", 157},
++    {"Q", 20},
++    {"R", 21},
++    {"RALT", 230},
++    {"RCTRL", 228},
++    {"RETURN", 40},
++    {"RETURN2", 158},
++    {"RGUI", 231},
++    {"RIGHT", 79},
++    {"RIGHTBRACKET", 48},
++    {"RSHIFT", 229},
++    {"S", 22},
++    {"SCROLLLOCK", 71},
++    {"SELECT", 119},
++    {"SEMICOLON", 51},
++    {"SEPARATOR", 159},
++    {"SLASH", 56},
++    {"SLEEP", 282},
++    {"SPACE", 44},
++    {"STOP", 120},
++    {"SYSREQ", 154},
++    {"T", 23},
++    {"TAB", 43},
++    {"THOUSANDSSEPARATOR", 178},
++    {"U", 24},
++    {"UNDO", 122},
++    {"UNKNOWN", 0},
++    {"UP", 82},
++    {"V", 25},
++    {"VOLUMEDOWN", 129},
++    {"VOLUMEUP", 128},
++    {"W", 26},
++    {"WWW", 264},
++    {"X", 27},
++    {"Y", 28},
++    {"Z", 29},
++    {"INTERNATIONAL1", 135},
++    {"INTERNATIONAL2", 136},
++    {"INTERNATIONAL3", 137},
++    {"INTERNATIONAL4", 138},
++    {"INTERNATIONAL5", 139},
++    {"INTERNATIONAL6", 140},
++    {"INTERNATIONAL7", 141},
++    {"INTERNATIONAL8", 142},
++    {"INTERNATIONAL9", 143},
++    {"LANG1", 144},
++    {"LANG2", 145},
++    {"LANG3", 146},
++    {"LANG4", 147},
++    {"LANG5", 148},
++    {"LANG6", 149},
++    {"LANG7", 150},
++    {"LANG8", 151},
++    {"LANG9", 152},
++    {"NONUSBACKSLASH", 100},
++    {"NONUSHASH", 50},
++};
++
++struct {
++    const char *str;
++    int32_t val;
++} static controller_buttons[] = {
++    {"A", SDL_CONTROLLER_BUTTON_A},
++    {"B", SDL_CONTROLLER_BUTTON_B},
++    {"X", SDL_CONTROLLER_BUTTON_X},
++    {"Y", SDL_CONTROLLER_BUTTON_Y},
++    {"BACK", SDL_CONTROLLER_BUTTON_BACK},
++    {"GUIDE", SDL_CONTROLLER_BUTTON_GUIDE},
++    {"START", SDL_CONTROLLER_BUTTON_START},
++    {"LEFTSTICK", SDL_CONTROLLER_BUTTON_LEFTSTICK},
++    {"RIGHTSTICK", SDL_CONTROLLER_BUTTON_RIGHTSTICK},
++    {"LEFTSHOULDER", SDL_CONTROLLER_BUTTON_LEFTSHOULDER},
++    {"RIGHTSHOULDER", SDL_CONTROLLER_BUTTON_RIGHTSHOULDER},
++    {"DPAD_UP", SDL_CONTROLLER_BUTTON_DPAD_UP},
++    {"DPAD_DOWN", SDL_CONTROLLER_BUTTON_DPAD_DOWN},
++    {"DPAD_LEFT", SDL_CONTROLLER_BUTTON_DPAD_LEFT},
++    {"DPAD_RIGHT", SDL_CONTROLLER_BUTTON_DPAD_RIGHT},
++};
++
++static bool key_is_vkey(int32_t key) {
++    return key >= 0 && (key & KEY_ARG_VKEY) != 0;
++}
++
++static int key_code(int32_t key) {
++    return key < 0 ? -1 : key & ~KEY_ARG_VKEY;
++}
++
++struct get_named_arg : boost::asio::coroutine {
++    typedef decl_slots<VALUE, int32_t> slots;
++
++    int32_t operator()(VALUE arg, VALUE hash, bool integers_are_vkeys) {
++        BOOST_ASIO_CORO_REENTER (this) {
++            SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, arg, sb()->rb_cInteger());
++            if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
++                SANDBOX_AWAIT_S(1, rb_num2int, arg);
++                if (integers_are_vkeys && SANDBOX_SLOT(1) >= 0) {
++                    SANDBOX_SLOT(1) |= KEY_ARG_VKEY;
++                }
++            } else {
++                SANDBOX_AWAIT_S(0, rb_obj_is_kind_of, arg, sb()->rb_cSymbol());
++                if (SANDBOX_VALUE_TO_BOOL(SANDBOX_SLOT(0))) {
++                    SANDBOX_AWAIT_S(0, rb_ll2inum, -1);
++                    SANDBOX_AWAIT_S(0, rb_hash_lookup2, hash, arg, SANDBOX_SLOT(0));
++                    SANDBOX_AWAIT_S(1, rb_num2int, SANDBOX_SLOT(0));
++                } else {
++                    SANDBOX_SLOT(1) = -1;
++                }
++            }
++        }
++
++        return SANDBOX_SLOT(1);
++    }
++};
++
+ static VALUE delta(VALUE self) {
+     struct coro : boost::asio::coroutine {
+         typedef decl_slots<double, VALUE> slots;
+@@ -220,8 +526,8 @@ static VALUE pressex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
+-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isPressedEx(SANDBOX_SLOT(0), false));
++                SANDBOX_AWAIT_S(0, get_named_arg, code, scancodehash, true);
++                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isPressedEx(key_code(SANDBOX_SLOT(0)), key_is_vkey(SANDBOX_SLOT(0))));
+             }
+ 
+             return SANDBOX_UNDEF;
+@@ -237,8 +543,8 @@ static VALUE triggerex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
+-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isTriggeredEx(SANDBOX_SLOT(0), false));
++                SANDBOX_AWAIT_S(0, get_named_arg, code, scancodehash, true);
++                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isTriggeredEx(key_code(SANDBOX_SLOT(0)), key_is_vkey(SANDBOX_SLOT(0))));
+             }
+ 
+             return SANDBOX_UNDEF;
+@@ -254,8 +560,8 @@ static VALUE repeatex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
+-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isRepeatedEx(SANDBOX_SLOT(0), false));
++                SANDBOX_AWAIT_S(0, get_named_arg, code, scancodehash, true);
++                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isRepeatedEx(key_code(SANDBOX_SLOT(0)), key_is_vkey(SANDBOX_SLOT(0))));
+             }
+ 
+             return SANDBOX_UNDEF;
+@@ -271,8 +577,8 @@ static VALUE releaseex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
+-                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isReleasedEx(SANDBOX_SLOT(0), false));
++                SANDBOX_AWAIT_S(0, get_named_arg, code, scancodehash, true);
++                return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->isReleasedEx(key_code(SANDBOX_SLOT(0)), key_is_vkey(SANDBOX_SLOT(0))));
+             }
+ 
+             return SANDBOX_UNDEF;
+@@ -288,8 +594,8 @@ static VALUE repeatcount(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(1, get_button_arg, code);
+-                SANDBOX_SLOT(2) = mkxp_retro::input->repeatcount(SANDBOX_SLOT(1), false);
++                SANDBOX_AWAIT_S(1, get_named_arg, code, scancodehash, true);
++                SANDBOX_SLOT(2) = mkxp_retro::input->repeatcount(key_code(SANDBOX_SLOT(1)), key_is_vkey(SANDBOX_SLOT(1)));
+                 SANDBOX_AWAIT_S(0, rb_ll2inum, SANDBOX_SLOT(2));
+             }
+ 
+@@ -306,8 +612,8 @@ static VALUE timeex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(2, get_button_arg, code);
+-                SANDBOX_SLOT(0) = mkxp_retro::input->repeatTimeEx(SANDBOX_SLOT(2), false);
++                SANDBOX_AWAIT_S(2, get_named_arg, code, scancodehash, true);
++                SANDBOX_SLOT(0) = mkxp_retro::input->repeatTimeEx(key_code(SANDBOX_SLOT(2)), key_is_vkey(SANDBOX_SLOT(2)));
+                 SANDBOX_AWAIT_S(1, rb_float_new, SANDBOX_SLOT(0));
+             }
+ 
+@@ -469,7 +775,7 @@ static VALUE controller_pressex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
++                SANDBOX_AWAIT_S(0, get_named_arg, code, controllerhash, false);
+                 return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsPressedEx(SANDBOX_SLOT(0)));
+             }
+ 
+@@ -486,7 +792,7 @@ static VALUE controller_triggerex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
++                SANDBOX_AWAIT_S(0, get_named_arg, code, controllerhash, false);
+                 return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsTriggeredEx(SANDBOX_SLOT(0)));
+             }
+ 
+@@ -503,7 +809,7 @@ static VALUE controller_repeatex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
++                SANDBOX_AWAIT_S(0, get_named_arg, code, controllerhash, false);
+                 return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsRepeatedEx(SANDBOX_SLOT(0)));
+             }
+ 
+@@ -520,7 +826,7 @@ static VALUE controller_releaseex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(0, get_button_arg, code);
++                SANDBOX_AWAIT_S(0, get_named_arg, code, controllerhash, false);
+                 return SANDBOX_BOOL_TO_VALUE(mkxp_retro::input->controllerIsReleasedEx(SANDBOX_SLOT(0)));
+             }
+ 
+@@ -537,7 +843,7 @@ static VALUE controller_repeatcount(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(1, get_button_arg, code);
++                SANDBOX_AWAIT_S(1, get_named_arg, code, controllerhash, false);
+                 SANDBOX_SLOT(2) = mkxp_retro::input->controllerRepeatcount(SANDBOX_SLOT(1));
+                 SANDBOX_AWAIT_S(0, rb_ll2inum, SANDBOX_SLOT(2));
+             }
+@@ -555,7 +861,7 @@ static VALUE controller_timeex(VALUE self, VALUE code) {
+ 
+         VALUE operator()(VALUE self, VALUE code) {
+             BOOST_ASIO_CORO_REENTER (this) {
+-                SANDBOX_AWAIT_S(2, get_button_arg, code);
++                SANDBOX_AWAIT_S(2, get_named_arg, code, controllerhash, false);
+                 SANDBOX_SLOT(0) = mkxp_retro::input->controllerRepeatTimeEx(SANDBOX_SLOT(2));
+                 SANDBOX_AWAIT_S(1, rb_float_new, SANDBOX_SLOT(0));
+             }
+@@ -664,6 +970,24 @@ void input_binding_init::operator()() {
+ 
+         SANDBOX_INIT_MODULE_PROP_BIND(input_module, clipboard);
+ 
++        SANDBOX_AWAIT_R(scancodehash, rb_hash_new);
++        for (SANDBOX_SLOT(0) = 0; SANDBOX_SLOT(0) < sizeof(scancodes) / sizeof(*scancodes); ++SANDBOX_SLOT(0)) {
++            SANDBOX_AWAIT_S(3, rb_intern, scancodes[SANDBOX_SLOT(0)].str);
++            SANDBOX_AWAIT_S(2, rb_id2sym, SANDBOX_SLOT(3));
++            SANDBOX_AWAIT_S(1, rb_ll2inum, scancodes[SANDBOX_SLOT(0)].val);
++            SANDBOX_AWAIT(rb_hash_aset, scancodehash, SANDBOX_SLOT(2), SANDBOX_SLOT(1));
++        }
++        SANDBOX_AWAIT(rb_iv_set, input_module, "scancodes", scancodehash);
++
++        SANDBOX_AWAIT_R(controllerhash, rb_hash_new);
++        for (SANDBOX_SLOT(0) = 0; SANDBOX_SLOT(0) < sizeof(controller_buttons) / sizeof(*controller_buttons); ++SANDBOX_SLOT(0)) {
++            SANDBOX_AWAIT_S(3, rb_intern, controller_buttons[SANDBOX_SLOT(0)].str);
++            SANDBOX_AWAIT_S(2, rb_id2sym, SANDBOX_SLOT(3));
++            SANDBOX_AWAIT_S(1, rb_ll2inum, controller_buttons[SANDBOX_SLOT(0)].val);
++            SANDBOX_AWAIT(rb_hash_aset, controllerhash, SANDBOX_SLOT(2), SANDBOX_SLOT(1));
++        }
++        SANDBOX_AWAIT(rb_iv_set, input_controller_module, "buttons", controllerhash);
++
+         if (rgssVer >= 3) {
+             SANDBOX_AWAIT_R(symhash, rb_hash_new);
+ 

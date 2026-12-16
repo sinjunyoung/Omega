@@ -17,6 +17,7 @@
 
 #include "audio_output.h"
 #include "libretro.h"
+#include "state_file.h"
 #include "log.h"
 #include "time_stretch.h"
 #include "video_output.h"
@@ -116,6 +117,7 @@ void coreLog(retro_log_level level, const char* fmt, ...) {
 const std::map<std::string, std::string>& hostDefaults() {
     static const std::map<std::string, std::string> defaults = {
         {"citra_graphics_api", "OpenGL"},
+        {"mkxp-z_saveStateSize", "1024"},
         {"swanstation_GPU_Renderer", "Software"},
     };
     return defaults;
@@ -832,35 +834,32 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setPointer(JNIEnv*, jobj
     g_host->pointerPressed = pressed == JNI_TRUE ? 1 : 0;
 }
 
-JNIEXPORT jbyteArray JNICALL
-Java_com_sinjunyoung_omega_core_libretro_LibretroNative_serialize(JNIEnv* env, jobject) {
+JNIEXPORT jlong JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_serializeState(JNIEnv*, jobject) {
     if (g_host == nullptr || !g_host->gameLoaded) {
-        return nullptr;
+        return 0;
     }
     bindCoreContext();
-    size_t size = g_host->api.serializeSize();
-    if (size == 0) {
-        return nullptr;
+    StateBuffer* state = allocateStateBuffer(g_host->api.serializeSize());
+    if (state == nullptr) {
+        return 0;
     }
-    std::vector<uint8_t> buffer(size);
-    if (!g_host->api.serialize(buffer.data(), size)) {
-        return nullptr;
+    if (!g_host->api.serialize(state->data, state->size)) {
+        freeStateBuffer(state);
+        return 0;
     }
-    jbyteArray result = env->NewByteArray(static_cast<jsize>(size));
-    env->SetByteArrayRegion(result, 0, static_cast<jsize>(size), reinterpret_cast<const jbyte*>(buffer.data()));
-    return result;
+    trimStateBuffer(state);
+    return reinterpret_cast<jlong>(state);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unserialize(JNIEnv* env, jobject, jbyteArray data) {
-    if (g_host == nullptr || !g_host->gameLoaded || data == nullptr) {
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_unserializeState(JNIEnv*, jobject, jlong handle) {
+    auto* state = reinterpret_cast<StateBuffer*>(handle);
+    if (g_host == nullptr || !g_host->gameLoaded || state == nullptr) {
         return JNI_FALSE;
     }
-    jsize size = env->GetArrayLength(data);
-    std::vector<uint8_t> buffer(static_cast<size_t>(size));
-    env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(buffer.data()));
     bindCoreContext();
-    return g_host->api.unserialize(buffer.data(), buffer.size()) ? JNI_TRUE : JNI_FALSE;
+    return g_host->api.unserialize(state->data, state->size) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL

@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,7 @@ import com.sinjunyoung.omega.ui.shader.ShaderScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -249,6 +251,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
 
     var textInputRequested by remember { mutableStateOf(false) }
     var keyboardVisible by remember { mutableStateOf(false) }
+    var restarting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var acceptsKeyboard by remember { mutableStateOf(false) }
     LaunchedEffect(state is GameUiState.Running) {
         if (state !is GameUiState.Running) {
@@ -317,7 +321,16 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             val frame = holder.capture()
             frame != null && withContext(Dispatchers.IO) { ScreenshotSaver(context).save(frame, rom.displayTitle) }
         },
-        onReset = { holder.reset() },
+        onReset = {
+            scope.launch {
+                restarting = true
+                try {
+                    holder.reset()
+                } finally {
+                    restarting = false
+                }
+            }
+        },
         onKeyboard = if (acceptsKeyboard) {
             {
                 keyboardVisible = !keyboardVisible
@@ -362,6 +375,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                 ) {
                     RunningLayout(holder, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen)
                 }
+                RestartingOverlay(restarting)
                 if (showFps) {
                     FpsCounter(belowShoulders = shoulderOverlap, frames = holder::framesRun)
                 }
@@ -555,6 +569,23 @@ private suspend fun startGame(
 }
 
 @Composable
+private fun RestartingOverlay(restarting: Boolean) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(restarting) {
+        shown = false
+        if (restarting) {
+            delay(RESTART_OVERLAY_DELAY_MS)
+            shown = true
+        }
+    }
+    if (restarting && shown) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))) {
+            CenterStatus(stringResource(R.string.game_restarting), null)
+        }
+    }
+}
+
+@Composable
 private fun CenterStatus(message: String, progress: Float?) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -597,6 +628,8 @@ private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
 private const val GAME_TAG = "OmegaGame"
 
 private const val KEYBOARD_POLL_MS = 150L
+
+private const val RESTART_OVERLAY_DELAY_MS = 300L
 
 private const val AUTO_LOAD_ATTEMPTS = 10
 private const val AUTO_LOAD_RETRY_MS = 500L

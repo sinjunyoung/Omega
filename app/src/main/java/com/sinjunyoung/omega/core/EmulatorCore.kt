@@ -49,9 +49,11 @@ interface EmulatorCore {
 
     fun sendKey(down: Boolean, keycode: Int, character: Int)
 
-    fun saveState(): ByteArray?
+    fun saveState(): SavedState?
 
-    fun loadState(data: ByteArray): Boolean
+    fun readState(file: File): SavedState?
+
+    fun loadState(state: SavedState): Boolean
 
     fun setFilter(filter: VideoFilter)
 

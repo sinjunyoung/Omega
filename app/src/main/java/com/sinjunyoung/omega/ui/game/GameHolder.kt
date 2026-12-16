@@ -254,17 +254,17 @@ class GameHolder : GamepadInput.Sink {
         val running = session ?: return false
         val stateStore = store ?: return false
         val captured = running.call { target.saveState() to target.captureFrame() }
-        val data = captured.first ?: return false
-        withContext(Dispatchers.IO) { stateStore.write(slot, data, captured.second) }
-        return true
+        val state = captured.first ?: return false
+        return withContext(Dispatchers.IO) { state.use { stateStore.write(slot, it, captured.second) } }
     }
 
     suspend fun loadState(slot: StateSlot): Boolean {
         val target = core ?: return false
         val running = session ?: return false
         val stateStore = store ?: return false
-        val data = withContext(Dispatchers.IO) { stateStore.read(slot) } ?: return false
-        return running.call { target.loadState(data) }
+        val file = slot.stateFile.takeIf { it.isFile } ?: return false
+        val state = withContext(Dispatchers.IO) { target.readState(file) } ?: return false
+        return state.use { running.call { target.loadState(it) } }
     }
 
     suspend fun capture(): CapturedFrame? {
@@ -285,9 +285,10 @@ class GameHolder : GamepadInput.Sink {
         return running.call { target.setDisc(index) }
     }
 
-    fun reset() {
+    suspend fun reset() {
         val target = core ?: return
-        session?.post { target.reset() }
+        val running = session ?: return
+        running.call { target.reset() }
     }
 
     fun setTouch(x: Float, y: Float, pressed: Boolean) {
@@ -364,8 +365,8 @@ class GameHolder : GamepadInput.Sink {
             return
         }
         val captured = running.callBlocking(AUTO_SAVE_TIMEOUT_MS) { target.saveState() to target.captureFrame() } ?: return
-        val data = captured.first ?: return
-        runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), data, captured.second) }
+        val state = captured.first ?: return
+        state.use { runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), it, captured.second) } }
     }
 
     private companion object {
