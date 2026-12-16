@@ -44,7 +44,7 @@ curl -sSLo "$tools/binaryen.tar.gz" https://github.com/WebAssembly/binaryen/rele
 mkdir "$tools/binaryen"
 tar -xzf "$tools/binaryen.tar.gz" -C "$tools/binaryen" --strip-components=1
 
-make -C "$source_dir/libretro" -j"$(nproc)" WASI_SDK="$tools/wasi-sdk" WASM_OPT="$tools/binaryen/bin/wasm-opt"
+(cd "$source_dir/libretro" && make -j"$(nproc)" WASI_SDK="$tools/wasi-sdk" WASM_OPT="$tools/binaryen/bin/wasm-opt")
 
 bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 cat > "$tools/cross.toml" <<EOF
