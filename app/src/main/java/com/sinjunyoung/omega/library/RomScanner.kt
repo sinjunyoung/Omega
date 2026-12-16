@@ -20,7 +20,8 @@ object RomScanner {
                 continue
             }
             onDirectory(directory)
-            val children = directory.listFiles() ?: run {
+            val children = directory.listFiles()
+            if (children == null) {
                 ScanLog.unreadable(directory, "listFiles returned null")
                 continue
             }
