@@ -83,6 +83,8 @@ import com.sinjunyoung.omega.core.libretro.LibretroGpu
 import com.sinjunyoung.omega.gpu.GpuDriverSelection
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
+import com.sinjunyoung.omega.video.VideoSetting
+import com.sinjunyoung.omega.video.VideoSettingsStore
 import com.sinjunyoung.omega.ui.shader.ShaderLive
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
 import kotlinx.coroutines.CancellationException
@@ -100,7 +102,9 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     val settings = remember { GameSettings(context) }
     var state by remember { mutableStateOf<GameUiState>(GameUiState.Preparing(null)) }
     var menuOpen by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf(settings.filterFor(rom.system)) }
+    val videoStore = remember { VideoSettingsStore(context) }
+    val gameScope = remember(rom) { SettingScope.Game(rom.system, rom.key) }
+    var filter by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Filter).value) }
     var speed by remember { mutableStateOf(FastForwardSpeed.Normal) }
 
     DisposableEffect(holder) {
@@ -120,15 +124,15 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     var shaderName by remember { mutableStateOf<String?>(null) }
     val shaderPack = remember { ShaderPack(context) }
     val shaderChoices = remember { ShaderChoices(context) }
-    var dsLayout by remember { mutableStateOf(settings.dsLayout) }
+    var dsLayout by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Layout).value) }
     val placementStore = remember { ScreenPlacementStore(context) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var layoutEditing by remember { mutableStateOf(false) }
     var coreId by remember { mutableStateOf<String?>(null) }
     val graphicsChoices = GraphicsMode.choicesFor(rom.system, coreId)
-    var graphics by remember { mutableStateOf(settings.graphicsFor(rom.system)) }
+    var graphics by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Scale).value) }
     val rendererChoices = RendererMode.choicesFor(rom.system, coreId)
-    var renderer by remember { mutableStateOf(settings.rendererFor(rom.system)) }
+    var renderer by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Renderer).value) }
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
 
     var screensSwapped by remember { mutableStateOf(false) }
@@ -141,8 +145,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         onDispose { holder.onSwapRequested = null }
     }
 
-    var dualScreenEnabled by remember { mutableStateOf(settings.dsDualScreen) }
-    var showFps by remember { mutableStateOf(settings.showFps) }
+    var dualScreenEnabled by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.DualScreen).value) }
+    var showFps by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.ShowFps).value) }
     var secondaryName by remember { mutableStateOf<String?>(null) }
     val dualScreenShown = stringResource(R.string.game_dual_screen_shown)
     DualScreenEffect(enabled = dualCapable && dualScreenEnabled, holder = holder) { display ->
@@ -286,13 +290,13 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         },
         onFilter = {
             filter = it
-            settings.setFilter(rom.system, it)
+            videoStore.set(gameScope, VideoSetting.Filter, it)
             holder.setFilter(it)
         },
         onDisc = { index -> holder.setDisc(index).also { Log.i(GAME_TAG, "Disc $index: $it") } },
         onGraphics = {
             graphics = it
-            settings.setGraphics(rom.system, it)
+            videoStore.set(gameScope, VideoSetting.Scale, it)
             if (GraphicsMode.appliesLive(rom.system)) {
                 holder.setOptions(it.options(context, rom.system, coreId))
                 holder.setSourceScale(it.sourceScale(context, rom.system, coreId))
@@ -302,20 +306,20 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         },
         onRenderer = {
             renderer = it
-            settings.setRenderer(rom.system, it)
+            videoStore.set(gameScope, VideoSetting.Renderer, it)
             Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
         },
         onDualScreen = {
             dualScreenEnabled = !dualScreenEnabled
-            settings.dsDualScreen = dualScreenEnabled
+            videoStore.set(gameScope, VideoSetting.DualScreen, dualScreenEnabled)
         },
         onShowFps = {
             showFps = !showFps
-            settings.showFps = showFps
+            videoStore.set(gameScope, VideoSetting.ShowFps, showFps)
         },
         onLayout = {
             dsLayout = it
-            settings.dsLayout = it
+            videoStore.set(gameScope, VideoSetting.Layout, it)
             holder.setOptions(it.options(rom.system, coreId, screensSwapped))
             if (it == DsLayout.Custom) {
                 layoutEditing = true

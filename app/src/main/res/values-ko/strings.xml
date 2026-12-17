@@ -52,7 +52,7 @@
     <string name="controls_preset_title">키셋</string>
     <string name="controls_reset_message">여기서 직접 지정한 버튼 %1$d개를 지우고 자동으로 돌아갈까요?</string>
     <string name="controls_reset_title">자동으로 되돌리기</string>
-    <string name="controls_title">키 설정</string>
+    <string name="controls_title">입력</string>
     <string name="controls_unbind">사용 안 함</string>
     <string name="controls_unbound">없음</string>
     <string name="game_disc_changed">%1$s(으)로 교체했어요</string>
@@ -92,9 +92,9 @@
     <string name="game_layout_top_only">위 화면만</string>
     <string name="game_layout_top_screen">위</string>
     <string name="game_loading">게임 불러오는 중…</string>
-    <string name="game_menu_thumbnail">썸네일로 지정</string>
+    <string name="game_menu_thumbnail">화면 캡처 후 썸네일 지정</string>
     <string name="game_restarting">재시작 중…</string>
-    <string name="game_menu_controls">키 설정</string>
+    <string name="game_menu_controls">입력</string>
     <string name="game_menu_keyboard">키보드</string>
     <string name="game_menu_disc">디스크 교체</string>
     <string name="game_menu_dual_screen">듀얼 스크린</string>
@@ -102,16 +102,16 @@
     <string name="game_menu_exit">나가기</string>
     <string name="game_menu_fast_forward">빨리감기</string>
     <string name="game_menu_filter">화면 필터</string>
-    <string name="game_menu_graphics">그래픽</string>
+    <string name="game_menu_graphics">비디오</string>
     <string name="game_menu_layout">화면 구성</string>
     <string name="game_menu_load_state">상태 불러오기</string>
     <string name="game_menu_open">메뉴</string>
     <string name="game_menu_renderer">렌더러</string>
-    <string name="game_menu_reset">리셋</string>
+    <string name="game_menu_reset">재시작</string>
     <string name="game_menu_resume">계속하기</string>
     <string name="game_menu_save_state">상태 저장</string>
     <string name="game_menu_scale">화면 배율</string>
-    <string name="game_menu_screenshot">스크린샷</string>
+    <string name="game_menu_screenshot">화면 캡처</string>
     <string name="game_menu_shader">셰이더</string>
     <string name="game_renderer_opengl">OpenGL (호환성)</string>
     <string name="game_renderer_vulkan">Vulkan (빠름)</string>
@@ -151,11 +151,11 @@
     <string name="gpu_vulkan_only">Vulkan 렌더러를 쓰는 3DS·PSP에만 적용돼요 (NDS는 OpenGL이라 해당 없음)</string>
     <string name="home_action_delete">ROM 삭제</string>
     <string name="home_action_favorite">즐겨찾기 추가</string>
-    <string name="home_action_hide">라이브러리에서 빼기</string>
+    <string name="home_action_hide">라이브러리에서 제외</string>
     <string name="home_action_move">이동</string>
     <string name="home_action_open">열기</string>
     <string name="home_action_play">실행</string>
-    <string name="home_action_remove_from_folder">폴더에서 빼기</string>
+    <string name="home_action_remove_from_folder">폴더에서 제외</string>
     <string name="home_action_remove_history">기록에서 삭제</string>
     <string name="home_action_rename">이름 바꾸기</string>
     <string name="home_action_unfavorite">즐겨찾기 해제</string>
@@ -175,7 +175,7 @@
     <string name="home_folders_title">라이브러리 폴더</string>
     <string name="home_group_by_system">지금 기종별로 정리</string>
     <string name="home_hide_message">“%1$s”을(를) 라이브러리에서 뺄까요? 파일은 기기에 그대로 남아요.</string>
-    <string name="home_hide_title">라이브러리에서 빼기</string>
+    <string name="home_hide_title">라이브러리에서 제외</string>
     <string name="home_history">최근 실행</string>
     <string name="home_import_done">%1$d개 파일을 추가했어요</string>
     <string name="home_match_code">코드 %1$s로 식별됨</string>
@@ -320,7 +320,7 @@
     <string name="home_action_delete_collection">컬렉션 삭제</string>
     <string name="home_delete_collection_message">\"%1$s\" 컬렉션을 삭제할까요? 게임은 라이브러리에 그대로 남아요.</string>
     <string name="game_bios_required">%1$s BIOS가 필요해요. 플랫폼 메뉴 → BIOS 설정에서 추가해 주세요.</string>
-    <string name="home_bios_settings">BIOS 설정</string>
+    <string name="home_bios_settings">바이오스 설정</string>
     <string name="bios_settings_title">%1$s BIOS</string>
     <string name="bios_settings_hint">파일이나 BIOS 파일 추가를 누르면 저장소에서 BIOS 파일을 고를 수 있어요.</string>
     <string name="bios_none_needed">이 플랫폼의 게임에는 아직 필요한 BIOS가 없어요.</string>
@@ -406,7 +406,7 @@
     <string name="backup_sign_out">구글 드라이브 로그아웃</string>
     <string name="backup_signed_out">구글 드라이브에서 로그아웃했어요</string>
     <string name="backup_uploading">백업 중…</string>
-    <string name="backup_menu">세이브</string>
+    <string name="backup_menu">클라우드</string>
     <string name="backup_menu_hint">구글 드라이브 백업</string>
     <string name="backup_restore_confirm">%2$s에 백업한 %1$s로 복원할까요? 지금 파일은 .backup으로 남겨둬요.</string>
     <string name="backup_restore_save">일반 세이브 복원</string>
@@ -414,8 +414,8 @@
     <string name="backup_upload_save">일반 세이브 백업</string>
     <string name="backup_upload_state">세이브 스테이트 백업</string>
     <string name="home_hidden_hint">게임을 누르면 라이브러리에 다시 넣어요</string>
-    <string name="home_hidden_none">라이브러리에서 뺀 게임이 없어요</string>
-    <string name="home_hidden_restore">뺀 게임 복구</string>
+    <string name="home_hidden_none">제외한 게임이 없어요</string>
+    <string name="home_hidden_restore">제외 게임 복구</string>
     <string name="home_hidden_restore_all">모두 복구 (%1$d개)</string>
     <string name="home_submenu">%1$s ›</string>
     <string name="wii_controller_title">Wii 컨트롤러</string>
@@ -434,4 +434,10 @@
     <string name="theme_dark">어두운 테마</string>
     <string name="theme_light">밝은 테마</string>
     <string name="theme_system">기기 테마 사용</string>
+    <string name="home_menu_appearance">모양</string>
+    <string name="video_inherit">상속</string>
+    <string name="video_inherit_from">%1$s에서 상속: %2$s</string>
+    <string name="video_default">기본값</string>
+    <string name="video_on">켜짐</string>
+    <string name="video_off">꺼짐</string>
 </resources>

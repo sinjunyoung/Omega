@@ -52,7 +52,7 @@
     <string name="controls_preset_title">Key sets</string>
     <string name="controls_reset_message">Clear the %1$d buttons set here and go back to automatic?</string>
     <string name="controls_reset_title">Back to automatic</string>
-    <string name="controls_title">Controls</string>
+    <string name="controls_title">Input</string>
     <string name="controls_unbind">Unbind</string>
     <string name="controls_unbound">None</string>
     <string name="game_disc_changed">Switched to %1$s</string>
@@ -92,9 +92,9 @@
     <string name="game_layout_top_only">Top screen only</string>
     <string name="game_layout_top_screen">Top</string>
     <string name="game_loading">Loading game…</string>
-    <string name="game_menu_thumbnail">Set as thumbnail</string>
+    <string name="game_menu_thumbnail">Capture and set as thumbnail</string>
     <string name="game_restarting">Restarting…</string>
-    <string name="game_menu_controls">Controls</string>
+    <string name="game_menu_controls">Input</string>
     <string name="game_menu_keyboard">Keyboard</string>
     <string name="game_menu_disc">Change disc</string>
     <string name="game_menu_dual_screen">Dual screen</string>
@@ -102,16 +102,16 @@
     <string name="game_menu_exit">Quit</string>
     <string name="game_menu_fast_forward">Fast forward</string>
     <string name="game_menu_filter">Filter</string>
-    <string name="game_menu_graphics">Graphics</string>
+    <string name="game_menu_graphics">Video</string>
     <string name="game_menu_layout">Screen layout</string>
     <string name="game_menu_load_state">Load state</string>
     <string name="game_menu_open">Menu</string>
     <string name="game_menu_renderer">Renderer</string>
-    <string name="game_menu_reset">Reset</string>
+    <string name="game_menu_reset">Restart</string>
     <string name="game_menu_resume">Resume</string>
     <string name="game_menu_save_state">Save state</string>
     <string name="game_menu_scale">Resolution scale</string>
-    <string name="game_menu_screenshot">Screenshot</string>
+    <string name="game_menu_screenshot">Capture screen</string>
     <string name="game_menu_shader">Shaders</string>
     <string name="game_renderer_opengl">OpenGL</string>
     <string name="game_renderer_vulkan">Vulkan</string>
@@ -151,11 +151,11 @@
     <string name="gpu_vulkan_only">Applies to 3DS and PSP with the Vulkan renderer (NDS uses OpenGL)</string>
     <string name="home_action_delete">Delete ROM</string>
     <string name="home_action_favorite">Add to favorites</string>
-    <string name="home_action_hide">Remove from library</string>
+    <string name="home_action_hide">Exclude from library</string>
     <string name="home_action_move">Move</string>
     <string name="home_action_open">Open</string>
     <string name="home_action_play">Play</string>
-    <string name="home_action_remove_from_folder">Remove from folder</string>
+    <string name="home_action_remove_from_folder">Exclude from folder</string>
     <string name="home_action_remove_history">Remove from history</string>
     <string name="home_action_rename">Rename</string>
     <string name="home_action_unfavorite">Remove from favorites</string>
@@ -175,7 +175,7 @@
     <string name="home_folders_title">Library folders</string>
     <string name="home_group_by_system">Organize by system now</string>
     <string name="home_hide_message">Remove “%1$s” from the library? The file stays on your device.</string>
-    <string name="home_hide_title">Remove from library</string>
+    <string name="home_hide_title">Exclude from library</string>
     <string name="home_history">Recent</string>
     <string name="home_import_done">Added %1$d file(s)</string>
     <string name="home_match_code">Identified by code %1$s</string>
@@ -406,7 +406,7 @@
     <string name="backup_sign_out">Sign out of Google Drive</string>
     <string name="backup_signed_out">Signed out of Google Drive</string>
     <string name="backup_uploading">Backing up…</string>
-    <string name="backup_menu">Save</string>
+    <string name="backup_menu">Cloud</string>
     <string name="backup_menu_hint">Google Drive backup</string>
     <string name="backup_restore_confirm">Restore the %1$s backup from %2$s? Current files are kept as .backup.</string>
     <string name="backup_restore_save">Restore save</string>
@@ -414,8 +414,8 @@
     <string name="backup_upload_save">Back up save</string>
     <string name="backup_upload_state">Back up save states</string>
     <string name="home_hidden_hint">Tap a game to put it back in the library</string>
-    <string name="home_hidden_none">No games have been removed from the library</string>
-    <string name="home_hidden_restore">Restore removed games</string>
+    <string name="home_hidden_none">No games have been excluded</string>
+    <string name="home_hidden_restore">Restore excluded games</string>
     <string name="home_hidden_restore_all">Restore all (%1$d)</string>
     <string name="home_submenu">%1$s ›</string>
     <string name="wii_controller_title">Wii controller</string>
@@ -434,4 +434,10 @@
     <string name="theme_dark">Dark theme</string>
     <string name="theme_light">Light theme</string>
     <string name="theme_system">Use device theme</string>
+    <string name="home_menu_appearance">Appearance</string>
+    <string name="video_inherit">Inherit</string>
+    <string name="video_inherit_from">Inherited from %1$s: %2$s</string>
+    <string name="video_default">Default</string>
+    <string name="video_on">On</string>
+    <string name="video_off">Off</string>
 </resources>

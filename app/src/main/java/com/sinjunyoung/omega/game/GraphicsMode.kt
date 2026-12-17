@@ -45,6 +45,11 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
                 MELONDS_SCALE_KEY to scale.toString(),
                 MELONDS_POTATO_KEY to if (resolved.potato) "enabled" else "disabled",
             )
+            GameSystem.PS1 -> when (coreId) {
+                BEETLE_PSX -> mapOf(BEETLE_RESOLUTION_KEY to beetleResolution(scale))
+                SWANSTATION -> mapOf(SWANSTATION_RESOLUTION_KEY to scale.toString())
+                else -> emptyMap()
+            }
             GameSystem.PSP -> mapOf(PPSSPP_RESOLUTION_KEY to "${PSP_WIDTH * scale}x${PSP_HEIGHT * scale}")
             GameSystem.PS2 -> mapOf(ARMSX2_RESOLUTION_KEY to "${scale}x")
             GameSystem.N3DS -> mapOf(AZAHAR_RESOLUTION_KEY to scale.toString())
@@ -52,6 +57,14 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             GameSystem.N64 -> mapOf(MUPEN_RESOLUTION_KEY to "${N64_WIDTH * scale}x${N64_HEIGHT * scale}")
             else -> emptyMap()
         }
+    }
+
+    // Beetle PSX HW only offers 1x, 2x, 4x, 8x and 16x.
+    private fun beetleResolution(scale: Int): String = when (scale) {
+        1 -> "1x(native)"
+        2 -> "2x"
+        3, 4 -> "4x"
+        else -> "${scale}x"
     }
 
     fun label(context: Context, system: GameSystem): String {
@@ -76,6 +89,8 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val DOLPHIN_RESOLUTION_KEY = "dolphin_efb_scale"
         private const val MUPEN_RESOLUTION_KEY = "mupen64plus-43screensize"
         private const val ARMSX2_RESOLUTION_KEY = "armsx2_upscale"
+        private const val BEETLE_RESOLUTION_KEY = "beetle_psx_hw_internal_resolution"
+        private const val SWANSTATION_RESOLUTION_KEY = "swanstation_GPU_ResolutionScale"
         private const val PSP_WIDTH = 480
         private const val PSP_HEIGHT = 272
         private const val N64_WIDTH = 320
@@ -93,9 +108,13 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val CITRA = "citra"
         private const val PANDA = "panda3ds"
         private const val MELONDS_DS = "melonds-ds"
+        private const val BEETLE_PSX = "beetle-psx-hw"
+        private const val SWANSTATION = "swanstation"
+        private const val PCSX = "pcsx-rearmed"
 
-        fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA || coreId == MELONDS_DS) emptyList() else when (system) {
+        fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA || coreId == MELONDS_DS || coreId == PCSX) emptyList() else when (system) {
             GameSystem.NDS -> entries
+            GameSystem.PS1 -> if (coreId == BEETLE_PSX) listOf(Auto, Gpu1x, Gpu2x, Gpu4x) else listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
             GameSystem.PS2, GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII, GameSystem.N64 -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
             else -> emptyList()
         }
@@ -110,6 +129,6 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             else -> null
         }
 
-        fun appliesLive(system: GameSystem): Boolean = system != GameSystem.NDS && system != GameSystem.N64
+        fun appliesLive(system: GameSystem): Boolean = system != GameSystem.NDS && system != GameSystem.N64 && system != GameSystem.PS1
     }
 }

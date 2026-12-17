@@ -295,10 +295,10 @@ private fun MainPage(
         MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) },
         MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
         MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
-        MenuItem("▣", stringResource(R.string.game_menu_graphics), null) { onPage(MenuPage.Display) },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), stringResource(R.string.game_disc_number, it.current + 1, it.count)) { onPage(MenuPage.Disc) } },
         MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },
         actions.onKeyboard?.let { MenuItem("Aa", stringResource(R.string.game_menu_keyboard), null) { it() } },
+        MenuItem("▣", stringResource(R.string.game_menu_graphics), null) { onPage(MenuPage.Display) },
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)

@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.platform.PlatformProfiles
 import com.sinjunyoung.omega.core.BiosCatalog
 import com.sinjunyoung.omega.core.BiosImporter
 import com.sinjunyoung.omega.core.CoreChoices
@@ -73,6 +74,13 @@ import com.sinjunyoung.omega.ui.common.MenuSwitch
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
+import com.sinjunyoung.omega.ui.video.scopeChain
+import com.sinjunyoung.omega.ui.video.videoChoiceActions
+import com.sinjunyoung.omega.ui.video.videoItemTitle
+import com.sinjunyoung.omega.ui.video.videoItemsFor
+import com.sinjunyoung.omega.ui.video.videoMenuLabel
+import com.sinjunyoung.omega.video.VideoSettingsStore
+import com.sinjunyoung.omega.platform.VideoItem
 import com.sinjunyoung.omega.ui.theme.ThemeMode
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import com.sinjunyoung.omega.ui.theme.wallpaperInk
@@ -87,7 +95,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import com.sinjunyoung.omega.ui.common.BusyBar
 
-private enum class HomeMenuSection { Library, Game, Graphics, Boxart, Theme }
+private enum class HomeMenuSection { Library, Appearance, Theme }
 
 private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.System -> R.string.theme_system
@@ -132,16 +140,17 @@ private sealed interface HomeDialog {
 
     data object Permission : HomeDialog
 
-    data class GameGraphics(val rom: RomEntry, val title: String, val parent: HomeDialog) : HomeDialog
 
     data class GameSave(val rom: RomEntry, val title: String, val parent: HomeDialog) : HomeDialog
 
-    data class PlatformGraphics(val system: GameSystem, val parent: HomeDialog?) : HomeDialog
 
     data object HiddenGames : HomeDialog
+
+    data class Video(val scope: SettingScope, val system: GameSystem?, val title: String?, val parent: HomeDialog?) : HomeDialog
+
+    data class VideoChoice(val video: Video, val item: VideoItem) : HomeDialog
 }
 
-private val VULKAN_SYSTEMS = setOf(GameSystem.N3DS, GameSystem.PSP, GameSystem.PS2)
 
 private data class ScopeRequest(val scopes: List<SettingScope>, val title: String?)
 
@@ -309,13 +318,14 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 add(open)
                 if (system != null) {
                     add(MenuAction(stringResource(R.string.home_cores)) { dialog = HomeDialog.SystemCore(system) })
-                    add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
+                    if (PlatformProfiles.of(system).needsBios(controller.arcadeBoards(target.games))) {
+                        add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
+                    }
                     add(MenuAction(stringResource(R.string.controls_title)) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
-                    add(MenuAction(stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))) { dialog = HomeDialog.PlatformGraphics(system, parent) })
+                    add(MenuAction(stringResource(R.string.game_menu_graphics)) { dialog = HomeDialog.Video(SettingScope.Platform(system), system, null, parent) })
                 }
                 add(rename)
                 add(move)
-                add(MenuAction(stringResource(R.string.home_action_ungroup)) { controller.ungroup(target.id) })
             }
         }
         if (inside) actions.filter { it !== open && it !== move } else actions
@@ -389,21 +399,23 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_game))) },
+                                            text = { Text(stringResource(R.string.controls_title)) },
                                             onClick = {
-                                                menuSection = HomeMenuSection.Game
+                                                menuExpanded = false
+                                                controls = ScopeRequest(listOf(SettingScope.Global), null)
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))) },
+                                            text = { Text(stringResource(R.string.game_menu_graphics)) },
                                             onClick = {
-                                                menuSection = HomeMenuSection.Graphics
+                                                menuExpanded = false
+                                                dialog = HomeDialog.Video(SettingScope.Global, null, null, null)
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_boxart))) },
+                                            text = { Text(stringResource(R.string.home_submenu, stringResource(R.string.home_menu_appearance))) },
                                             onClick = {
-                                                menuSection = HomeMenuSection.Boxart
+                                                menuSection = HomeMenuSection.Appearance
                                             },
                                         )
                                         DropdownMenuItem(
@@ -468,10 +480,11 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                     },
                                                 )
                                                 DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.home_tile_size)) },
+                                                    text = { Text(stringResource(R.string.home_auto_load_state)) },
+                                                    trailingIcon = { MenuSwitch(autoLoadState) },
                                                     onClick = {
-                                                        menuExpanded = false
-                                                        dialog = HomeDialog.TileSizePicker
+                                                        autoLoadState = !autoLoadState
+                                                        gameSettings.autoLoadState = autoLoadState
                                                     },
                                                 )
                                                 DropdownMenuItem(
@@ -482,40 +495,14 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                     },
                                                 )
                                             }
-                                            HomeMenuSection.Game -> {
+                                            HomeMenuSection.Appearance -> {
                                                 DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.controls_title)) },
+                                                    text = { Text(stringResource(R.string.home_tile_size)) },
                                                     onClick = {
                                                         menuExpanded = false
-                                                        controls = ScopeRequest(listOf(SettingScope.Global), null)
+                                                        dialog = HomeDialog.TileSizePicker
                                                     },
                                                 )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.home_auto_load_state)) },
-                                                    trailingIcon = { MenuSwitch(autoLoadState) },
-                                                    onClick = {
-                                                        autoLoadState = !autoLoadState
-                                                        gameSettings.autoLoadState = autoLoadState
-                                                    },
-                                                )
-                                            }
-                                            HomeMenuSection.Graphics -> {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.shader_title)) },
-                                                    onClick = {
-                                                        menuExpanded = false
-                                                        shaders = ScopeRequest(listOf(SettingScope.Global), null)
-                                                    },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.gpu_title)) },
-                                                    onClick = {
-                                                        menuExpanded = false
-                                                        gpu = ScopeRequest(listOf(SettingScope.Global), null)
-                                                    },
-                                                )
-                                            }
-                                            HomeMenuSection.Boxart -> {
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.home_thumbs_mobile)) },
                                                     trailingIcon = { MenuSwitch(controller.thumbnailsOnMobile) },
@@ -743,7 +730,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val renameLabel = stringResource(R.string.home_action_rename)
             val coreLabel = stringResource(R.string.home_core_pick)
             val controlsLabel = stringResource(R.string.controls_title)
-            val graphicsLabel = stringResource(R.string.home_submenu, stringResource(R.string.game_menu_graphics))
+            val graphicsLabel = stringResource(R.string.game_menu_graphics)
             val saveLabel = stringResource(R.string.home_submenu, stringResource(R.string.backup_menu))
             val neoGeoLabel = stringResource(R.string.bios_neogeo)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
@@ -767,7 +754,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             }
             if (entry != null) {
                 actions += MenuAction(controlsLabel) { controls = ScopeRequest(SettingScope.chainFor(entry), title) }
-                actions += MenuAction(graphicsLabel) { dialog = HomeDialog.GameGraphics(entry, title, current) }
+                actions += MenuAction(graphicsLabel) { dialog = HomeDialog.Video(SettingScope.Game(entry.system, entry.key), entry.system, title, current) }
                 actions += MenuAction(saveLabel) { dialog = HomeDialog.GameSave(entry, title, current) }
             }
             when {
@@ -887,30 +874,34 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             },
             onDismiss = { if (dialog === current) dialog = null },
         )
-        is HomeDialog.GameGraphics -> ActionMenuDialog(
-            title = current.title,
-            actions = buildList {
-                add(MenuAction(stringResource(R.string.shader_title)) { shaders = ScopeRequest(SettingScope.chainFor(current.rom), current.title) })
-                if (current.rom.system in VULKAN_SYSTEMS) {
-                    add(MenuAction(stringResource(R.string.gpu_title)) { gpu = ScopeRequest(SettingScope.chainFor(current.rom), current.title) })
-                }
-            },
-            subtitle = stringResource(R.string.game_menu_graphics),
-            onBack = { dialog = current.parent },
-            onDismiss = { if (dialog === current) dialog = null },
-        )
-        is HomeDialog.PlatformGraphics -> ActionMenuDialog(
-            title = stringResource(current.system.shortNameRes),
-            actions = buildList {
-                add(MenuAction(stringResource(R.string.shader_title)) { shaders = ScopeRequest(SettingScope.chainFor(current.system), null) })
-                if (current.system in VULKAN_SYSTEMS) {
-                    add(MenuAction(stringResource(R.string.gpu_title)) { gpu = ScopeRequest(SettingScope.chainFor(current.system), null) })
-                }
-            },
-            subtitle = stringResource(R.string.game_menu_graphics),
-            onBack = current.parent?.let { parent -> { dialog = parent } },
-            onDismiss = { if (dialog === current) dialog = null },
-        )
+        is HomeDialog.Video -> {
+            val videoStore = remember { VideoSettingsStore(context) }
+            ActionMenuDialog(
+                title = current.title ?: current.system?.let { stringResource(it.shortNameRes) } ?: stringResource(R.string.game_menu_graphics),
+                actions = videoItemsFor(current.scope, current.system).map { item ->
+                    MenuAction(videoMenuLabel(videoStore, current.scope, current.system, item)) {
+                        when (item) {
+                            VideoItem.Shader -> shaders = ScopeRequest(scopeChain(current.scope), current.title)
+                            VideoItem.GpuDriver -> gpu = ScopeRequest(scopeChain(current.scope), current.title)
+                            else -> dialog = HomeDialog.VideoChoice(current, item)
+                        }
+                    }
+                },
+                subtitle = stringResource(R.string.game_menu_graphics),
+                onBack = current.parent?.let { parent -> { dialog = parent } },
+                onDismiss = { if (dialog === current) dialog = null },
+            )
+        }
+        is HomeDialog.VideoChoice -> {
+            val videoStore = remember { VideoSettingsStore(context) }
+            ActionMenuDialog(
+                title = videoItemTitle(current.item),
+                actions = videoChoiceActions(videoStore, current.video.scope, current.video.system, current.item) { dialog = current.video },
+                subtitle = stringResource(R.string.game_menu_graphics),
+                onBack = { dialog = current.video },
+                onDismiss = { if (dialog === current) dialog = null },
+            )
+        }
         is HomeDialog.GameSave -> ActionMenuDialog(
             title = current.title,
             actions = listOf(
