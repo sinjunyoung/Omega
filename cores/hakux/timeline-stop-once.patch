@@ -1,0 +1,35 @@
+diff --git a/hw/xbox/hle/vk/timeline.c b/hw/xbox/hle/vk/timeline.c
+index 28a2e18..a046ed1 100644
+--- a/hw/xbox/hle/vk/timeline.c
++++ b/hw/xbox/hle/vk/timeline.c
+@@ -27,6 +27,7 @@ static struct {
+     HleEvent ev;
+     void (*on_complete)(uint64_t);
+     int quit;                   /* hle_tl_stop (atomic) */
++    bool joined;
+     int64_t busy_since;                 /* the first submit after the GPU ran out of our work */
+     uint32_t gap;                       /* a gap asked for (hle_tl_gap) */
+     int64_t gap_hold_ns;                /* how long a gap leaves the GPU idle */
+@@ -331,6 +332,7 @@ int hle_tl_init(void (*on_complete)(uint64_t))
+     hle_mutex_init(&g_land.lock);
+     hle_event_init(&g_tl.ev, false);
+     g_tl.quit = 0;
++    g_tl.joined = false;
+     hle_thread_create(&g_tl.thread, "hle.timeline", watch_thread, NULL,
+                        HLE_THREAD_JOINABLE);
+     return 0;
+@@ -338,12 +340,13 @@ int hle_tl_init(void (*on_complete)(uint64_t))
+ 
+ void hle_tl_stop(void)
+ {
+-    if (!g_tl.sem) {
++    if (!g_tl.sem || g_tl.joined) {
+         return;
+     }
+     __atomic_store_n(&g_tl.quit, 1, __ATOMIC_RELEASE);
+     hle_event_set(&g_tl.ev);
+     hle_thread_join(&g_tl.thread);      /* within its 100 ms wait */
++    g_tl.joined = true;
+ }
+ 
+ void hle_tl_destroy(void)
