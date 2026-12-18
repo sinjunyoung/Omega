@@ -98,6 +98,8 @@ enum class MenuPage {
     Renderer,
     Display,
     CoreOption,
+    Sound,
+    SoundOption,
     System,
     SystemOption,
     ;
@@ -105,6 +107,7 @@ enum class MenuPage {
     val parent: MenuPage
         get() = when (this) {
             Filter, Graphics, Renderer, Layout, Fit, CoreOption -> Display
+            SoundOption -> Sound
             SystemOption -> System
             else -> Main
         }
@@ -195,7 +198,8 @@ fun GameMenu(
                     MenuPage.Graphics -> stringResource(R.string.game_menu_scale)
                     MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
                     MenuPage.Display -> stringResource(R.string.game_menu_graphics)
-                    MenuPage.CoreOption, MenuPage.SystemOption -> editing?.let { stringResource(it.titleRes) }.orEmpty()
+                    MenuPage.CoreOption, MenuPage.SoundOption, MenuPage.SystemOption -> editing?.let { stringResource(it.titleRes) }.orEmpty()
+                    MenuPage.Sound -> stringResource(R.string.game_menu_sound)
                     MenuPage.System -> stringResource(R.string.game_menu_system)
                 },
                 style = MaterialTheme.typography.titleSmall,
@@ -207,16 +211,20 @@ fun GameMenu(
         }
         Spacer(modifier = Modifier.height(10.dp))
         when (page) {
-            MenuPage.Main -> MainPage(speed, filter, discs, shaderName, coreSettings.any { it.setting.group == SettingGroup.System }, states, actions, onPage)
+            MenuPage.Main -> MainPage(speed, filter, discs, shaderName, coreSettings.map { it.setting.group }.toSet(), states, actions, onPage)
             MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, coreSettings, actions, onPage) {
                 editing = it
                 onPage(MenuPage.CoreOption)
             }
-            MenuPage.System -> SystemPage(coreSettings) {
+            MenuPage.Sound -> GroupPage(coreSettings, SettingGroup.Sound, "♪") {
+                editing = it
+                onPage(MenuPage.SoundOption)
+            }
+            MenuPage.System -> GroupPage(coreSettings, SettingGroup.System, "☰") {
                 editing = it
                 onPage(MenuPage.SystemOption)
             }
-            MenuPage.CoreOption, MenuPage.SystemOption -> coreSettings.firstOrNull { it.setting == editing }?.let { item ->
+            MenuPage.CoreOption, MenuPage.SoundOption, MenuPage.SystemOption -> coreSettings.firstOrNull { it.setting == editing }?.let { item ->
                 ChoicePage(
                     options = item.choices.map { it.value },
                     selected = item.value,
@@ -338,7 +346,7 @@ private fun MainPage(
     filter: VideoFilter,
     discs: DiscState?,
     shaderName: String?,
-    hasSystem: Boolean,
+    groups: Set<SettingGroup>,
     states: Boolean,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
@@ -357,7 +365,8 @@ private fun MainPage(
         MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },
         actions.onKeyboard?.let { MenuItem("Aa", stringResource(R.string.game_menu_keyboard), null) { it() } },
         MenuItem("▣", stringResource(R.string.game_menu_graphics), null) { onPage(MenuPage.Display) },
-        if (hasSystem) MenuItem("☰", stringResource(R.string.game_menu_system), null) { onPage(MenuPage.System) } else null,
+        if (SettingGroup.Sound in groups) MenuItem("♪", stringResource(R.string.game_menu_sound), null) { onPage(MenuPage.Sound) } else null,
+        if (SettingGroup.System in groups) MenuItem("☰", stringResource(R.string.game_menu_system), null) { onPage(MenuPage.System) } else null,
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)
@@ -416,9 +425,9 @@ private fun DisplayPage(
 }
 
 @Composable
-private fun SystemPage(coreSettings: List<CoreSettingValue>, onCoreSetting: (CoreSetting) -> Unit) {
-    val items = coreSettings.filter { it.setting.group == SettingGroup.System }.map { item ->
-        MenuItem("☰", stringResource(item.setting.titleRes), coreSettingValueLabel(item.choices, item.value)) { onCoreSetting(item.setting) }
+private fun GroupPage(coreSettings: List<CoreSettingValue>, group: SettingGroup, icon: String, onCoreSetting: (CoreSetting) -> Unit) {
+    val items = coreSettings.filter { it.setting.group == group }.map { item ->
+        MenuItem(icon, stringResource(item.setting.titleRes), coreSettingValueLabel(item.choices, item.value)) { onCoreSetting(item.setting) }
     }
     MenuGrid(items)
 }

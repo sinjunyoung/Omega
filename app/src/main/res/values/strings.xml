@@ -60,6 +60,12 @@
     <string name="core_setting_cpu_clock">CPU clock</string>
     <string name="core_setting_n3ds_model">3DS model</string>
     <string name="core_setting_xbox_accuracy">Accuracy</string>
+    <string name="core_setting_frame_pace">Frame pacing</string>
+    <string name="core_setting_audio_processing">Audio processing</string>
+    <string name="frame_pace_lowest_latency">Lowest latency</string>
+    <string name="audio_processing_auto">Auto (fast at speed first)</string>
+    <string name="audio_processing_fast">Fast (no effects)</string>
+    <string name="audio_processing_dsp">Full DSP (effects, heavy)</string>
     <string name="core_setting_xbox_language">Language</string>
     <string name="core_setting_xbox_region">Video region</string>
     <string name="game_disc_changed">Switched to %1$s</string>
@@ -122,6 +128,7 @@
     <string name="game_menu_scale">Resolution scale</string>
     <string name="game_menu_screenshot">Capture screen</string>
     <string name="game_menu_shader">Shaders</string>
+    <string name="game_menu_sound">Sound</string>
     <string name="game_menu_system">System</string>
     <string name="game_renderer_opengl">OpenGL</string>
     <string name="game_renderer_vulkan">Vulkan</string>

@@ -15,6 +15,7 @@ import java.io.File
 
 enum class SettingGroup {
     Graphics,
+    Sound,
     System,
     Controls,
 }
@@ -197,6 +198,38 @@ sealed class CoreSetting(
             )
     }
 
+    data object XboxFramePace : CoreSetting(
+        id = "xbox_frame_pace",
+        titleRes = R.string.core_setting_frame_pace,
+        group = SettingGroup.Graphics,
+        systems = setOf(GameSystem.XBOX),
+        default = CoreSetting.OFF,
+        appliesLive = true,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice(OFF, R.string.video_off),
+                SettingChoice(ON, R.string.video_on),
+                SettingChoice("lowest", R.string.frame_pace_lowest_latency),
+            )
+    }
+
+    data object XboxAudioProcessing : CoreSetting(
+        id = "xbox_audio_processing",
+        titleRes = R.string.core_setting_audio_processing,
+        group = SettingGroup.Sound,
+        systems = setOf(GameSystem.XBOX),
+        default = CoreSetting.AUTO,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice(AUTO, R.string.audio_processing_auto),
+                SettingChoice("fast", R.string.audio_processing_fast),
+                SettingChoice("dsp", R.string.audio_processing_dsp),
+            )
+    }
+
     data object XboxLanguage : CoreSetting(
         id = "xbox_language",
         titleRes = R.string.core_setting_xbox_language,
@@ -257,7 +290,7 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice(ON, R.string.video_on), SettingChoice(OFF, R.string.video_off))
 
         val all: List<CoreSetting>
-            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, AutoLoadState, WiiControllerSetting)
+            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, AutoLoadState, WiiControllerSetting)
 
         /** The settings a menu shows for [target]. */
         fun available(target: SettingTarget, group: SettingGroup? = null): List<CoreSetting> =

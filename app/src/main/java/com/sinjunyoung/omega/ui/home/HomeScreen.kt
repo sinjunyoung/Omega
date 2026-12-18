@@ -291,6 +291,9 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     }
                     add(MenuAction(stringResource(R.string.controls_title)) { menus.controls = ScopeRequest(SettingScope.chainFor(system), null) })
                     add(MenuAction(stringResource(R.string.game_menu_graphics)) { menus.dialog = GameDialog.Video(SettingScope.Platform(system), system, null, parent?.let { p -> { dialog = p } }) })
+                    if (menus.coreSettingsFor(SettingScope.Platform(system), system, SettingGroup.Sound).isNotEmpty()) {
+                        add(MenuAction(stringResource(R.string.game_menu_sound)) { menus.dialog = GameDialog.SystemMenu(SettingScope.Platform(system), system, null, parent?.let { p -> { dialog = p } }, SettingGroup.Sound) })
+                    }
                     if (menus.coreSettingsFor(SettingScope.Platform(system), system, SettingGroup.System).isNotEmpty()) {
                         add(MenuAction(stringResource(R.string.game_menu_system)) { menus.dialog = GameDialog.SystemMenu(SettingScope.Platform(system), system, null, parent?.let { p -> { dialog = p } }) })
                     }

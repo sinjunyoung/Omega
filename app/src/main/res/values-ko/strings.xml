@@ -60,6 +60,12 @@
     <string name="core_setting_cpu_clock">CPU 클럭</string>
     <string name="core_setting_n3ds_model">3DS 모델</string>
     <string name="core_setting_xbox_accuracy">정확도</string>
+    <string name="core_setting_frame_pace">프레임 페이싱</string>
+    <string name="core_setting_audio_processing">오디오 처리</string>
+    <string name="frame_pace_lowest_latency">최저 지연</string>
+    <string name="audio_processing_auto">자동 (속도 우선일 때 빠름)</string>
+    <string name="audio_processing_fast">빠름 (효과 없음)</string>
+    <string name="audio_processing_dsp">Full DSP (효과 포함, 무거움)</string>
     <string name="core_setting_xbox_language">언어</string>
     <string name="core_setting_xbox_region">비디오 지역</string>
     <string name="game_disc_changed">%1$s(으)로 교체했어요</string>
@@ -122,6 +128,7 @@
     <string name="game_menu_scale">화면 배율</string>
     <string name="game_menu_screenshot">화면 캡처</string>
     <string name="game_menu_shader">셰이더</string>
+    <string name="game_menu_sound">사운드</string>
     <string name="game_menu_system">시스템</string>
     <string name="game_renderer_opengl">OpenGL (호환성)</string>
     <string name="game_renderer_vulkan">Vulkan (빠름)</string>

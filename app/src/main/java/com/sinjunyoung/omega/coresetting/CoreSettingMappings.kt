@@ -41,6 +41,16 @@ object CoreSettingMappings {
         ),
         "hakux" to mapOf(
             CoreSetting.XboxAccuracy to { value: String -> mapOf("hakux_accuracy_level" to value) },
+            CoreSetting.XboxFramePace to { value: String ->
+                mapOf(
+                    "hakux_frame_pace" to when (value) {
+                        CoreSetting.ON -> "2"
+                        "lowest" -> "1"
+                        else -> "disabled"
+                    },
+                )
+            },
+            CoreSetting.XboxAudioProcessing to { value: String -> mapOf("hakux_audio_processing" to value) },
             CoreSetting.XboxLanguage to { value: String -> mapOf("hakux_language" to value) },
             CoreSetting.XboxRegion to { value: String -> mapOf("hakux_video_region" to value) },
         ),

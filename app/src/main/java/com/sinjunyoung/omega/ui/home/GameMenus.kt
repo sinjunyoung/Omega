@@ -46,7 +46,13 @@ sealed interface GameDialog {
 
     data class VideoChoice(val video: Video, val item: VideoItem) : GameDialog
 
-    data class SystemMenu(val scope: SettingScope, val system: GameSystem, val title: String?, val back: (() -> Unit)?) : GameDialog
+    data class SystemMenu(
+        val scope: SettingScope,
+        val system: GameSystem,
+        val title: String?,
+        val back: (() -> Unit)?,
+        val group: SettingGroup = SettingGroup.System,
+    ) : GameDialog
 
     data class CoreSettingChoice(val parent: GameDialog, val scope: SettingScope, val system: GameSystem?, val setting: CoreSetting, val subtitle: Int) : GameDialog
 
@@ -99,11 +105,14 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
         return SettingEnv(context, system, rom, coreChoices, paths.system)
     }
 
-    /** The settings entries of a game's menu: controls, graphics, system (when the core has any) and saves. */
+    /** The settings entries of a game's menu: controls, graphics, sound and system (when the core has any) and saves. */
     fun settingsActions(entry: RomEntry, title: String, labels: GameMenuLabels, back: () -> Unit): List<MenuAction> = buildList {
         add(MenuAction(labels.controls) { controls = ScopeRequest(SettingScope.chainFor(entry), title) })
         add(MenuAction(labels.graphics) { dialog = GameDialog.Video(SettingScope.Game(entry.system, entry.key), entry.system, title, back) })
         val gameScope = SettingScope.Game(entry.system, entry.key)
+        if (coreSettingsFor(gameScope, entry.system, SettingGroup.Sound).isNotEmpty()) {
+            add(MenuAction(labels.sound) { dialog = GameDialog.SystemMenu(gameScope, entry.system, title, back, SettingGroup.Sound) })
+        }
         if (coreSettingsFor(gameScope, entry.system, SettingGroup.System).isNotEmpty()) {
             add(MenuAction(labels.system) { dialog = GameDialog.SystemMenu(gameScope, entry.system, title, back) })
         }
@@ -119,12 +128,13 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
     }
 }
 
-class GameMenuLabels(val controls: String, val graphics: String, val system: String, val save: String)
+class GameMenuLabels(val controls: String, val graphics: String, val sound: String, val system: String, val save: String)
 
 @Composable
 fun gameMenuLabels(): GameMenuLabels = GameMenuLabels(
     controls = stringResource(R.string.controls_title),
     graphics = stringResource(R.string.game_menu_graphics),
+    sound = stringResource(R.string.game_menu_sound),
     system = stringResource(R.string.game_menu_system),
     save = stringResource(R.string.home_submenu, stringResource(R.string.backup_menu)),
 )
@@ -200,22 +210,25 @@ fun GameMenuDialogs(host: GameMenuHost) {
                 onDismiss = { if (host.dialog === current) host.dialog = null },
             )
         }
-        is GameDialog.SystemMenu -> ActionMenuDialog(
-            title = current.title ?: stringResource(current.system.shortNameRes),
-            actions = host.coreSettingsFor(current.scope, current.system, SettingGroup.System).map { setting ->
-                MenuAction(coreSettingMenuLabel(host.coreSettingStore, current.scope, setting, host.settingEnvFor(current.scope, current.system))) {
-                    host.dialog = GameDialog.CoreSettingChoice(current, current.scope, current.system, setting, R.string.game_menu_system)
-                }
-            },
-            subtitle = stringResource(R.string.game_menu_system),
-            onBack = current.back?.let { back ->
-                {
-                    host.dialog = null
-                    back()
-                }
-            },
-            onDismiss = { if (host.dialog === current) host.dialog = null },
-        )
+        is GameDialog.SystemMenu -> {
+            val subtitleRes = if (current.group == SettingGroup.Sound) R.string.game_menu_sound else R.string.game_menu_system
+            ActionMenuDialog(
+                title = current.title ?: stringResource(current.system.shortNameRes),
+                actions = host.coreSettingsFor(current.scope, current.system, current.group).map { setting ->
+                    MenuAction(coreSettingMenuLabel(host.coreSettingStore, current.scope, setting, host.settingEnvFor(current.scope, current.system))) {
+                        host.dialog = GameDialog.CoreSettingChoice(current, current.scope, current.system, setting, subtitleRes)
+                    }
+                },
+                subtitle = stringResource(subtitleRes),
+                onBack = current.back?.let { back ->
+                    {
+                        host.dialog = null
+                        back()
+                    }
+                },
+                onDismiss = { if (host.dialog === current) host.dialog = null },
+            )
+        }
         is GameDialog.CoreSettingChoice -> ActionMenuDialog(
             title = stringResource(current.setting.titleRes),
             actions = coreSettingChoiceActions(host.coreSettingStore, current.scope, current.setting, host.settingEnvFor(current.scope, current.system)) {
