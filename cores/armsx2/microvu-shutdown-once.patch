@@ -1,0 +1,56 @@
+diff --git a/pcsx2/VUmicro.h b/pcsx2/VUmicro.h
+index 9b08d6f..35d56d7 100644
+--- a/pcsx2/VUmicro.h
++++ b/pcsx2/VUmicro.h
+@@ -137,6 +137,9 @@ public:
+ 	void SetStartPC(u32 startPC) override;
+ 	void Execute(u32 cycles) override;
+ 	void Clear(u32 addr, u32 size) override;
++
++private:
++	bool m_reserved = false;
+ };
+ 
+ class recMicroVU1 final : public BaseVUmicroCPU
+@@ -156,6 +159,9 @@ public:
+ 	void Execute(u32 cycles) override;
+ 	void Clear(u32 addr, u32 size) override;
+ 	void ResumeXGkick() override;
++
++private:
++	bool m_reserved = false;
+ };
+ 
+ extern InterpVU0 CpuIntVU0;
+diff --git a/pcsx2/arm64/microVU-arm64.cpp b/pcsx2/arm64/microVU-arm64.cpp
+index 05e8a25..d6a49cd 100644
+--- a/pcsx2/arm64/microVU-arm64.cpp
++++ b/pcsx2/arm64/microVU-arm64.cpp
+@@ -2216,19 +2216,27 @@ recMicroVU1::recMicroVU1() { m_Idx = 1; IsInterpreter = false; }
+ void recMicroVU0::Reserve()
+ {
+ 	mVUinit(microVU0, 0);
++	m_reserved = true;
+ }
+ void recMicroVU1::Reserve()
+ {
+ 	mVUinit(microVU1, 1);
+ 	vu1Thread.Open();
++	m_reserved = true;
+ }
+ 
+ void recMicroVU0::Shutdown()
+ {
++	if (!m_reserved)
++		return;
++	m_reserved = false;
+ 	mVUclose(microVU0);
+ }
+ void recMicroVU1::Shutdown()
+ {
++	if (!m_reserved)
++		return;
++	m_reserved = false;
+ 	// Reserve opened the VU thread, so it is closed here. Left to vu1Thread's static destructor, the thread exited
+ 	// during static destruction, when statics of other files that its exit uses could already be destroyed.
+ 	if (vu1Thread.IsOpen())
