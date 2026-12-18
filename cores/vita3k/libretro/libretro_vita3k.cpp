@@ -1168,6 +1168,8 @@ static void apply_renderer_config(EmuEnvState &emuenv) {
 // start (the renderer just made, or the load progress' one handed over)
 static void attach_renderer(EmuEnvState &emuenv) {
     emuenv.renderer->late_init(emuenv.cfg, emuenv.io.app_path, emuenv.mem);
+    // Vita3K Plus: for the stop-the-world bracket around page-table memory transitions
+    emuenv.renderer->kernel = &emuenv.kernel;
     notify_memory_mapping(emuenv);
     // Resolution multiplier, filters and the rest, as upstream's
     // app start applies them: without it res_multiplier stayed
@@ -1305,6 +1307,7 @@ static void context_reset_opengl() {
             
             lr_trace("context_reset_opengl.late_init", "calling renderer late_init");
             emuenv.renderer->late_init(emuenv.cfg, emuenv.io.app_path, emuenv.mem);
+            emuenv.renderer->kernel = &emuenv.kernel;
             apply_renderer_config(emuenv);
             lr_trace("context_reset_opengl.late_init_complete", "success");
             

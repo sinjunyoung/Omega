@@ -593,7 +593,7 @@ index 3d9cca4e8..1bfc82231 100644
      target_link_libraries(app PRIVATE ${X11_LIBRARIES})
  endif()
 diff --git a/vita3k/app/src/app_init.cpp b/vita3k/app/src/app_init.cpp
-index 3d6592eb7..a6f963650 100644
+index 3d6592eb7..27570cb54 100644
 --- a/vita3k/app/src/app_init.cpp
 +++ b/vita3k/app/src/app_init.cpp
 @@ -63,6 +63,10 @@
@@ -678,19 +678,23 @@ index 3d6592eb7..a6f963650 100644
      fs::path internal_storage_path = fs::path(SDL_GetAndroidExternalStoragePath()) / "";
      fs::path vita_storage_path = internal_storage_path / "vita/";
  
-@@ -643,6 +675,11 @@ static std::string crash_context_provider() {
+@@ -643,14 +675,33 @@ static std::string crash_context_provider() {
  bool late_init(EmuEnvState &state) {
      // note: mem is not initialized yet but that's not an issue
      // the renderer is not using it yet, just storing it for later uses
-+#ifdef BUILD_LIBRETRO
-+    // The core makes the renderer once RetroArch's context is up, which can
-+    // come after this
-+    if (state.renderer)
-+#endif
-     state.renderer->late_init(state.cfg, state.app_path, state.mem);
-     // for the stop-the-world bracket around page-table memory transitions
-     state.renderer->kernel = &state.kernel;
-@@ -650,7 +687,20 @@ bool late_init(EmuEnvState &state) {
+-    state.renderer->late_init(state.cfg, state.app_path, state.mem);
+-    // for the stop-the-world bracket around page-table memory transitions
+-    state.renderer->kernel = &state.kernel;
++    // The libretro core makes the renderer once RetroArch's context is up, which
++    // can come after this: it does these two then (libretro_vita3k.cpp). Both
++    // stay under the check, or the second's unchecked use of the renderer lets
++    // the compiler drop the check from the first
++    if (state.renderer) {
++        state.renderer->late_init(state.cfg, state.app_path, state.mem);
++        // for the stop-the-world bracket around page-table memory transitions
++        state.renderer->kernel = &state.kernel;
++    }
+     set_fault_context_provider(&fault_context_provider);
      set_fault_guest_registers_provider(&fault_guest_registers);
      logging::set_crash_context_provider(&crash_context_provider);
  
@@ -712,7 +716,7 @@ index 3d6592eb7..a6f963650 100644
      if (!init(state.mem, need_page_table)) {
          LOG_ERROR("Failed to initialize memory for emulator state!");
          return false;
-@@ -681,7 +731,7 @@ void apply_renderer_config(EmuEnvState &emuenv) {
+@@ -681,7 +732,7 @@ void apply_renderer_config(EmuEnvState &emuenv) {
      r.stretch_hd_pixel_perfect(cc.fullscreen_hd_res_pixel_perfect);
      r.set_async_compilation(cc.async_pipeline_compilation);
      r.get_texture_cache()->set_replacement_state(cc.import_textures, cc.export_textures, cc.export_as_png);
@@ -721,7 +725,7 @@ index 3d6592eb7..a6f963650 100644
      if (r.support_custom_drivers())
          r.set_turbo_mode(emuenv.cfg.turbo_mode);
  #endif
-@@ -771,7 +821,7 @@ void apply_runtime_settings(EmuEnvState &emuenv) {
+@@ -771,7 +822,7 @@ void apply_runtime_settings(EmuEnvState &emuenv) {
      r.stretch_hd_pixel_perfect(cc.fullscreen_hd_res_pixel_perfect);
      r.set_async_compilation(cc.async_pipeline_compilation);
      r.get_texture_cache()->set_replacement_state(cc.import_textures, cc.export_textures, cc.export_as_png);
