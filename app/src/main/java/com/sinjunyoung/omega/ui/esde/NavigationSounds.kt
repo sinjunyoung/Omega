@@ -6,6 +6,7 @@ import android.media.SoundPool
 import android.os.SystemClock
 import android.util.Log
 import com.sinjunyoung.omega.esde.ThemeData
+import com.sinjunyoung.omega.esde.WavGain
 import com.sinjunyoung.omega.esde.WavInfo
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import java.io.File
@@ -44,11 +45,14 @@ object NavigationSounds {
         theme?.element("all", "sound_${sound.file}", "sound")?.path("path")?.takeIf { !it.startsWith(":") && File(it).isFile }
     }
 
-    /** Loads the set unless it's the one already loaded; reads files, so call it off the main thread. */
+    /**
+     * Loads the set unless it's the one already loaded; reads files, so call it off the main thread. [volume] above 100
+     * plays louder copies of the files (see [WavGain]).
+     */
     @Synchronized
-    fun load(context: Context, paths: List<String?>) {
+    fun load(context: Context, paths: List<String?>, volume: Int = 100) {
         val app = context.applicationContext
-        val keys = NavSound.entries.mapIndexed { index, sound -> paths.getOrNull(index) ?: ":${sound.file}" }
+        val keys = NavSound.entries.mapIndexed { index, sound -> (paths.getOrNull(index) ?: ":${sound.file}") + "@$volume" }
         if (keys == sources) {
             return
         }
@@ -82,7 +86,12 @@ object NavigationSounds {
         sources = keys
         NavSound.entries.forEachIndexed { index, sound ->
             val path = paths.getOrNull(index)
-            val loaded = path?.let { loadFile(created, it) } ?: loadBundled(app, created, sound)
+            val gain = volume / 100f
+            val loaded = if (gain > 1f) {
+                loadLouder(app, created, sound, path, gain)
+            } else {
+                null
+            } ?: path?.let { loadFile(created, it) } ?: loadBundled(app, created, sound)
             samples[index] = loaded?.first ?: 0
             lengths[index] = loaded?.second ?: 0L
         }
@@ -111,6 +120,24 @@ object NavigationSounds {
             streams[index] = soundPool.play(samples[index], 1f, 1f, 1, 0, 1f)
             started[index] = now
         }
+    }
+
+    /** A louder copy in the cache, made from the theme's file or the bundled one; null to play the original instead. */
+    private fun loadLouder(context: Context, soundPool: SoundPool, sound: NavSound, path: String?, gain: Float): Pair<Int, Long>? = try {
+        val bytes = if (path != null) File(path).readBytes() else context.assets.open("$ASSETS/${sound.file}.wav").use { it.readBytes() }
+        val louder = WavGain.amplify(bytes, gain)
+        if (louder == null) {
+            null
+        } else {
+            val length = louder.inputStream().use { WavInfo.durationMs(it) } ?: 0L
+            val name = "${sound.file}-${(path ?: "default").hashCode().toUInt().toString(16)}-${(gain * 100).toInt()}.wav"
+            val copy = File(File(context.cacheDir, "esde-sounds").apply { mkdirs() }, name)
+            copy.writeBytes(louder)
+            soundPool.load(copy.path, 1) to length
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Louder navigation sound ${path ?: sound.file} couldn't be made: ${e.message}")
+        null
     }
 
     private fun loadFile(soundPool: SoundPool, path: String): Pair<Int, Long>? = try {
