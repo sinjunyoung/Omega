@@ -3,6 +3,7 @@ package com.sinjunyoung.omega.ui.esde
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,29 +29,37 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
-import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.esde.EsdeTheme
+import com.sinjunyoung.omega.esde.SystemKind
 import com.sinjunyoung.omega.esde.ThemeCatalog
+import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
+import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.ui.common.BusyCircle
+import com.sinjunyoung.omega.ui.home.ActionMenuDialog
+import com.sinjunyoung.omega.ui.home.GameDialog
+import com.sinjunyoung.omega.ui.home.GameMenuDialogs
+import com.sinjunyoung.omega.ui.home.GameMenuScreens
+import com.sinjunyoung.omega.ui.home.MenuAction
+import com.sinjunyoung.omega.ui.home.gameMenuLabels
+import com.sinjunyoung.omega.ui.home.rememberGameMenuHost
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private sealed interface EsdeState {
-    data object Loading : EsdeState
-    data object Missing : EsdeState
-    data object Empty : EsdeState
-    class Ready(val data: SystemViewData) : EsdeState
+private sealed interface ThemeLookup {
+    data object Loading : ThemeLookup
+    data object Missing : ThemeLookup
+    class Found(val theme: EsdeTheme) : ThemeLookup
 }
 
 @Composable
@@ -58,73 +67,187 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
     val context = LocalContext.current
     val paths = remember { AppPaths(context) }
     val controller = remember { HomeController(context) }
+    val menus = rememberGameMenuHost(controller)
     val assets = remember { EsdeAssets() }
+    val gameData = remember(controller) { EsdeGameData(context, controller) }
     val themeId = ThemeSettings.esde ?: return
     val choices = ThemeSettings.esdeChoices
     var menu by remember { mutableStateOf(false) }
-    var cursor by rememberSaveable { mutableIntStateOf(0) }
+    var gameMenu by remember { mutableStateOf<Pair<EsdeSystem, RomEntry>?>(null) }
+    var systemCursor by rememberSaveable { mutableIntStateOf(0) }
+    var openSystem by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedGame by rememberSaveable { mutableStateOf<String?>(null) }
+    val lastGames = remember { HashMap<String, String>() }
     val gamesFormat = stringResource(R.string.esde_game_count)
     val favoritesFormat = stringResource(R.string.esde_favorite_count)
-    val pending = stringResource(R.string.esde_gamelist_pending)
+    val biosRequired = stringResource(R.string.game_bios_required)
+    val menuLabels = gameMenuLabels()
 
     LaunchedEffect(Unit) { controller.load() }
 
-    val layout = controller.layout
-    val summaries = remember(controller.roms, controller.marks, layout) {
-        val roms = controller.roms.values
-        val favorites = controller.marks.favorites.mapNotNull { controller.roms[it]?.system }.groupingBy { it }.eachCount()
-        val counts = roms.groupingBy { it.system }.eachCount()
-        GameSystem.entries.filter { (counts[it] ?: 0) > 0 }.map { system ->
-            SystemSummary(system, context.getString(system.nameRes), counts[system] ?: 0, favorites[system] ?: 0)
+    val lookup by produceState<ThemeLookup>(ThemeLookup.Loading, themeId) {
+        value = withContext(Dispatchers.IO) { ThemeCatalog.find(paths.themes, themeId)?.let { ThemeLookup.Found(it) } ?: ThemeLookup.Missing }
+    }
+    val builtins by produceState<java.io.File?>(null) { value = withContext(Dispatchers.IO) { EsdeBuiltins.directory(context) } }
+    val theme = (lookup as? ThemeLookup.Found)?.theme
+    val systems = remember(controller.roms, controller.marks, theme) {
+        EsdeSystems.build(context, theme, controller.roms, controller.marks)
+    }
+
+    fun launch(entry: RomEntry) {
+        if (!gameData.canLaunch(entry)) {
+            Toast.makeText(context, biosRequired.format(context.getString(entry.system.shortNameRes)), Toast.LENGTH_LONG).show()
+            return
         }
+        controller.played(entry.key)
+        onPlay(entry)
+    }
+
+    fun openGamelist(system: EsdeSystem) {
+        openSystem = system.id
+        selectedGame = lastGames[system.id]
+        systemCursor = systems.indexOf(system).coerceAtLeast(0)
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         val screen = EsdeScreen(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val state by produceState<EsdeState>(EsdeState.Loading, themeId, choices, summaries, screen, layout) {
+        val locale = Locale.getDefault().let { "${it.language}_${it.country}" }
+        val cache = remember(theme, choices, screen) { theme?.let { EsdeThemeCache(it, choices, screen, locale, paths.userRoot) } }
+        val systemView by produceState<SystemViewData?>(null, cache, systems) {
             while (!controller.loaded) {
                 delay(100)
             }
+            val current = cache ?: return@produceState
+            if (systems.isEmpty()) {
+                value = null
+                return@produceState
+            }
             value = withContext(Dispatchers.IO) {
-                val theme = ThemeCatalog.find(paths.themes, themeId)
-                when {
-                    theme == null -> EsdeState.Missing
-                    summaries.isEmpty() -> EsdeState.Empty
-                    else -> EsdeState.Ready(
-                        SystemViewLoader.load(
-                            theme = theme,
-                            choices = choices,
-                            systems = summaries,
-                            screen = screen,
-                            assets = assets,
-                            locale = Locale.getDefault().let { "${it.language}_${it.country}" },
-                            homePath = paths.userRoot,
-                            counts = GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }),
-                        ),
+                SystemViewLoader.load(current, systems, screen, assets, GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }))
+            }
+        }
+        val gamelistSystem = openSystem?.let { id -> systems.firstOrNull { it.id == id } }
+        LaunchedEffect(openSystem, gamelistSystem == null, controller.loaded) {
+            if (openSystem != null && gamelistSystem == null && controller.loaded && systems.isNotEmpty()) {
+                openSystem = null
+            }
+        }
+        val gamelist by produceState<GamelistViewData?>(null, cache, gamelistSystem, builtins) {
+            val current = cache ?: return@produceState
+            val system = gamelistSystem ?: return@produceState
+            val directory = builtins ?: return@produceState
+            value = withContext(Dispatchers.IO) { GamelistViewLoader.load(system, current.data(system), screen, assets, directory) }
+        }
+
+        val shownGamelist = gamelist?.takeIf { it.system.id == openSystem }
+        when {
+            lookup == ThemeLookup.Loading -> Busy()
+            lookup == ThemeLookup.Missing -> EsdeMessage(stringResource(R.string.esde_theme_missing)) { menu = true }
+            controller.loaded && systems.isEmpty() -> EsdeMessage(stringResource(R.string.esde_no_games)) { menu = true }
+            openSystem != null && shownGamelist != null -> EsdeGamelistView(
+                data = shownGamelist,
+                screen = screen,
+                assets = assets,
+                gameData = gameData,
+                favorites = controller.marks.favorites.toSet(),
+                initialGame = selectedGame,
+                onCursor = { entry ->
+                    selectedGame = entry.key
+                    lastGames[shownGamelist.system.id] = entry.key
+                },
+                onLaunch = ::launch,
+                onBack = {
+                    systemCursor = systems.indexOfFirst { it.id == openSystem }.coerceAtLeast(0)
+                    openSystem = null
+                },
+                onFavorite = { entry -> controller.toggleFavorite(entry.key) },
+                onGameMenu = { entry -> gameMenu = shownGamelist.system to entry },
+                onMenu = { menu = true },
+                onSystem = { direction ->
+                    val index = systems.indexOfFirst { it.id == openSystem }
+                    if (index >= 0 && systems.size > 1) {
+                        openGamelist(systems[Math.floorMod(index + direction, systems.size)])
+                    }
+                },
+            )
+            openSystem != null -> Busy()
+            else -> {
+                val data = systemView
+                if (data == null) {
+                    Busy()
+                } else {
+                    EsdeSystemView(
+                        data = data,
+                        screen = screen,
+                        assets = assets,
+                        initialCursor = systemCursor,
+                        onCursor = { systemCursor = it },
+                        onOpen = { page -> openGamelist(page.system) },
+                        onMenu = { menu = true },
                     )
                 }
             }
         }
-
-        when (val current = state) {
-            EsdeState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BusyCircle() }
-            EsdeState.Missing -> EsdeMessage(stringResource(R.string.esde_theme_missing)) { menu = true }
-            EsdeState.Empty -> EsdeMessage(stringResource(R.string.esde_no_games)) { menu = true }
-            is EsdeState.Ready -> EsdeSystemView(
-                data = current.data,
-                screen = screen,
-                assets = assets,
-                initialCursor = cursor,
-                onCursor = { cursor = it },
-                onOpen = { Toast.makeText(context, pending, Toast.LENGTH_SHORT).show() },
-                onMenu = { menu = true },
-            )
-        }
+        GameMenuScreens(menus)
     }
+
+    gameMenu?.let { (system, entry) ->
+        EsdeGameMenu(
+            system = system,
+            entry = entry,
+            controller = controller,
+            onPlay = { launch(entry) },
+            onSubmenu = { dialog -> menus.dialog = dialog },
+            settings = { title, back -> menus.settingsActions(entry, title, menuLabels, back) },
+            reopen = { gameMenu = system to entry },
+            onDismiss = { gameMenu = null },
+        )
+    }
+    GameMenuDialogs(menus)
 
     if (menu) {
         EsdeMenu(paths = paths, onDismiss = { menu = false })
     }
+}
+
+@Composable
+private fun EsdeGameMenu(
+    system: EsdeSystem,
+    entry: RomEntry,
+    controller: HomeController,
+    onPlay: () -> Unit,
+    onSubmenu: (GameDialog) -> Unit,
+    settings: (String, () -> Unit) -> List<MenuAction>,
+    reopen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val title = entry.displayTitle
+    val imported = controller.isImported(entry.key)
+    val favorite = controller.marks.isFavorite(entry.key)
+    val actions = mutableListOf(
+        MenuAction(stringResource(R.string.home_action_play), onPlay),
+        MenuAction(stringResource(if (favorite) R.string.home_action_unfavorite else R.string.home_action_favorite)) { controller.toggleFavorite(entry.key) },
+        MenuAction(stringResource(R.string.home_action_rename)) { onSubmenu(GameDialog.RenameGame(entry.key, title)) },
+        MenuAction(stringResource(R.string.home_add_to_collection)) { onSubmenu(GameDialog.PickCollection(entry.key)) },
+    )
+    actions += settings(title, reopen)
+    val customCollection = system.id.removePrefix("custom:").takeIf { system.kind == SystemKind.CUSTOM_COLLECTION }
+    if (customCollection != null) {
+        val folderId = HomeItem.CustomCollectionItem.folderIdOf(customCollection)
+        actions += MenuAction(stringResource(R.string.home_action_remove_from_collection)) { controller.removeFromCustomCollection(entry.key, folderId) }
+    } else if (system.id == "auto:${EsdeSystems.RECENT}") {
+        actions += MenuAction(stringResource(R.string.home_action_remove_history)) { controller.removeFromCollection(entry.key, CollectionKind.HISTORY) }
+    }
+    actions += MenuAction(stringResource(if (imported) R.string.home_action_delete else R.string.home_action_hide)) {
+        onSubmenu(GameDialog.Delete(entry.key, title, imported))
+    }
+    val fileName = listOfNotNull(entry.file.name, entry.archiveEntry?.substringAfterLast('/')).joinToString(" › ")
+    ActionMenuDialog(title, actions, fileName = fileName, onDismiss = onDismiss)
+}
+
+@Composable
+private fun Busy() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BusyCircle() }
 }
 
 @Composable

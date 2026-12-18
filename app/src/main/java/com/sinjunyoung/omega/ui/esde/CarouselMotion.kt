@@ -41,7 +41,9 @@ class CarouselMotion(
     private var repeatJob: Job? = null
     private val repeater = ScrollRepeater(if (fastScrolling) ScrollRepeater.Medium else ScrollRepeater.Slow)
 
-    val scrolling: Boolean get() = repeater.isScrolling
+    /** True while a held key has reached the fast tier; the gamelist hides the game details then, as ES-DE does. */
+    var scrolling by mutableStateOf(false)
+        private set
 
     fun press(velocity: Int) {
         if (count == 0) {
@@ -57,7 +59,9 @@ class CarouselMotion(
                 val steps = repeater.update((now - last).toInt(), count)
                 last = now
                 repeat(steps) { step(repeater.velocity) }
+                scrolling = repeater.isScrolling
             }
+            scrolling = false
         }
     }
 
@@ -65,6 +69,7 @@ class CarouselMotion(
         repeater.stop()
         repeatJob?.cancel()
         repeatJob = null
+        scrolling = false
     }
 
     fun step(velocity: Int) {

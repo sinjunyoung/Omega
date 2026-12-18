@@ -13,6 +13,8 @@ data class GameInfo(
     val englishTitle: String get() = Titles.pretty(title)
 }
 
+data class GameDetails(val year: Int?, val developers: List<String>, val publishers: List<String>, val genres: List<String>)
+
 object Hangul {
     private val pattern = Regex("[가-힣]")
 

@@ -118,6 +118,37 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         )
     }
 
+    fun details(gameId: Long): GameDetails {
+        val id = arrayOf(gameId.toString())
+        val year = database.rawQuery("SELECT year FROM games WHERE id = ?", id).use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getInt(0) else null
+        }
+        val developers = ArrayList<String>()
+        val publishers = ArrayList<String>()
+        database.rawQuery(
+            "SELECT r.code, c.name FROM game_companies gc JOIN company_roles r ON r.id = gc.role_id JOIN companies c ON c.id = gc.company_id " +
+                "WHERE gc.game_id = ? ORDER BY gc.role_id, gc.company_id",
+            id,
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                when (cursor.getString(0)) {
+                    "developer" -> developers += cursor.getString(1)
+                    "publisher" -> publishers += cursor.getString(1)
+                }
+            }
+        }
+        val genres = ArrayList<String>()
+        database.rawQuery(
+            "SELECT g.name_ko FROM game_genres gg JOIN genres g ON g.id = gg.genre_id WHERE gg.game_id = ? ORDER BY g.sort",
+            id,
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                genres += cursor.getString(0)
+            }
+        }
+        return GameDetails(year, developers, publishers, genres)
+    }
+
     private fun familyOf(system: GameSystem): Array<String> = when (system) {
         GameSystem.GB, GameSystem.GBC -> arrayOf(GameSystem.GB.name, GameSystem.GBC.name)
         else -> arrayOf(system.name)

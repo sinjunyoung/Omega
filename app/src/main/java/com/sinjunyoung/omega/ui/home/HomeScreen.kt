@@ -51,21 +51,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.coresetting.CoreSetting
-import com.sinjunyoung.omega.coresetting.CoreSettingsStore
-import com.sinjunyoung.omega.coresetting.SettingEnv
 import com.sinjunyoung.omega.coresetting.SettingGroup
-import com.sinjunyoung.omega.coresetting.SettingTarget
-import com.sinjunyoung.omega.ui.video.coreSettingChoiceActions
-import com.sinjunyoung.omega.ui.video.coreSettingMenuLabel
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.platform.PlatformProfiles
 import com.sinjunyoung.omega.core.BiosCatalog
 import com.sinjunyoung.omega.core.BiosImporter
-import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.MatchKind
-import com.sinjunyoung.omega.backup.BackupMode
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
@@ -75,16 +68,6 @@ import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.common.MenuSwitch
-import com.sinjunyoung.omega.ui.controls.ControlsScreen
-import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
-import com.sinjunyoung.omega.ui.shader.ShaderScreen
-import com.sinjunyoung.omega.ui.video.scopeChain
-import com.sinjunyoung.omega.ui.video.videoChoiceActions
-import com.sinjunyoung.omega.ui.video.videoItemTitle
-import com.sinjunyoung.omega.ui.video.videoItemsFor
-import com.sinjunyoung.omega.ui.video.videoMenuLabel
-import com.sinjunyoung.omega.video.VideoSettingsStore
-import com.sinjunyoung.omega.platform.VideoItem
 import com.sinjunyoung.omega.ui.theme.ThemeMode
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import com.sinjunyoung.omega.ui.theme.wallpaperInk
@@ -122,41 +105,19 @@ private sealed interface HomeDialog {
 
     data class Rename(val folder: HomeItem.Folder) : HomeDialog
 
-    data class RenameGame(val rom: String, val title: String) : HomeDialog
-
-    data class Delete(val rom: String, val title: String, val imported: Boolean) : HomeDialog
-
     data object LibraryFolders : HomeDialog
 
     data object TileSizePicker : HomeDialog
 
     data class PlatformBios(val system: GameSystem, val games: List<String>) : HomeDialog
 
-    data class PickCollection(val rom: String) : HomeDialog
-
-    data class NewCollection(val rom: String?) : HomeDialog
-
     data class DeleteCollection(val folder: HomeItem.Folder) : HomeDialog
 
     data object Permission : HomeDialog
 
-
-    data class GameSave(val rom: RomEntry, val title: String, val parent: HomeDialog) : HomeDialog
-
-
     data object HiddenGames : HomeDialog
-
-    data class Video(val scope: SettingScope, val system: GameSystem?, val title: String?, val parent: HomeDialog?) : HomeDialog
-
-    data class VideoChoice(val video: Video, val item: VideoItem) : HomeDialog
-
-    data class SystemMenu(val scope: SettingScope, val system: GameSystem, val title: String?, val parent: HomeDialog?) : HomeDialog
-
-    data class CoreSettingChoice(val parent: HomeDialog, val scope: SettingScope, val system: GameSystem?, val setting: CoreSetting, val subtitle: Int) : HomeDialog
 }
 
-
-private data class ScopeRequest(val scopes: List<SettingScope>, val title: String?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,10 +127,12 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val scope = rememberCoroutineScope()
     val images = remember { TileImages(controller::thumbnailFor, controller::iconFor, controller::boxartFor) }
     val paths = remember { AppPaths(context) }
-    val coreChoices = remember { CoreChoices(context, paths) }
-    val coreSettingStore = remember { CoreSettingsStore(context) }
+    val menus = rememberGameMenuHost(controller)
+    val coreChoices = menus.coreChoices
+    val coreSettingStore = menus.coreSettingStore
     var autoLoadState by remember { mutableStateOf(coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoLoadState)) }
-    val backupUi = remember { SaveBackupUi(context, scope) }
+    LaunchedEffect(menus.settingsRevision) { autoLoadState = coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoLoadState) }
+    val backupUi = menus.backupUi
 
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastPlayed by rememberSaveable { mutableStateOf<String?>(null) }
@@ -184,9 +147,6 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     }
     var menuSection by remember { mutableStateOf<HomeMenuSection?>(null) }
     var addExpanded by remember { mutableStateOf(false) }
-    var controls by remember { mutableStateOf<ScopeRequest?>(null) }
-    var shaders by remember { mutableStateOf<ScopeRequest?>(null) }
-    var gpu by remember { mutableStateOf<ScopeRequest?>(null) }
     var showUpdates by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -264,27 +224,6 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         }
     }
 
-    fun coreIdFor(scope: SettingScope, system: GameSystem?): String? {
-        system ?: return null
-        return when (scope) {
-            is SettingScope.Game -> controller.roms[scope.romKey]?.let { coreChoices.resolve(it) }?.id
-            else -> coreChoices.systemDefault(system)?.id
-        }
-    }
-
-    fun coreSettingsFor(scope: SettingScope, system: GameSystem?, group: SettingGroup): List<CoreSetting> {
-        system ?: return emptyList()
-        val rom = (scope as? SettingScope.Game)?.let { controller.roms[it.romKey] }
-        val target = SettingTarget(system, coreIdFor(scope, system), game = rom != null, board = rom?.let(controller::arcadeBoard))
-        return CoreSetting.available(target, group)
-    }
-
-    fun settingEnvFor(scope: SettingScope, system: GameSystem?): SettingEnv? {
-        system ?: return null
-        val rom = (scope as? SettingScope.Game)?.let { controller.roms[it.romKey] }
-        return SettingEnv(context, system, rom, coreChoices, paths.system)
-    }
-
     fun addFolder() {
         if (StorageAccess.granted(context)) {
             folderPicker.launch(null)
@@ -350,10 +289,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                     if (PlatformProfiles.of(system).needsBios(controller.arcadeBoards(target.games))) {
                         add(MenuAction(stringResource(R.string.home_bios_settings)) { dialog = HomeDialog.PlatformBios(system, target.games) })
                     }
-                    add(MenuAction(stringResource(R.string.controls_title)) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
-                    add(MenuAction(stringResource(R.string.game_menu_graphics)) { dialog = HomeDialog.Video(SettingScope.Platform(system), system, null, parent) })
-                    if (coreSettingsFor(SettingScope.Platform(system), system, SettingGroup.System).isNotEmpty()) {
-                        add(MenuAction(stringResource(R.string.game_menu_system)) { dialog = HomeDialog.SystemMenu(SettingScope.Platform(system), system, null, parent) })
+                    add(MenuAction(stringResource(R.string.controls_title)) { menus.controls = ScopeRequest(SettingScope.chainFor(system), null) })
+                    add(MenuAction(stringResource(R.string.game_menu_graphics)) { menus.dialog = GameDialog.Video(SettingScope.Platform(system), system, null, parent?.let { p -> { dialog = p } }) })
+                    if (menus.coreSettingsFor(SettingScope.Platform(system), system, SettingGroup.System).isNotEmpty()) {
+                        add(MenuAction(stringResource(R.string.game_menu_system)) { menus.dialog = GameDialog.SystemMenu(SettingScope.Platform(system), system, null, parent?.let { p -> { dialog = p } }) })
                     }
                 }
                 add(rename)
@@ -396,7 +335,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     text = { Text(stringResource(R.string.home_add_collection)) },
                                     onClick = {
                                         addExpanded = false
-                                        dialog = HomeDialog.NewCollection(null)
+                                        menus.dialog = GameDialog.NewCollection(null)
                                     },
                                 )
                                 DropdownMenuItem(
@@ -434,14 +373,14 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                             text = { Text(stringResource(R.string.controls_title)) },
                                             onClick = {
                                                 menuExpanded = false
-                                                controls = ScopeRequest(listOf(SettingScope.Global), null)
+                                                menus.controls = ScopeRequest(listOf(SettingScope.Global), null)
                                             },
                                         )
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.game_menu_graphics)) },
                                             onClick = {
                                                 menuExpanded = false
-                                                dialog = HomeDialog.Video(SettingScope.Global, null, null, null)
+                                                menus.dialog = GameDialog.Video(SettingScope.Global, null, null, null)
                                             },
                                         )
                                         DropdownMenuItem(
@@ -690,7 +629,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         images = images,
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        focusEnabled = !folderOpen && controls == null && shaders == null && gpu == null && !showUpdates,
+                        focusEnabled = !folderOpen && !menus.screenOpen && !showUpdates,
                         focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
@@ -733,17 +672,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             openFolderId = null
         }
 
-        controls?.let { request ->
-            ControlsScreen(scopes = request.scopes, gameTitle = request.title, onClose = { controls = null })
-        }
-
-        shaders?.let { request ->
-            ShaderScreen(scopes = request.scopes, gameTitle = request.title, live = null, onClose = { shaders = null })
-        }
-
-        gpu?.let { request ->
-            GpuDriverScreen(scopes = request.scopes, gameTitle = request.title, currentInfo = null, inGame = false, onClose = { gpu = null })
-        }
+        GameMenuScreens(menus)
 
         if (showUpdates) {
             UpdatesScreen(onClose = { showUpdates = false })
@@ -751,7 +680,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     }
 
     val readyApp = UpdateCenter.readyApp
-    if (readyApp != null && !showUpdates && controls == null && shaders == null && gpu == null) {
+    if (readyApp != null && !showUpdates && !menus.screenOpen) {
         ConfirmDialog(
             title = stringResource(R.string.update_ready_title),
             message = stringResource(R.string.update_ready_message, readyApp.release.version),
@@ -760,7 +689,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         )
     }
 
-    SaveBackupDialogs(backupUi)
+    GameMenuDialogs(menus)
 
     when (val current = dialog) {
         null -> Unit
@@ -777,10 +706,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 if (controller.marks.isFavorite(tile.rom)) R.string.home_action_unfavorite else R.string.home_action_favorite,
             )
             val renameLabel = stringResource(R.string.home_action_rename)
-            val controlsLabel = stringResource(R.string.controls_title)
-            val graphicsLabel = stringResource(R.string.game_menu_graphics)
-            val saveLabel = stringResource(R.string.home_submenu, stringResource(R.string.backup_menu))
-            val systemLabel = stringResource(R.string.game_menu_system)
+            val settingLabels = gameMenuLabels()
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collectionAddLabel = stringResource(R.string.home_add_to_collection)
             val collectionRemoveLabel = stringResource(R.string.home_action_remove_from_collection)
@@ -789,19 +715,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val actions = mutableListOf(
                 MenuAction(playLabel) { play(tile.rom) },
                 MenuAction(favoriteLabel) { controller.toggleFavorite(tile.rom) },
-                MenuAction(renameLabel) { dialog = HomeDialog.RenameGame(tile.rom, title) },
+                MenuAction(renameLabel) { menus.dialog = GameDialog.RenameGame(tile.rom, title) },
                 MenuAction(addLabel) { dialog = HomeDialog.PickFolder(tile.rom) },
-                MenuAction(collectionAddLabel) { dialog = HomeDialog.PickCollection(tile.rom) },
+                MenuAction(collectionAddLabel) { menus.dialog = GameDialog.PickCollection(tile.rom) },
             )
             val entry = tile.entry
             if (entry != null) {
-                actions += MenuAction(controlsLabel) { controls = ScopeRequest(SettingScope.chainFor(entry), title) }
-                actions += MenuAction(graphicsLabel) { dialog = HomeDialog.Video(SettingScope.Game(entry.system, entry.key), entry.system, title, current) }
-                val gameScope = SettingScope.Game(entry.system, entry.key)
-                if (coreSettingsFor(gameScope, entry.system, SettingGroup.System).isNotEmpty()) {
-                    actions += MenuAction(systemLabel) { dialog = HomeDialog.SystemMenu(gameScope, entry.system, title, current) }
-                }
-                actions += MenuAction(saveLabel) { dialog = HomeDialog.GameSave(entry, title, current) }
+                actions += menus.settingsActions(entry, title, settingLabels) { dialog = current }
             }
             when {
                 customCollection != null -> actions += MenuAction(collectionRemoveLabel) {
@@ -814,7 +734,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 current.folderId != null -> actions += MenuAction(removeLabel) { controller.removeFromFolder(tile.rom) }
                 else -> actions += MenuAction(moveLabel) { movingKey = tile.key }
             }
-            actions += MenuAction(deleteLabel) { dialog = HomeDialog.Delete(tile.rom, title, imported) }
+            actions += MenuAction(deleteLabel) { menus.dialog = GameDialog.Delete(tile.rom, title, imported) }
             val fileName = listOfNotNull(File(tile.rom).name, tile.entry?.archiveEntry?.substringAfterLast('/')).joinToString(" › ")
             ActionMenuDialog(title, actions, subtitle = matchStatus(tile.entry), fileName = fileName) { if (dialog === current) dialog = null }
         }
@@ -847,19 +767,6 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             onConfirm = { controller.rename(current.folder.id, it) },
             onDismiss = { if (dialog === current) dialog = null },
         )
-        is HomeDialog.RenameGame -> TextInputDialog(
-            title = stringResource(R.string.home_rename_game),
-            initial = current.title,
-            onConfirm = { controller.retitle(current.rom, it) },
-            onDismiss = { if (dialog === current) dialog = null },
-            onReset = { controller.retitle(current.rom, null) },
-        )
-        is HomeDialog.Delete -> ConfirmDialog(
-            title = stringResource(if (current.imported) R.string.home_delete_title else R.string.home_hide_title),
-            message = stringResource(if (current.imported) R.string.home_delete_message else R.string.home_hide_message, current.title),
-            onConfirm = { scope.launch { controller.delete(current.rom) } },
-            onDismiss = { if (dialog === current) dialog = null },
-        )
         HomeDialog.LibraryFolders -> LibraryFoldersDialog(
             folders = controller.folders,
             onAdd = {
@@ -885,90 +792,6 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 onDismiss = { if (dialog === current) dialog = null },
             )
         }
-        is HomeDialog.PickCollection -> {
-            val actions = listOf(
-                MenuAction(stringResource(R.string.home_new_collection)) { dialog = HomeDialog.NewCollection(current.rom) },
-            ) + controller.customCollections()
-                .filter { current.rom !in it.games }
-                .map { folder -> MenuAction(folder.name) { controller.addToFolder(current.rom, folder.id) } }
-            ActionMenuDialog(stringResource(R.string.home_add_to_collection), actions) { if (dialog === current) dialog = null }
-        }
-        is HomeDialog.NewCollection -> TextInputDialog(
-            title = stringResource(R.string.home_new_collection),
-            initial = stringResource(R.string.home_new_collection_name),
-            onConfirm = { name ->
-                val folderId = controller.createCollection(name)
-                current.rom?.let { controller.addToFolder(it, folderId) }
-            },
-            onDismiss = { if (dialog === current) dialog = null },
-        )
-        is HomeDialog.Video -> {
-            val videoStore = remember { VideoSettingsStore(context) }
-            ActionMenuDialog(
-                title = current.title ?: current.system?.let { stringResource(it.shortNameRes) } ?: stringResource(R.string.game_menu_graphics),
-                actions = videoItemsFor(current.scope, current.system, coreIdFor(current.scope, current.system)).map { item ->
-                    MenuAction(videoMenuLabel(videoStore, current.scope, current.system, item)) {
-                        when (item) {
-                            VideoItem.Shader -> shaders = ScopeRequest(scopeChain(current.scope), current.title)
-                            VideoItem.GpuDriver -> gpu = ScopeRequest(scopeChain(current.scope), current.title)
-                            else -> dialog = HomeDialog.VideoChoice(current, item)
-                        }
-                    }
-                } + coreSettingsFor(current.scope, current.system, SettingGroup.Graphics).map { setting ->
-                    MenuAction(coreSettingMenuLabel(coreSettingStore, current.scope, setting, settingEnvFor(current.scope, current.system))) {
-                        dialog = HomeDialog.CoreSettingChoice(current, current.scope, current.system, setting, R.string.game_menu_graphics)
-                    }
-                },
-                subtitle = stringResource(R.string.game_menu_graphics),
-                onBack = current.parent?.let { parent -> { dialog = parent } },
-                onDismiss = { if (dialog === current) dialog = null },
-            )
-        }
-        is HomeDialog.SystemMenu -> ActionMenuDialog(
-            title = current.title ?: stringResource(current.system.shortNameRes),
-            actions = coreSettingsFor(current.scope, current.system, SettingGroup.System).map { setting ->
-                MenuAction(coreSettingMenuLabel(coreSettingStore, current.scope, setting, settingEnvFor(current.scope, current.system))) {
-                    dialog = HomeDialog.CoreSettingChoice(current, current.scope, current.system, setting, R.string.game_menu_system)
-                }
-            },
-            subtitle = stringResource(R.string.game_menu_system),
-            onBack = current.parent?.let { parent -> { dialog = parent } },
-            onDismiss = { if (dialog === current) dialog = null },
-        )
-        is HomeDialog.CoreSettingChoice -> ActionMenuDialog(
-            title = stringResource(current.setting.titleRes),
-            actions = coreSettingChoiceActions(coreSettingStore, current.scope, current.setting, settingEnvFor(current.scope, current.system)) {
-                if (current.setting == CoreSetting.AutoLoadState && current.scope == SettingScope.Global) {
-                    autoLoadState = coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoLoadState)
-                }
-                dialog = current.parent
-            },
-            subtitle = stringResource(current.subtitle),
-            onBack = { dialog = current.parent },
-            onDismiss = { if (dialog === current) dialog = null },
-        )
-        is HomeDialog.VideoChoice -> {
-            val videoStore = remember { VideoSettingsStore(context) }
-            ActionMenuDialog(
-                title = videoItemTitle(current.item),
-                actions = videoChoiceActions(videoStore, current.video.scope, current.video.system, coreIdFor(current.video.scope, current.video.system), current.item) { dialog = current.video },
-                subtitle = stringResource(R.string.game_menu_graphics),
-                onBack = { dialog = current.video },
-                onDismiss = { if (dialog === current) dialog = null },
-            )
-        }
-        is HomeDialog.GameSave -> ActionMenuDialog(
-            title = current.title,
-            actions = listOf(
-                MenuAction(stringResource(R.string.backup_upload_save)) { backupUi.backup(current.rom, BackupMode.Save) },
-                MenuAction(stringResource(R.string.backup_upload_state)) { backupUi.backup(current.rom, BackupMode.State) },
-                MenuAction(stringResource(R.string.backup_restore_save)) { backupUi.chooseRestore(current.rom, current.title, BackupMode.Save) },
-                MenuAction(stringResource(R.string.backup_restore_state)) { backupUi.chooseRestore(current.rom, current.title, BackupMode.State) },
-            ),
-            subtitle = stringResource(R.string.backup_menu_hint),
-            onBack = { dialog = current.parent },
-            onDismiss = { if (dialog === current) dialog = null },
-        )
         HomeDialog.HiddenGames -> {
             val hidden = controller.hiddenRoms()
             if (hidden.isEmpty()) {

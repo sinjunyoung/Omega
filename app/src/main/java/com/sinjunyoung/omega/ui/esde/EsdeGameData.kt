@@ -1,0 +1,76 @@
+package com.sinjunyoung.omega.ui.esde
+
+import android.content.Context
+import android.util.LruCache
+import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.core.CoreChoices
+import com.sinjunyoung.omega.core.CoreRegistry
+import com.sinjunyoung.omega.coresetting.CoreSetting
+import com.sinjunyoung.omega.coresetting.CoreSettingsStore
+import com.sinjunyoung.omega.esde.GameMeta
+import com.sinjunyoung.omega.gamedb.GameDatabase
+import com.sinjunyoung.omega.gamedb.GameDetails
+import com.sinjunyoung.omega.home.HomeController
+import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.scope.SettingScope
+import java.io.File
+
+/** What ES-DE reads from gamelist.xml and the media folders, taken from Omega's own data instead. */
+class EsdeGameData(private val context: Context, private val controller: HomeController) {
+    private val coreChoices = CoreChoices(context, AppPaths(context))
+    private val coreSettings = CoreSettingsStore(context)
+    private val details = LruCache<Long, GameDetails>(256)
+
+    /** The box art the home screen shows; ES-DE's cover and 3dbox image types use it. */
+    fun boxart(entry: RomEntry): File? {
+        controller.boxartFor(entry)?.takeIf { it.isFile }?.let { return it }
+        val thumbnail = controller.thumbnailFor(entry)?.takeIf { it.isFile }
+        val icon = controller.iconFor(entry)?.takeIf { it.isFile }
+        return if (entry.prefersIcon) icon ?: thumbnail else thumbnail ?: icon
+    }
+
+    /** The first of [types] Omega has media for, as ES-DE's setGameImage walks them; null when none. */
+    fun media(types: List<String>, entry: RomEntry): String? {
+        for (type in types) {
+            when (type) {
+                "cover", "3dbox" -> boxart(entry)?.let { return it.path }
+                "none" -> return null
+            }
+        }
+        return null
+    }
+
+    fun altEmulator(entry: RomEntry): String? {
+        val id = coreSettings.own(SettingScope.Game(entry.system, entry.key), CoreSetting.Core) ?: return null
+        return CoreRegistry.byId(entry.system, id)?.displayName
+    }
+
+    fun canLaunch(entry: RomEntry): Boolean = CoreRegistry.coresFor(entry.system).any { coreChoices.isUsable(it, entry) }
+
+    fun shortName(entry: RomEntry): String = context.getString(entry.system.shortNameRes)
+
+    fun meta(system: EsdeSystem, entry: RomEntry, favorite: Boolean): GameMeta {
+        val info = entry.info?.let { info ->
+            synchronized(details) { details.get(info.id) } ?: runCatching { GameDatabase.get(context).details(info.id) }.getOrNull()?.also {
+                synchronized(details) { details.put(info.id, it) }
+            }
+        }
+        return GameMeta(
+            name = entry.displayTitle,
+            fileName = entry.file.name,
+            fileStem = entry.file.nameWithoutExtension,
+            systemName = system.name,
+            systemFullName = system.fullName,
+            sourceSystemName = EsdeSystemNames.folder(entry.system),
+            sourceSystemFullName = context.getString(entry.system.nameRes),
+            favorite = favorite,
+            developer = info?.developers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            publisher = info?.publishers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            genre = info?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            year = info?.year,
+            emulator = coreChoices.resolve(entry)?.displayName,
+            altEmulator = altEmulator(entry),
+            customCollectionName = system.customCollectionName,
+        )
+    }
+}

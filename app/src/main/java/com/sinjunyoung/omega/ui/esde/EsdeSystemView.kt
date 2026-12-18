@@ -30,6 +30,7 @@ import com.sinjunyoung.omega.esde.CarouselConfig
 import com.sinjunyoung.omega.esde.CarouselLayout
 import com.sinjunyoung.omega.esde.CarouselType
 import com.sinjunyoung.omega.esde.LetterCase
+import com.sinjunyoung.omega.esde.applyLetterCase
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -244,7 +245,7 @@ private fun DrawScope.drawPages(
     }
 }
 
-private fun DrawScope.drawNode(node: EsdeNode, boxes: Map<TextNode, TextBox>, parent: Affine, dimming: Float, opacity: Float) {
+internal fun DrawScope.drawNode(node: EsdeNode, boxes: Map<TextNode, TextBox>, parent: Affine, dimming: Float, opacity: Float) {
     when (node) {
         is ImageNode -> {
             val bitmap = node.bitmap ?: return

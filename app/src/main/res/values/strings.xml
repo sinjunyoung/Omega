@@ -465,7 +465,8 @@
     <string name="esde_theme_hint">Put ES-DE themes in %1$s</string>
     <string name="esde_game_count">%1$d games</string>
     <string name="esde_favorite_count">%1$d favorites</string>
-    <string name="esde_gamelist_pending">The game list screen for themes is not ready yet</string>
+    <string name="esde_yes">Yes</string>
+    <string name="esde_no">No</string>
     <string name="esde_theme_missing">Theme not found. Pick another theme from the menu.</string>
     <string name="esde_no_games">No games yet. Add a folder with the light or dark theme first.</string>
     <string name="esde_menu_title">Theme</string>

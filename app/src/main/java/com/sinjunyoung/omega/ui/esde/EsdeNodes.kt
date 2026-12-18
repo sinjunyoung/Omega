@@ -12,6 +12,7 @@ import com.sinjunyoung.omega.esde.SizeMode
 import com.sinjunyoung.omega.esde.ThemeElement
 import com.sinjunyoung.omega.esde.VAlign
 import com.sinjunyoung.omega.esde.Vec2
+import com.sinjunyoung.omega.esde.applyLetterCase
 import java.io.File
 
 enum class Stationary { NEVER, ALWAYS, WITHIN_VIEW, BETWEEN_VIEWS }
@@ -108,22 +109,6 @@ object EsdeTransforms {
         }
         return transform.translate(Affine.round(-origin.x * size.x), Affine.round(-origin.y * size.y))
     }
-}
-
-fun applyLetterCase(value: String, letterCase: LetterCase): String = when (letterCase) {
-    LetterCase.UPPERCASE -> value.uppercase()
-    LetterCase.LOWERCASE -> value.lowercase()
-    LetterCase.CAPITALIZE -> {
-        val lower = value.lowercase()
-        val builder = StringBuilder(lower.length)
-        var startOfWord = true
-        for (char in lower) {
-            builder.append(if (startOfWord && char.isLetter()) char.uppercaseChar() else char)
-            startOfWord = !char.isLetterOrDigit()
-        }
-        builder.toString()
-    }
-    else -> value
 }
 
 fun stationaryOf(value: String?): Stationary = when (value) {
