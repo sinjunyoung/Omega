@@ -226,6 +226,11 @@ fun NetworkShareDialog(saved: List<NetShare>, onAdd: (NetShare) -> Unit, onDismi
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        Text(
+                            stringResource(R.string.network_password_kept),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     is NetStep.Shares -> {
                         if (current.shares.isEmpty()) {

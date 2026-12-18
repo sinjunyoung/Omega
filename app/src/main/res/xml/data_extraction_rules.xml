@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: network folders (with their encrypted passwords) are neither backed up nor moved to a new device. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="omega_network.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="omega_network.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -5,7 +5,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** The SMB shares added as library sources, in the app's private preferences. */
+/**
+ * The SMB shares added as library sources, in the app's private preferences. Passwords are kept
+ * encrypted with a key of the Android Keystore ([SecretBox]), and the file is left out of Android's
+ * backups (res/xml/backup_rules.xml, data_extraction_rules.xml): it stays on this device.
+ */
 class NetShares(context: Context) {
     private val preferences = context.applicationContext.getSharedPreferences("omega_network", Context.MODE_PRIVATE)
 
@@ -15,7 +19,13 @@ class NetShares(context: Context) {
 
     fun all(): List<NetShare> = try {
         val array = JSONArray(preferences.getString(KEY_SHARES, "[]"))
-        (0 until array.length()).map { read(array.getJSONObject(it)) }
+        val objects = (0 until array.length()).map { array.getJSONObject(it) }
+        val shares = objects.map(::read)
+        // Saved before passwords were encrypted: written again in the new form, the plain text dropped.
+        if (objects.any { it.optString("password").isNotEmpty() }) {
+            runCatching { write(shares) }
+        }
+        shares
     } catch (e: Exception) {
         emptyList()
     }
@@ -46,7 +56,7 @@ class NetShares(context: Context) {
         share = json.getString("share"),
         folder = json.optString("folder"),
         user = json.optString("user"),
-        password = json.optString("password"),
+        password = json.optString("secret").takeIf { it.isNotEmpty() }?.let(SecretBox::open) ?: json.optString("password"),
         domain = json.optString("domain"),
     )
 
@@ -60,7 +70,7 @@ class NetShares(context: Context) {
                     .put("share", share.share)
                     .put("folder", share.folder)
                     .put("user", share.user)
-                    .put("password", share.password)
+                    .put("secret", SecretBox.seal(share.password))
                     .put("domain", share.domain),
             )
         }

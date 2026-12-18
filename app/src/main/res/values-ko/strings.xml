@@ -650,4 +650,5 @@
     <string name="network_pick_folder">게임이 있는 폴더로 들어간 다음 추가해 주세요.</string>
     <string name="network_add_here">이 폴더 추가</string>
     <string name="network_back">뒤로</string>
+    <string name="network_password_kept">비밀번호는 이 기기에만 암호화해서 저장돼요.</string>
 </resources>
