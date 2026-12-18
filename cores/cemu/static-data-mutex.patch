@@ -1,0 +1,73 @@
+diff --git a/src/Common/CafeStaticVar.cpp b/src/Common/CafeStaticVar.cpp
+index 22bb124..d0993dc 100644
+--- a/src/Common/CafeStaticVar.cpp
++++ b/src/Common/CafeStaticVar.cpp
+@@ -13,13 +13,21 @@ namespace
+ 
+ 	std::unique_ptr<VHeap> s_iosuStaticDataHeap{};
+ 	std::set<CafeStaticData*> s_iosuStaticDataBlocks;
+-	std::mutex s_cafeStaticDataMutex;
++
++	// Never destroyed: CafeStaticVars in other files (nfc.cpp's array among them) are
++	// destroyed at dlclose in an order nothing fixes, and some ran after this mutex was
++	// gone - bionic aborts on locking a destroyed mutex.
++	std::mutex& CafeStaticDataMutex()
++	{
++		static std::mutex* mutex = new std::mutex();
++		return *mutex;
++	}
+ }
+ 
+ CafeStaticVarBase::CafeStaticVarBase(CafeStaticData& owner, uint32 size, uint32 alignment)
+ 	: m_owner(&owner), m_size(size), m_alignment(alignment)
+ {
+-	std::unique_lock _l(s_cafeStaticDataMutex);
++	std::unique_lock _l(CafeStaticDataMutex());
+ 	if (!owner.m_vars)
+ 		owner.m_vars = new std::vector<CafeStaticVarBase*>();
+ 	owner.m_vars->push_back(this);
+@@ -27,7 +35,7 @@ CafeStaticVarBase::CafeStaticVarBase(CafeStaticData& owner, uint32 size, uint32
+ 
+ CafeStaticVarBase::~CafeStaticVarBase()
+ {
+-	std::unique_lock _l(s_cafeStaticDataMutex);
++	std::unique_lock _l(CafeStaticDataMutex());
+ 	if (m_owner)
+ 	{
+ 		cemu_assert(!m_owner->IsAllocated());
+@@ -37,7 +45,7 @@ CafeStaticVarBase::~CafeStaticVarBase()
+ 
+ bool CafeStaticData::HasAnyAllocations()
+ {
+-	std::unique_lock _l(s_cafeStaticDataMutex);
++	std::unique_lock _l(CafeStaticDataMutex());
+ 	return !s_iosuStaticDataBlocks.empty();
+ }
+ 
+@@ -46,7 +54,7 @@ void coreinit_freeToSysArea(MPTR mem);
+ 
+ void CafeStaticData::Allocate()
+ {
+-	std::unique_lock _l(s_cafeStaticDataMutex);
++	std::unique_lock _l(CafeStaticDataMutex());
+ 	if (!m_vars)
+ 		return; // empty
+ 	// register this static block
+@@ -93,7 +101,7 @@ void CafeStaticData::Allocate()
+ 
+ void CafeStaticData::Deallocate()
+ {
+-	std::unique_lock _l(s_cafeStaticDataMutex);
++	std::unique_lock _l(CafeStaticDataMutex());
+ 	if (!m_vars)
+ 		return; // empty
+ 	cemu_assert(m_allocation);
+@@ -113,7 +121,7 @@ void CafeStaticData::Deallocate()
+ 
+ CafeStaticData::~CafeStaticData()
+ {
+-	std::unique_lock _l(s_cafeStaticDataMutex);
++	std::unique_lock _l(CafeStaticDataMutex());
+ 	for (auto& it : *m_vars)
+ 		it->m_owner = nullptr;
+ 	delete m_vars;
