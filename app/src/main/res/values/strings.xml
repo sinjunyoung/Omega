@@ -511,6 +511,15 @@
     <string name="esde_favorite_count">%1$d favorites</string>
     <string name="esde_yes">Yes</string>
     <string name="esde_no">No</string>
+    <string name="esde_menu_clock">Display clock</string>
+    <string name="esde_menu_help_prompts">On-screen help</string>
+    <string name="esde_help_choose">choose</string>
+    <string name="esde_help_select">select</string>
+    <string name="esde_help_back">back</string>
+    <string name="esde_help_menu">menu</string>
+    <string name="esde_help_options">options</string>
+    <string name="esde_help_system">system</string>
+    <string name="esde_help_favorites">Favorites</string>
     <string name="esde_unknown">unknown</string>
     <string name="esde_never">never</string>
     <plurals name="esde_minutes">

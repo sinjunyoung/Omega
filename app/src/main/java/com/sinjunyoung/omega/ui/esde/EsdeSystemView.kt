@@ -29,12 +29,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.esde.Affine
 import com.sinjunyoung.omega.esde.CarouselConfig
 import com.sinjunyoung.omega.esde.CarouselLayout
 import com.sinjunyoung.omega.esde.CarouselType
+import com.sinjunyoung.omega.esde.HelpPrompt
 import com.sinjunyoung.omega.esde.LetterCase
+import com.sinjunyoung.omega.esde.SystemKind
 import com.sinjunyoung.omega.esde.applyLetterCase
 import com.sinjunyoung.omega.home.PlayStat
 import com.sinjunyoung.omega.library.RomEntry
@@ -61,6 +65,8 @@ fun EsdeSystemView(
     onOpen: (SystemPage) -> Unit,
     onSystemMenu: (SystemPage) -> Unit,
     onMenu: () -> Unit,
+    /** ES-DE's own icons (help, system status). */
+    builtins: java.io.File? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -99,6 +105,15 @@ fun EsdeSystemView(
             }
         }
     }
+
+    val overlayHits = remember { OverlayHits() }
+    val currentOnOpen by rememberUpdatedState(onOpen)
+    val currentOnSystemMenu by rememberUpdatedState(onSystemMenu)
+    val currentOnMenu by rememberUpdatedState(onMenu)
+    val chooseLabel = stringResource(R.string.esde_help_choose)
+    val selectLabel = stringResource(R.string.esde_help_select)
+    val optionsLabel = stringResource(R.string.esde_help_options)
+    val menuLabel = stringResource(R.string.esde_help_menu)
 
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -164,6 +179,10 @@ fun EsdeSystemView(
             .pointerInput(data) {
                 detectTapGestures(
                     onTap = { offset ->
+                        // A help entry does what its button does.
+                        if (overlayHits.tap(offset)) {
+                            return@detectTapGestures
+                        }
                         val items = CarouselLayout.items(config, motion.entryCam, pages.size, motion.positiveDirection)
                         val hit = CarouselRenderer.hitTest(config, visuals, items, offset.x, offset.y) ?: return@detectTapGestures
                         if (hit == motion.cursor && !motion.animating) {
@@ -299,6 +318,25 @@ fun EsdeSystemView(
                 }
             }
         }
+
+        // SystemView::getHelpPrompts (the carousel's direction, select) and ViewController's start menu; Omega's system
+        // menu on the back (select) button too, for the systems that have one.
+        val page = pages.getOrNull(cursor)
+        val prompts = remember(page, horizontal, chooseLabel) {
+            if (page == null) {
+                emptyList()
+            } else {
+                buildList {
+                    add(HelpAction(HelpPrompt(if (horizontal) "left/right" else "up/down", chooseLabel), null))
+                    add(HelpAction(HelpPrompt("a", selectLabel)) { currentOnOpen(page) })
+                    if (page.system.kind != SystemKind.AUTO_COLLECTION) {
+                        add(HelpAction(HelpPrompt("back", optionsLabel)) { currentOnSystemMenu(page) })
+                    }
+                    add(HelpAction(HelpPrompt("start", menuLabel)) { currentOnMenu() })
+                }
+            }
+        }
+        EsdeOverlayLayer(page?.overlays, prompts, screen, assets, builtins, overlayHits)
     }
 }
 

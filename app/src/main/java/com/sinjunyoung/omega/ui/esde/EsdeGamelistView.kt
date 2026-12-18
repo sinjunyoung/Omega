@@ -53,7 +53,9 @@ import com.sinjunyoung.omega.esde.GamelistText
 import com.sinjunyoung.omega.esde.GridLayout
 import com.sinjunyoung.omega.esde.HAlign
 import com.sinjunyoung.omega.esde.ImageFrame
+import com.sinjunyoung.omega.esde.HelpPrompt
 import com.sinjunyoung.omega.esde.LetterCase
+import com.sinjunyoung.omega.esde.SystemKind
 import com.sinjunyoung.omega.esde.MetadataLabels
 import com.sinjunyoung.omega.esde.ScrollRepeater
 import com.sinjunyoung.omega.esde.TextScroll
@@ -98,6 +100,8 @@ fun EsdeGamelistView(
     onGameMenu: (RomEntry) -> Unit,
     onMenu: () -> Unit,
     onSystem: (Int) -> Unit,
+    /** ES-DE's own icons (help, system status). */
+    builtins: java.io.File? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -345,6 +349,40 @@ fun EsdeGamelistView(
         carousel?.jumpTo(target)
     }
 
+    // GamelistView::getHelpPrompts with Omega's buttons: L/R system, A select, B back, select options (the game menu),
+    // Y favorites, and ViewController's start menu. Omega has no media viewer (X) or random game.
+    val overlayHits = remember { OverlayHits() }
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnLaunch by rememberUpdatedState(onLaunch)
+    val currentOnBack by rememberUpdatedState(onBack)
+    val currentOnFavorite by rememberUpdatedState(onFavorite)
+    val currentOnGameMenu by rememberUpdatedState(onGameMenu)
+    val currentOnMenu by rememberUpdatedState(onMenu)
+    val currentOnSystem by rememberUpdatedState(onSystem)
+    val helpLabels = listOf(
+        stringResource(R.string.esde_help_system), stringResource(R.string.esde_help_select), stringResource(R.string.esde_help_back),
+        stringResource(R.string.esde_help_options), stringResource(R.string.esde_help_favorites), stringResource(R.string.esde_help_menu),
+    )
+    val prompts = remember(data, helpLabels) {
+        val system = helpLabels[0]
+        val select = helpLabels[1]
+        val back = helpLabels[2]
+        val options = helpLabels[3]
+        val favorites = helpLabels[4]
+        val menu = helpLabels[5]
+        buildList {
+            add(HelpAction(HelpPrompt("lr", system)) { currentOnSystem(1) })
+            add(HelpAction(HelpPrompt("a", select)) { currentSelected?.let(currentOnLaunch) })
+            add(HelpAction(HelpPrompt("b", back)) { currentOnBack() })
+            add(HelpAction(HelpPrompt("back", options)) { currentSelected?.let(currentOnGameMenu) })
+            // Only game systems have the favorites prompt (isGameSystem).
+            if (data.system.kind == SystemKind.GAMES) {
+                add(HelpAction(HelpPrompt("y", favorites)) { currentSelected?.let(currentOnFavorite) })
+            }
+            add(HelpAction(HelpPrompt("start", menu)) { currentOnMenu() })
+        }
+    }
+
     // Animations play from the start whenever the view is shown (GamelistView::onShow's resetComponent).
     val animations = remember(data) { data.slots.mapNotNull { (it as? GamelistSlot.Static)?.node as? AnimationNode } }
     AnimationTicker(animations)
@@ -468,6 +506,10 @@ fun EsdeGamelistView(
                 }
                 detectTapGestures(
                     onTap = { offset ->
+                        // A help entry does what its button does.
+                        if (overlayHits.tap(offset)) {
+                            return@detectTapGestures
+                        }
                         val index = hit(offset.x, offset.y) ?: return@detectTapGestures
                         val current = list?.cursor ?: carousel?.cursor
                         val settled = carousel?.animating != true
@@ -600,6 +642,8 @@ fun EsdeGamelistView(
                 }
             }
         }
+
+        EsdeOverlayLayer(data.overlays, prompts, screen, assets, builtins, overlayHits)
     }
 }
 

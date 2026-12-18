@@ -53,6 +53,8 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
     val light = stringResource(R.string.theme_light)
     val themeLabel = stringResource(R.string.esde_menu_theme)
     val soundsLabel = stringResource(R.string.esde_menu_navigation_sounds)
+    val clockLabel = stringResource(R.string.esde_menu_clock)
+    val helpLabel = stringResource(R.string.esde_menu_help_prompts)
     val variantLabel = variant?.let { stringResource(R.string.esde_menu_variant, label(it.labels, it.name, language)) }
     val schemeLabel = scheme?.let { stringResource(R.string.esde_menu_color_scheme, label(it.labels, it.name, language)) }
     val checkFormat = stringResource(R.string.esde_selected)
@@ -137,6 +139,18 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
                 add(
                     MenuAction(selected(soundsLabel, ThemeSettings.navigationSounds)) {
                         ThemeSettings.updateNavigationSounds(context, !ThemeSettings.navigationSounds)
+                        open(EsdeMenuPage.Theme)
+                    },
+                )
+                add(
+                    MenuAction(selected(clockLabel, ThemeSettings.esdeClock)) {
+                        ThemeSettings.updateClock(context, !ThemeSettings.esdeClock)
+                        open(EsdeMenuPage.Theme)
+                    },
+                )
+                add(
+                    MenuAction(selected(helpLabel, ThemeSettings.esdeHelpPrompts)) {
+                        ThemeSettings.updateHelpPrompts(context, !ThemeSettings.esdeHelpPrompts)
                         open(EsdeMenuPage.Theme)
                     },
                 )

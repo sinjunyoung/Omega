@@ -22,6 +22,7 @@ import com.sinjunyoung.omega.esde.ThemeSelection
 import com.sinjunyoung.omega.esde.TransitionAnimation
 import com.sinjunyoung.omega.esde.Vec2
 import com.sinjunyoung.omega.esde.VideoSpec
+import com.sinjunyoung.omega.esde.ViewOverlays
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -36,6 +37,8 @@ class SystemPage(
     val carouselText: String,
     /** The system's `<gameselector>` elements, in element order (the first is the fallback). */
     val selectors: List<GameSelectorSpec> = emptyList(),
+    /** The system's helpsystem, clock and systemstatus elements. */
+    val overlays: ViewOverlays? = null,
 ) {
     var system: EsdeSystem = system
         internal set
@@ -289,6 +292,7 @@ object SystemViewLoader {
                 carouselImage = carouselImage(staticImage, defaultImage, carousel, screen, assets),
                 carouselText = itemText ?: system.fullName,
                 selectors = selectors,
+                overlays = ViewOverlays.from(data, "system", screen.width, screen.height),
             )
         }
 

@@ -13,6 +13,7 @@ import com.sinjunyoung.omega.esde.ThemeData
 import com.sinjunyoung.omega.esde.ThemeElement
 import com.sinjunyoung.omega.esde.Vec2
 import com.sinjunyoung.omega.esde.VideoSpec
+import com.sinjunyoung.omega.esde.ViewOverlays
 import java.io.File
 
 sealed class GamelistPrimary {
@@ -128,6 +129,8 @@ class GamelistViewData(
     val system: EsdeSystem,
     val primary: GamelistPrimary,
     val slots: List<GamelistSlot>,
+    /** The view's helpsystem, clock and systemstatus elements. */
+    val overlays: ViewOverlays? = null,
 )
 
 object GamelistViewLoader {
@@ -218,7 +221,7 @@ object GamelistViewLoader {
             slots += GamelistSlot.Primary(it.zIndex)
         }
         val sorted = slots.withIndex().sortedWith(compareBy({ it.value.zIndex }, { it.index })).map { it.value }
-        return GamelistViewData(system, resolved, sorted)
+        return GamelistViewData(system, resolved, sorted, ViewOverlays.from(theme, "gamelist", screen.width, screen.height))
     }
 
     private fun primaryOf(element: ThemeElement, screen: EsdeScreen): GamelistPrimary = when (element.type) {

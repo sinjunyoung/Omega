@@ -41,6 +41,8 @@ object ThemeSettings {
     private const val KEY_LANGUAGE = "esde_language"
     private const val KEY_TRANSITIONS = "esde_transitions"
     private const val KEY_NAVIGATION_SOUNDS = "esde_navigation_sounds"
+    private const val KEY_CLOCK = "esde_clock"
+    private const val KEY_HELP_PROMPTS = "esde_help_prompts"
 
     var mode by mutableStateOf(ThemeMode.Dark)
         private set
@@ -53,6 +55,14 @@ object ThemeSettings {
 
     /** ES-DE's NavigationSounds setting, on by default as there. */
     var navigationSounds by mutableStateOf(true)
+        private set
+
+    /** ES-DE's DisplayClock setting: the theme's clock, off by default as there. */
+    var esdeClock by mutableStateOf(false)
+        private set
+
+    /** ES-DE's ShowHelpPrompts setting: the theme's helpsystem, on by default. */
+    var esdeHelpPrompts by mutableStateOf(true)
         private set
 
     val dark: Boolean get() = esde != null || mode == ThemeMode.Dark
@@ -71,6 +81,18 @@ object ThemeSettings {
             transitions = preferences.getString(KEY_TRANSITIONS, null) ?: "automatic",
         )
         navigationSounds = preferences.getBoolean(KEY_NAVIGATION_SOUNDS, true)
+        esdeClock = preferences.getBoolean(KEY_CLOCK, false)
+        esdeHelpPrompts = preferences.getBoolean(KEY_HELP_PROMPTS, true)
+    }
+
+    fun updateClock(context: Context, on: Boolean) {
+        esdeClock = on
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_CLOCK, on).apply()
+    }
+
+    fun updateHelpPrompts(context: Context, on: Boolean) {
+        esdeHelpPrompts = on
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_HELP_PROMPTS, on).apply()
     }
 
     fun updateNavigationSounds(context: Context, on: Boolean) {

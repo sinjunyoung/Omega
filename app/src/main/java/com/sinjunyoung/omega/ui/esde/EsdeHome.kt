@@ -206,6 +206,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                         openGamelist(systems[Math.floorMod(index + direction, systems.size)])
                     }
                 },
+                builtins = builtins,
             )
             openSystem != null -> Busy()
             else -> {
@@ -228,6 +229,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                         },
                         onSystemMenu = { page -> if (page.system.kind != SystemKind.AUTO_COLLECTION) systemMenu = page.system },
                         onMenu = { menu = true },
+                        builtins = builtins,
                     )
                 }
             }
