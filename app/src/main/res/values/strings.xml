@@ -172,6 +172,11 @@
     <string name="gpu_download_mali">Download drivers (MaliSX2)</string>
     <string name="gpu_mali_latest">Latest MaliSX2</string>
     <string name="gpu_unsupported_mali">MaliSX2 does not support this Mali GPU (G31, G52, G57, G610, G615, G710, G720 families and more)</string>
+    <string name="gpu_recommended">Recommended: %1$s (for %2$s)</string>
+    <string name="gpu_no_recommendation">No recommended driver for this GPU. Use the system driver or pick one below</string>
+    <string name="gpu_others_show">Show %1$d other drivers</string>
+    <string name="gpu_others_hide">Hide other drivers (%1$d)</string>
+    <string name="gpu_others_hint">Other Turnip builds and Qualcomm drivers</string>
     <string name="gpu_delete">Delete</string>
     <string name="gpu_delete_confirm">Delete the %1$s driver?</string>
     <string name="gpu_download">Download drivers (%1$s)</string>

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.gpu.AdrenoPick
 import com.sinjunyoung.omega.gpu.GpuDriver
 import com.sinjunyoung.omega.gpu.GpuDriverChoice
 import com.sinjunyoung.omega.gpu.GpuDriverChoices
@@ -83,6 +84,7 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<Float?>(null) }
     var deleting by remember { mutableStateOf<GpuDriver?>(null) }
+    var showOthers by remember { mutableStateOf(false) }
     val own = remember(scope, revision) { choices.choice(scope) }
     val inherited = remember(scope, revision) { choices.inherited(scope) }
     val firstFocus = remember { FocusRequester() }
@@ -242,7 +244,11 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
                 SectionTitle(if (mali) stringResource(R.string.gpu_download_mali) else stringResource(R.string.gpu_download, GpuVendor.Adreno.repository))
             }
             // MaliSX2 has one pack for every Mali GPU, so only its newest release is offered.
+            // Adreno gets the Turnip build its generation should use first; the rest wait under "other drivers".
             val list = if (mali) remote?.take(1) else remote
+            val pick = if (mali) list?.firstOrNull() else list?.let { AdrenoPick.choose(drivers.device, it) }
+            val others = if (mali || list == null) emptyList() else list.filter { it != pick }
+            fun size(entry: RemoteGpuDriver) = if (entry.size > 0) "%.1f MB".format(entry.size / 1048576f) else ""
             when {
                 list == null && !remoteFailed -> item(key = "remote-loading") {
                     Text(stringResource(R.string.gpu_loading), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
@@ -250,13 +256,46 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
                 list == null -> item(key = "remote-failed") {
                     Text(stringResource(R.string.gpu_list_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp))
                 }
-                else -> items(list, key = { "remote-${it.url}" }) { entry ->
-                    OptionRow(
-                        title = if (mali) stringResource(R.string.gpu_mali_latest) else entry.name,
-                        subtitle = listOf(if (mali) entry.name else "", entry.published, if (entry.size > 0) "%.1f MB".format(entry.size / 1048576f) else "").filter { it.isNotEmpty() }.joinToString(" · "),
-                        selected = null,
-                    ) {
-                        install(entry.name) { drivers.download(entry) { value -> progress = value } }
+                else -> {
+                    if (pick != null) {
+                        item(key = "remote-pick") {
+                            val title = if (mali) {
+                                stringResource(R.string.gpu_mali_latest)
+                            } else {
+                                stringResource(R.string.gpu_recommended, pick.name, AdrenoPick.model(drivers.device.name)?.let { "Adreno $it" } ?: GpuVendor.Adreno.label)
+                            }
+                            OptionRow(
+                                title = title,
+                                subtitle = listOf(if (mali) pick.name else "", pick.published, size(pick)).filter { it.isNotEmpty() }.joinToString(" · "),
+                                selected = null,
+                            ) {
+                                install(pick.name) { drivers.download(pick) { value -> progress = value } }
+                            }
+                        }
+                    } else if (!mali) {
+                        item(key = "remote-no-pick") {
+                            Text(stringResource(R.string.gpu_no_recommendation), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+                        }
+                    }
+                    if (others.isNotEmpty()) {
+                        item(key = "remote-others") {
+                            OptionRow(
+                                title = stringResource(if (showOthers) R.string.gpu_others_hide else R.string.gpu_others_show, others.size),
+                                subtitle = stringResource(R.string.gpu_others_hint),
+                                selected = null,
+                            ) { showOthers = !showOthers }
+                        }
+                        if (showOthers) {
+                            items(others, key = { "remote-${it.url}" }) { entry ->
+                                OptionRow(
+                                    title = entry.name,
+                                    subtitle = listOf(entry.published, size(entry)).filter { it.isNotEmpty() }.joinToString(" · "),
+                                    selected = null,
+                                ) {
+                                    install(entry.name) { drivers.download(entry) { value -> progress = value } }
+                                }
+                            }
+                        }
                     }
                 }
             }

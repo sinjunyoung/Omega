@@ -172,6 +172,11 @@
     <string name="gpu_download_mali">드라이버 받기 (MaliSX2)</string>
     <string name="gpu_mali_latest">MaliSX2 최신 버전</string>
     <string name="gpu_unsupported_mali">MaliSX2가 지원하지 않는 Mali GPU예요 (G31·G52·G57·G610·G615·G710·G720 계열 등 지원)</string>
+    <string name="gpu_recommended">추천: %1$s (%2$s용)</string>
+    <string name="gpu_no_recommendation">이 GPU는 추천 드라이버가 없어요 — 시스템 드라이버를 쓰거나 아래에서 직접 골라요</string>
+    <string name="gpu_others_show">다른 드라이버 %1$d개 보기</string>
+    <string name="gpu_others_hide">다른 드라이버 접기 (%1$d개)</string>
+    <string name="gpu_others_hint">다른 Turnip 빌드와 Qualcomm 순정 드라이버</string>
     <string name="gpu_delete">삭제</string>
     <string name="gpu_delete_confirm">%1$s 드라이버를 지울까요?</string>
     <string name="gpu_download">드라이버 받기 (%1$s)</string>
