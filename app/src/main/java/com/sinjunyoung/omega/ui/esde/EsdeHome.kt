@@ -123,7 +123,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         val screen = EsdeScreen(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val locale = Locale.getDefault().let { "${it.language}_${it.country}" }
-        val cache = remember(theme, choices, screen) { theme?.let { EsdeThemeCache(it, choices, screen, locale, paths.userRoot) } }
+        val cache = remember(theme, choices, screen) { theme?.let { EsdeThemeCache(it, choices, screen, locale, paths.userRoot, java.io.File(context.cacheDir, "esde-themes")) } }
         LaunchedEffect(cache, systems) {
             val current = cache ?: return@LaunchedEffect
             if (systems.isEmpty()) {
@@ -148,8 +148,15 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             SystemViewLoader.reuse(value, current, systems)?.let { return@produceState }
             value = withContext(Dispatchers.IO) {
                 EsdeStartup.mark("system view load started")
-                SystemViewLoader.load(current, systems, screen, assets, GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }))
+                SystemViewLoader.load(
+                    current, systems, screen, assets, GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }),
+                    firstPage = systemCursor.coerceIn(0, systems.size - 1),
+                )
             }
+        }
+        LaunchedEffect(systemView) {
+            val data = systemView ?: return@LaunchedEffect
+            withContext(Dispatchers.IO) { SystemViewLoader.decodeRest(data, systemCursor, assets) }
         }
         val gamelistSystem = openSystem?.let { id -> systems.firstOrNull { it.id == id } }
         LaunchedEffect(openSystem, gamelistSystem == null, controller.loaded) {

@@ -11,6 +11,7 @@ import com.sinjunyoung.omega.esde.SystemVariables
 import com.sinjunyoung.omega.esde.ThemeCapabilities
 import com.sinjunyoung.omega.esde.ThemeChoices
 import com.sinjunyoung.omega.esde.ThemeData
+import com.sinjunyoung.omega.esde.ThemeDataCache
 import com.sinjunyoung.omega.esde.ThemeException
 import com.sinjunyoung.omega.esde.ThemeFiles
 import com.sinjunyoung.omega.esde.ThemeLoader
@@ -47,7 +48,15 @@ class SystemViewData(
 class GameCountText(val games: (Int) -> String, val favorites: (Int) -> String)
 
 /** Theme files parsed once per system and kept, so a change to the game list doesn't parse them again. */
-class EsdeThemeCache(val theme: EsdeTheme, choices: ThemeChoices, screen: EsdeScreen, locale: String, private val homePath: File) {
+class EsdeThemeCache(
+    val theme: EsdeTheme,
+    choices: ThemeChoices,
+    screen: EsdeScreen,
+    locale: String,
+    private val homePath: File,
+    /** Where parsed system themes are kept between starts ([ThemeDataCache]); null to always parse. */
+    private val diskCache: File? = null,
+) {
     val selection: ThemeSelection = ThemeSelection.resolve(theme.capabilities, choices, screen.width / screen.height, locale)
     val transitions: String = choices.transitions
     val files = ThemeFiles()
@@ -63,11 +72,26 @@ class EsdeThemeCache(val theme: EsdeTheme, choices: ThemeChoices, screen: EsdeSc
     /** [data] for all [systems], several at a time. */
     fun dataAll(systems: List<EsdeSystem>): List<ThemeData> = EsdeParallel.map(systems, ::data)
 
+    private val capabilitiesStamp = ThemeDataCache.stampOf(File(theme.directory, "capabilities.xml"))
+
     private fun load(system: EsdeSystem): ThemeData {
         val file = theme.themeFile(system.themeFolder) ?: return ThemeData.Empty
+        val variables = SystemVariables.build(system.name, system.fullName, system.themeFolder, system.kind)
+        // Everything the parse depends on besides the theme's files, which the cache entry checks itself.
+        val key = listOf(CACHE_FORMAT, theme.directory.path, capabilitiesStamp, file.path, selection, homePath.path, variables).joinToString("\n")
+        val cached = diskCache?.let { File(it, sha1(key) + ".bin") }
+        cached?.let { ThemeDataCache.read(it, key, files::stamp) }?.let { return it }
         return try {
-            ThemeLoader(theme.capabilities, selection, homePath, { Log.w(TAG, it) }, files)
-                .load(file, SystemVariables.build(system.name, system.fullName, system.themeFolder, system.kind))
+            val loader = ThemeLoader(theme.capabilities, selection, homePath, { Log.w(TAG, it) }, files)
+            val data = loader.load(file, variables)
+            cached?.let { target ->
+                try {
+                    ThemeDataCache.write(target, key, data, loader.dependencies)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Theme cache for ${system.themeFolder} not written: ${e.message}")
+                }
+            }
+            data
         } catch (e: ThemeException) {
             Log.w(TAG, "Theme for ${system.themeFolder} failed: ${e.message}")
             ThemeData.Empty
@@ -82,6 +106,10 @@ class EsdeThemeCache(val theme: EsdeTheme, choices: ThemeChoices, screen: EsdeSc
 
     private companion object {
         const val TAG = "OmegaTheme"
+        const val CACHE_FORMAT = 1
+
+        fun sha1(text: String): String =
+            java.security.MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 }
 
@@ -122,6 +150,18 @@ object SystemViewLoader {
         return previous
     }
 
+    /** Decodes the images [load] left for later, the pages nearest [cursor] first. Off the main thread. */
+    fun decodeRest(data: SystemViewData, cursor: Int, assets: EsdeAssets) {
+        val count = data.pages.size
+        val order = data.pages.indices.sortedBy { index ->
+            val distance = Math.floorMod(index - cursor, count)
+            minOf(distance, count - distance)
+        }
+        val started = android.os.SystemClock.uptimeMillis()
+        EsdeParallel.map(order) { index -> data.pages[index].nodes.filterIsInstance<ImageNode>().forEach { it.decode(assets) } }
+        Log.i("OmegaStartup", "other system pages' images took ${android.os.SystemClock.uptimeMillis() - started} ms")
+    }
+
     private fun pageKey(system: EsdeSystem): List<Any?> =
         listOf(system.id, system.kind, system.name, system.fullName, system.themeFolder, system.games.size, system.favorites, system.autoFavorites)
 
@@ -131,6 +171,7 @@ object SystemViewLoader {
         screen: EsdeScreen,
         assets: EsdeAssets,
         counts: GameCountText,
+        firstPage: Int = 0,
     ): SystemViewData {
         val capabilities = cache.theme.capabilities
         val selection = cache.selection
@@ -143,7 +184,10 @@ object SystemViewLoader {
 
         // Building a page decodes its images; the pages are built several at a time.
         val pagesStart = android.os.SystemClock.uptimeMillis()
-        val pages = EsdeParallel.map(themes) { (system, data) ->
+        // Only the page shown first decodes its images now; [decodeRest] does the others once the view is up.
+        val pages = EsdeParallel.map(themes.withIndex().toList()) { (index, theme) ->
+            val (system, data) = theme
+            val decode = index == firstPage
             val nodes = ArrayList<EsdeNode>()
             var staticImage: String? = null
             var defaultImage: String? = null
@@ -155,7 +199,7 @@ object SystemViewLoader {
                         defaultImage = element.path("defaultImage")?.takeIf { File(it).isFile }
                         itemText = element.string("text")
                     }
-                    "image" -> EsdeNodeFactory.image(element, screen, assets, 30f)?.let(nodes::add)
+                    "image" -> EsdeNodeFactory.image(element, screen, assets, 30f, decode = decode)?.let(nodes::add)
                     // SystemView plays a system's `path` video; without gameselectors a video has nothing else to show.
                     "video" -> if (element.bool("visible") != false) {
                         val spec = VideoSpec.from(element, screen.width, screen.height)

@@ -1,5 +1,8 @@
 package com.sinjunyoung.omega.ui.esde
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import com.sinjunyoung.omega.esde.Affine
@@ -43,7 +46,7 @@ class ImageNode(
     val rotationOrigin: Vec2,
     val frame: ImageFrame,
     val rasterSize: Vec2,
-    val bitmap: ImageBitmap?,
+    bitmap: ImageBitmap?,
     val tile: Boolean,
     val tileSize: Vec2,
     val color: Long,
@@ -56,8 +59,25 @@ class ImageNode(
     val saturation: Float,
     val brightness: Float,
     val linearInterpolation: Boolean,
+    /** The image file, when [bitmap] is decoded later ([decode]) instead of when the node is made. */
+    private val deferredPath: String? = null,
 ) : EsdeNode() {
     val size: Vec2 get() = frame.size
+
+    /** Drawn once decoded; a node made with `decode = false` gets its pixels from [decode]. */
+    var bitmap: ImageBitmap? by mutableStateOf(bitmap)
+        private set
+
+    val pending: Boolean get() = bitmap == null && deferredPath != null
+
+    /** Decodes a deferred image; off the main thread. The drawing picks it up when it's set. */
+    fun decode(assets: EsdeAssets) {
+        val path = deferredPath ?: return
+        if (bitmap != null) {
+            return
+        }
+        assets.bitmap(path, rasterSize.x, rasterSize.y)?.let { bitmap = it }
+    }
 
     fun transform(parent: Affine, scale: Float = 1f): Affine =
         EsdeTransforms.component(parent, pos, size, origin, scale, rotation, rotationOrigin)
@@ -119,7 +139,8 @@ fun stationaryOf(value: String?): Stationary = when (value) {
 }
 
 object EsdeNodeFactory {
-    fun image(element: ThemeElement, screen: EsdeScreen, assets: EsdeAssets, defaultZIndex: Float, overridePath: String? = null): ImageNode? {
+    /** [decode] false leaves the pixels for [ImageNode.decode]; the size is still read from the file's header. */
+    fun image(element: ThemeElement, screen: EsdeScreen, assets: EsdeAssets, defaultZIndex: Float, overridePath: String? = null, decode: Boolean = true): ImageNode? {
         if (element.bool("visible") == false) {
             return null
         }
@@ -168,7 +189,7 @@ object EsdeNodeFactory {
             }
             else -> frame.size
         }
-        val bitmap = path?.let { assets.bitmap(it, rasterSize.x, rasterSize.y) }
+        val bitmap = if (decode) path?.let { assets.bitmap(it, rasterSize.x, rasterSize.y) } else null
         val color = element.color("color") ?: 0xFFFFFFFF
         val rotation = element.float("rotation") ?: 0f
         val interpolation = element.string("interpolation")
@@ -203,6 +224,7 @@ object EsdeNodeFactory {
             saturation = element.float("saturation")?.coerceIn(0f, 1f) ?: 1f,
             brightness = element.float("brightness")?.coerceIn(-2f, 2f) ?: 0f,
             linearInterpolation = linear,
+            deferredPath = if (decode) null else path,
         )
     }
 

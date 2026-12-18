@@ -26,4 +26,9 @@ class ThemeFiles {
     }
 
     fun isFile(path: String): Boolean = existing.getOrPut(path) { File(path).isFile }
+
+    private val stamps = ConcurrentHashMap<String, Pair<Long, Long>>()
+
+    /** [ThemeDataCache.stampOf], once per path: the systems' cached loads mostly depend on the same files. */
+    fun stamp(path: String): Pair<Long, Long> = stamps.getOrPut(path) { ThemeDataCache.stampOf(File(path)) }
 }

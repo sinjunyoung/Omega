@@ -12,6 +12,9 @@ class ThemeLoader(
     private val files: ThemeFiles? = null,
 ) {
     private val paths = ArrayList<File>()
+
+    /** The files the last [load] read or looked for (a missing include too): what its result depends on. */
+    val dependencies = LinkedHashSet<File>()
     private val views = LinkedHashMap<String, ThemeView>()
     private val variables = HashMap<String, String>()
     private var overrideVariant = ""
@@ -19,11 +22,13 @@ class ThemeLoader(
 
     fun load(file: File, systemVariables: Map<String, String>, trigger: ThemeTrigger? = null): ThemeData {
         paths.clear()
+        dependencies.clear()
         views.clear()
         variables.clear()
         variantTransitions = null
         overrideVariant = ""
         paths += file
+        dependencies += file
 
         if (!isFile(file)) {
             throw error("File does not exist")
@@ -108,6 +113,7 @@ class ThemeLoader(
             val raw = XmlNodes.text(node)
             val relPath = resolvePlaceholders(raw)
             val path = File(resolveRelativePath(relPath, paths.last()))
+            dependencies += path
             if (!isFile(path)) {
                 if (relPath == raw) {
                     throw error("-> \"$relPath\" not found (resolved to \"${path.path}\")")
