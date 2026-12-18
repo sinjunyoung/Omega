@@ -424,8 +424,10 @@ fun EsdeGamelistView(
                         val index = hit(offset.x, offset.y)
                         if (index != null) {
                             jump(index)
+                            games.getOrNull(index)?.let(onGameMenu)
+                        } else {
+                            onMenu()
                         }
-                        games.getOrNull(index ?: (list?.cursor ?: carousel?.cursor ?: 0))?.let(onGameMenu)
                     },
                 )
             }

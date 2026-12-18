@@ -1,7 +1,13 @@
 package com.sinjunyoung.omega.ui.home
 
 import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.backup.BackupMode
+import com.sinjunyoung.omega.core.BiosCatalog
+import com.sinjunyoung.omega.core.BiosImporter
 import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.coresetting.CoreSetting
@@ -21,12 +29,18 @@ import com.sinjunyoung.omega.coresetting.SettingEnv
 import com.sinjunyoung.omega.coresetting.SettingGroup
 import com.sinjunyoung.omega.coresetting.SettingTarget
 import com.sinjunyoung.omega.home.HomeController
+import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.library.StorageAccess
+import com.sinjunyoung.omega.platform.PlatformProfiles
 import com.sinjunyoung.omega.platform.VideoItem
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
+import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
+import com.sinjunyoung.omega.ui.updates.rememberAppInstaller
+import com.sinjunyoung.omega.update.UpdateCenter
 import com.sinjunyoung.omega.ui.video.coreSettingChoiceActions
 import com.sinjunyoung.omega.ui.video.coreSettingMenuLabel
 import com.sinjunyoung.omega.ui.video.scopeChain
@@ -37,6 +51,7 @@ import com.sinjunyoung.omega.ui.video.videoMenuLabel
 import com.sinjunyoung.omega.video.VideoSettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.io.File
 
 data class ScopeRequest(val scopes: List<SettingScope>, val title: String?)
 
@@ -65,6 +80,18 @@ sealed interface GameDialog {
     data class NewCollection(val rom: String?) : GameDialog
 
     data class Delete(val rom: String, val title: String, val imported: Boolean) : GameDialog
+
+    data class PlatformBios(val system: GameSystem, val games: List<String>) : GameDialog
+
+    data class RenameCollection(val folderId: String, val name: String) : GameDialog
+
+    data class DeleteCollection(val folderId: String, val name: String) : GameDialog
+
+    data object LibraryFolders : GameDialog
+
+    data object HiddenGames : GameDialog
+
+    data object Permission : GameDialog
 }
 
 class GameMenuHost(private val context: Context, private val scope: CoroutineScope, val controller: HomeController) {
@@ -123,12 +150,48 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
         scope.launch { controller.delete(rom) }
     }
 
+    /** Set by [GameMenuDialogs], which owns the system pickers. */
+    internal var pickRoms: () -> Unit = {}
+    internal var pickBios: () -> Unit = {}
+    internal var pickFolder: () -> Unit = {}
+
+    fun importRoms() = pickRoms()
+
+    fun addBios() = pickBios()
+
+    fun addFolder() {
+        if (StorageAccess.granted(context)) {
+            pickFolder()
+        } else {
+            dialog = GameDialog.Permission
+        }
+    }
+
+    fun rescan() {
+        scope.launch { controller.refresh() }
+    }
+
+    /** A platform's entries: BIOS (when it needs any), controls, graphics, sound and system settings. */
+    fun platformActions(system: GameSystem, games: List<String>, labels: GameMenuLabels, back: (() -> Unit)?): List<MenuAction> = buildList {
+        if (PlatformProfiles.of(system).needsBios(controller.arcadeBoards(games))) {
+            add(MenuAction(labels.bios) { dialog = GameDialog.PlatformBios(system, games) })
+        }
+        add(MenuAction(labels.controls) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
+        add(MenuAction(labels.graphics) { dialog = GameDialog.Video(SettingScope.Platform(system), system, null, back) })
+        if (coreSettingsFor(SettingScope.Platform(system), system, SettingGroup.Sound).isNotEmpty()) {
+            add(MenuAction(labels.sound) { dialog = GameDialog.SystemMenu(SettingScope.Platform(system), system, null, back, SettingGroup.Sound) })
+        }
+        if (coreSettingsFor(SettingScope.Platform(system), system, SettingGroup.System).isNotEmpty()) {
+            add(MenuAction(labels.system) { dialog = GameDialog.SystemMenu(SettingScope.Platform(system), system, null, back) })
+        }
+    }
+
     internal fun settingPicked() {
         settingsRevision++
     }
 }
 
-class GameMenuLabels(val controls: String, val graphics: String, val sound: String, val system: String, val save: String)
+class GameMenuLabels(val controls: String, val graphics: String, val sound: String, val system: String, val save: String, val bios: String)
 
 @Composable
 fun gameMenuLabels(): GameMenuLabels = GameMenuLabels(
@@ -137,6 +200,7 @@ fun gameMenuLabels(): GameMenuLabels = GameMenuLabels(
     sound = stringResource(R.string.game_menu_sound),
     system = stringResource(R.string.game_menu_system),
     save = stringResource(R.string.home_submenu, stringResource(R.string.backup_menu)),
+    bios = stringResource(R.string.home_bios_settings),
 )
 
 @Composable
@@ -149,9 +213,112 @@ fun rememberGameMenuHost(controller: HomeController): GameMenuHost {
 @Composable
 fun GameMenuDialogs(host: GameMenuHost) {
     val controller = host.controller
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val importDone = stringResource(R.string.home_import_done)
+    val importFailed = stringResource(R.string.library_import_failed)
+    val biosDone = stringResource(R.string.home_bios_done)
+    val biosNone = stringResource(R.string.home_bios_none)
+    val romPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) {
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val result = controller.import(uris)
+            val message = if (result.failed.isEmpty()) importDone.format(result.imported) else importFailed
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val biosPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) {
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            val names = BiosImporter.import(context.contentResolver, uris, host.paths.system)
+            val message = if (names.isEmpty()) biosNone else biosDone.format(names.joinToString(", "))
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val path = uri?.let(StorageAccess::pathOf) ?: return@rememberLauncherForActivityResult
+        scope.launch { controller.addFolder(path) }
+    }
+    val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            folderPicker.launch(null)
+        }
+    }
+    SideEffect {
+        host.pickRoms = { romPicker.launch(arrayOf("*/*")) }
+        host.pickBios = { biosPicker.launch(arrayOf("*/*")) }
+        host.pickFolder = { folderPicker.launch(null) }
+    }
+
     SaveBackupDialogs(host.backupUi)
     when (val current = host.dialog) {
         null -> Unit
+        is GameDialog.PlatformBios -> {
+            val searchDirs = remember(current) { controller.romDirectories(current.system) }
+            val files = remember(current) { BiosCatalog.filesFor(current.system, controller.arcadeBoards(current.games)) }
+            PlatformBiosDialog(
+                system = current.system,
+                files = files,
+                isPresent = { it.isPresent(host.paths.system, searchDirs) },
+                onAdd = { biosPicker.launch(arrayOf("*/*")) },
+                onDismiss = { if (host.dialog === current) host.dialog = null },
+            )
+        }
+        is GameDialog.RenameCollection -> TextInputDialog(
+            title = stringResource(R.string.home_action_rename),
+            initial = current.name,
+            onConfirm = { controller.rename(current.folderId, it) },
+            onDismiss = { if (host.dialog === current) host.dialog = null },
+        )
+        is GameDialog.DeleteCollection -> ConfirmDialog(
+            title = stringResource(R.string.home_action_delete_collection),
+            message = stringResource(R.string.home_delete_collection_message, current.name),
+            onConfirm = { controller.deleteCollection(current.folderId) },
+            onDismiss = { if (host.dialog === current) host.dialog = null },
+        )
+        GameDialog.LibraryFolders -> LibraryFoldersDialog(
+            folders = controller.folders,
+            onAdd = {
+                host.dialog = null
+                host.addFolder()
+            },
+            onRemove = { scope.launch { controller.removeFolder(it) } },
+            onDismiss = { if (host.dialog === current) host.dialog = null },
+        )
+        GameDialog.HiddenGames -> {
+            val hidden = controller.hiddenRoms()
+            if (hidden.isEmpty()) {
+                ConfirmDialog(
+                    title = stringResource(R.string.home_hidden_restore),
+                    message = stringResource(R.string.home_hidden_none),
+                    onConfirm = {},
+                    onDismiss = { if (host.dialog === current) host.dialog = null },
+                )
+            } else {
+                val all = MenuAction(stringResource(R.string.home_hidden_restore_all, hidden.size)) { scope.launch { controller.unhide(hidden) } }
+                ActionMenuDialog(
+                    title = stringResource(R.string.home_hidden_restore),
+                    actions = listOf(all) + hidden.map { path -> MenuAction(File(path).name) { scope.launch { controller.unhide(listOf(path)) } } },
+                    subtitle = stringResource(R.string.home_hidden_hint),
+                    onDismiss = { if (host.dialog === current) host.dialog = null },
+                )
+            }
+        }
+        GameDialog.Permission -> PermissionDialog(
+            onAllow = {
+                val intent = StorageAccess.settingsIntent(context)
+                if (intent != null) {
+                    context.startActivity(intent)
+                } else {
+                    legacyPermission.launch(StorageAccess.legacyPermission)
+                }
+            },
+            onDismiss = { if (host.dialog === current) host.dialog = null },
+        )
         is GameDialog.RenameGame -> TextInputDialog(
             title = stringResource(R.string.home_rename_game),
             initial = current.title,
@@ -183,7 +350,6 @@ fun GameMenuDialogs(host: GameMenuHost) {
             onDismiss = { if (host.dialog === current) host.dialog = null },
         )
         is GameDialog.Video -> {
-            val context = LocalContext.current
             val videoStore = remember { VideoSettingsStore(context) }
             ActionMenuDialog(
                 title = current.title ?: current.system?.let { stringResource(it.shortNameRes) } ?: stringResource(R.string.game_menu_graphics),
@@ -240,7 +406,6 @@ fun GameMenuDialogs(host: GameMenuHost) {
             onDismiss = { if (host.dialog === current) host.dialog = null },
         )
         is GameDialog.VideoChoice -> {
-            val context = LocalContext.current
             val videoStore = remember { VideoSettingsStore(context) }
             ActionMenuDialog(
                 title = videoItemTitle(current.item),
@@ -287,5 +452,54 @@ fun GameMenuScreens(host: GameMenuHost) {
     }
     host.gpu?.let { request ->
         GpuDriverScreen(scopes = request.scopes, gameTitle = request.title, currentInfo = null, inGame = false, onClose = { host.gpu = null })
+    }
+}
+
+/**
+ * What runs behind either home screen: the update check and its install prompt, the game DB refresh, thumbnail downloads
+ * while the library isn't scanning, and the one-time storage permission prompt.
+ */
+@Composable
+fun HomeServices(host: GameMenuHost, blocked: Boolean) {
+    val context = LocalContext.current
+    val controller = host.controller
+    LaunchedEffect(Unit) {
+        UpdateCenter.autoCheck(context)
+    }
+    LaunchedEffect(Unit) {
+        val settings = HomeSettings(context)
+        if (!StorageAccess.granted(context) && !settings.storagePrompted) {
+            settings.storagePrompted = true
+            host.dialog = GameDialog.Permission
+        }
+    }
+    val gamedbRevision = UpdateCenter.gamedbRevision
+    val initialGamedbRevision = remember { gamedbRevision }
+    LaunchedEffect(gamedbRevision) {
+        if (gamedbRevision != initialGamedbRevision) {
+            controller.refresh()
+        }
+    }
+    val updateFailure = UpdateCenter.failure
+    val updateFailedMessage = stringResource(R.string.update_failed)
+    LaunchedEffect(updateFailure) {
+        if (updateFailure != null) {
+            Toast.makeText(context, updateFailedMessage, Toast.LENGTH_SHORT).show()
+            UpdateCenter.failure = null
+        }
+    }
+    DisposableEffect(Unit) {
+        ThumbnailManager.active = controller.scan == null
+        onDispose { ThumbnailManager.active = false }
+    }
+    val installApp = rememberAppInstaller()
+    val readyApp = UpdateCenter.readyApp
+    if (readyApp != null && !blocked && !host.screenOpen) {
+        ConfirmDialog(
+            title = stringResource(R.string.update_ready_title),
+            message = stringResource(R.string.update_ready_message, readyApp.release.version),
+            onConfirm = { installApp(readyApp) },
+            onDismiss = { UpdateCenter.dismissReadyApp() },
+        )
     }
 }

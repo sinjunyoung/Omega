@@ -46,6 +46,7 @@ fun EsdeSystemView(
     initialCursor: Int,
     onCursor: (Int) -> Unit,
     onOpen: (SystemPage) -> Unit,
+    onSystemMenu: (SystemPage) -> Unit,
     onMenu: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -117,6 +118,12 @@ fun EsdeSystemView(
                             }
                             true
                         }
+                        Key.ButtonSelect -> {
+                            if (event.nativeKeyEvent.repeatCount == 0) {
+                                pages.getOrNull(motion.cursor)?.let(onSystemMenu)
+                            }
+                            true
+                        }
                         else -> false
                     }
                     KeyEventType.KeyUp -> when (event.key) {
@@ -124,7 +131,7 @@ fun EsdeSystemView(
                             motion.release()
                             true
                         }
-                        Key.ButtonA, Key.Enter, Key.DirectionCenter, Key.NumPadEnter, Key.ButtonStart, Key.Menu -> true
+                        Key.ButtonA, Key.Enter, Key.DirectionCenter, Key.NumPadEnter, Key.ButtonStart, Key.Menu, Key.ButtonSelect -> true
                         else -> false
                     }
                     else -> false
@@ -142,7 +149,16 @@ fun EsdeSystemView(
                             motion.jumpTo(hit)
                         }
                     },
-                    onLongPress = { onMenu() },
+                    onLongPress = { offset ->
+                        val items = CarouselLayout.items(config, motion.entryCam, pages.size, motion.positiveDirection)
+                        val hit = CarouselRenderer.hitTest(config, visuals, items, offset.x, offset.y)
+                        if (hit != null) {
+                            motion.jumpTo(hit)
+                            pages.getOrNull(hit)?.let(onSystemMenu)
+                        } else {
+                            onMenu()
+                        }
+                    },
                 )
             }
             .pointerInput(data) {

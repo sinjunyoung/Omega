@@ -47,10 +47,12 @@ import com.sinjunyoung.omega.ui.home.ActionMenuDialog
 import com.sinjunyoung.omega.ui.home.GameDialog
 import com.sinjunyoung.omega.ui.home.GameMenuDialogs
 import com.sinjunyoung.omega.ui.home.GameMenuScreens
+import com.sinjunyoung.omega.ui.home.HomeServices
 import com.sinjunyoung.omega.ui.home.MenuAction
 import com.sinjunyoung.omega.ui.home.gameMenuLabels
 import com.sinjunyoung.omega.ui.home.rememberGameMenuHost
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
+import com.sinjunyoung.omega.ui.updates.UpdatesScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -74,6 +76,8 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
     val choices = ThemeSettings.esdeChoices
     var menu by remember { mutableStateOf(false) }
     var gameMenu by remember { mutableStateOf<Pair<EsdeSystem, RomEntry>?>(null) }
+    var systemMenu by remember { mutableStateOf<EsdeSystem?>(null) }
+    var showUpdates by remember { mutableStateOf(false) }
     var systemCursor by rememberSaveable { mutableIntStateOf(0) }
     var openSystem by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedGame by rememberSaveable { mutableStateOf<String?>(null) }
@@ -183,12 +187,16 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                         initialCursor = systemCursor,
                         onCursor = { systemCursor = it },
                         onOpen = { page -> openGamelist(page.system) },
+                        onSystemMenu = { page -> if (page.system.kind != SystemKind.AUTO_COLLECTION) systemMenu = page.system },
                         onMenu = { menu = true },
                     )
                 }
             }
         }
         GameMenuScreens(menus)
+        if (showUpdates) {
+            UpdatesScreen(onClose = { showUpdates = false })
+        }
     }
 
     gameMenu?.let { (system, entry) ->
@@ -199,15 +207,51 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             onPlay = { launch(entry) },
             onSubmenu = { dialog -> menus.dialog = dialog },
             settings = { title, back -> menus.settingsActions(entry, title, menuLabels, back) },
+            onPlatform = systems.firstOrNull { it.gameSystem == entry.system }?.let { platform -> { systemMenu = platform } },
             reopen = { gameMenu = system to entry },
             onDismiss = { gameMenu = null },
         )
     }
+    systemMenu?.let { system ->
+        EsdePlatformMenu(
+            system = system,
+            actions = { back ->
+                system.gameSystem?.let { platform -> menus.platformActions(platform, system.games.map { it.key }, menuLabels, back) }.orEmpty()
+            },
+            onRename = { folderId -> menus.dialog = GameDialog.RenameCollection(folderId, system.name) },
+            onDelete = { folderId -> menus.dialog = GameDialog.DeleteCollection(folderId, system.name) },
+            reopen = { systemMenu = system },
+            onDismiss = { systemMenu = null },
+        )
+    }
     GameMenuDialogs(menus)
+    HomeServices(menus, blocked = showUpdates)
 
     if (menu) {
-        EsdeMenu(paths = paths, onDismiss = { menu = false })
+        EsdeMenu(host = menus, onUpdates = { showUpdates = true }, onReopen = { menu = true }, onDismiss = { menu = false })
     }
+}
+
+/** A system's menu: a game system's BIOS and settings, or a custom collection's rename and delete. */
+@Composable
+private fun EsdePlatformMenu(
+    system: EsdeSystem,
+    actions: (() -> Unit) -> List<MenuAction>,
+    onRename: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    reopen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val list = if (system.kind == SystemKind.CUSTOM_COLLECTION) {
+        val folderId = HomeItem.CustomCollectionItem.folderIdOf(system.id.removePrefix("custom:"))
+        listOf(
+            MenuAction(stringResource(R.string.home_action_rename)) { onRename(folderId) },
+            MenuAction(stringResource(R.string.home_action_delete_collection)) { onDelete(folderId) },
+        )
+    } else {
+        actions(reopen)
+    }
+    ActionMenuDialog(system.fullName, list, onDismiss = onDismiss)
 }
 
 @Composable
@@ -218,6 +262,7 @@ private fun EsdeGameMenu(
     onPlay: () -> Unit,
     onSubmenu: (GameDialog) -> Unit,
     settings: (String, () -> Unit) -> List<MenuAction>,
+    onPlatform: (() -> Unit)?,
     reopen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -231,6 +276,9 @@ private fun EsdeGameMenu(
         MenuAction(stringResource(R.string.home_add_to_collection)) { onSubmenu(GameDialog.PickCollection(entry.key)) },
     )
     actions += settings(title, reopen)
+    if (onPlatform != null) {
+        actions += MenuAction(stringResource(R.string.esde_platform_settings, stringResource(entry.system.shortNameRes)), onPlatform)
+    }
     val customCollection = system.id.removePrefix("custom:").takeIf { system.kind == SystemKind.CUSTOM_COLLECTION }
     if (customCollection != null) {
         val folderId = HomeItem.CustomCollectionItem.folderIdOf(customCollection)

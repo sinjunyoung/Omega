@@ -485,6 +485,8 @@
     <string name="esde_theme_missing">Theme not found. Pick another theme from the menu.</string>
     <string name="esde_no_games">No games yet. Add a folder with the light or dark theme first.</string>
     <string name="esde_menu_title">Theme</string>
+    <string name="esde_menu_add">Add</string>
+    <string name="esde_platform_settings">%1$s settings</string>
     <string name="esde_menu_theme">Change theme</string>
     <string name="esde_menu_variant">Variant: %1$s</string>
     <string name="esde_menu_color_scheme">Color scheme: %1$s</string>
