@@ -7,13 +7,20 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Media kept beside the games: a folder next to a game's file holds `<game file name>.<extension>` for that game. The
- * folder names and extensions of each kind are listed here alone, so a new folder name is one more entry; a game folder
- * with several of them (boxart and boxarts) uses them all, the first listed winning when both have the same game.
+ * Media kept beside the games: a folder next to a game's file holds `<game file name>.<extension>` for that game, or
+ * `<game file name><suffix>.<extension>` with one of the kind's [suffixes] (zelda.gba → zelda-video.mp4). The folder names,
+ * suffixes and extensions of each kind are listed here alone, so a new one is one more entry; a game folder with several
+ * of the folders (boxart and boxarts) uses them all, the first listed winning when both have the same game, and a file
+ * named exactly after the game winning over a suffixed one.
  */
-enum class LocalMediaKind(val folders: List<String>, val extensions: Set<String>, internal val cacheFolder: String) {
-    BOXART(listOf("boxart", "boxarts"), setOf("png", "jpg", "jpeg", "webp"), "boxart"),
-    VIDEO(listOf("video", "videos"), setOf("mp4"), "video"),
+enum class LocalMediaKind(
+    val folders: List<String>,
+    val suffixes: List<String>,
+    val extensions: Set<String>,
+    internal val cacheFolder: String,
+) {
+    BOXART(listOf("boxart", "boxarts"), emptyList(), setOf("png", "jpg", "jpeg", "webp"), "boxart"),
+    VIDEO(listOf("video", "videos"), listOf("-video"), setOf("mp4"), "video"),
     ;
 
     companion object {
@@ -73,11 +80,14 @@ class LocalMedia(private val kind: LocalMediaKind) {
         if (found.isEmpty()) {
             return null
         }
+        val media = found.flatMap { folder -> folder.listFiles().orEmpty().filter { it.isFile && it.extension.lowercase() in kind.extensions } }
+        // Each file goes in by its name and, with a suffix, by the name without it too: finding a game stays one lookup
+        // per name however many suffixes there are. Exact names go in first, so they win.
         val files = LinkedHashMap<String, File>()
-        for (folder in found) {
-            folder.listFiles().orEmpty()
-                .filter { it.isFile && it.extension.lowercase() in kind.extensions }
-                .forEach { files.putIfAbsent(it.nameWithoutExtension.lowercase(), it) }
+        media.forEach { files.putIfAbsent(it.nameWithoutExtension.lowercase(), it) }
+        for (file in media) {
+            val name = file.nameWithoutExtension.lowercase()
+            kind.suffixes.firstOrNull { name.endsWith(it) && name.length > it.length }?.let { files.putIfAbsent(name.removeSuffix(it), file) }
         }
         return files
     }
