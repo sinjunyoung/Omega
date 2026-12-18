@@ -1,7 +1,6 @@
 package com.sinjunyoung.omega.ui.game
 
 import android.content.res.Configuration
-import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -30,7 +29,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +77,7 @@ import com.sinjunyoung.omega.game.ScreenshotSaver
 import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.rememberGamepadConnected
 import com.sinjunyoung.omega.library.CustomBoxart
+import com.sinjunyoung.omega.library.FolderGames
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomPreparer
 import com.sinjunyoung.omega.shader.LoadedShader
@@ -206,6 +205,10 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         val systemDir = withContext(Dispatchers.IO) { Ps1BiosChoices(context, paths.system).systemDirFor(rom) }
         state = startGame(rom, descriptor, paths, systemDir, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
+        if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {
+            Log.i(GAME_TAG, "Compressed RGSS zip: ${rom.file.name}")
+            Toast.makeText(context, context.getString(R.string.game_rgss_compressed), Toast.LENGTH_LONG).show()
+        }
         if (state is GameUiState.Running) {
             val selections = debugShader?.let { listOf(ShaderSelection(it, emptyMap())) } ?: shaderChoices.selections(rom)
             if (selections.isNotEmpty()) {
@@ -387,7 +390,6 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     }
 
     var hotkeySlot by remember { mutableIntStateOf(1) }
-    var quitArmedAt by remember { mutableLongStateOf(0L) }
     DisposableEffect(holder) {
         holder.onHotkeyAction = action@{ control ->
             if (state !is GameUiState.Running || menuOpen) {
@@ -395,15 +397,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             }
             val toast = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
             when (control) {
-                InputControl.Quit -> {
-                    val now = SystemClock.uptimeMillis()
-                    if (now - quitArmedAt < QUIT_CONFIRM_MS) {
-                        onExit()
-                    } else {
-                        quitArmedAt = now
-                        toast(context.getString(R.string.game_hotkey_quit_confirm))
-                    }
-                }
+                InputControl.Quit -> onExit()
                 InputControl.SaveState, InputControl.LoadState -> {
                     val index = hotkeySlot
                     scope.launch {
@@ -755,7 +749,6 @@ private const val GAME_TAG = "OmegaGame"
 
 private const val KEYBOARD_POLL_MS = 150L
 
-private const val QUIT_CONFIRM_MS = 2000L
 
 private const val RESTART_OVERLAY_DELAY_MS = 300L
 

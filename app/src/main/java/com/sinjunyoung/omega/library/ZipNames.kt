@@ -13,8 +13,15 @@ object ZipNames {
     private const val CENTRAL = 0x02014b50
     private const val EOCD_SIZE = 22
     private const val MAX_COMMENT = 0xFFFF
+    private const val STORED = 0
 
-    fun read(file: File): List<String> = RandomAccessFile(file, "r").use { handle ->
+    private class Entry(val name: String, val method: Int)
+
+    fun read(file: File): List<String> = entries(file).map { it.name }
+
+    fun hasCompressed(file: File): Boolean = entries(file).any { !it.name.endsWith('/') && it.method != STORED }
+
+    private fun entries(file: File): List<Entry> = RandomAccessFile(file, "r").use { handle ->
         val length = handle.length()
         val tailSize = minOf(length, (EOCD_SIZE + MAX_COMMENT).toLong()).toInt()
         val tail = ByteArray(tailSize)
@@ -45,18 +52,19 @@ object ZipNames {
         handle.seek(offset)
         handle.readFully(directory)
         val buffer = ByteBuffer.wrap(directory).order(ByteOrder.LITTLE_ENDIAN)
-        val names = ArrayList<String>(minOf(count, 100_000L).toInt())
+        val entries = ArrayList<Entry>(minOf(count, 100_000L).toInt())
         var position = 0
         while (position + 46 <= directory.size && buffer.getInt(position) == CENTRAL) {
+            val method = buffer.getShort(position + 10).toInt() and 0xFFFF
             val nameLength = buffer.getShort(position + 28).toInt() and 0xFFFF
             val extraLength = buffer.getShort(position + 30).toInt() and 0xFFFF
             val commentLength = buffer.getShort(position + 32).toInt() and 0xFFFF
             if (position + 46 + nameLength > directory.size) {
                 break
             }
-            names += String(directory, position + 46, nameLength, Charsets.ISO_8859_1)
+            entries += Entry(String(directory, position + 46, nameLength, Charsets.ISO_8859_1), method)
             position += 46 + nameLength + extraLength + commentLength
         }
-        names
+        entries
     }
 }

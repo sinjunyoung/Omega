@@ -23,7 +23,7 @@
     <string name="controls_hotkey_enable">Hotkey button (hold)</string>
     <string name="controls_hotkey_fast_forward">+ Fast-forward on/off</string>
     <string name="controls_hotkey_load">+ Load state</string>
-    <string name="controls_hotkey_quit">+ Quit (press twice)</string>
+    <string name="controls_hotkey_quit">+ Quit</string>
     <string name="controls_hotkey_save">+ Save state</string>
     <string name="controls_hotkey_slot_next">+ Next slot</string>
     <string name="controls_hotkey_slot_previous">+ Previous slot</string>
@@ -78,7 +78,6 @@
     <string name="game_graphics_restart">Applies the next time the game starts</string>
     <string name="game_graphics_software">Software (most accurate)</string>
     <string name="game_hotkey_loaded">Loaded slot %1$d.</string>
-    <string name="game_hotkey_quit_confirm">Press again to quit.</string>
     <string name="game_hotkey_saved">Saved to slot %1$d.</string>
     <string name="game_fit_ratio_locked">Ratio locked</string>
     <string name="game_fit_ratio_free">Ratio free</string>
@@ -121,6 +120,7 @@
     <string name="game_menu_shader">Shaders</string>
     <string name="game_renderer_opengl">OpenGL</string>
     <string name="game_renderer_vulkan">Vulkan</string>
+    <string name="game_rgss_compressed">This zip is compressed, so the game may run slowly. Repack it uncompressed (store) for full speed.</string>
     <string name="game_screenshot_failed">Could not save the screenshot.</string>
     <string name="game_screenshot_saved">Screenshot saved.</string>
     <string name="game_speed_max">Max</string>

@@ -111,6 +111,10 @@ object FolderGames {
         else -> false
     }
 
+    fun isCompressedRgssArchive(rom: RomEntry): Boolean =
+        rom.system == GameSystem.RGSS && rom.file.extension.equals("zip", ignoreCase = true) &&
+            runCatching { ZipNames.hasCompressed(rom.file) }.getOrDefault(false)
+
     fun gameRoot(rom: RomEntry): File = if (isFolderGame(rom)) rom.file.parentFile ?: rom.file else rom.file
 
     fun title(rom: RomEntry): String = if (isFolderGame(rom)) gameRoot(rom).name else rom.file.nameWithoutExtension

@@ -23,7 +23,7 @@
     <string name="controls_hotkey_enable">단축키 버튼 (누른 채로)</string>
     <string name="controls_hotkey_fast_forward">+ 빨리감기 켜기/끄기</string>
     <string name="controls_hotkey_load">+ 상태 불러오기</string>
-    <string name="controls_hotkey_quit">+ 종료 (두 번)</string>
+    <string name="controls_hotkey_quit">+ 종료</string>
     <string name="controls_hotkey_save">+ 상태 저장</string>
     <string name="controls_hotkey_slot_next">+ 다음 슬롯</string>
     <string name="controls_hotkey_slot_previous">+ 이전 슬롯</string>
@@ -78,7 +78,6 @@
     <string name="game_graphics_restart">게임을 다시 시작하면 적용돼요</string>
     <string name="game_graphics_software">소프트웨어 (가장 정확)</string>
     <string name="game_hotkey_loaded">슬롯 %1$d을 불러왔습니다.</string>
-    <string name="game_hotkey_quit_confirm">한 번 더 누르면 종료합니다.</string>
     <string name="game_hotkey_saved">슬롯 %1$d에 저장했습니다.</string>
     <string name="game_fit_ratio_locked">비율 고정</string>
     <string name="game_fit_ratio_free">비율 자유</string>
@@ -121,6 +120,7 @@
     <string name="game_menu_shader">셰이더</string>
     <string name="game_renderer_opengl">OpenGL (호환성)</string>
     <string name="game_renderer_vulkan">Vulkan (빠름)</string>
+    <string name="game_rgss_compressed">압축된 zip이라 성능 저하가 있습니다. 무압축(저장)으로 다시 묶으면 빨라집니다.</string>
     <string name="game_screenshot_failed">스크린샷을 저장하지 못했습니다.</string>
     <string name="game_screenshot_saved">스크린샷을 저장했습니다.</string>
     <string name="game_speed_max">최대</string>
