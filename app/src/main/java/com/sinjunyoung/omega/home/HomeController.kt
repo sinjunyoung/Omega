@@ -196,14 +196,18 @@ class HomeController(private val context: Context) {
     }
 
     suspend fun addNetwork(share: NetShare) {
-        netShares.add(share)
-        networks = netShares.all()
+        networks = withContext(Dispatchers.IO) {
+            netShares.add(share)
+            netShares.all()
+        }
         refresh()
     }
 
     suspend fun removeNetwork(id: String) {
-        netShares.remove(id)
-        networks = netShares.all()
+        networks = withContext(Dispatchers.IO) {
+            netShares.remove(id)
+            netShares.all()
+        }
         refresh()
     }
 

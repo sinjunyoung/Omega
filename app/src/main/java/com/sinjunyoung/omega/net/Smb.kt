@@ -32,17 +32,27 @@ object Smb {
     private val client by lazy {
         SMBClient(
             SmbConfig.builder()
-                .withTimeout(20, TimeUnit.SECONDS)
-                .withSoTimeout(20, TimeUnit.SECONDS)
+                .withTimeout(10, TimeUnit.SECONDS)
+                .withSoTimeout(10, TimeUnit.SECONDS)
                 .build(),
         )
     }
 
     private class Open(val share: NetShare, val connection: Connection, val session: Session, val disk: DiskShare)
 
-    private val opens = HashMap<String, Open>()
+    // No lock here is ever held across network I/O, and the main thread (adding or removing a share)
+    // only touches these maps: a stalled server must never freeze the app.
+    private val opens = java.util.concurrent.ConcurrentHashMap<String, Open>()
 
-    private val failed = HashMap<String, Pair<Long, Exception>>()
+    private val failed = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Exception>>()
+
+    /** One lock per share, held only by background threads while that share is signed in to. */
+    private val connecting = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    /** Closing a session talks to the server (tree disconnect, logoff): done here, off every caller. */
+    private val closer = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "OmegaSmbClose").apply { isDaemon = true }
+    }
 
     private const val RETRY_MS = 30_000L
     private const val SLOW_MS = 2_000L
@@ -78,7 +88,7 @@ object Smb {
     }
 
     private fun ping() {
-        val current = synchronized(opens) { opens.values.toList() }
+        val current = opens.values.toList()
         for (open in current) {
             val alive = try {
                 val connection = open.connection
@@ -113,11 +123,8 @@ object Smb {
     /** Called when the added shares changed: closes the sessions of shares no longer in [keep]. */
     fun forget(keep: Set<String>) {
         known = null
-        synchronized(opens) { failed.clear() }
-        val dropped = synchronized(opens) {
-            opens.keys.filter { it !in keep }.mapNotNull { opens.remove(it) }
-        }
-        dropped.forEach(::close)
+        failed.clear()
+        opens.keys.filter { it !in keep }.forEach { id -> opens.remove(id)?.let(::closeLater) }
     }
 
     /** Signs in to [share] and lists its folder, to check what the user typed. */
@@ -199,14 +206,15 @@ object Smb {
 
     /** [urgent]: a game being opened, which tries the server even while it is in the wait after a failure. */
     private fun session(share: NetShare, urgent: Boolean = false): Open {
-        synchronized(opens) {
+        opens[share.id]?.takeIf { usable(it, share) }?.let { return it }
+        synchronized(connecting.getOrPut(share.id) { Any() }) {
             val current = opens[share.id]
-            if (current != null && current.share == share && current.connection.isConnected && current.disk.isConnected) {
+            if (current != null && usable(current, share)) {
                 return current
             }
             current?.let {
-                opens.remove(share.id)
-                close(it)
+                opens.remove(share.id, it)
+                closeLater(it)
             }
             // A server that just did not answer is not tried again for a while: the scan, box art and
             // the home screen would each wait out the connect timeout for every folder of it.
@@ -232,13 +240,15 @@ object Smb {
         }
     }
 
+    private fun usable(open: Open, share: NetShare): Boolean = open.share == share && open.connection.isConnected && open.disk.isConnected
+
     private fun drop(id: String, open: Open) {
-        synchronized(opens) {
-            if (opens[id] === open) {
-                opens.remove(id)
-            }
-        }
-        close(open)
+        opens.remove(id, open)
+        closeLater(open)
+    }
+
+    private fun closeLater(open: Open) {
+        closer.execute { close(open) }
     }
 
     private fun connect(share: NetShare): Open {

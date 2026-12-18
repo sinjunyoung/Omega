@@ -17,6 +17,7 @@ import java.util.concurrent.Future
  * the background, so a game streaming a disc rarely waits for the network.
  */
 class NetFile internal constructor(private val share: NetShare, val relative: String, private val urgent: Boolean = false) : Closeable {
+    @Volatile
     private var handle: Smb.Handle = Smb.openHandle(share, relative, urgent)
 
     val length: Long = handle.length
@@ -86,8 +87,10 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
         }
         val data = if (waiting != null) {
             try {
-                waiting.get()
+                waiting.get(WAIT_S, java.util.concurrent.TimeUnit.SECONDS)
             } catch (e: ExecutionException) {
+                fetch(index)
+            } catch (e: java.util.concurrent.TimeoutException) {
                 fetch(index)
             }
         } else {
@@ -148,11 +151,13 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
         }
     }
 
+    // The new handle is opened outside the lock (it is network I/O): readers of cached blocks go on meanwhile.
     private fun reopen() {
-        synchronized(lock) {
-            runCatching { handle.file.close() }
-            handle = Smb.openHandle(share, relative, urgent)
+        val fresh = Smb.openHandle(share, relative, urgent)
+        val old = synchronized(lock) {
+            handle.also { handle = fresh }
         }
+        runCatching { old.file.close() }
     }
 
     override fun close() {
@@ -179,6 +184,7 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
         const val BLOCK = Smb.BLOCK_SIZE
         const val MAX_BLOCKS = 16
         const val READ_AHEAD = 2L
+        const val WAIT_S = 30L
 
         val prefetcher = Executors.newFixedThreadPool(2) { runnable ->
             Thread(runnable, "OmegaSmbReadAhead").apply { isDaemon = true }
