@@ -45,7 +45,6 @@ object RomClassifier {
             GameSystem.SEGACD, GameSystem.SATURN -> setOf("cue", "chd", "iso", "m3u")
             GameSystem.DC -> setOf("cue", "chd", "m3u")
             GameSystem.GC, GameSystem.WII -> NintendoDisc.extensions
-            GameSystem.XBOX -> setOf("iso", "chd")
             else -> emptySet()
         }
         return if (extension in accepted) Result(system, null) else null
@@ -72,7 +71,6 @@ object RomClassifier {
         "ngc" to GameSystem.GC,
         "gamecube" to GameSystem.GC,
         "wii" to GameSystem.WII,
-        "xbox" to GameSystem.XBOX,
     )
 
     private val NAOMI_BIOS = setOf("naomi", "naomi2", "naomigd", "awbios", "f355bios", "f355dlx", "airlbios", "hod2bios")

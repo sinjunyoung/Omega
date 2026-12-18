@@ -18,8 +18,8 @@ object XboxDisc {
             if (volume.ascii(0, MAGIC.length) != MAGIC || volume.ascii(0x7EC, MAGIC.length) != MAGIC) {
                 continue
             }
-            val executable = findDefaultXbe(image, partition, volume.u32le(20), volume.u32le(24))
-            val certificate = executable?.let { readCertificate(image, partition + it) }
+            val executable = findDefaultXbe(image, partition, volume.u32le(20), volume.u32le(24)) ?: return null
+            val certificate = readCertificate(image, partition + executable)
             return DiscInfo(GameSystem.XBOX, certificate?.first, certificate?.second)
         }
         return null
