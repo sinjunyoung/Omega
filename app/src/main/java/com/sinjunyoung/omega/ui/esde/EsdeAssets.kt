@@ -30,10 +30,12 @@ class EsdeAssets {
         }
         if (isSvg(path)) {
             val svg = svg(path) ?: return@getOrPut null
-            val box = svg.documentViewBox
-            val width = svg.documentWidth.takeIf { it > 0f } ?: box?.width() ?: 0f
-            val height = svg.documentHeight.takeIf { it > 0f } ?: box?.height() ?: 0f
-            if (width > 0f && height > 0f) Vec2(width, height) else null
+            runCatching {
+                val box = svg.documentViewBox
+                val width = svg.documentWidth.takeIf { it > 0f } ?: box?.width() ?: 0f
+                val height = svg.documentHeight.takeIf { it > 0f } ?: box?.height() ?: 0f
+                if (width > 0f && height > 0f) Vec2(width, height) else null
+            }.getOrNull()
         } else {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, options)
@@ -71,7 +73,12 @@ class EsdeAssets {
 
     @Synchronized
     private fun svg(path: String): SVG? = svgs.getOrPut(path) {
-        runCatching { File(path).inputStream().use { SVG.getFromInputStream(it) } }.getOrNull()
+        runCatching {
+            val text = File(path).readText()
+            val svg = SVG.getFromString(expandEntities(text))
+            // AndroidSVG gives back an empty document instead of failing when it can't parse a file.
+            svg.takeIf { runCatching { it.documentViewBox; true }.getOrDefault(false) }
+        }.getOrNull()
     }
 
     private fun renderSvg(path: String, width: Int, height: Int): Bitmap? {
@@ -104,6 +111,25 @@ class EsdeAssets {
     }
 
     companion object {
+        private val entityDeclaration = Regex("""<!ENTITY\s+([^\s%"]+)\s+(["'])(.*?)\2\s*>""", RegexOption.DOT_MATCHES_ALL)
+        private val internalSubset = Regex("""<!DOCTYPE[^\[>]*\[.*?]\s*>""", RegexOption.DOT_MATCHES_ALL)
+
+        /**
+         * SVGs saved by Illustrator declare entities in the DOCTYPE (xmlns values like &ns_svg;), which AndroidSVG can't parse;
+         * ES-DE's renderer reads them. The declarations are applied here and the DOCTYPE dropped.
+         */
+        fun expandEntities(text: String): String {
+            if (!text.contains("<!ENTITY")) {
+                return text
+            }
+            val entities = entityDeclaration.findAll(text).associate { it.groupValues[1] to it.groupValues[3] }
+            var result = internalSubset.replace(text, "")
+            for ((name, value) in entities) {
+                result = result.replace("&$name;", value)
+            }
+            return result
+        }
+
         private const val BITMAP_CACHE_BYTES = 96 * 1024 * 1024
     }
 }
