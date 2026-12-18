@@ -11,6 +11,7 @@ enum class GameSystem(
     val bottomScreen: ClosedFloatingPointRange<Float>? = null,
     val screenWidth: Int = 0,
     val identifiable: Boolean = true,
+    val extraThumbnailSystems: List<String> = emptyList(),
 ) {
     NES(R.string.system_nes, R.string.system_nes_short, setOf("nes", "fds", "unf", "unif"), "Nintendo - Nintendo Entertainment System"),
     SNES(R.string.system_snes, R.string.system_snes_short, setOf("sfc", "smc", "fig", "swc"), "Nintendo - Super Nintendo Entertainment System"),
@@ -34,6 +35,8 @@ enum class GameSystem(
     WIIU(R.string.system_wiiu, R.string.system_wiiu_short, setOf("wud", "wux", "wua", "rpx"), "Nintendo - Wii U"),
     XBOX(R.string.system_xbox, R.string.system_xbox_short, emptySet(), "Microsoft - Xbox"),
     ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games"),
+    // MSX and MSX2 games share one system: a ROM does not say which machine it needs, and an MSX2+ machine runs both.
+    MSX(R.string.system_msx, R.string.system_msx_short, setOf("rom", "mx1", "mx2", "dsk", "cas"), "Microsoft - MSX", extraThumbnailSystems = listOf("Microsoft - MSX2")),
     PC98(R.string.system_pc98, R.string.system_pc98_short, emptySet(), "NEC - PC-98", identifiable = false),
     EASYRPG(R.string.system_easyrpg, R.string.system_easyrpg_short, emptySet(), "RPG Maker 2000 - 2003", identifiable = false),
     RGSS(R.string.system_rgss, R.string.system_rgss_short, emptySet(), "RPG Maker XP - VX - VX Ace", identifiable = false);
@@ -43,6 +46,8 @@ enum class GameSystem(
     val hasAnalogStick: Boolean get() = this in ANALOG
 
     val isRomsetArcade: Boolean get() = this == ARCADE || this == NAOMI || this == NAOMI2
+
+    val thumbnailSystems: List<String> get() = listOf(thumbnailSystem) + extraThumbnailSystems
 
     companion object {
         private val ANALOG = setOf(N64, PS2, PSP, N3DS, DC, NAOMI, NAOMI2, GC, WII, WIIU, XBOX)

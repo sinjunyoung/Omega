@@ -23,6 +23,7 @@ SYSTEMS = {
     "DC": "Sega - Dreamcast",
     "GC": "Nintendo - GameCube",
     "WII": "Nintendo - Wii",
+    "MSX": ("Microsoft - MSX", "Microsoft - MSX2", "Microsoft - MSX 2"),
 }
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|(\()|(\))|([^\s()"]+)')
 
@@ -84,9 +85,10 @@ def entries(path):
 def extract(database, output):
     metadat = database / "metadat"
     output.mkdir(parents=True, exist_ok=True)
-    for system, dat in SYSTEMS.items():
+    for system, dats in SYSTEMS.items():
         merged = {}
-        paths = [metadat / folder / f"{dat}.dat" for folder in FOLDERS] + [metadat / f"{dat}.dat"]
+        names = (dats,) if isinstance(dats, str) else dats
+        paths = [metadat / folder / f"{dat}.dat" for dat in names for folder in FOLDERS] + [metadat / f"{dat}.dat" for dat in names]
         for path in paths:
             if not path.exists():
                 continue

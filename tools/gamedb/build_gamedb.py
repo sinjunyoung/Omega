@@ -38,7 +38,10 @@ SYSTEMS = {
     "GC": ("Nintendo - GameCube", "Nintendo_-_GameCube"),
     "WII": ("Nintendo - Wii", "Nintendo_-_Wii"),
     "XBOX": ("Microsoft - Xbox", "Microsoft_-_Xbox"),
+    "MSX": ("Microsoft - MSX", "Microsoft_-_MSX"),
 }
+# Systems whose games come from more than one dat; Omega's MSX holds MSX and MSX2 games because a ROM does not say which it needs.
+EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")]}
 REDUMP_FILES = {"PS2": "redump_ps2.csv", "SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
 NINTENDO_DISC = {"GC", "WII"}
 NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "hod2bios": "NAOMI", "naomi2": "NAOMI2"}
@@ -149,7 +152,9 @@ def clean_korean(title):
 
 
 def load_dat(source, builder):
-    for system, (dat, repo) in SYSTEMS.items():
+    sources = [(system, dat, repo) for system, (dat, repo) in SYSTEMS.items()]
+    sources += [(system, dat, repo) for system, extra in EXTRA_DATS.items() for dat, repo in extra]
+    for system, dat, repo in sources:
         thumbs = set((source / "thumbs" / f"{repo}.txt").read_text(encoding="utf-8").splitlines())
         with open(source / "dat" / f"{dat}.tsv", encoding="utf-8") as handle:
             for row in csv.DictReader(handle, delimiter="\t"):

@@ -77,7 +77,7 @@ object ControlLayouts {
     private fun items(vararg pairs: Pair<InputControl, String>): List<ControlItem> = pairs.map { ControlItem(it.first, it.second) }
 
     private fun faceFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> items(InputControl.A to "A", InputControl.B to "B")
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA, GameSystem.MSX -> items(InputControl.A to "A", InputControl.B to "B")
         GameSystem.N64 -> items(InputControl.B to "A", InputControl.Y to "B")
         GameSystem.GENESIS, GameSystem.SEGACD -> items(
             InputControl.Y to "A",
@@ -101,7 +101,7 @@ object ControlLayouts {
     }
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG -> emptyList()
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX -> emptyList()
         GameSystem.SATURN -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
         GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")
@@ -149,6 +149,7 @@ object ControlLayouts {
         GameSystem.SATURN, GameSystem.DC, GameSystem.GC -> items(InputControl.Start to "START")
         GameSystem.XBOX -> items(InputControl.Start to "START", InputControl.Select to "BACK")
         GameSystem.WIIU -> items(InputControl.Start to "+", InputControl.Select to "−")
+        GameSystem.MSX -> items(InputControl.Select to "KEYBOARD")
         else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
     }
 }

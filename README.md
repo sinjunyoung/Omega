@@ -29,6 +29,7 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 | 플레이스테이션 2 | ARMSX2 (Omega 빌드) | 필요 |
 | PSP | PPSSPP (Omega 빌드) | |
 | 아케이드 | FinalBurn Neo (Omega 빌드) | 보드별 (네오지오는 기본 UniBIOS) |
+| MSX / MSX2 | blueMSX, fMSX | blueMSX는 필요 없음(처음 실행할 때 `Machines`·`Databases`를 함께 받음). fMSX는 `MSX2P.ROM` `MSX2PEXT.ROM` 필요, 디스크 게임은 `DISK.ROM`도 |
 | PC-98 | Neko Project II Kai | |
 | RPG 쯔꾸르 2000 / 2003 | EasyRPG Player | |
 | RPG 쯔꾸르 XP / VX / VX Ace | mkxp-z (Omega 빌드) | |
@@ -101,6 +102,7 @@ Roms/
 | Wii | `iso` `rvz` `wia` `gcz` `ciso` `wbfs` `wad` | 디스크 헤더로 게임큐브와 구분 (`wbfs` `wad`는 항상 Wii) |
 | 아케이드 (FBNeo) | `zip` `7z` | **롬셋 이름**(예: `kof98.zip`)을 게임 DB와 대조해 판별합니다. 파일 이름을 바꾸면 안 됩니다 |
 | NAOMI / NAOMI 2 | `zip` `7z` | 게임 DB에 있는 롬셋 이름이면 어디에 두어도 인식합니다. DB에 없는 롬셋은 `naomi` / `naomi2` 폴더에 넣어야 합니다 |
+| MSX / MSX2 | 카트리지 `rom` `mx1` `mx2`, 디스크 `dsk`, 테이프 `cas`, `m3u` | 롬에 MSX1·MSX2 구분이나 게임 코드가 없어 한 기종(MSX)으로 묶습니다. `rom` `mx1` `mx2`는 MSX 카트리지 표시(`AB`)가 있을 때만 인식하고 zip 안에 넣어도 됩니다. 디스크 여러 장은 `m3u`로 묶으십시오. blueMSX는 MSX2+ 기기로 실행하므로 MSX1·MSX2 게임 모두 돌아갑니다. blueMSX는 게임 중 SELECT를 누르면 화면 키보드가 열립니다 |
 | PC-98 | 하드디스크 `hdi` `nhd` `thd` `hdn` `slh` `hd4` `hd5` `hd9` `h01` `hdb` `vhd`<br>플로피 `hdm` `fdi` `fdd` `d88` `88d` `d98` `98d` `nfd` `2hd` `tfd` `dup` `xdf` `fim` `ddb` `dd6` `dcp` `dcu`<br>np2kai 명령 파일 `cmd` | 아래 [PC-98](#pc-98) 참고 |
 | RPG 쯔꾸르 2000 / 2003 | `RPG_RT.ldb`가 있는 폴더, 또는 그 폴더를 압축한 `zip` | zip은 맨 위나 한 단계 아래 폴더에 `RPG_RT.ldb`가 있어야 합니다 |
 | RPG 쯔꾸르 XP / VX / VX Ace | `Game.ini` + (`rgssad` `rgss2a` `rgss3a` 또는 `Data/Scripts.rxdata` `.rvdata` `.rvdata2`)가 있는 폴더, 또는 그 폴더를 압축한 `zip` | zip은 **맨 위에 Game.ini**를 두고 **무압축**으로 만들어야 합니다. 압축된 zip은 실행할 때마다 느려진다는 안내가 표시됩니다 |

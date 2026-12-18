@@ -25,6 +25,7 @@ object EsdeSystemNames {
         GameSystem.WII -> "wii"
         GameSystem.WIIU -> "wiiu"
         GameSystem.ARCADE -> "fbneo"
+        GameSystem.MSX -> "msx"
         GameSystem.PC98 -> "pc98"
         GameSystem.EASYRPG -> "easyrpg"
         GameSystem.RGSS -> "rgss"

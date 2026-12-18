@@ -131,4 +131,38 @@ class RomClassifierTest {
         assertNull(RomClassifier.classify(track))
         assertEquals(naomi, game.parentFile)
     }
+
+    private fun msxRom(name: String, idOffset: Int?, size: Int = 0x8000): File =
+        image(name, size) { bytes -> idOffset?.let { bytes.put(it, "AB") } }
+
+    @Test
+    fun classifiesMsxCartridgesByTheirId() {
+        assertEquals(GameSystem.MSX, RomClassifier.classify(msxRom("Penguin Adventure.rom", 0))?.system)
+        assertEquals(GameSystem.MSX, RomClassifier.classify(msxRom("Basic Game.mx1", 0x4000))?.system)
+        assertNull(RomClassifier.classify(msxRom("scph70012.rom", null)))
+    }
+
+    @Test
+    fun classifiesMsxDisksTapesAndZippedCartridges() {
+        assertEquals(GameSystem.MSX, RomClassifier.classify(File(directory, "Disk Game.dsk").apply { writeBytes(ByteArray(737_280)) })?.system)
+        assertEquals(GameSystem.MSX, RomClassifier.classify(File(directory, "Tape Game.cas").apply { writeBytes(ByteArray(64)) })?.system)
+
+        val zipped = File(directory, "Aleste.zip")
+        ZipOutputStream(zipped.outputStream()).use { output ->
+            output.putNextEntry(ZipEntry("Aleste.rom"))
+            output.write(ByteArray(0x4000).also { it.put(0, "AB") })
+            output.closeEntry()
+        }
+        val result = RomClassifier.classify(zipped)
+        assertEquals(GameSystem.MSX, result?.system)
+        assertEquals("Aleste.rom", result?.archiveEntry)
+        assertNull(RomClassifier.classify(zip("chips.zip", "ic12.rom")))
+    }
+
+    @Test
+    fun classifiesMsxDiskPlaylists() {
+        File(directory, "Snatcher (Disk 1).dsk").writeBytes(ByteArray(16))
+        val playlist = File(directory, "Snatcher.m3u").apply { writeText("Snatcher (Disk 1).dsk\nSnatcher (Disk 2).dsk\n") }
+        assertEquals(GameSystem.MSX, RomClassifier.classify(playlist)?.system)
+    }
 }

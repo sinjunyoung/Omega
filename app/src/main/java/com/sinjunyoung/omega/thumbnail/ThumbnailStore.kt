@@ -37,11 +37,12 @@ class ThumbnailStore(private val directory: File) {
         if (target.isFile) {
             return Result.DOWNLOADED
         }
-        val system = rom.system.thumbnailSystem
-        val urls = listOf(
-            "https://thumbnails.libretro.com/${Uri.encode(system)}/Named_Boxarts/${Uri.encode(thumb)}.png",
-            "https://raw.githubusercontent.com/libretro-thumbnails/${Uri.encode(system.replace(' ', '_'))}/master/Named_Boxarts/${Uri.encode(thumb)}.png",
-        )
+        val urls = rom.system.thumbnailSystems.flatMap { system ->
+            listOf(
+                "https://thumbnails.libretro.com/${Uri.encode(system)}/Named_Boxarts/${Uri.encode(thumb)}.png",
+                "https://raw.githubusercontent.com/libretro-thumbnails/${Uri.encode(system.replace(' ', '_'))}/master/Named_Boxarts/${Uri.encode(thumb)}.png",
+            )
+        }
         for (address in urls) {
             val url = URL(address)
             val bytes = try {

@@ -55,7 +55,16 @@ object BiosCatalog {
     // Dumps come with many names (SCPH-70012.bin, scph70012.rom, ...), so any SCPH-model file is accepted.
     private val PS2_NAME = Regex("^scph[-_ ]?(\\d{5}[a-z]?)\\.(bin|rom\\d?)$")
 
-    private val NAMED = PS1 + PS2 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2
+    // fMSX loads these by exact name from the system folder; blueMSX brings its own BIOS and needs none of them.
+    const val FMSX_MSX2P = "MSX2P.ROM"
+
+    private val MSX = listOf(
+        BiosFile(FMSX_MSX2P, R.string.bios_note_fmsx),
+        BiosFile("MSX2PEXT.ROM", R.string.bios_note_fmsx),
+        BiosFile("DISK.ROM", R.string.bios_note_fmsx_disk),
+    )
+
+    private val NAMED = PS1 + PS2 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2 + MSX
 
     private const val ARCADE_FOLDER = "fbneo"
 
@@ -73,6 +82,7 @@ object BiosCatalog {
         GameSystem.DC -> DREAMCAST
         GameSystem.NAOMI -> NAOMI
         GameSystem.NAOMI2 -> NAOMI2
+        GameSystem.MSX -> MSX
         GameSystem.ARCADE -> boards.filter { it in ARCADE_BOARDS }.distinct().sorted().map(::arcade)
         else -> emptyList()
     }

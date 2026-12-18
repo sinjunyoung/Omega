@@ -323,6 +323,9 @@
     <string name="system_snes">슈퍼 패미컴</string>
     <string name="system_snes_badge">SFC</string>
     <string name="system_snes_short">SFC</string>
+    <string name="system_msx">MSX</string>
+    <string name="system_msx_badge">MSX</string>
+    <string name="system_msx_short">MSX</string>
     <string name="system_pc98">PC-98</string>
     <string name="system_pc98_badge">PC98</string>
     <string name="system_pc98_short">PC98</string>
@@ -355,6 +358,8 @@
     <string name="bios_present">✓</string>
     <string name="bios_missing">✗</string>
     <string name="bios_region_japan">일본</string>
+    <string name="bios_note_fmsx">fMSX 전용</string>
+    <string name="bios_note_fmsx_disk">fMSX 디스크 게임</string>
     <string name="bios_region_america">미국</string>
     <string name="bios_region_europe">유럽</string>
     <string name="bios_ps1">PS1 BIOS</string>

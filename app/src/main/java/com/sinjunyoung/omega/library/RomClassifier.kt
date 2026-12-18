@@ -4,6 +4,8 @@ import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.ArcadeKind
 import com.sinjunyoung.omega.probe.CartridgeHeaders
 import com.sinjunyoung.omega.probe.DiscProbe
+import com.sinjunyoung.omega.probe.FileSource
+import com.sinjunyoung.omega.probe.MsxRom
 import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.ZipEntrySource
 import java.io.File
@@ -88,6 +90,8 @@ object RomClassifier {
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
             extension == "cso" -> Result(DiscProbe.probe(file)?.system ?: GameSystem.PSP, null)
+            extension == "m3u" && isMsxPlaylist(file) -> Result(GameSystem.MSX, null)
+            extension in MsxRom.cartridgeExtensions -> if (FileSource(file).use(MsxRom::isCartridge)) Result(GameSystem.MSX, null) else null
             extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }
             extension in NintendoDisc.extensions -> NintendoDisc.probe(file)?.let { Result(it.system, null) }
             else -> GameSystem.fromExtension(extension)?.let { Result(it, null) }
@@ -104,6 +108,8 @@ object RomClassifier {
                 val extension = entry.name.substringAfterLast('/').substringAfterLast('.', "").lowercase()
                 when {
                     extension == "bin" -> entry.name.takeIf { genesisEntry(file, it) }?.let { Result(GameSystem.GENESIS, it) }
+                    extension in MsxRom.cartridgeExtensions ->
+                        entry.name.takeIf { ZipEntrySource(file, it).use(MsxRom::isCartridge) }?.let { Result(GameSystem.MSX, it) }
                     else -> GameSystem.fromExtension(extension)?.takeIf { it !in DISC_SYSTEMS }?.let { Result(it, entry.name) }
                 }
             }
@@ -111,6 +117,10 @@ object RomClassifier {
     }
 
     private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII, GameSystem.WIIU)
+
+    // Multi-disk MSX games list their .dsk (or .cas) files in an m3u, like discs of the CD systems.
+    private fun isMsxPlaylist(file: File): Boolean =
+        DiscProbe.firstDisc(file)?.extension?.lowercase()?.let { it in MsxRom.mediaExtensions } == true
 
     private fun genesisFile(file: File): Boolean = RandomAccessFile(file, "r").use { handle ->
         if (handle.length() < 0x200) {

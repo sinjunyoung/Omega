@@ -3,11 +3,15 @@ package com.sinjunyoung.omega.core
 object CoreRegistry {
     private const val DOLPHIN_SYSTEM = "Dolphin.zip"
 
+    // blueMSX reads its machines (BIOS included) and ROM database from Machines/ and Databases/ of the system folder.
+    private const val BLUEMSX_SYSTEM = "blueMSX.zip"
+
     private val beetleBios = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin")
     private val ps1Bios = beetleBios + listOf("scph1001.bin", "scph7001.bin", "scph101.bin")
     private val segaCdBios = listOf("bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin")
     private val beetleSaturnBios = listOf("sega_101.bin", "mpr-17933.bin")
     private val saturnBios = listOf("saturn_bios.bin") + beetleSaturnBios
+    private val fmsxBios = listOf(BiosCatalog.FMSX_MSX2P)
 
     val all: List<CoreDescriptor> = listOf(
         CoreDescriptor("mesen", "Mesen", GameSystem.NES, CoreSource.Libretro("mesen_libretro_android.so")),
@@ -67,6 +71,8 @@ object CoreRegistry {
         CoreDescriptor("flycast-naomi2", "Flycast", GameSystem.NAOMI2, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi2.zip")),
         CoreDescriptor("dolphin-gc", "Dolphin", GameSystem.GC, CoreSource.Libretro("dolphin_libretro_android.so", DOLPHIN_SYSTEM)),
         CoreDescriptor("dolphin-wii", "Dolphin", GameSystem.WII, CoreSource.Libretro("dolphin_libretro_android.so", DOLPHIN_SYSTEM)),
+        CoreDescriptor("bluemsx", "blueMSX", GameSystem.MSX, CoreSource.Libretro("bluemsx_libretro_android.so", BLUEMSX_SYSTEM)),
+        CoreDescriptor("fmsx", "fMSX", GameSystem.MSX, CoreSource.Libretro("fmsx_libretro_android.so"), fmsxBios),
         CoreDescriptor("np2kai", "Neko Project II Kai", GameSystem.PC98, CoreSource.Libretro("np2kai_libretro_android.so")),
         CoreDescriptor("easyrpg", "EasyRPG Player", GameSystem.EASYRPG, CoreSource.Libretro("easyrpg_libretro_android.so")),
         CoreDescriptor("mkxp-z", "mkxp-z", GameSystem.RGSS, CoreSource.Omega("libomega_mkxpz.so")),
