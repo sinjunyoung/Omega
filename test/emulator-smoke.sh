@@ -102,7 +102,8 @@ adb exec-out screencap -p > "$OUT/library.png"
 states=$(adb shell run-as "$PACKAGE" ls -R files/states 2>&1)
 echo "states: $states"
 echo "$states" | grep -q "slot1.state" || fail "save state was not written"
-echo "$states" | grep -q "auto.state" || fail "auto save state was not written"
+# Auto save is off by default: closing the game must not write the auto slot
+echo "$states" | grep -q "auto.state" && fail "auto save state was written with Auto save off (the default)"
 
 adb shell pidof "$PACKAGE" > /dev/null || fail "app died"
 adb logcat -d > "$OUT/logcat.txt"
