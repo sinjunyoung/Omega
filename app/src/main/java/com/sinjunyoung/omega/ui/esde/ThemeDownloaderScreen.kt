@@ -39,6 +39,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -97,6 +98,7 @@ private sealed interface PendingConfirm {
  * status, author and option counts on the right. A downloads the theme, or updates it; X shows its screenshots; Y deletes
  * it; B closes. A download can't be cut off, as there.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ThemeDownloaderScreen(themesRoot: File, onClose: () -> Unit) {
     val context = LocalContext.current
