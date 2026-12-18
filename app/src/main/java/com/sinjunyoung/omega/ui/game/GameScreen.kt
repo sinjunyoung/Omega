@@ -558,7 +558,6 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                 GameOverlayButtons(
                     fastForward = speed != FastForwardSpeed.Normal,
                     touches = touches,
-                    belowShoulders = shoulderOverlap,
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )

@@ -47,7 +47,6 @@ private const val VISIBLE_MILLIS = 5000L
 fun GameOverlayButtons(
     fastForward: Boolean,
     touches: Int,
-    belowShoulders: Boolean,
     onMenu: () -> Unit,
     onFastForward: () -> Unit,
 ) {
@@ -59,12 +58,13 @@ fun GameOverlayButtons(
         delay(VISIBLE_MILLIS)
         visible = false
     }
-    Box(modifier = Modifier.fillMaxSize().overlayInsets(belowShoulders)) {
+    // Top centre: the touch pad's shoulders and the system's corner buttons sit at the sides, so nothing is under it.
+    Box(modifier = Modifier.fillMaxSize().overlayInsets(belowShoulders = false)) {
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopEnd),
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OverlayButton("»", fastForward, fastForwardLabel, onFastForward)
