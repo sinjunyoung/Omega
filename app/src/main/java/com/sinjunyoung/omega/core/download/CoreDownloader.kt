@@ -4,6 +4,7 @@ import android.os.Build
 import android.util.Log
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.core.CoreSource
+import com.sinjunyoung.omega.core.SystemDownload
 import com.sinjunyoung.omega.update.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -31,6 +32,7 @@ class CoreDownloader(private val paths: AppPaths) {
                 download(source, onProgress, remote)
             }
             if (!hasSystemAsset(source)) {
+                downloadSystemFiles(source, onProgress)
                 downloadSystemAsset(source, onProgress)
             }
             core
@@ -38,8 +40,31 @@ class CoreDownloader(private val paths: AppPaths) {
     }
 
     private fun hasSystemAsset(source: CoreSource): Boolean {
+        if (missingSystemDownloads(source).isNotEmpty()) {
+            return false
+        }
         val asset = (source as? CoreSource.Libretro)?.systemAsset ?: return true
         return systemAssetMarker(asset).isFile
+    }
+
+    private fun missingSystemDownloads(source: CoreSource): List<SystemDownload> =
+        (source as? CoreSource.Omega)?.systemDownloads.orEmpty().filter { !File(paths.system, it.path).isFile }
+
+    private suspend fun downloadSystemFiles(source: CoreSource, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        val missing = missingSystemDownloads(source)
+        missing.forEachIndexed { index, download ->
+            val target = File(paths.system, download.path)
+            val partial = File(target.parentFile, "${target.name}.part")
+            Log.i(TAG, "Downloading system file ${download.path}")
+            try {
+                Http.download(download.url, partial) { onProgress((index + it) / missing.size) }
+                if (!partial.renameTo(target)) {
+                    throw IOException("Could not move ${partial.path} to ${target.path}")
+                }
+            } finally {
+                partial.delete()
+            }
+        }
     }
 
     private fun systemAssetMarker(asset: String): File = File(paths.system, ".${asset.substringBeforeLast('.')}.installed")

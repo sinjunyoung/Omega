@@ -16,6 +16,7 @@ object EsdeSystemNames {
         GameSystem.PS1 -> "psx"
         GameSystem.PS2 -> "ps2"
         GameSystem.PSP -> "psp"
+        GameSystem.VITA -> "psvita"
         GameSystem.SEGACD -> "megacd"
         GameSystem.SATURN -> "saturn"
         GameSystem.DC -> "dreamcast"

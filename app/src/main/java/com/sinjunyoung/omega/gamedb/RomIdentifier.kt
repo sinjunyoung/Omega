@@ -13,6 +13,7 @@ import com.sinjunyoung.omega.probe.CtrImage
 import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.NdsBanner
 import com.sinjunyoung.omega.probe.NintendoDisc
+import com.sinjunyoung.omega.probe.VitaContent
 import com.sinjunyoung.omega.probe.WiiUMeta
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -55,6 +56,15 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                             icons.save(rom.key, it)
                             hasIcon = true
                         }
+                    }
+                }
+            } else if (rom.system == GameSystem.VITA) {
+                VitaContent.read(rom.file)?.let { vita ->
+                    header = CartridgeHeader(code = vita.titleId)
+                    embeddedTitle = vita.title
+                    vita.icon?.let {
+                        icons.save(rom.key, it)
+                        hasIcon = true
                     }
                 }
             } else if (rom.system == GameSystem.N3DS) {

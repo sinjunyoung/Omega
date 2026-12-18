@@ -105,6 +105,16 @@ class SaveBackup(private val context: Context) {
                 File(paths.saves, "PSP/SAVEDATA").listFiles()?.filter { it.isDirectory && it.name.uppercase().startsWith(code) }.orEmpty()
             }
         }
+        GameSystem.VITA -> {
+            val code = rom.gameCode?.uppercase()
+            if (code.isNullOrEmpty()) {
+                emptyList()
+            } else {
+                File(paths.saves, "Vita/vita3k/ux0/user").listFiles().orEmpty()
+                    .map { File(it, "savedata/$code") }
+                    .filter { it.isDirectory }
+            }
+        }
         GameSystem.N3DS -> {
             val titleId = runCatching { ByteSource.open(rom.file, rom.archiveEntry).use { CtrImage.titleId(it) } }.getOrNull()
             if (titleId == null) {

@@ -199,3 +199,19 @@ object CemuProfile : CoreProfile() {
 
     override val supportsStates: Boolean get() = false
 }
+
+object Vita3kProfile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(4)
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf("vita3k_resolution_multiplier" to scaleOf(mode).toString())
+
+    // The core's OpenGL renderer needs desktop OpenGL 4.4, which Android has not
+    override val renderers: List<RendererMode> get() = listOf(RendererMode.Vulkan)
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> =
+        hostRenderer(RendererMode.Vulkan) + ("vita3k_backend_renderer" to "Vulkan")
+
+    override val supportsStates: Boolean get() = false
+}

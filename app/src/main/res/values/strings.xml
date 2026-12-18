@@ -293,6 +293,9 @@
     <string name="system_psp">PlayStation Portable</string>
     <string name="system_psp_badge">PSP</string>
     <string name="system_psp_short">PSP</string>
+    <string name="system_vita">PlayStation Vita</string>
+    <string name="system_vita_badge">VITA</string>
+    <string name="system_vita_short">PS Vita</string>
     <string name="system_segacd">Mega-CD</string>
     <string name="system_segacd_badge">MCD</string>
     <string name="system_segacd_short">MCD</string>

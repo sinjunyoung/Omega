@@ -40,6 +40,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         val gigabytes = memory.totalMem / (1024.0 * 1024.0 * 1024.0)
         return when {
             manager.isLowRamDevice || gigabytes < LOW_END_GB -> Gpu1x
+            system == GameSystem.VITA -> Gpu1x
             system == GameSystem.PSP -> Gpu3x
             else -> Gpu2x
         }
@@ -73,6 +74,8 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val XBOX_HEIGHT = 480
         private const val WIIU_WIDTH = 1280
         private const val WIIU_HEIGHT = 720
+        private const val VITA_WIDTH = 960
+        private const val VITA_HEIGHT = 544
         private const val PS2_HEIGHT = 448
         private const val NDS_WIDTH = 256
         private const val NDS_HEIGHT = 192
@@ -92,6 +95,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             GameSystem.PS1 -> PS1_WIDTH to PS1_HEIGHT
             GameSystem.XBOX -> XBOX_WIDTH to XBOX_HEIGHT
             GameSystem.WIIU -> WIIU_WIDTH to WIIU_HEIGHT
+            GameSystem.VITA -> VITA_WIDTH to VITA_HEIGHT
             else -> null
         }
     }

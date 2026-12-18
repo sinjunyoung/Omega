@@ -61,6 +61,7 @@ object CoreProfiles {
         "mupen64plus-next" to MupenProfile,
         "hakux" to HakuxProfile,
         "cemu" to CemuProfile,
+        "vita3k" to Vita3kProfile,
     )
 
     private val none = CoreProfile()

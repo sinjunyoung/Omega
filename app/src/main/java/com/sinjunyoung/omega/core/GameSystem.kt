@@ -25,6 +25,7 @@ enum class GameSystem(
     PS1(R.string.system_ps1, R.string.system_ps1_short, emptySet(), "Sony - PlayStation"),
     PS2(R.string.system_ps2, R.string.system_ps2_short, emptySet(), "Sony - PlayStation 2"),
     PSP(R.string.system_psp, R.string.system_psp_short, setOf("cso"), "Sony - PlayStation Portable"),
+    VITA(R.string.system_vita, R.string.system_vita_short, setOf("vpk"), "Sony - PlayStation Vita"),
     SEGACD(R.string.system_segacd, R.string.system_segacd_short, emptySet(), "Sega - Mega-CD - Sega CD"),
     SATURN(R.string.system_saturn, R.string.system_saturn_short, emptySet(), "Sega - Saturn"),
     DC(R.string.system_dc, R.string.system_dc_short, setOf("gdi", "cdi"), "Sega - Dreamcast"),
@@ -50,7 +51,7 @@ enum class GameSystem(
     val thumbnailSystems: List<String> get() = listOf(thumbnailSystem) + extraThumbnailSystems
 
     companion object {
-        private val ANALOG = setOf(N64, PS2, PSP, N3DS, DC, NAOMI, NAOMI2, GC, WII, WIIU, XBOX)
+        private val ANALOG = setOf(N64, PS2, PSP, VITA, N3DS, DC, NAOMI, NAOMI2, GC, WII, WIIU, XBOX)
 
         fun fromExtension(extension: String): GameSystem? {
             val ext = extension.lowercase()

@@ -8,6 +8,23 @@ object CoreRegistry {
 
     private val beetleBios = listOf("scph5500.bin", "scph5501.bin", "scph5502.bin")
     private val ps1Bios = beetleBios + listOf("scph1001.bin", "scph7001.bin", "scph101.bin")
+    // The PS Vita system software, its preinstalled package and its fonts, from Sony's update servers; the core
+    // installs them from system/vita3k the first time it starts (it tells them apart by "preinst" and "font")
+    private val vitaFirmware = listOf(
+        SystemDownload(
+            "http://dus01.psv.update.playstation.net/update/psv/image/2022_0209/rel_f2c7b12fe85496ec88a0391b514d6e3b/PSVUPDAT.PUP",
+            "vita3k/PSVUPDAT.PUP",
+        ),
+        SystemDownload(
+            "http://dus01.psp2.update.playstation.net/update/psp2/image/2022_0209/pre_efd1ef6c1cc2fe92e72e9e783e421237/PSP2UPDAT.PUP",
+            "vita3k/PSP2UPDAT_PREINST.PUP",
+        ),
+        SystemDownload(
+            "http://dus01.psp2.update.playstation.net/update/psp2/image/2019_0924/sd_8b5f60b56c3da8365b973dba570c53a5/PSP2UPDAT.PUP",
+            "vita3k/PSP2UPDAT_FONT.PUP",
+        ),
+    )
+
     private val segaCdBios = listOf("bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin")
     private val beetleSaturnBios = listOf("sega_101.bin", "mpr-17933.bin")
     private val saturnBios = listOf("saturn_bios.bin") + beetleSaturnBios
@@ -54,6 +71,7 @@ object CoreRegistry {
             extensions = setOf("3ds", "3dsx", "cci", "cxi"),
         ),
         CoreDescriptor("ppsspp", "PPSSPP", GameSystem.PSP, CoreSource.Omega("libomega_ppsspp.so")),
+        CoreDescriptor("vita3k", "Vita3K Plus", GameSystem.VITA, CoreSource.Omega("libomega_vita3k.so", vitaFirmware), saveFolder = "Vita"),
         CoreDescriptor("fbneo", "FinalBurn Neo", GameSystem.ARCADE, CoreSource.Omega("libomega_fbneo.so")),
         CoreDescriptor(
             "genesis-plus-gx-cd",

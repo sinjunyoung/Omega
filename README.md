@@ -28,6 +28,7 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 | 플레이스테이션 | Beetle PSX HW, SwanStation, PCSX-ReARMed | Beetle PSX HW·SwanStation은 필요 |
 | 플레이스테이션 2 | ARMSX2 (Omega 빌드) | 필요 |
 | PSP | PPSSPP (Omega 빌드) | |
+| PS Vita | Vita3K Plus (Omega 빌드) | 펌웨어·폰트는 처음 실행할 때 소니 서버에서 자동으로 받습니다 |
 | 아케이드 | FinalBurn Neo (Omega 빌드) | 보드별 (네오지오는 기본 UniBIOS) |
 | MSX / MSX2 | blueMSX, fMSX | blueMSX는 필요 없음(처음 실행할 때 `Machines`·`Databases`를 함께 받음). fMSX는 `MSX2P.ROM` `MSX2PEXT.ROM` 필요, 디스크 게임은 `DISK.ROM`도 |
 | PC-98 | Neko Project II Kai | |
@@ -98,6 +99,7 @@ Roms/
 | 플레이스테이션 | `cue` `chd` `iso` `pbp` `m3u` | 디스크의 SYSTEM.CNF로 판별. `bin`만 단독으로 두면 인식하지 않으므로 `cue`와 함께 두십시오 |
 | 플레이스테이션 2 | `iso` `chd` `cso` `cue` `m3u` | 디스크의 SYSTEM.CNF(BOOT2)로 PS1과 구분 |
 | PSP | `iso` `cso` `pbp` `chd` | 디스크(UMD) 정보로 판별. PS1 eboot(`pbp`)은 PS1으로 분류됩니다 |
+| PS Vita | `vpk`, 게임 폴더를 묶은 `zip`, `eboot.bin`이 있는 게임 폴더 | `eboot.bin`과 `sce_sys/param.sfo`가 함께 있어야 합니다(zip은 맨 위나 한 단계 아래 폴더). 설치하지 않고 그대로 실행합니다 |
 | 게임큐브 | `iso` `gcm` `rvz` `wia` `gcz` `ciso` | 디스크 헤더로 Wii와 구분 |
 | Wii | `iso` `rvz` `wia` `gcz` `ciso` `wbfs` `wad` | 디스크 헤더로 게임큐브와 구분 (`wbfs` `wad`는 항상 Wii) |
 | 아케이드 (FBNeo) | `zip` `7z` | **롬셋 이름**(예: `kof98.zip`)을 게임 DB와 대조해 판별합니다. 파일 이름을 바꾸면 안 됩니다 |
@@ -168,12 +170,13 @@ NAOMI GD-ROM 게임처럼 롬셋 zip 옆에 **같은 이름의 폴더**가 있�
    | 메가CD · 새턴 · 드림캐스트 | 디스크 헤더의 시리얼 |
    | 플레이스테이션 · 플레이스테이션 2 | SYSTEM.CNF의 실행 파일 이름 (예: `SLPS_012.34`) |
    | PSP | PARAM.SFO의 DISC_ID (예: `ULJM05000`) |
+   | PS Vita | param.sfo의 TITLE_ID (예: `PCSG00001`) |
    | 게임큐브 · Wii | 디스크의 게임 ID |
    | 아케이드 · NAOMI | **파일 이름 = 롬셋 이름** (예: `kof98`). 따라서 아케이드 롬셋은 이름을 바꾸면 안 됩니다 |
    | FC | 코드가 없으므로 이름으로 찾습니다 (3~5단계) |
 
 2. **헤더 제목** (게임보이·게임보이 컬러): 코드가 없는 흑백 게임보이 롬은 헤더의 제목과 버전으로 찾습니다.
-3. **롬 안의 제목**: NDS 배너, 3DS SMDH, PSP PARAM.SFO, 드림캐스트 디스크 헤더에 적힌 제목이 DB 이름과 같으면 그 게임으로 판단합니다.
+3. **롬 안의 제목**: NDS 배너, 3DS SMDH, PSP·PS Vita PARAM.SFO, 드림캐스트 디스크 헤더에 적힌 제목이 DB 이름과 같으면 그 게임으로 판단합니다.
 4. **파일 이름**: zip이면 안에 든 파일 이름, 그다음 zip 파일 이름을 DB 이름과 대조합니다. `(J)` `[!]` 같은 괄호 태그, 대소문자, 기호, 앞의 `The`는 무시합니다.
 5. **비슷한 이름**: 숫자↔로마 숫자(`2` ↔ `II`), `Legend of Zelda, The` 같은 관사 위치, 이름 앞부분 일치(6글자 이상), ` - `나 `: ` 앞의 본제목만으로 다시 찾습니다.
 
@@ -206,7 +209,7 @@ PC-98, RPG 쯔꾸르 2000/2003, RPG 쯔꾸르 XP/VX/VX Ace는 게임 코드가 �
 아래 순서로 찾습니다.
 
 1. **직접 지정한 썸네일**: `/Omega/boxart/<기종>/<파일 이름>.png`. 게임 중 메뉴의 **화면 캡처 후 썸네일 지정**으로 현재 화면을 저장하거나, 같은 이름으로 직접 넣어도 됩니다.
-   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `GC` `WII` `ARCADE` `PC98` `EASYRPG` `RGSS`
+   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `VITA` `GC` `WII` `ARCADE` `PC98` `EASYRPG` `RGSS`
    - `<파일 이름>`: 표시 이름이 아니라 롬 파일 이름(확장자 제외)입니다. 폴더로 된 게임(PC-98·쯔꾸르)은 폴더 이름입니다.
 2. **게임 옆 `boxart` 폴더**: 롬과 같은 폴더에 `boxart` 폴더가 있으면 그 안에서 롬 파일 이름(또는 zip 안의 파일 이름)과 같은 이미지를 사용합니다. 이 폴더가 있으면 다운로드하지 않습니다. 폴더로 된 게임은 게임 폴더 옆에 두면 됩니다.
 3. **롬 안의 아이콘**: NDS·3DS는 롬에 든 아이콘을 사용합니다.

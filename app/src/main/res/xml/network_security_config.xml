@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sony publishes the PS Vita system software over plain HTTP only; everything else stays HTTPS. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">update.playstation.net</domain>
+    </domain-config>
+</network-security-config>

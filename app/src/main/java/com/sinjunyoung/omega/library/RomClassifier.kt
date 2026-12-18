@@ -7,6 +7,7 @@ import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.FileSource
 import com.sinjunyoung.omega.probe.MsxRom
 import com.sinjunyoung.omega.probe.NintendoDisc
+import com.sinjunyoung.omega.probe.VitaContent
 import com.sinjunyoung.omega.probe.ZipEntrySource
 import java.io.File
 import java.io.RandomAccessFile
@@ -36,6 +37,7 @@ object RomClassifier {
         FolderGames.isEasyRpgDatabase(file) -> Result(GameSystem.EASYRPG, null)
         FolderGames.isRgssIni(file) -> Result(GameSystem.RGSS, null)
         FolderGames.isPc98(file) -> Result(GameSystem.PC98, null)
+        VitaContent.isEboot(file) -> Result(GameSystem.VITA, null)
         else -> null
     }
 
@@ -86,7 +88,8 @@ object RomClassifier {
             arcadeKind == ArcadeKind.GAME -> Result(GameSystem.ARCADE, null)
             romsetSystem != null -> Result(romsetSystem, null)
             extension == "7z" -> null
-            extension == "zip" -> FolderGames.archiveGame(file)?.let { Result(it.system, it.entry) } ?: zip(file)
+            extension == "zip" -> FolderGames.archiveGame(file)?.let { Result(it.system, it.entry) } ?: vita(file) ?: zip(file)
+            extension == "vpk" -> vita(file)
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
             extension == "cso" -> Result(DiscProbe.probe(file)?.system ?: GameSystem.PSP, null)
@@ -100,6 +103,8 @@ object RomClassifier {
         ScanLog.failed("classify", file, e)
         null
     }
+
+    private fun vita(file: File): Result? = if (VitaContent.isArchiveGame(ZipNames.read(file))) Result(GameSystem.VITA, null) else null
 
     private fun zip(file: File): Result? = ZipFile(file).use { zip ->
         zip.entries().asSequence()

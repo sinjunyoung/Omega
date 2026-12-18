@@ -87,7 +87,7 @@ object ControlLayouts {
             InputControl.X to "Y",
             InputControl.R to "Z",
         )
-        GameSystem.PS1, GameSystem.PS2, GameSystem.PSP -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
+        GameSystem.PS1, GameSystem.PS2, GameSystem.PSP, GameSystem.VITA -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
         GameSystem.XBOX -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(
             InputControl.B to "1",
@@ -116,6 +116,7 @@ object ControlLayouts {
             InputControl.R3 to "R3",
         )
         GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
+        GameSystem.VITA -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "REAR")
         GameSystem.XBOX -> items(
             InputControl.L to "WH",
             InputControl.R to "BK",

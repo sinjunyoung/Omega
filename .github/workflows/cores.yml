@@ -11,7 +11,7 @@ on:
     inputs:
       cores:
         description: "Cores to build, comma separated"
-        default: "melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu"
+        default: "melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu,vita3k"
 
 permissions:
   contents: write
@@ -29,7 +29,7 @@ jobs:
 
       - id: cores
         env:
-          ALL: melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu
+          ALL: melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu,vita3k
           REQUESTED: ${{ inputs.cores }}
           BEFORE: ${{ github.event.before }}
         run: |
@@ -61,13 +61,15 @@ jobs:
             abi: x86_64
           - core: cemu
             abi: x86_64
+          - core: vita3k
+            abi: x86_64
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
 
       - name: Restore vcpkg packages
-        if: ${{ matrix.core == 'cemu' }}
+        if: ${{ matrix.core == 'cemu' || matrix.core == 'vita3k' }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/omega-vcpkg
