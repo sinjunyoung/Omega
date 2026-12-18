@@ -12,22 +12,28 @@ import com.sinjunyoung.omega.esde.ThemeCapabilities
 import com.sinjunyoung.omega.esde.ThemeChoices
 import com.sinjunyoung.omega.esde.ThemeData
 import com.sinjunyoung.omega.esde.ThemeException
+import com.sinjunyoung.omega.esde.ThemeFiles
 import com.sinjunyoung.omega.esde.ThemeLoader
 import com.sinjunyoung.omega.esde.ThemeSelection
 import com.sinjunyoung.omega.esde.TransitionAnimation
 import com.sinjunyoung.omega.esde.Vec2
 import com.sinjunyoung.omega.esde.VideoSpec
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 class CarouselImage(val bitmap: androidx.compose.ui.graphics.ImageBitmap, val frame: ImageFrame)
 
 class SystemPage(
-    val system: EsdeSystem,
+    /** Swapped for the rescanned system when the library reloads without changing what the page shows. */
+    system: EsdeSystem,
     val theme: ThemeData,
     val nodes: List<EsdeNode>,
     val carouselImage: CarouselImage?,
     val carouselText: String,
-)
+) {
+    var system: EsdeSystem = system
+        internal set
+}
 
 class SystemViewData(
     val pages: List<SystemPage>,
@@ -35,6 +41,7 @@ class SystemViewData(
     val transition: TransitionAnimation,
     val selection: ThemeSelection,
     val transitionName: String?,
+    val cache: EsdeThemeCache,
 )
 
 class GameCountText(val games: (Int) -> String, val favorites: (Int) -> String)
@@ -43,22 +50,28 @@ class GameCountText(val games: (Int) -> String, val favorites: (Int) -> String)
 class EsdeThemeCache(val theme: EsdeTheme, choices: ThemeChoices, screen: EsdeScreen, locale: String, private val homePath: File) {
     val selection: ThemeSelection = ThemeSelection.resolve(theme.capabilities, choices, screen.width / screen.height, locale)
     val transitions: String = choices.transitions
-    private val loaded = HashMap<String, ThemeData>()
+    val files = ThemeFiles()
+
+    // A load in progress is shared: the system view and the navigation sounds ask for the same systems at startup.
+    private val loaded = ConcurrentHashMap<String, Lazy<ThemeData>>()
 
     fun data(system: EsdeSystem): ThemeData {
         val key = "${system.kind}|${system.name}|${system.fullName}|${system.themeFolder}"
-        synchronized(loaded) { loaded[key]?.let { return it } }
-        val data = theme.themeFile(system.themeFolder)?.let { file ->
-            try {
-                ThemeLoader(theme.capabilities, selection, homePath) { Log.w(TAG, it) }
-                    .load(file, SystemVariables.build(system.name, system.fullName, system.themeFolder, system.kind))
-            } catch (e: ThemeException) {
-                Log.w(TAG, "Theme for ${system.themeFolder} failed: ${e.message}")
-                null
-            }
-        } ?: ThemeData.Empty
-        synchronized(loaded) { loaded[key] = data }
-        return data
+        return loaded.getOrPut(key) { lazy(LazyThreadSafetyMode.SYNCHRONIZED) { load(system) } }.value
+    }
+
+    /** [data] for all [systems], several at a time. */
+    fun dataAll(systems: List<EsdeSystem>): List<ThemeData> = EsdeParallel.map(systems, ::data)
+
+    private fun load(system: EsdeSystem): ThemeData {
+        val file = theme.themeFile(system.themeFolder) ?: return ThemeData.Empty
+        return try {
+            ThemeLoader(theme.capabilities, selection, homePath, { Log.w(TAG, it) }, files)
+                .load(file, SystemVariables.build(system.name, system.fullName, system.themeFolder, system.kind))
+        } catch (e: ThemeException) {
+            Log.w(TAG, "Theme for ${system.themeFolder} failed: ${e.message}")
+            ThemeData.Empty
+        }
     }
 
     /** The transitions set the theme or the user chose; its animations are looked up per view change. */
@@ -72,7 +85,46 @@ class EsdeThemeCache(val theme: EsdeTheme, choices: ThemeChoices, screen: EsdeSc
     }
 }
 
+/** Maps a list on a few threads, keeping the order: theme loads and image decodes at startup are independent per system. */
+object EsdeParallel {
+    private val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(threads) { runnable -> Thread(runnable, "OmegaTheme").apply { isDaemon = true } }
+
+    fun <T, R> map(items: List<T>, transform: (T) -> R): List<R> {
+        if (items.size < 2 || Thread.currentThread().name == "OmegaTheme") {
+            return items.map(transform)
+        }
+        val futures = items.map { item -> pool.submit(java.util.concurrent.Callable { transform(item) }) }
+        return futures.map { future ->
+            try {
+                future.get()
+            } catch (e: java.util.concurrent.ExecutionException) {
+                throw e.cause ?: e
+            }
+        }
+    }
+}
+
 object SystemViewLoader {
+    /**
+     * [previous] again when only the library behind it was reloaded (the start shows the stored library, then a rescan
+     * shows it again): same theme, same systems, same game counts. Building it anew decodes every page's images again and
+     * restarts the view and its videos.
+     */
+    fun reuse(previous: SystemViewData?, cache: EsdeThemeCache, systems: List<EsdeSystem>): SystemViewData? {
+        if (previous == null || previous.cache !== cache || previous.pages.size != systems.size) {
+            return null
+        }
+        if (previous.pages.zip(systems).any { (page, system) -> pageKey(page.system) != pageKey(system) }) {
+            return null
+        }
+        previous.pages.zip(systems).forEach { (page, system) -> page.system = system }
+        return previous
+    }
+
+    private fun pageKey(system: EsdeSystem): List<Any?> =
+        listOf(system.id, system.kind, system.name, system.fullName, system.themeFolder, system.games.size, system.favorites, system.autoFavorites)
+
     fun load(
         cache: EsdeThemeCache,
         systems: List<EsdeSystem>,
@@ -82,14 +134,15 @@ object SystemViewLoader {
     ): SystemViewData {
         val capabilities = cache.theme.capabilities
         val selection = cache.selection
-        val themes = systems.map { system -> system to cache.data(system) }
+        val themes = systems.zip(cache.dataAll(systems))
 
         val carouselElement = themes.firstNotNullOfOrNull { (_, data) ->
             data.elements("system").values.firstOrNull { it.type == "carousel" || it.type == "grid" || it.type == "textlist" }
         }
         val carousel = CarouselConfig.from(carouselElement?.takeIf { it.type == "carousel" }, screen.width, screen.height)
 
-        val pages = themes.map { (system, data) ->
+        // Building a page decodes its images; the pages are built several at a time.
+        val pages = EsdeParallel.map(themes) { (system, data) ->
             val nodes = ArrayList<EsdeNode>()
             var staticImage: String? = null
             var defaultImage: String? = null
@@ -131,7 +184,7 @@ object SystemViewLoader {
         val transitionName = cache.transitionName(themes.map { it.second })
         val transition = transition(capabilities, transitionName, "systemToSystem")
 
-        return SystemViewData(pages, carousel, transition, selection, transitionName)
+        return SystemViewData(pages, carousel, transition, selection, transitionName, cache)
     }
 
     fun transition(capabilities: ThemeCapabilities, transitionName: String?, kind: String): TransitionAnimation =

@@ -122,7 +122,10 @@ class EsdeVideoPlayer(
     private fun createPlayer() {
         val exo = ExoPlayer.Builder(context).build()
         exo.volume = if (spec.audio) 1f else 0f
-        exo.repeatMode = Player.REPEAT_MODE_OFF
+        // ExoPlayer loops the file itself instead of ending it and seeking back: going through the end of stream and a
+        // seek flushes the hardware decoder, and that restart is where garbage frames showed up. The last pass
+        // (iterationCount) plays without the repeat so that it ends.
+        exo.repeatMode = if (spec.iterationCount == 1) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
         exo.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 restartFade()
@@ -135,19 +138,20 @@ class EsdeVideoPlayer(
                 }
             }
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState != Player.STATE_ENDED) {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                     return
                 }
-                // handleLooping: another pass from the start, fading in again, until the iteration count is reached.
+                // handleLooping: each new pass fades in again; the one before the last turns the repeat off.
                 playCount++
-                if (spec.iterationCount == 0 || playCount < spec.iterationCount) {
-                    fadeJob?.cancel()
-                    fadeIn = 0f
-                    exo.seekTo(0)
-                    exo.play()
-                    restartFade()
-                } else {
+                if (spec.iterationCount != 0 && playCount >= spec.iterationCount - 1) {
+                    exo.repeatMode = Player.REPEAT_MODE_OFF
+                }
+                restartFade()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
                     done = true
                 }
             }

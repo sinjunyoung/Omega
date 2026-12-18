@@ -29,5 +29,12 @@ object ThemeCatalog {
             .sortedBy { it.id.uppercase() }
     }
 
-    fun find(root: File, id: String): EsdeTheme? = scan(root).firstOrNull { it.id == id }
+    /** The chosen theme alone: reading every installed theme's capabilities first only slows the start. */
+    fun find(root: File, id: String): EsdeTheme? {
+        val directory = File(root, id)
+        if (!directory.isDirectory) {
+            return null
+        }
+        return EsdeTheme(directory, ThemeCapabilitiesReader.read(directory)).takeIf { it.capabilities.valid }
+    }
 }

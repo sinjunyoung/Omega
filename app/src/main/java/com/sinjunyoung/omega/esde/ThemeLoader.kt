@@ -8,6 +8,8 @@ class ThemeLoader(
     private val selection: ThemeSelection,
     private val homePath: File,
     private val warn: (String) -> Unit = {},
+    /** Parsed files and file checks shared by the loads of one theme, so every system doesn't repeat them. */
+    private val files: ThemeFiles? = null,
 ) {
     private val paths = ArrayList<File>()
     private val views = LinkedHashMap<String, ThemeView>()
@@ -23,12 +25,12 @@ class ThemeLoader(
         overrideVariant = ""
         paths += file
 
-        if (!file.isFile) {
+        if (!isFile(file)) {
             throw error("File does not exist")
         }
         variables.putAll(systemVariables)
 
-        val root = XmlNodes.parseOrThrow(file)
+        val root = parse(file)
         if (root.nodeName != "theme") {
             throw error("Missing <theme> tag")
         }
@@ -54,6 +56,10 @@ class ThemeLoader(
 
         return ThemeData(LinkedHashMap(views), HashMap(variables), variantTransitions)
     }
+
+    private fun parse(file: File): Element = files?.document(file) ?: XmlNodes.parseOrThrow(file)
+
+    private fun isFile(file: File): Boolean = files?.isFile(file.path) ?: file.isFile
 
     private fun error(message: String): ThemeException =
         ThemeException("${paths.joinToString(" -> ") { it.path }}: $message")
@@ -102,14 +108,14 @@ class ThemeLoader(
             val raw = XmlNodes.text(node)
             val relPath = resolvePlaceholders(raw)
             val path = File(resolveRelativePath(relPath, paths.last()))
-            if (!path.isFile) {
+            if (!isFile(path)) {
                 if (relPath == raw) {
                     throw error("-> \"$relPath\" not found (resolved to \"${path.path}\")")
                 }
                 continue
             }
             paths += path
-            val theme = XmlNodes.parseOrThrow(path)
+            val theme = parse(path)
             if (theme.nodeName != "theme") {
                 throw error("Missing <theme> tag")
             }
@@ -322,7 +328,7 @@ class ThemeLoader(
                 PropertyType.STRING -> element.properties[property] = value
                 PropertyType.PATH -> {
                     val path = if (value.startsWith(":")) value else resolveRelativePath(value, paths.last())
-                    if (!value.startsWith(":") && !File(path).isFile && value == raw) {
+                    if (value == raw && !value.startsWith(":") && !isFile(File(path))) {
                         warn("Couldn't find file \"$raw\" which resolves to \"$path\" (element type \"${element.type}\", name \"${root.getAttribute("name")}\", property \"$nodeName\")")
                     }
                     element.properties[nodeName] = path

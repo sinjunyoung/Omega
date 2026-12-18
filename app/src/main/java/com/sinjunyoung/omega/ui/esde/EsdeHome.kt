@@ -131,13 +131,14 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
         }
         val systemView by produceState<SystemViewData?>(null, cache, systems) {
             while (!controller.loaded) {
-                delay(100)
+                delay(16)
             }
             val current = cache ?: return@produceState
             if (systems.isEmpty()) {
                 value = null
                 return@produceState
             }
+            SystemViewLoader.reuse(value, current, systems)?.let { return@produceState }
             value = withContext(Dispatchers.IO) {
                 SystemViewLoader.load(current, systems, screen, assets, GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }))
             }
