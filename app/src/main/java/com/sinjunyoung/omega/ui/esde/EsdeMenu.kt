@@ -11,7 +11,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.coresetting.CoreSetting
+import com.sinjunyoung.omega.esde.EsdeSpec
 import com.sinjunyoung.omega.esde.EsdeTheme
+import com.sinjunyoung.omega.esde.ThemeCapabilities
 import com.sinjunyoung.omega.esde.ThemeCatalog
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.ui.home.ActionMenuDialog
@@ -25,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private enum class EsdeMenuPage { Main, Add, Library, Boxart, Theme, Themes, Variants, ColorSchemes }
+private enum class EsdeMenuPage { Main, Add, Library, Boxart, Theme, Themes, Variants, ColorSchemes, FontSizes, AspectRatios, Languages, Transitions }
 
 /**
  * The whole-app menu of the ES-DE home, opened with Start or a long press outside the list: what the light and dark home
@@ -57,6 +59,25 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
     val helpLabel = stringResource(R.string.esde_menu_help_prompts)
     val variantLabel = variant?.let { stringResource(R.string.esde_menu_variant, label(it.labels, it.name, language)) }
     val schemeLabel = scheme?.let { stringResource(R.string.esde_menu_color_scheme, label(it.labels, it.name, language)) }
+    // GuiMenu's theme font size, aspect ratio, language and transitions: what the theme declares, the first one (or
+    // automatic) when the setting isn't one of them.
+    val capabilities = current?.capabilities
+    val fontSizes = capabilities?.fontSizes.orEmpty()
+    val fontSize = choices.fontSize.takeIf { it in fontSizes } ?: fontSizes.firstOrNull()
+    val aspectRatios = capabilities?.aspectRatios.orEmpty()
+    val aspectRatio = choices.aspectRatio.takeIf { it in aspectRatios } ?: aspectRatios.firstOrNull()
+    val languages = capabilities?.languages.orEmpty()
+    val themeLanguage = choices.language.takeIf { it in languages } ?: languages.firstOrNull()
+    val transitionOptions = transitionOptions(capabilities, language)
+    val transitions = transitionOptions.firstOrNull { it.first == choices.transitions } ?: transitionOptions.first()
+    val fontSizeMenuLabel = fontSize?.let { stringResource(R.string.esde_menu_font_size, fontSizeLabel(it)) }
+    val aspectRatioMenuLabel = aspectRatio?.let { stringResource(R.string.esde_menu_aspect_ratio, aspectRatioLabel(it)) }
+    val languageMenuLabel = themeLanguage?.let { stringResource(R.string.esde_menu_language, languageLabel(it)) }
+    val transitionsMenuLabel = stringResource(R.string.esde_menu_transitions, transitionsLabel(transitions.second))
+    val fontSizeNames = fontSizes.map { fontSizeLabel(it) }
+    val aspectRatioNames = aspectRatios.map { aspectRatioLabel(it) }
+    val languageNames = languages.map { languageLabel(it) }
+    val transitionsNames = transitionOptions.map { transitionsLabel(it.second) }
     val checkFormat = stringResource(R.string.esde_selected)
     val selected: (String, Boolean) -> String = { text, on -> if (on) checkFormat.format(text) else text }
     var closing by remember { mutableStateOf(false) }
@@ -137,6 +158,10 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
                 add(MenuAction(themeLabel) { open(EsdeMenuPage.Themes) })
                 if (variantLabel != null && variants.size > 1) add(MenuAction(variantLabel) { open(EsdeMenuPage.Variants) })
                 if (schemeLabel != null && schemes.size > 1) add(MenuAction(schemeLabel) { open(EsdeMenuPage.ColorSchemes) })
+                if (fontSizeMenuLabel != null && fontSizes.size > 1) add(MenuAction(fontSizeMenuLabel) { open(EsdeMenuPage.FontSizes) })
+                if (aspectRatioMenuLabel != null) add(MenuAction(aspectRatioMenuLabel) { open(EsdeMenuPage.AspectRatios) })
+                if (languageMenuLabel != null) add(MenuAction(languageMenuLabel) { open(EsdeMenuPage.Languages) })
+                if (current != null && transitionOptions.size > 1) add(MenuAction(transitionsMenuLabel) { open(EsdeMenuPage.Transitions) })
                 add(
                     MenuAction(selected(soundsLabel, ThemeSettings.navigationSounds)) {
                         ThemeSettings.updateNavigationSounds(context, !ThemeSettings.navigationSounds)
@@ -185,8 +210,113 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
             }
             ActionMenuDialog(title = schemeLabel.orEmpty(), actions = actions, onBack = { open(EsdeMenuPage.Theme) }, onDismiss = close)
         }
+        EsdeMenuPage.FontSizes -> {
+            val actions = fontSizes.mapIndexed { index, option ->
+                MenuAction(selected(fontSizeNames[index], option == fontSize)) {
+                    ThemeSettings.updateChoices(context, choices.copy(fontSize = option))
+                }
+            }
+            ActionMenuDialog(title = fontSizeMenuLabel.orEmpty(), actions = actions, onBack = { open(EsdeMenuPage.Theme) }, onDismiss = close)
+        }
+        EsdeMenuPage.AspectRatios -> {
+            val actions = aspectRatios.mapIndexed { index, option ->
+                MenuAction(selected(aspectRatioNames[index], option == aspectRatio)) {
+                    ThemeSettings.updateChoices(context, choices.copy(aspectRatio = option))
+                }
+            }
+            ActionMenuDialog(title = aspectRatioMenuLabel.orEmpty(), actions = actions, onBack = { open(EsdeMenuPage.Theme) }, onDismiss = close)
+        }
+        EsdeMenuPage.Languages -> {
+            val actions = languages.mapIndexed { index, option ->
+                MenuAction(selected(languageNames[index], option == themeLanguage)) {
+                    ThemeSettings.updateChoices(context, choices.copy(language = option))
+                }
+            }
+            ActionMenuDialog(title = languageMenuLabel.orEmpty(), actions = actions, onBack = { open(EsdeMenuPage.Theme) }, onDismiss = close)
+        }
+        EsdeMenuPage.Transitions -> {
+            val actions = transitionOptions.mapIndexed { index, option ->
+                MenuAction(selected(transitionsNames[index], option.first == transitions.first)) {
+                    ThemeSettings.updateChoices(context, choices.copy(transitions = option.first))
+                }
+            }
+            ActionMenuDialog(title = transitionsMenuLabel, actions = actions, onBack = { open(EsdeMenuPage.Theme) }, onDismiss = close)
+        }
     }
 }
+
+/** How a transitions entry is named: automatic, a theme profile (its label, else numbered), or a built-in one. */
+private sealed interface TransitionsLabel {
+    data object Automatic : TransitionsLabel
+    class Named(val text: String) : TransitionsLabel
+    class Profile(val number: Int?) : TransitionsLabel
+    class Builtin(val name: String) : TransitionsLabel
+}
+
+/**
+ * GuiMenu's themeTransitionsFunc: automatic, the theme's selectable profiles (a lone one unnumbered), then the built-in
+ * instant, slide and fade unless the theme suppresses them.
+ */
+private fun transitionOptions(capabilities: ThemeCapabilities?, language: String): List<Pair<String, TransitionsLabel>> = buildList {
+    add("automatic" to TransitionsLabel.Automatic)
+    val profiles = capabilities?.transitions.orEmpty()
+    profiles.forEachIndexed { index, profile ->
+        if (!profile.selectable) {
+            return@forEachIndexed
+        }
+        val text = label(profile.labels, "", language)
+        val name = when {
+            text.isNotEmpty() -> TransitionsLabel.Named(text)
+            profiles.size == 1 -> TransitionsLabel.Profile(null)
+            else -> TransitionsLabel.Profile(index + 1)
+        }
+        add(profile.name to name)
+    }
+    for (builtin in EsdeSpec.transitionAnimations) {
+        if (builtin !in capabilities?.suppressedTransitionProfiles.orEmpty()) {
+            add(builtin to TransitionsLabel.Builtin(builtin))
+        }
+    }
+}
+
+@Composable
+private fun transitionsLabel(label: TransitionsLabel): String = when (label) {
+    TransitionsLabel.Automatic -> stringResource(R.string.esde_option_automatic)
+    is TransitionsLabel.Named -> label.text
+    is TransitionsLabel.Profile -> label.number?.let { stringResource(R.string.esde_transitions_profile_n, it) } ?: stringResource(R.string.esde_transitions_profile)
+    is TransitionsLabel.Builtin -> when (label.name) {
+        "builtin-slide" -> stringResource(R.string.esde_transitions_slide)
+        "builtin-fade" -> stringResource(R.string.esde_transitions_fade)
+        else -> stringResource(R.string.esde_transitions_instant)
+    }
+}
+
+@Composable
+private fun fontSizeLabel(value: String): String = when (value) {
+    "medium" -> stringResource(R.string.esde_font_medium)
+    "large" -> stringResource(R.string.esde_font_large)
+    "small" -> stringResource(R.string.esde_font_small)
+    "x-large" -> stringResource(R.string.esde_font_x_large)
+    "x-small" -> stringResource(R.string.esde_font_x_small)
+    else -> value
+}
+
+/** ThemeData's aspect ratio labels ("16:9 vertical"); automatic picks the one closest to the screen. */
+@Composable
+private fun aspectRatioLabel(value: String): String = when {
+    value == "automatic" -> stringResource(R.string.esde_option_automatic)
+    value.endsWith("_vertical") -> stringResource(R.string.esde_aspect_vertical, value.removeSuffix("_vertical"))
+    else -> value
+}
+
+/** A theme language by its name in the app's language ("한국어 (대한민국)"); automatic follows the device. */
+@Composable
+private fun languageLabel(value: String): String =
+    if (value == "automatic") {
+        stringResource(R.string.esde_option_automatic)
+    } else {
+        Locale.forLanguageTag(value.replace('_', '-')).let { it.getDisplayName(Locale.getDefault()) }
+    }
 
 private fun label(labels: List<Pair<String, String>>, name: String, language: String): String =
     labels.firstOrNull { it.first == language }?.second
