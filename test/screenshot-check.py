@@ -5,11 +5,12 @@ from PIL import Image
 COLORS = {
     "white": lambda r, g, b: r > 230 and g > 230 and b > 230,
     "yellow": lambda r, g, b: r > 200 and g > 200 and b < 80,
+    "magenta": lambda r, g, b: r > 200 and g < 80 and b > 200,
 }
 
 expected = sys.argv[1]
 paths = sys.argv[2:]
-other = "white" if expected == "yellow" else "yellow"
+other = {"yellow": "white", "white": "yellow"}.get(expected)
 
 
 def matches(path):
@@ -21,7 +22,7 @@ def matches(path):
             if match(r, g, b):
                 counts[name] += 1
     print(f"{path}: {counts}")
-    return counts[expected] > 50 and counts[expected] > counts[other]
+    return counts[expected] > 50 and (other is None or counts[expected] > counts[other])
 
 
 ok = any([matches(path) for path in paths])

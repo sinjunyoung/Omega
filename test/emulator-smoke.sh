@@ -117,6 +117,41 @@ done
 adb logcat -d > "$OUT/logcat.txt"
 [ "$header" = 1 ] || fail "library did not read the test ROM header"
 
+# The app log goes to files/logs while the app has no access to shared storage.
+logs=$(adb shell "run-as $PACKAGE find files/logs -name '*.log.txt' -size +0" 2>&1)
+echo "app logs: $logs"
+echo "$logs" | grep -q "\.log\.txt" || fail "app log file was not written (internal storage)"
+
+# In-game save: the test ROM wrote "OMG1" to cartridge SRAM when A was held, and closing the game must have left it
+# in the .srm file. Without save states (no auto load), the next run must get it back: the ROM then draws a magenta
+# square in the top left corner.
+saves=$(adb shell run-as "$PACKAGE" ls files/saves 2>&1)
+echo "saves: $saves"
+srm=$(echo "$saves" | tr -d '\r' | grep "\.srm$" | head -1)
+[ -n "$srm" ] || fail "in-game save (.srm) was not written when the game was closed"
+mark=$(adb shell run-as "$PACKAGE" head -c 4 "files/saves/$srm" 2>&1)
+echo "srm mark: $mark"
+[ "$mark" = "OMG1" ] || fail "in-game save does not hold what the game wrote"
+adb shell run-as "$PACKAGE" rm -rf files/states
+adb logcat -c
+adb shell am start -S -n "$PACKAGE/.MainActivity" --es omega.autoplay omega_test.zip || fail "restart for save check"
+reloaded=0
+for _ in $(seq 1 90); do
+    if adb logcat -d | grep -q "Loaded .*omega_test.gba"; then
+        reloaded=1
+        break
+    fi
+    if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+        fail "crash on save check"
+    fi
+    sleep 2
+done
+[ "$reloaded" = 1 ] || fail "game did not load for the save check"
+sleep 4
+adb exec-out screencap -p > "$OUT/save-loaded.png"
+python3 test/screenshot-check.py magenta "$OUT/save-loaded.png" || fail "in-game save was not loaded back into the game"
+adb shell am force-stop "$PACKAGE"
+
 echo "::group::Omega log"
 grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|OmegaUpdate|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
@@ -184,6 +219,12 @@ adb shell input keyevent KEYCODE_DPAD_RIGHT
 sleep 1
 adb exec-out screencap -p > "$OUT/home-focus.png"
 grep -q "Omega Folder Test (J).gba: code=OMEG" "$OUT/logcat-folder.txt" || fail "sub folder ROM not identified by header"
+# With access to shared storage the app log goes to /Omega/logs, where the user can open it.
+shared_logs=$(adb shell 'ls -l /sdcard/Omega/logs' 2>&1)
+echo "shared logs: $shared_logs"
+latest=$(adb shell 'ls -t /sdcard/Omega/logs/*.log.txt' 2>/dev/null | tr -d '\r' | head -1)
+[ -n "$latest" ] || fail "app log file was not written to /sdcard/Omega/logs"
+adb shell "grep -q OmegaLibrary '$latest'" || fail "app log file in /sdcard/Omega/logs has no app lines"
 
 python3 test/screenshot-report.py "$OUT/running-1.png" "$OUT/running-2.png" "$OUT/button-a.png" "$OUT/landscape.png" "$OUT/menu.png" "$OUT/menu-save.png" "$OUT/menu-exit.png" "$OUT/library.png" "$OUT/library-folder.png" "$OUT/library-boxart.png" "$OUT/folder-open.png" "$OUT/folder-focus.png" "$OUT/home-focus.png"
 python3 test/screenshot-check.py white "$OUT/running-1.png" || fail "box not white before input"
