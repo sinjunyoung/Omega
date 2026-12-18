@@ -2702,7 +2702,7 @@ index 59be8abf3..5136fa961 100644
  // Dirent and FILE only accept and return wide char strings for Windows, and normal for other OS
  #ifdef _WIN32
 diff --git a/vita3k/io/include/io/state.h b/vita3k/io/include/io/state.h
-index c46ecf94d..c8958ca97 100644
+index c46ecf94d..164dbe0b3 100644
 --- a/vita3k/io/include/io/state.h
 +++ b/vita3k/io/include/io/state.h
 @@ -22,6 +22,8 @@
@@ -2733,7 +2733,19 @@ index c46ecf94d..c8958ca97 100644
  
          file_info.vita_loc = vita;
          file_info.translated = t;
-@@ -75,6 +82,10 @@ class DirStats : public VitaStats {
+@@ -61,6 +68,11 @@ public:
+         return wrapped_file.get();
+     }
+ 
++    // Open on the host, or served by the libretro core in its place (which has no FILE)
++    bool is_open() const {
++        return wrapped_file || served_file;
++    }
++
+     // File functions
+     SceOff read(void *input_data, int element_size, SceSize element_count) const;
+     SceOff write(const void *data, SceSize size, int count) const;
+@@ -75,6 +87,10 @@ class DirStats : public VitaStats {
      DirPtr dir_ptr;
  
  public:
@@ -2819,7 +2831,7 @@ index a24d0ba04..49cbc6732 100644
  
  } // namespace device
 diff --git a/vita3k/io/src/io.cpp b/vita3k/io/src/io.cpp
-index b6d23e751..310ad9f1f 100644
+index b6d23e751..a8ad1d022 100644
 --- a/vita3k/io/src/io.cpp
 +++ b/vita3k/io/src/io.cpp
 @@ -77,10 +77,46 @@ constexpr bool log_file_read = false;
@@ -2878,7 +2890,7 @@ index b6d23e751..310ad9f1f 100644
      const fs::path savedata_path{ user_id_path / "savedata" };
      const fs::path savedata_game_path{ savedata_path / io.savedata };
  
-@@ -499,6 +535,8 @@ SceUID open_file(IOState &io, const char *path, const int flags, const fs::path
+@@ -499,9 +535,11 @@ SceUID open_file(IOState &io, const char *path, const int flags, const fs::path
          if (fs_ec)
              LOG_WARN("Cannot truncate file {} (target path: {}): {}", system_path, path, fs_ec.message());
      }
@@ -2886,7 +2898,11 @@ index b6d23e751..310ad9f1f 100644
 +        vfs::host_open_hook(system_path, flags);
  
      FileStats f{ path, normalized_path, system_path, flags };
-     if (!f.get_file_pointer()) {
+-    if (!f.get_file_pointer()) {
++    if (!f.is_open()) {
+         LOG_ERROR("Cannot open file {} (target path: {}), errno {}", system_path, path, errno);
+         return IO_ERROR(SCE_ERROR_ERRNO_ENOENT);
+     }
 @@ -1110,7 +1148,9 @@ SceUID open_dir(IOState &io, const char *path, const fs::path &vita_fs_path, con
      }
  
