@@ -10,6 +10,7 @@ import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.SavedState
 import com.sinjunyoung.omega.core.VideoFilter
+import com.sinjunyoung.omega.platform.CoreProfiles
 import java.io.File
 
 class LibretroCore(
@@ -139,8 +140,10 @@ class LibretroCore(
         }
     }
 
+    private val profile = CoreProfiles.of(descriptor.id)
+
     override fun setButton(port: Int, button: EmulatorButton, pressed: Boolean) {
-        LibretroNative.setButton(port, LibretroButtonMap.idOf(button), pressed)
+        LibretroNative.setButton(port, LibretroButtonMap.idOf(profile.buttonFor(button)), pressed)
     }
 
     override fun setAnalog(port: Int, stick: Int, x: Float, y: Float) {

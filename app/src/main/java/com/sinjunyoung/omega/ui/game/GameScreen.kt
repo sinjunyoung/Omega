@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import com.sinjunyoung.omega.core.WiiController
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.coresetting.CoreSettingMappings
 import com.sinjunyoung.omega.coresetting.CoreSettingValue
@@ -94,7 +95,9 @@ import com.sinjunyoung.omega.shader.ShaderPack
 import com.sinjunyoung.omega.shader.ShaderSelection
 import com.sinjunyoung.omega.core.libretro.LibretroGpu
 import com.sinjunyoung.omega.gpu.GpuDriverSelection
+import com.sinjunyoung.omega.ui.controls.ControlLayouts
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
+import com.sinjunyoung.omega.ui.controls.PadButtons
 import com.sinjunyoung.omega.ui.gpu.GpuDriverScreen
 import com.sinjunyoung.omega.video.VideoSetting
 import com.sinjunyoung.omega.video.VideoSettingsStore
@@ -215,6 +218,11 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     var renderer by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Renderer).value) }
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
     val coreSettingStore = remember { CoreSettingsStore(context) }
+    // Read again when the key settings close, since the Wii controller chosen there changes the pad.
+    val touchPad = remember(rom, controlsOpen) {
+        val wii = WiiController.of(coreSettingStore.resolve(gameScope, CoreSetting.WiiControllerSetting).value) ?: WiiController.DEFAULT
+        ControlLayouts.padFor(rom.system, wii)
+    }
     var coreSettings by remember { mutableStateOf<List<CoreSettingValue>>(emptyList()) }
     var settingTarget by remember { mutableStateOf<SettingTarget?>(null) }
     val settingEnv = remember(rom) { SettingEnv(context, rom.system, rom, CoreChoices(context, paths), paths.system) }
@@ -535,7 +543,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                         }
                     },
                 ) {
-                    RunningLayout(holder, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen, if (dualCapable) ScreenFit.Original else fit, singleRect)
+                    RunningLayout(holder, touchPad, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen, if (dualCapable) ScreenFit.Original else fit, singleRect)
                 }
                 if (showFps) {
                     FpsCounter(belowShoulders = shoulderOverlap, frames = holder::gameFrames)
@@ -658,6 +666,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
 @Composable
 private fun RunningLayout(
     holder: GameHolder,
+    pad: PadButtons,
     aspectRatio: Float,
     showTouch: Boolean,
     custom: Boolean,
@@ -677,9 +686,9 @@ private fun RunningLayout(
             )
             if (showTouch) {
                 if (landscape) {
-                    LandscapeTouchControls(onButton = holder::setButton)
+                    LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
                 } else {
-                    PortraitTouchControls(onButton = holder::setButton, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+                    PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
                 }
             }
         }
@@ -691,9 +700,9 @@ private fun RunningLayout(
             GameSurface(holder = holder, modifier = Modifier.fillMaxSize())
             if (showTouch) {
                 if (landscape) {
-                    LandscapeTouchControls(onButton = holder::setButton)
+                    LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
                 } else {
-                    PortraitTouchControls(onButton = holder::setButton, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+                    PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
                 }
             }
         }
@@ -716,7 +725,7 @@ private fun RunningLayout(
                     ),
             )
             if (showTouch) {
-                LandscapeTouchControls(onButton = holder::setButton)
+                LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
             }
         }
     } else {
@@ -727,7 +736,7 @@ private fun RunningLayout(
             )
             Spacer(modifier = Modifier.weight(1f))
             if (showTouch) {
-                PortraitTouchControls(onButton = holder::setButton)
+                PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
             }
         }
     }

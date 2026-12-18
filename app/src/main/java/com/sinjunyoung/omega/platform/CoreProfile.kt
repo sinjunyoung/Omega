@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.platform
 
 import com.sinjunyoung.omega.core.CoreRegistry
+import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
@@ -26,6 +27,12 @@ open class CoreProfile {
     open val layoutSupported: Boolean get() = true
 
     open val supportsStates: Boolean get() = true
+
+    /**
+     * The RetroPad button the core reads for [button]. Key settings are per system, so a core that puts a
+     * console button somewhere else than the system's other cores gets it moved here.
+     */
+    open fun buttonFor(button: EmulatorButton): EmulatorButton = button
 
     fun layoutOptions(layout: DsLayout, swapped: Boolean = false): Map<String, String> =
         layoutValues(layout, swapped && !layout.composedByApp)

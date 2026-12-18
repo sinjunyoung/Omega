@@ -10,16 +10,51 @@ data class ControlItem(val control: InputControl, val badge: String, @StringRes 
 
 data class ControlGroup(@StringRes val title: Int, val items: List<ControlItem>)
 
+/**
+ * The console's own buttons, for the on-screen pad: the same buttons and names as the key settings.
+ * [sticks] is how many analog sticks it has (0, 1 or 2); [rightStick] names the second one.
+ */
+data class PadButtons(
+    val face: List<ControlItem>,
+    val shoulders: List<ControlItem>,
+    val system: List<ControlItem>,
+    val sticks: Int = 0,
+    val rightStick: String = "R",
+)
+
 object ControlLayouts {
+    fun padFor(system: GameSystem?, wii: WiiController = WiiController.DEFAULT): PadButtons =
+        if (system == GameSystem.WII) {
+            PadButtons(wiiFace(wii), wiiShoulders(wii), wiiSystemButtons(wii), wiiSticks(wii))
+        } else {
+            PadButtons(faceFor(system), shouldersFor(system), systemButtonsFor(system), sticksFor(system), rightStickFor(system))
+        }
+
+    private fun wiiSticks(wii: WiiController): Int = when (wii) {
+        WiiController.CLASSIC_PRO -> 2
+        WiiController.NUNCHUK -> 1
+        WiiController.SIDEWAYS, WiiController.UPRIGHT -> 0
+    }
+
+    private fun sticksFor(system: GameSystem?): Int = when {
+        system == null || !system.hasAnalogStick -> 0
+        system == GameSystem.PSP || system == GameSystem.DC || system == GameSystem.NAOMI || system == GameSystem.NAOMI2 -> 1
+        else -> 2
+    }
+
+    // Mupen64Plus-Next reads the C buttons from the right stick, Azahar the C-Stick, Dolphin the GameCube C-Stick.
+    private fun rightStickFor(system: GameSystem?): String = when (system) {
+        GameSystem.N64, GameSystem.N3DS, GameSystem.GC -> "C"
+        else -> "R"
+    }
+
     fun groupsFor(system: GameSystem?, wii: WiiController = WiiController.DEFAULT): List<ControlGroup> {
-        val face = if (system == GameSystem.WII) wiiFace(wii) else faceFor(system)
-        val shoulders = if (system == GameSystem.WII) wiiShoulders(wii) else shouldersFor(system)
-        val systemButtons = if (system == GameSystem.WII) wiiSystemButtons(wii) else systemButtonsFor(system)
+        val pad = padFor(system, wii)
         return listOfNotNull(
             ControlGroup(R.string.controls_group_direction, DIRECTIONS),
-            face.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_face, it) },
-            shoulders.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_shoulder, it) },
-            ControlGroup(R.string.controls_group_system, systemButtons),
+            pad.face.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_face, it) },
+            pad.shoulders.takeIf { it.isNotEmpty() }?.let { ControlGroup(R.string.controls_group_shoulder, it) },
+            ControlGroup(R.string.controls_group_system, pad.system),
             ControlGroup(R.string.controls_group_app, appItems(system)),
             ControlGroup(R.string.controls_group_hotkeys, HOTKEYS),
         )
@@ -87,6 +122,15 @@ object ControlLayouts {
             InputControl.X to "Y",
             InputControl.R to "Z",
         )
+        // Beetle Saturn and Yabause; YabaSanshiro reads C and Z the other way round and is swapped by its CoreProfile.
+        GameSystem.SATURN -> items(
+            InputControl.B to "A",
+            InputControl.A to "B",
+            InputControl.R to "C",
+            InputControl.Y to "X",
+            InputControl.X to "Y",
+            InputControl.L to "Z",
+        )
         GameSystem.PS1, GameSystem.PS2, GameSystem.PSP, GameSystem.VITA -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
         GameSystem.XBOX -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
         // Beetle NeoPop and RACE both read the console's A from the RetroPad's B and its B from the RetroPad's A.
@@ -104,7 +148,8 @@ object ControlLayouts {
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
         GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX, GameSystem.NGP, GameSystem.NGPC -> emptyList()
-        GameSystem.SATURN -> items(InputControl.L to "L", InputControl.R to "R")
+        // Saturn L and R are the RetroPad's L2 and R2 in every Saturn core; L and R are Z and C (see faceFor).
+        GameSystem.SATURN -> items(InputControl.L2 to "L", InputControl.R2 to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
         GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")
         GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP, GameSystem.RGSS -> items(InputControl.L to "L", InputControl.R to "R")

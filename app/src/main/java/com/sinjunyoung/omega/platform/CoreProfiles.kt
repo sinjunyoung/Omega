@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.platform
 
+import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
@@ -214,4 +215,16 @@ object Vita3kProfile : CoreProfile() {
         hostRenderer(RendererMode.Vulkan) + ("vita3k_backend_renderer" to "Vulkan")
 
     override val supportsStates: Boolean get() = false
+}
+
+/**
+ * Beetle Saturn and Yabause read Saturn C from R and Z from L; YabaSanshiro reads C from L and Z from R.
+ * Saturn key settings follow the first two, so YabaSanshiro gets L and R swapped.
+ */
+object YabaSanshiroProfile : CoreProfile() {
+    override fun buttonFor(button: EmulatorButton): EmulatorButton = when (button) {
+        EmulatorButton.L -> EmulatorButton.R
+        EmulatorButton.R -> EmulatorButton.L
+        else -> button
+    }
 }
