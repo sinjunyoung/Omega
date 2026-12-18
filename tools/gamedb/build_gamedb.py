@@ -138,7 +138,11 @@ class Builder:
         if title and (any_script or HANGUL.search(title)):
             game = self.game(game_id)
             if not game["title_ko"]:
-                game["title_ko"] = title.strip()
+                game["title_ko"] = clean_korean(title)
+
+
+def clean_korean(title):
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", title)).strip()
 
 
 def load_dat(source, builder):
@@ -258,7 +262,7 @@ def load_redump(source, builder):
 def load_pcsx2_index(source, builder):
     with open(source / "pcsx2_gameindex.tsv", encoding="utf-8") as handle:
         for row in csv.DictReader(handle, delimiter="\t"):
-            name = row["name"].strip()
+            name = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", row["name"])).strip()
             game_id = link_or_add(builder, "PS2", row["serial"], row["name_en"].strip() or name, row["region"] or None)
             builder.add_name("PS2", base_title(name), game_id)
             if row["region"] == "Korea":
@@ -418,7 +422,7 @@ def load_disc_and_ds(source, builder, korean):
     for (system, key), title in korean.items():
         game_id = builder.by_id.get((system, key))
         if game_id:
-            builder.game(game_id)["title_ko"] = title
+            builder.game(game_id)["title_ko"] = clean_korean(title)
 
 
 def apply_korean_by_name(source, builder):
