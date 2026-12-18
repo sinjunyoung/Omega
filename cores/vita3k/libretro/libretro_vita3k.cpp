@@ -58,6 +58,7 @@
 #include <util/fs.h>
 #include <util/log.h>
 #include <util/string_utils.h>
+#include <set>
 #include <np/state.h>
 #include <np/trophy/collection.h>
 
@@ -225,21 +226,25 @@ static void install_bundled_files(const fs::path &pref_path) {
 }
 
 // Whether the system folder's file system can hold files with holes
-// (lazy_pkg::holes_supported). Without, Run Mode offers Install only:
-// Run Without Installing and Persistent Cache would take as much space as an
-// install and save nothing (sco8487).
+// (lazy_pkg::holes_supported). Direct needs none: its placeholders hold
+// nothing of their files. Direct with Cache keeps what it reads in files with
+// holes, and without them is not offered: each would take its file's size.
 static bool s_holes_supported = true;
 
-static const retro_core_option_v2_definition install_only_preload = [] {
+static const retro_core_option_v2_definition no_cache_preload = [] {
     retro_core_option_v2_definition def{};
     for (const retro_core_option_v2_definition *d = option_defs_us; d->key; d++) {
         if (std::string_view(d->key) == "vita3k_pkg_mode")
             def = *d;
     }
-    def.info = "Installed: the title, its update and downloadable content are installed to the emulated Vita's memory card. Direct and Direct with Cache are not offered: the system directory is on a file system without sparse files (such as FAT32 or exFAT), where they would take as much space as an install.";
-    def.values[0] = { "install", "Installed" };
-    def.values[1] = { nullptr, nullptr };
-    def.default_value = "install";
+    def.info = "How a title, its updates and downloadable content (DLC) run.\n\n"
+               "Direct: Runs directly from the original media.\n"
+               "Installed: Installs the original media when first loaded, and runs it from local storage.\n\n"
+               "Direct with Cache is not offered: the system directory is on a file system without sparse files (such as FAT32 or exFAT), where its cache would take as much space as an install.";
+    def.values[0] = { "run", "Direct" };
+    def.values[1] = { "install", "Installed" };
+    def.values[2] = { nullptr, nullptr };
+    def.default_value = "run";
     return def;
 }();
 
@@ -279,7 +284,7 @@ static std::map<std::string, std::string> declare_extra_options(const std::vecto
         kept.push_back(&option);
     definitions.clear();
     for (const retro_core_option_v2_definition *def = option_defs_us; def->key; def++)
-        definitions.push_back(!s_holes_supported && std::string_view(def->key) == "vita3k_pkg_mode" ? install_only_preload : *def);
+        definitions.push_back(!s_holes_supported && std::string_view(def->key) == "vita3k_pkg_mode" ? no_cache_preload : *def);
     for (const ContentOption *kept_option : kept) {
         const ContentOption &option = *kept_option;
         retro_core_option_v2_definition def{};
@@ -1933,7 +1938,7 @@ static GameInstallResult open_content() {
     set_content_options_handler(declare_content_options);
     s_holes_supported = lazy_pkg::holes_supported(pref_path / "ux0");
     if (!s_holes_supported) {
-        lr_log(RETRO_LOG_INFO, "Run Mode: %s has no sparse files, games are installed\n", (pref_path / "ux0").string().c_str());
+        lr_log(RETRO_LOG_INFO, "Run Mode: %s has no sparse files, Direct with Cache is not offered\n", (pref_path / "ux0").string().c_str());
         declare_content_options({});
         // A Persistent Cache from when the folder was on a file system with them
         // (copied over since) has no use any more (sco8487); what a run without
@@ -1944,7 +1949,9 @@ static GameInstallResult open_content() {
             lr_log(RETRO_LOG_INFO, "Run Mode: Persistent Cache removed\n");
         }
     }
-    const std::string pkg_mode_name = s_holes_supported ? get_core_option_value("vita3k_pkg_mode", "run") : "install";
+    std::string pkg_mode_name = get_core_option_value("vita3k_pkg_mode", "run");
+    if (!s_holes_supported && pkg_mode_name == "cache")
+        pkg_mode_name = "run";
     lazy_pkg::set_cache_root(pkg_mode_name == "cache" ? pref_path / "cache" / "pkg" : fs::path());
     set_content_option_accessors(
         [](const std::string &key) { return std::string(get_core_option_value(key.c_str(), "")); },
@@ -1977,14 +1984,20 @@ static GameInstallResult open_content() {
             lazy_pkg::mounted() ? (lazy_pkg::has_cache_root() ? "cache" : "run") : "install");
 
     // An installed game's update stays in ux0/patch/<title>, never merged into
-    // the game's folder: its files are read in place of the game's here, where
-    // a file of the update exists. A game run from its PKG has the update laid
+    // the game's folder, and rePatch, as on the console, is ux0/rePatch/<title>
+    // over both: their files are read in place of the game's here, the first
+    // folder that has one. A game run out of its PKG or VPK/ZIP has them laid
     // over it by lazy_pkg instead.
     vfs::host_path_hook = nullptr;
     vfs::host_dir_hook = nullptr;
     const fs::path app = (pref_path / "ux0" / "app" / result.title_id).lexically_normal();
-    const fs::path patch = (pref_path / "ux0" / "patch" / result.title_id).lexically_normal();
-    if (result.success && !lazy_pkg::mounted() && fs::is_directory(patch)) {
+    std::vector<fs::path> overlays;
+    for (const char *kind : { "rePatch", "patch" }) {
+        const fs::path dir = (pref_path / "ux0" / kind / result.title_id).lexically_normal();
+        if (fs::is_directory(dir))
+            overlays.push_back(dir);
+    }
+    if (result.success && !lazy_pkg::mounted() && !overlays.empty()) {
         // The path below the game's folder, or empty for one outside it
         const auto inside_game = [app](const fs::path &host) {
             fs::path relative = host.lexically_normal().lexically_relative(app);
@@ -1992,31 +2005,40 @@ static GameInstallResult open_content() {
                 relative = relative.parent_path();
             return (relative.empty() || *relative.begin() == "..") ? fs::path() : relative;
         };
-        // A file the update has is read from it; so is a folder only it has
-        vfs::host_path_hook = [inside_game, patch](const fs::path &host) -> fs::path {
+        // A file an overlay has is read from it; so is a folder only it has
+        vfs::host_path_hook = [inside_game, overlays](const fs::path &host) -> fs::path {
             const fs::path relative = inside_game(host);
             if (relative.empty())
                 return host;
-            const fs::path over = patch / relative;
             boost::system::error_code ec;
-            if (fs::is_regular_file(over, ec) || (fs::is_directory(over, ec) && !fs::exists(host, ec)))
-                return over;
+            const bool in_game = fs::exists(host, ec);
+            for (const fs::path &overlay : overlays) {
+                const fs::path over = overlay / relative;
+                if (fs::is_regular_file(over, ec) || (fs::is_directory(over, ec) && !in_game))
+                    return over;
+            }
             return host;
         };
-        // A folder of the game lists what only the update has after its own
-        vfs::host_dir_hook = [inside_game, app, patch](const fs::path &dir) {
+        // A folder of the game lists what only an overlay has after its own
+        vfs::host_dir_hook = [inside_game, app, overlays](const fs::path &dir) {
             std::vector<std::string> names;
             const fs::path relative = inside_game(dir);
             if (relative.empty() && dir.lexically_normal() != app && dir.lexically_normal() != app / ".")
                 return names;
             boost::system::error_code ec;
-            for (fs::directory_iterator it(patch / relative, ec), end; !ec && it != end; it.increment(ec)) {
-                if (!fs::exists(app / relative / it->path().filename(), ec))
-                    names.push_back(it->path().filename().string());
+            std::set<std::string> listed;
+            for (const fs::path &overlay : overlays) {
+                for (fs::directory_iterator it(overlay / relative, ec), end; !ec && it != end; it.increment(ec)) {
+                    const std::string name = it->path().filename().string();
+                    if (!fs::exists(app / relative / name, ec) && listed.insert(string_utils::tolower(name)).second)
+                        names.push_back(name);
+                }
+                ec.clear();
             }
             return names;
         };
-        lr_log(RETRO_LOG_INFO, "The update in %s is laid over the installed game\n", patch.generic_string().c_str());
+        for (const fs::path &overlay : overlays)
+            lr_log(RETRO_LOG_INFO, "%s is laid over the installed game\n", overlay.generic_string().c_str());
     }
     // what was to install is installed: the rest of the start is preparing
     // again (sco8487)

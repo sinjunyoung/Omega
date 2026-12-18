@@ -9,7 +9,10 @@
 // A game run without installing it, out of its PKG, VPK/ZIP or folder (the
 // source). Its files are laid out in ux0/app/<title id>: the PFS metadata in
 // full, the executables and small files decrypted into their place, every other
-// file a placeholder of its size with no data (a hole). The PFS mount tells the
+// file an empty placeholder whose size the core gives out (vfs::host_size_hook):
+// no holes are needed, so any file system will do. An update kept in ux0/patch,
+// or bundled, and rePatch's ux0/rePatch/<title id> over it all, as on the
+// console, are laid over the game the same way: read where they lie. The PFS mount tells the
 // files apart by their first sectors, read out of the source into memory. A
 // placeholder opened to read is served out of the source a block at a time,
 // decrypted as it is read (open_file_hook), and nothing of it is written; one

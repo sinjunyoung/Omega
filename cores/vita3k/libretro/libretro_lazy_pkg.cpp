@@ -186,13 +186,10 @@ public:
             done += n;
         }
         out.close();
-        // The rest of a placeholder is a hole: the right size, no disk space.
-        // NTFS makes one only for a file marked sparse; without it extending
-        // the file allocates all of it
-        if (length < e.size) {
-            mark_sparse(to);
-            fs::resize_file(to, e.size);
-        }
+        // A placeholder holds only what is written of it (nothing, or the first
+        // sector an icv.db PFS's page mapper reads): no holes are needed, so it
+        // takes next to no space on any file system. Its size, the entry's, is
+        // given out by served_size (vfs::host_size_hook)
         return true;
     }
 
@@ -1620,9 +1617,32 @@ std::shared_ptr<Mount> build(const fs::path &path, const fs::path &app_dir, cons
     return build_from(std::move(reader), id, app_dir, zrif, cache_name, error, for_install);
 }
 
-// Lays src_dir's files over the game's: a placeholder of each file's size in
-// the game's folder, its reads redirected to the file in src_dir (an update,
-// kept or read out of its own PKG). Nothing is copied. Returns the count.
+// rel under base with each part spelled as base already has it, whatever
+// the case (the Vita's file systems ignore case; a rePatch folder made by hand
+// often writes it otherwise): a part base has not is kept as written
+fs::path match_case(const fs::path &base, const fs::path &rel) {
+    fs::path at = base;
+    boost::system::error_code ec;
+    for (const fs::path &part : rel) {
+        fs::path next = at / part;
+        if (!fs::exists(next, ec) && fs::is_directory(at, ec)) {
+            const std::string want = string_utils::tolower(part.string());
+            for (fs::directory_iterator it(at, ec), end; !ec && it != end; it.increment(ec)) {
+                if (string_utils::tolower(it->path().filename().string()) == want) {
+                    next = it->path();
+                    break;
+                }
+            }
+        }
+        at = next;
+    }
+    return at;
+}
+
+// Lays src_dir's files over the game's: an empty placeholder in the game's
+// folder (its size given by served_size), its reads redirected to the file in
+// src_dir (an update, kept or read out of its own PKG, or a rePatch folder).
+// Nothing is copied. Returns the count.
 unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
     boost::system::error_code ec;
     unsigned replaced = 0;
@@ -1639,13 +1659,11 @@ unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
         }
         if (!fs::is_regular_file(it->path(), ec))
             continue;
-        const fs::path to = game.app_host / rel;
+        const fs::path to = match_case(game.app_host, rel);
         fs::create_directories(to.parent_path(), ec);
         {
             fs::ofstream create(to, std::ios::binary | std::ios::trunc);
         }
-        mark_sparse(to);
-        fs::resize_file(to, fs::file_size(it->path(), ec), ec);
         const std::string key = upper(to.lexically_normal().generic_string());
         game.pending.erase(key);
         game.redirects[key] = it->path();
@@ -1655,6 +1673,52 @@ unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
 }
 
 void start(std::shared_ptr<Mount> m, const fs::path &app_dir);
+
+// rePatch, as on the console: ux0/rePatch/<title id> laid over the game last,
+// over its update too, each of its files read in place of the game's
+void overlay_repatch(Mount &game) {
+    const fs::path dir = game.app_host.parent_path().parent_path() / "rePatch" / game.app_host.filename();
+    boost::system::error_code ec;
+    if (!fs::is_directory(dir, ec))
+        return;
+    const unsigned replaced = overlay_dir(game, dir, false);
+    lr_log(RETRO_LOG_INFO, "rePatch: %s laid over the game, %u files read from there\n", dir.generic_string().c_str(), replaced);
+}
+
+// vfs::host_size_hook: the size of a placeholder, which holds nothing of its
+// file on the disk - the entry's in its source, or its redirect's (an update's
+// or rePatch's file); none for a file that is on the disk whole
+std::optional<std::uint64_t> served_size(const fs::path &host) {
+    std::shared_ptr<Mount> m = s_mount;
+    if (!m)
+        return std::nullopt;
+    const std::string key = upper(host.lexically_normal().generic_string());
+    fs::path target;
+    {
+        std::lock_guard lock(m->mutex);
+        if (auto r = m->redirects.find(key); r != m->redirects.end())
+            target = r->second;
+        else if (auto p = m->pending.find(key); p != m->pending.end())
+            return p->second.entry ? std::optional<std::uint64_t>(p->second.entry->size) : std::nullopt;
+    }
+    if (!target.empty()) {
+        const std::string target_key = upper(target.lexically_normal().generic_string());
+        if (std::shared_ptr<Mount> layer = with_pending(s_layers, target_key)) {
+            std::lock_guard lock(layer->mutex);
+            if (auto p = layer->pending.find(target_key); p != layer->pending.end() && p->second.entry)
+                return p->second.entry->size;
+        }
+        boost::system::error_code ec;
+        const std::uint64_t size = fs::file_size(target, ec);
+        return ec ? std::nullopt : std::optional<std::uint64_t>(size);
+    }
+    if (std::shared_ptr<Mount> dlc = dlc_pending(key)) {
+        std::lock_guard lock(dlc->mutex);
+        if (auto p = dlc->pending.find(key); p != dlc->pending.end() && p->second.entry)
+            return p->second.entry->size;
+    }
+    return std::nullopt;
+}
 
 } // namespace
 
@@ -1725,6 +1789,7 @@ void start(std::shared_ptr<Mount> m, const fs::path &app_dir) {
         const unsigned replaced = overlay_dir(*m, patch_dir, false);
         lr_log(RETRO_LOG_INFO, "PKG: update from %s laid over the game, %u files read from there\n", patch_dir.generic_string().c_str(), replaced);
     }
+    overlay_repatch(*m);
 
     // And how much of the game that is, by size: what is written out at start
     // against what is read out of the source as the game goes (sco8487). The
@@ -1743,6 +1808,7 @@ void start(std::shared_ptr<Mount> m, const fs::path &app_dir) {
     s_mount = std::move(m);
     vfs::host_file_hook = on_host_file;
     vfs::host_open_hook = on_host_open;
+    vfs::host_size_hook = served_size;
     open_file_hook = on_open_file;
 }
 
@@ -1890,6 +1956,11 @@ bool mount_update(const fs::path &pkg_path, const std::string &zrif, std::string
     lr_log(RETRO_LOG_INFO, "PKG: update %s laid over the game, %u files read out of it\n",
         pkg_path.generic_string().c_str(), replaced);
     s_layers.push_back(std::move(layer));
+    // rePatch stays over the update, as on the console
+    {
+        std::lock_guard lock(s_mount->mutex);
+        overlay_repatch(*s_mount);
+    }
     return true;
 }
 
@@ -1919,6 +1990,11 @@ bool mount_archive_update(const fs::path &archive_path, const std::string &prefi
     lr_log(RETRO_LOG_INFO, "VPK/ZIP: update %s in %s laid over the game, %u files read out of it\n",
         prefix.c_str(), archive_path.generic_string().c_str(), replaced);
     s_layers.push_back(std::move(layer));
+    // rePatch stays over the update, as on the console
+    {
+        std::lock_guard lock(s_mount->mutex);
+        overlay_repatch(*s_mount);
+    }
     return true;
 }
 
@@ -1961,6 +2037,7 @@ bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, 
 void unmount() {
     vfs::host_file_hook = nullptr;
     vfs::host_open_hook = nullptr;
+    vfs::host_size_hook = nullptr;
     open_file_hook = nullptr;
     boost::system::error_code ec;
     for (const auto &layer : s_layers)
