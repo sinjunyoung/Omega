@@ -20,7 +20,11 @@ import com.sinjunyoung.omega.net.NetShares
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.update.UpdateCenter
 import java.text.Collator
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -105,9 +109,11 @@ class HomeController(private val context: Context) {
 
     private suspend fun refresh(reidentify: (String) -> Boolean) {
         if (scan != null) {
+            Log.i(TAG, "refresh while a scan runs: queued")
             pendingRefresh = true
             return
         }
+        Log.i(TAG, "refresh requested (rescan all: ${reidentify("")})")
         UpdateCenter.ensureGameDb(context)
         if (scan != null) {
             pendingRefresh = true
@@ -115,8 +121,26 @@ class HomeController(private val context: Context) {
         }
         scan = ScanProgress(0, 0)
         ThumbnailManager.active = false
+        Log.i(TAG, "refresh: scan starting")
         try {
-            show(library.scan(reidentify) { progress -> scan = progress })
+            coroutineScope {
+                // A scan that does not end (it has hung on a network folder) leaves the stacks of the
+                // app's threads in the log, so the place it waits shows without a debugger.
+                val watchdog = launch(Dispatchers.Default) {
+                    delay(STALL_MS)
+                    Log.w(TAG, "scan still running after $STALL_MS ms, at ${scan?.done}/${scan?.total}")
+                    logThreads()
+                    delay(STALL_MS)
+                    Log.w(TAG, "scan still running after ${STALL_MS * 2} ms")
+                    logThreads()
+                }
+                try {
+                    show(library.scan(reidentify) { progress -> scan = progress })
+                } finally {
+                    watchdog.cancel()
+                }
+            }
+            Log.i(TAG, "refresh: done")
         } finally {
             scan = null
             ThumbnailManager.active = true
@@ -411,4 +435,19 @@ class HomeController(private val context: Context) {
     private fun newId(): String = UUID.randomUUID().toString()
 
     data class ImportResult(val imported: Int, val failed: List<String>)
+
+    private fun logThreads() {
+        for ((thread, stack) in Thread.getAllStackTraces()) {
+            val frames = stack.take(30)
+            if (frames.none { it.className.startsWith("com.sinjunyoung") || it.className.startsWith("com.hierynomus") }) {
+                continue
+            }
+            Log.w(TAG, "thread ${thread.name} (${thread.state}):\n" + frames.joinToString("\n") { "    at $it" })
+        }
+    }
+
+    private companion object {
+        const val TAG = "OmegaHome"
+        const val STALL_MS = 20_000L
+    }
 }
