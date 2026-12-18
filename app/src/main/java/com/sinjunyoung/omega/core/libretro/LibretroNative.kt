@@ -87,6 +87,8 @@ internal object LibretroNative {
 
     external fun gpuDriverInfo(): String?
 
+    external fun systemGpu(): String?
+
     external fun shaderState(): Int
 
     external fun shaderError(): String?

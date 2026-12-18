@@ -18,6 +18,8 @@ public:
 
     static void selectDriver(const std::string& directory, const std::string& library, const std::string& hookDirectory, const std::string& tempDirectory);
     static std::string driverInfo();
+    // The device's own GPU as the system Vulkan driver reports it: "vendorID|deviceName", or empty.
+    static std::string systemGpu();
 
     void setNegotiation(const retro_hw_render_context_negotiation_interface_vulkan* negotiation);
     bool initialize();

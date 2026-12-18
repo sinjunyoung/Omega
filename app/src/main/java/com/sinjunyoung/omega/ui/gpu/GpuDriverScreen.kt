@@ -53,6 +53,7 @@ import com.sinjunyoung.omega.gpu.GpuDriver
 import com.sinjunyoung.omega.gpu.GpuDriverChoice
 import com.sinjunyoung.omega.gpu.GpuDriverChoices
 import com.sinjunyoung.omega.gpu.GpuDrivers
+import com.sinjunyoung.omega.gpu.GpuVendor
 import com.sinjunyoung.omega.gpu.RemoteGpuDriver
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.ui.common.ScopeHeader
@@ -90,7 +91,7 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
     val restartMessage = stringResource(R.string.gpu_restart)
 
     LaunchedEffect(revision) {
-        installed = withContext(Dispatchers.IO) { drivers.installed() }
+        installed = withContext(Dispatchers.IO) { drivers.usable() }
     }
     LaunchedEffect(Unit) {
         runCatching { firstFocus.requestFocus() }
@@ -168,10 +169,20 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
                     )
                 }
             }
+            item(key = "device") {
+                val gpu = drivers.device
+                val family = gpu.vendor?.label ?: stringResource(R.string.gpu_device_other)
+                Text(
+                    stringResource(R.string.gpu_device, gpu.name?.let { "$it ($family)" } ?: family),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             if (!drivers.supported) {
                 item(key = "unsupported") {
                     Text(
-                        stringResource(R.string.gpu_unsupported),
+                        stringResource(if (drivers.device.vendor == GpuVendor.Mali) R.string.gpu_unsupported_mali else R.string.gpu_unsupported),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(4.dp),
@@ -226,8 +237,12 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
                     picker.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                 }
             }
-            item(key = "remote-title") { SectionTitle(stringResource(R.string.gpu_download)) }
-            val list = remote
+            val mali = drivers.device.vendor == GpuVendor.Mali
+            item(key = "remote-title") {
+                SectionTitle(if (mali) stringResource(R.string.gpu_download_mali) else stringResource(R.string.gpu_download, GpuVendor.Adreno.repository))
+            }
+            // MaliSX2 has one pack for every Mali GPU, so only its newest release is offered.
+            val list = if (mali) remote?.take(1) else remote
             when {
                 list == null && !remoteFailed -> item(key = "remote-loading") {
                     Text(stringResource(R.string.gpu_loading), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
@@ -237,8 +252,8 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
                 }
                 else -> items(list, key = { "remote-${it.url}" }) { entry ->
                     OptionRow(
-                        title = entry.name,
-                        subtitle = listOf(entry.published, if (entry.size > 0) "%.1f MB".format(entry.size / 1048576f) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                        title = if (mali) stringResource(R.string.gpu_mali_latest) else entry.name,
+                        subtitle = listOf(if (mali) entry.name else "", entry.published, if (entry.size > 0) "%.1f MB".format(entry.size / 1048576f) else "").filter { it.isNotEmpty() }.joinToString(" · "),
                         selected = null,
                     ) {
                         install(entry.name) { drivers.download(entry) { value -> progress = value } }

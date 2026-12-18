@@ -121,6 +121,50 @@ std::string VulkanBridge::driverInfo() {
     return g_driverInfo;
 }
 
+std::string VulkanBridge::systemGpu() {
+    // Its own handle and function pointers, so the loaded driver and volk's table stay as they are.
+    void* handle = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (handle == nullptr) {
+        return {};
+    }
+    std::string result;
+    auto getInstanceProcAddr = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(handle, "vkGetInstanceProcAddr"));
+    auto createInstance = getInstanceProcAddr != nullptr
+        ? reinterpret_cast<PFN_vkCreateInstance>(getInstanceProcAddr(VK_NULL_HANDLE, "vkCreateInstance")) : nullptr;
+    VkInstance instance = VK_NULL_HANDLE;
+    if (createInstance != nullptr) {
+        VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+        app.pApplicationName = "Omega GPU probe";
+        app.apiVersion = VK_API_VERSION_1_0;
+        VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+        info.pApplicationInfo = &app;
+        if (createInstance(&info, nullptr, &instance) != VK_SUCCESS) {
+            instance = VK_NULL_HANDLE;
+        }
+    }
+    if (instance != VK_NULL_HANDLE) {
+        auto enumerate = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(getInstanceProcAddr(instance, "vkEnumeratePhysicalDevices"));
+        auto properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(getInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties"));
+        auto destroy = reinterpret_cast<PFN_vkDestroyInstance>(getInstanceProcAddr(instance, "vkDestroyInstance"));
+        uint32_t count = 1;
+        VkPhysicalDevice gpu = VK_NULL_HANDLE;
+        if (enumerate != nullptr && properties != nullptr) {
+            VkResult status = enumerate(instance, &count, &gpu);
+            if ((status == VK_SUCCESS || status == VK_INCOMPLETE) && count > 0 && gpu != VK_NULL_HANDLE) {
+                VkPhysicalDeviceProperties props{};
+                properties(gpu, &props);
+                result = std::to_string(props.vendorID) + "|" + props.deviceName;
+                LOGI("System GPU: 0x%x %s", props.vendorID, props.deviceName);
+            }
+        }
+        if (destroy != nullptr) {
+            destroy(instance, nullptr);
+        }
+    }
+    dlclose(handle);
+    return result;
+}
+
 VulkanBridge::~VulkanBridge() {
     destroy();
 }

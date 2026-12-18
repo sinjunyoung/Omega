@@ -6,4 +6,7 @@ object LibretroGpu {
     }
 
     fun info(): String? = LibretroNative.gpuDriverInfo()
+
+    /** "vendorID|deviceName" of the device's GPU from the system Vulkan driver, or null. */
+    fun systemGpu(): String? = LibretroNative.systemGpu()
 }

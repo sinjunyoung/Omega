@@ -1003,6 +1003,12 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_gpuDriverInfo(JNIEnv* en
     return info.empty() ? nullptr : env->NewStringUTF(info.c_str());
 }
 
+JNIEXPORT jstring JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_systemGpu(JNIEnv* env, jobject) {
+    std::string gpu = VulkanBridge::systemGpu();
+    return gpu.empty() ? nullptr : env->NewStringUTF(gpu.c_str());
+}
+
 JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShaderParameter(JNIEnv* env, jobject, jstring name, jfloat value) {
     if (g_host != nullptr) {

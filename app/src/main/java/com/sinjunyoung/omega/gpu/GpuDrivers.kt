@@ -2,6 +2,8 @@ package com.sinjunyoung.omega.gpu
 
 import android.content.Context
 import android.os.Build
+import android.util.Log
+import com.sinjunyoung.omega.core.libretro.LibretroGpu
 import com.sinjunyoung.omega.update.Http
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,16 +22,49 @@ data class GpuDriver(
     val version: String,
     val libraryName: String,
     val directory: File,
+    /** The GPU family the driver was downloaded for; null for a driver added from a file. */
+    val vendor: GpuVendor?,
 )
 
-data class RemoteGpuDriver(val name: String, val published: String, val url: String, val size: Long)
+data class RemoteGpuDriver(val name: String, val published: String, val url: String, val size: Long, val vendor: GpuVendor)
+
+/**
+ * The GPU families that take a custom Vulkan driver, each with the releases it is downloaded from.
+ * Adreno drivers (Turnip and Qualcomm builds) need the KGSL kernel driver, MaliSX2 needs Arm's kbase.
+ */
+enum class GpuVendor(val label: String, val repository: String, val vulkanVendorId: Int, val deviceNode: String) {
+    Adreno("Adreno", "K11MCH1/AdrenoToolsDrivers", 0x5143, "/dev/kgsl-3d0"),
+    Mali("Mali", "bmdhacks/malisx2", 0x13B5, "/dev/mali0"),
+}
+
+/** The device's GPU: its family, if it takes a custom driver, and the name the system driver gives it. */
+data class DeviceGpu(val vendor: GpuVendor?, val name: String?) {
+    /** MaliSX2 serves Mesa architectures v7 and v9 to v12; Midgard, G71/G72 and newer parts are left out. */
+    val maliSupported: Boolean
+        get() {
+            val gpu = name ?: return true
+            val model = MALI_MODEL.find(gpu)?.groupValues?.get(1) ?: return false
+            return model.toInt() in MALI_MODELS
+        }
+
+    companion object {
+        private val MALI_MODEL = Regex("""G(\d+)""")
+        private val MALI_MODELS = setOf(31, 51, 52, 76, 57, 68, 77, 78, 310, 510, 610, 710, 615, 715, 620, 720)
+    }
+}
 
 class GpuDrivers(context: Context) {
     private val app = context.applicationContext
     private val root = File(app.filesDir, "gpu_drivers").apply { mkdirs() }
 
+    val device: DeviceGpu get() = deviceGpu
+
     val supported: Boolean
-        get() = "arm64-v8a" in Build.SUPPORTED_ABIS && isQualcomm()
+        get() = "arm64-v8a" in Build.SUPPORTED_ABIS && when (device.vendor) {
+            GpuVendor.Adreno -> true
+            GpuVendor.Mali -> device.maliSupported
+            null -> false
+        }
 
     val hookDirectory: String get() = app.applicationInfo.nativeLibraryDir
 
@@ -38,9 +73,12 @@ class GpuDrivers(context: Context) {
     fun installed(): List<GpuDriver> =
         root.listFiles()?.filter { it.isDirectory }?.mapNotNull(::read)?.sortedBy { it.name.lowercase() }.orEmpty()
 
+    /** Installed drivers this device can run: its own family, and any added from a file. */
+    fun usable(): List<GpuDriver> = installed().filter { it.vendor == null || it.vendor == device.vendor }
+
     fun byId(id: String): GpuDriver? = File(root, id).takeIf { it.isDirectory }?.let(::read)
 
-    suspend fun install(input: InputStream, fallbackName: String): GpuDriver = withContext(Dispatchers.IO) {
+    suspend fun install(input: InputStream, fallbackName: String, vendor: GpuVendor? = null): GpuDriver = withContext(Dispatchers.IO) {
         val staging = File(root, ".staging").apply {
             deleteRecursively()
             mkdirs()
@@ -53,6 +91,9 @@ class GpuDrivers(context: Context) {
                 ?: throw IOException("No driver library in $fallbackName")
             val name = meta?.optString("name")?.takeIf { it.isNotBlank() } ?: fallbackName.substringBeforeLast('.')
             val json = (meta ?: JSONObject()).put("name", name).put("libraryName", library)
+            if (vendor != null) {
+                json.put(VENDOR_KEY, vendor.name)
+            }
             File(staging, META).writeText(json.toString())
             val id = idFor(name, library)
             val target = File(root, id)
@@ -70,8 +111,9 @@ class GpuDrivers(context: Context) {
         driver.directory.deleteRecursively()
     }
 
-    fun remote(): List<RemoteGpuDriver> {
-        val releases = JSONArray(Http.getText(RELEASES_URL))
+    /** The downloadable drivers for [vendor], newest release first; Adreno when the device takes none. */
+    fun remote(vendor: GpuVendor = device.vendor ?: GpuVendor.Adreno): List<RemoteGpuDriver> {
+        val releases = JSONArray(Http.getText("https://api.github.com/repos/${vendor.repository}/releases?per_page=20"))
         return (0 until releases.length()).map { releases.getJSONObject(it) }
             .filter { !it.optBoolean("draft") }
             .flatMap { release ->
@@ -84,6 +126,7 @@ class GpuDrivers(context: Context) {
                             published = release.optString("published_at").take(10),
                             url = asset.optString("browser_download_url"),
                             size = asset.optLong("size"),
+                            vendor = vendor,
                         )
                     }
             }
@@ -93,7 +136,7 @@ class GpuDrivers(context: Context) {
         val archive = File(app.cacheDir, "gpu-driver.zip")
         try {
             Http.download(remote.url, archive, onProgress)
-            install(archive.inputStream(), remote.name)
+            install(archive.inputStream(), remote.name, remote.vendor)
         } finally {
             archive.delete()
         }
@@ -109,6 +152,7 @@ class GpuDrivers(context: Context) {
             version = meta.optString("driverVersion"),
             libraryName = library,
             directory = directory,
+            vendor = GpuVendor.entries.firstOrNull { it.name == meta.optString(VENDOR_KEY) },
         )
     }
 
@@ -139,14 +183,25 @@ class GpuDrivers(context: Context) {
         return "$slug-$digest"
     }
 
-    private fun isQualcomm(): Boolean {
-        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else ""
-        val hints = listOf(soc, Build.HARDWARE, Build.BOARD).joinToString(" ").lowercase()
-        return listOf("qti", "qualcomm", "qcom").any { it in hints }
-    }
-
     private companion object {
         const val META = "meta.json"
-        const val RELEASES_URL = "https://api.github.com/repos/K11MCH1/AdrenoToolsDrivers/releases?per_page=20"
+        const val VENDOR_KEY = "omegaVendor"
+
+        /** Asked once a run: the system Vulkan driver first, then the kernel GPU device, then the SoC maker. */
+        val deviceGpu: DeviceGpu by lazy {
+            val reported = runCatching { LibretroGpu.systemGpu() }.getOrNull()
+            val vendorId = reported?.substringBefore('|')?.toLongOrNull()?.toInt()
+            val name = reported?.substringAfter('|', "")?.takeIf { it.isNotBlank() }
+            val vendor = GpuVendor.entries.firstOrNull { it.vulkanVendorId == vendorId }
+                ?: GpuVendor.entries.firstOrNull { runCatching { File(it.deviceNode).exists() }.getOrDefault(false) }
+                ?: GpuVendor.Adreno.takeIf { isQualcomm() }
+            DeviceGpu(vendor, name).also { Log.i("OmegaGpu", "Device GPU: ${it.vendor ?: "other"} ${it.name.orEmpty()} (reported $reported)") }
+        }
+
+        fun isQualcomm(): Boolean {
+            val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else ""
+            val hints = listOf(soc, Build.HARDWARE, Build.BOARD).joinToString(" ").lowercase()
+            return listOf("qti", "qualcomm", "qcom").any { it in hints }
+        }
     }
 }
