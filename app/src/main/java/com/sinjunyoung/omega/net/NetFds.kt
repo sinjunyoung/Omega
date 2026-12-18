@@ -76,10 +76,6 @@ object NetFds {
     /**
      * [directory 0/1, size, modified ms] of [path], or null when there is nothing there. Called from
      * native code; cores ask the same path several times while loading, so answers are kept briefly.
-     */
-    /**
-     * [directory 0/1, size, modified ms] of [path], or null when there is nothing there. Called from
-     * native code; cores ask the same path several times while loading, so answers are kept briefly.
      * Only answers the server gave are kept: a failed request is tried again on the next call.
      */
     @JvmStatic
