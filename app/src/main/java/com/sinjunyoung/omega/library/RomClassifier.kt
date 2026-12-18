@@ -20,7 +20,7 @@ object RomClassifier {
 
     private val arcadeExtensions = setOf("zip", "7z")
 
-    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + arcadeExtensions + NintendoDisc.extensions + FolderGames.pc98Disks + setOf("bin")
+    val candidateExtensions: Set<String> = cartridgeExtensions + discExtensions + arcadeExtensions + NintendoDisc.extensions + FolderGames.pc98Disks + setOf("bin", "pkg")
 
     @Volatile
     var arcade: ((String) -> ArcadeKind?)? = null
@@ -91,6 +91,7 @@ object RomClassifier {
             extension == "7z" -> null
             extension == "zip" -> FolderGames.archiveGame(file)?.let { Result(it.system, it.entry) } ?: vita(file) ?: zip(file)
             extension == "vpk" -> vita(file)
+            extension == "pkg" -> if (VitaContent.isGamePkg(file)) Result(GameSystem.VITA, null) else null
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
             extension == "cso" -> Result(DiscProbe.probe(file)?.system ?: GameSystem.PSP, null)

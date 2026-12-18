@@ -2,10 +2,12 @@ package com.sinjunyoung.omega.probe
 
 import com.sinjunyoung.omega.library.ZipNames
 import java.io.File
+import java.io.RandomAccessFile
 
 /**
  * PlayStation Vita games: a VPK or zip with the game's folder (eboot.bin and sce_sys/param.sfo, at its root or in
- * one folder), or that folder itself, found by its eboot.bin. Title and title ID come from param.sfo.
+ * one folder), that folder itself, found by its eboot.bin, or a game's PKG (its license next to it). Title and title
+ * ID come from param.sfo.
  */
 object VitaContent {
     class Info(val titleId: String?, val title: String?, val icon: ByteArray?)
@@ -15,6 +17,9 @@ object VitaContent {
     private const val ICON = "sce_sys/icon0.png"
     private const val PARAM_LIMIT = 64 * 1024
     private const val ICON_LIMIT = 1024 * 1024
+    private const val PKG_MAGIC = 0x7F504B47
+    private const val PKG_HEADER = 0xC0L
+    private const val PKG_VITA_GAME = 0x15
 
     fun isArchiveGame(names: Collection<String>): Boolean {
         val lower = names.map { it.replace('\\', '/').lowercase() }
@@ -23,7 +28,57 @@ object VitaContent {
 
     fun isEboot(file: File): Boolean = file.name.equals(EBOOT, ignoreCase = true) && paramOf(file)?.isFile == true
 
+    /** A Vita game's own PKG: content type 0x15 with category gd (an update is 0x15 too, with gp; DLC is 0x16). */
+    fun isGamePkg(file: File): Boolean = pkgSfo(file)?.let { ParamSfo.parse(it)["CATEGORY"]?.startsWith("gd") } == true
+
+    /**
+     * The param.sfo a PKG carries unencrypted in its metadata (item 14), when its content type is a Vita game's
+     * (0x15). The header is big-endian: info_offset at 8, info_count at 12; each item is type, size, then its data.
+     */
+    private fun pkgSfo(file: File): ByteArray? = runCatching {
+        RandomAccessFile(file, "r").use { pkg ->
+            if (pkg.length() < PKG_HEADER || pkg.readInt() != PKG_MAGIC) {
+                return@use null
+            }
+            pkg.seek(8)
+            var offset = pkg.readInt().toLong() and 0xFFFFFFFFL
+            val count = pkg.readInt()
+            var contentType = 0
+            var sfoOffset = 0L
+            var sfoSize = 0
+            repeat(count.coerceIn(0, 64)) {
+                if (offset + 16 > pkg.length()) {
+                    return@repeat
+                }
+                pkg.seek(offset)
+                val type = pkg.readInt()
+                val size = pkg.readInt()
+                val first = pkg.readInt()
+                val second = pkg.readInt()
+                when (type) {
+                    2 -> contentType = first
+                    14 -> {
+                        sfoOffset = first.toLong() and 0xFFFFFFFFL
+                        sfoSize = second
+                    }
+                }
+                offset += 8L + (size.toLong() and 0xFFFFFFFFL)
+            }
+            if (contentType != PKG_VITA_GAME || sfoSize <= 0 || sfoSize > PARAM_LIMIT || sfoOffset + sfoSize > pkg.length()) {
+                return@use null
+            }
+            ByteArray(sfoSize).also {
+                pkg.seek(sfoOffset)
+                pkg.readFully(it)
+            }
+        }
+    }.getOrNull()
+
     fun read(file: File): Info? {
+        if (file.extension.equals("pkg", ignoreCase = true)) {
+            val sfo = pkgSfo(file)?.let(ParamSfo::parse)?.takeIf { it.isNotEmpty() } ?: return null
+            return Info(sfo["TITLE_ID"]?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }, sfo["TITLE"]?.trim()?.takeIf { it.isNotEmpty() }, null)
+        }
         val folder = file.name.equals(EBOOT, ignoreCase = true)
         val data = if (folder) {
             sceSys(file, "param.sfo")?.takeIf { it.length() <= PARAM_LIMIT }?.readBytes()

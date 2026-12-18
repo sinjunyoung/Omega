@@ -915,10 +915,38 @@ static std::string license_to_zrif(const fs::path &license, const fs::path &pref
 static std::string archive_zrif(const ZipPtr &zip, const std::string &content_path, const fs::path &pref_path) {
     std::vector<uint8_t> bytes;
     const std::string path = content_path + "sce_sys/package/work.bin";
-    if (mz_zip_reader_locate_file(zip.get(), path.c_str(), nullptr, 0) < 0
-        || !mz_zip_reader_extract_file_to_callback(zip.get(), path.c_str(), &write_to_buffer, &bytes, 0))
+    if (mz_zip_reader_locate_file(zip.get(), path.c_str(), nullptr, 0) >= 0
+        && mz_zip_reader_extract_file_to_callback(zip.get(), path.c_str(), &write_to_buffer, &bytes, 0))
+        return zrif_of_license(std::string(bytes.begin(), bytes.end()), pref_path);
+
+    // An archive laid out as the memory card (app/, patch/, addcont/ and license/
+    // side by side): the license in license/<kind>/<title id>[/<DLC>]/<name>.rif,
+    // where the Vita keeps a DLC's, which has no work.bin of its own
+    size_t kind = content_path.rfind("addcont/");
+    if (kind == std::string::npos)
+        kind = content_path.rfind("app/");
+    if (kind == std::string::npos || (kind != 0 && content_path[kind - 1] != '/'))
         return {};
-    return zrif_of_license(std::string(bytes.begin(), bytes.end()), pref_path);
+    const std::string license_dir = content_path.substr(0, kind) + "license/" + content_path.substr(kind);
+    const std::string license_lower = string_utils::tolower(license_dir);
+    const mz_uint count = mz_zip_reader_get_num_files(zip.get());
+    for (mz_uint i = 0; i < count; i++) {
+        mz_zip_archive_file_stat st;
+        if (!mz_zip_reader_file_stat(zip.get(), i, &st) || st.m_is_directory)
+            continue;
+        const std::string name = string_utils::tolower(st.m_filename);
+        if (!name.starts_with(license_lower) || !name.ends_with(".rif") || name.find('/', license_lower.size()) != std::string::npos)
+            continue;
+        bytes.clear();
+        if (!mz_zip_reader_extract_to_callback(zip.get(), i, &write_to_buffer, &bytes, 0))
+            continue;
+        const std::string zrif = zrif_of_license(std::string(bytes.begin(), bytes.end()), pref_path);
+        if (!zrif.empty()) {
+            lr_log(RETRO_LOG_INFO, "Archive: license of %s from %s\n", content_path.c_str(), st.m_filename);
+            return zrif;
+        }
+    }
+    return {};
 }
 
 // The marker of a game run without installing (lazy_pkg), there while its

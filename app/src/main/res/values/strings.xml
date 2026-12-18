@@ -68,6 +68,16 @@
     <string name="audio_processing_dsp">Full DSP (effects, heavy)</string>
     <string name="core_setting_xbox_language">Language</string>
     <string name="core_setting_xbox_region">Video region</string>
+    <string name="core_setting_vita_memory_mapping">Memory mapping</string>
+    <string name="vita_memory_mapping_double_buffer">Double buffer</string>
+    <string name="vita_memory_mapping_external_host">External host</string>
+    <string name="vita_memory_mapping_page_table">Page table</string>
+    <string name="core_setting_vita_high_accuracy">Accurate rendering</string>
+    <string name="core_setting_vita_surface_sync">Surface sync</string>
+    <string name="core_setting_anisotropic">Anisotropic filtering</string>
+    <string name="core_setting_vita_fps_hack">60 FPS hack</string>
+    <string name="core_setting_vita_confirm_button">Confirm button</string>
+    <string name="core_setting_vita_pstv_mode">PS TV mode</string>
     <string name="game_disc_changed">Switched to %1$s</string>
     <string name="game_disc_failed">Could not change the disc</string>
     <string name="game_disc_number">Disc %1$d / %2$d</string>

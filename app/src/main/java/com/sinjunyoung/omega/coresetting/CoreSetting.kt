@@ -269,6 +269,130 @@ sealed class CoreSetting(
             )
     }
 
+    data object VitaMemoryMapping : CoreSetting(
+        id = "vita_memory_mapping",
+        titleRes = R.string.core_setting_vita_memory_mapping,
+        group = SettingGroup.Graphics,
+        systems = setOf(GameSystem.VITA),
+        default = "double-buffer",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("disabled", R.string.video_off),
+                SettingChoice("double-buffer", R.string.vita_memory_mapping_double_buffer),
+                SettingChoice("external-host", R.string.vita_memory_mapping_external_host),
+                SettingChoice("page-table", R.string.vita_memory_mapping_page_table),
+            )
+    }
+
+    data object VitaHighAccuracy : CoreSetting(
+        id = "vita_high_accuracy",
+        titleRes = R.string.core_setting_vita_high_accuracy,
+        group = SettingGroup.Graphics,
+        systems = setOf(GameSystem.VITA),
+        default = CoreSetting.OFF,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice> get() = onOff
+    }
+
+    data object VitaSurfaceSync : CoreSetting(
+        id = "vita_surface_sync",
+        titleRes = R.string.core_setting_vita_surface_sync,
+        group = SettingGroup.Graphics,
+        systems = setOf(GameSystem.VITA),
+        default = CoreSetting.ON,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice> get() = onOff
+    }
+
+    data object VitaAnisotropic : CoreSetting(
+        id = "vita_anisotropic",
+        titleRes = R.string.core_setting_anisotropic,
+        group = SettingGroup.Graphics,
+        systems = setOf(GameSystem.VITA),
+        default = "1",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("1", R.string.video_off),
+                SettingChoice("2", text = "2x"),
+                SettingChoice("4", text = "4x"),
+                SettingChoice("8", text = "8x"),
+                SettingChoice("16", text = "16x"),
+            )
+    }
+
+    data object VitaFpsHack : CoreSetting(
+        id = "vita_fps_hack",
+        titleRes = R.string.core_setting_vita_fps_hack,
+        group = SettingGroup.Graphics,
+        systems = setOf(GameSystem.VITA),
+        default = CoreSetting.OFF,
+        appliesLive = true,
+    ) {
+        override val fixedChoices: List<SettingChoice> get() = onOff
+    }
+
+    data object VitaLanguage : CoreSetting(
+        id = "vita_language",
+        titleRes = R.string.core_setting_xbox_language,
+        group = SettingGroup.System,
+        systems = setOf(GameSystem.VITA),
+        default = "9",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("9", text = "한국어"),
+                SettingChoice("0", text = "日本語"),
+                SettingChoice("1", text = "English (US)"),
+                SettingChoice("18", text = "English (UK)"),
+                SettingChoice("10", text = "中文 (繁體)"),
+                SettingChoice("11", text = "中文 (简体)"),
+                SettingChoice("2", text = "Français"),
+                SettingChoice("3", text = "Español"),
+                SettingChoice("4", text = "Deutsch"),
+                SettingChoice("5", text = "Italiano"),
+                SettingChoice("6", text = "Nederlands"),
+                SettingChoice("7", text = "Português (Portugal)"),
+                SettingChoice("17", text = "Português (Brasil)"),
+                SettingChoice("8", text = "Русский"),
+                SettingChoice("12", text = "Suomi"),
+                SettingChoice("13", text = "Svenska"),
+                SettingChoice("14", text = "Dansk"),
+                SettingChoice("15", text = "Norsk"),
+                SettingChoice("16", text = "Polski"),
+                SettingChoice("19", text = "Türkçe"),
+            )
+    }
+
+    data object VitaConfirmButton : CoreSetting(
+        id = "vita_confirm_button",
+        titleRes = R.string.core_setting_vita_confirm_button,
+        group = SettingGroup.System,
+        systems = setOf(GameSystem.VITA),
+        default = "1",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(SettingChoice("1", text = "✕"), SettingChoice("0", text = "○"))
+    }
+
+    data object VitaPstvMode : CoreSetting(
+        id = "vita_pstv_mode",
+        titleRes = R.string.core_setting_vita_pstv_mode,
+        group = SettingGroup.System,
+        systems = setOf(GameSystem.VITA),
+        default = CoreSetting.OFF,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice> get() = onOff
+    }
+
     data object WiiControllerSetting : CoreSetting(
         id = "wii_controller",
         titleRes = R.string.wii_controller_title,
@@ -290,7 +414,7 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice(ON, R.string.video_on), SettingChoice(OFF, R.string.video_off))
 
         val all: List<CoreSetting>
-            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, AutoLoadState, WiiControllerSetting)
+            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoLoadState, WiiControllerSetting)
 
         /** The settings a menu shows for [target]. */
         fun available(target: SettingTarget, group: SettingGroup? = null): List<CoreSetting> =

@@ -54,6 +54,17 @@ object CoreSettingMappings {
             CoreSetting.XboxLanguage to { value: String -> mapOf("hakux_language" to value) },
             CoreSetting.XboxRegion to { value: String -> mapOf("hakux_video_region" to value) },
         ),
+        "vita3k" to mapOf(
+            CoreSetting.VitaMemoryMapping to { value: String -> mapOf("vita3k_memory_mapping" to value) },
+            CoreSetting.VitaHighAccuracy to { value: String -> mapOf("vita3k_high_accuracy" to enabled(value == CoreSetting.ON)) },
+            // The core's option turns the sync off
+            CoreSetting.VitaSurfaceSync to { value: String -> mapOf("vita3k_disable_surface_sync" to enabled(value == CoreSetting.OFF)) },
+            CoreSetting.VitaAnisotropic to { value: String -> mapOf("vita3k_anisotropic_filtering" to value) },
+            CoreSetting.VitaFpsHack to { value: String -> mapOf("vita3k_fps_hack" to enabled(value == CoreSetting.ON)) },
+            CoreSetting.VitaLanguage to { value: String -> mapOf("vita3k_sys_lang" to value) },
+            CoreSetting.VitaConfirmButton to { value: String -> mapOf("vita3k_sys_button" to value) },
+            CoreSetting.VitaPstvMode to { value: String -> mapOf("vita3k_pstv_mode" to enabled(value == CoreSetting.ON)) },
+        ),
         "dolphin-wii" to mapOf(
             CoreSetting.WiiControllerSetting to { value: String ->
                 val controller = WiiController.of(value) ?: WiiController.DEFAULT
@@ -61,6 +72,8 @@ object CoreSettingMappings {
             },
         ),
     )
+
+    private fun enabled(on: Boolean): String = if (on) "enabled" else "disabled"
 
     private fun gambattePalette(palette: String): Map<String, String> = mapOf(
         "gambatte_gb_colorization" to "internal",
