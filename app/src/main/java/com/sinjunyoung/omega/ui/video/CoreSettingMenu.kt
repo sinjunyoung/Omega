@@ -1,8 +1,10 @@
 package com.sinjunyoung.omega.ui.video
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.coresetting.AutoSaveNotice
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.coresetting.CoreSettingsStore
 import com.sinjunyoung.omega.coresetting.SettingChoice
@@ -31,6 +33,7 @@ fun coreSettingChoiceActions(
     env: SettingEnv?,
     onDone: () -> Unit,
 ): List<MenuAction> {
+    val context = LocalContext.current
     val choices = setting.choices(env)
     val own = store.own(scope, setting)
     val inherited = store.inherited(scope, setting)
@@ -47,6 +50,7 @@ fun coreSettingChoiceActions(
             add(
                 MenuAction(mark(own == choice.value || (scope == SettingScope.Global && own == null && inherited.value == choice.value)) + settingChoiceLabel(choice)) {
                     store.set(scope, setting, choice.value)
+                    AutoSaveNotice.onChanged(context, setting, choice.value)
                     onDone()
                 },
             )

@@ -1,7 +1,6 @@
 package com.sinjunyoung.omega.coresetting
 
 import android.content.Context
-import android.content.SharedPreferences
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.scope.ScopeLevel
 import com.sinjunyoung.omega.scope.SettingScope
@@ -101,12 +100,6 @@ class CoreSettingsStore(context: Context) {
             carry("$name:${CoreSetting.WiiControllerSetting.id}", value as? String)
         }
 
-        val game: SharedPreferences = context.getSharedPreferences("omega_game", Context.MODE_PRIVATE)
-        if (game.contains(LEGACY_AUTO_LOAD)) {
-            val on = game.getBoolean(LEGACY_AUTO_LOAD, false)
-            carry("${SettingScope.Global.storageKey}:${CoreSetting.AutoLoadState.id}", if (on) CoreSetting.ON else CoreSetting.OFF)
-        }
-
         editor.putBoolean(KEY_MIGRATED, true).apply()
     }
 
@@ -114,6 +107,5 @@ class CoreSettingsStore(context: Context) {
 
     private companion object {
         const val KEY_MIGRATED = "migrated_choices_v1"
-        const val LEGACY_AUTO_LOAD = "auto_load_state"
     }
 }

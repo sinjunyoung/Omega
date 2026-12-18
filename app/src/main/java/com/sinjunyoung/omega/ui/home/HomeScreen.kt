@@ -47,6 +47,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.coresetting.AutoSaveNotice
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.CoreRegistry
@@ -111,8 +112,8 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val menus = rememberGameMenuHost(controller)
     val coreChoices = menus.coreChoices
     val coreSettingStore = menus.coreSettingStore
-    var autoLoadState by remember { mutableStateOf(coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoLoadState)) }
-    LaunchedEffect(menus.settingsRevision) { autoLoadState = coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoLoadState) }
+    var autoSaveState by remember { mutableStateOf(coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoSaveState)) }
+    LaunchedEffect(menus.settingsRevision) { autoSaveState = coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoSaveState) }
     val backupUi = menus.backupUi
 
     var openFolderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -361,11 +362,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                     },
                                                 )
                                                 DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.home_auto_load_state)) },
-                                                    trailingIcon = { MenuSwitch(autoLoadState) },
+                                                    text = { Text(stringResource(R.string.home_auto_save_state)) },
+                                                    trailingIcon = { MenuSwitch(autoSaveState) },
                                                     onClick = {
-                                                        autoLoadState = !autoLoadState
-                                                        coreSettingStore.set(SettingScope.Global, CoreSetting.AutoLoadState, if (autoLoadState) CoreSetting.ON else CoreSetting.OFF)
+                                                        autoSaveState = !autoSaveState
+                                                        val value = if (autoSaveState) CoreSetting.ON else CoreSetting.OFF
+                                                        coreSettingStore.set(SettingScope.Global, CoreSetting.AutoSaveState, value)
+                                                        AutoSaveNotice.onChanged(context, CoreSetting.AutoSaveState, value)
                                                     },
                                                 )
                                                 DropdownMenuItem(

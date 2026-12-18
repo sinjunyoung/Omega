@@ -38,6 +38,11 @@ class GameHolder : GamepadInput.Sink {
     private var shader: LoadedShader? = null
     private var fastForward = FastForwardSpeed.Normal
 
+    // The Auto save setting, read when a save is due (exit, app to background): off, nothing is
+    // serialized, which on heavy cores is what held up the exit and the next game's start
+    @Volatile
+    var autoSaveEnabled: () -> Boolean = { false }
+
     var onMenuRequested: (() -> Unit)? = null
 
     var onSwapRequested: (() -> Unit)? = null
@@ -364,6 +369,9 @@ class GameHolder : GamepadInput.Sink {
 
     private fun saveAutoState(target: EmulatorCore?, running: EmulationSession?, stateStore: StateStore?) {
         if (target == null || running == null || stateStore == null) {
+            return
+        }
+        if (!autoSaveEnabled()) {
             return
         }
         if (running.framesRun < MIN_FRAMES_FOR_AUTO_SAVE) {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.coresetting.AutoSaveNotice
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.esde.EsdeSpec
 import com.sinjunyoung.omega.esde.EsdeTheme
@@ -125,14 +126,16 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onThemeDownloader: () ->
             onDismiss = close,
         )
         EsdeMenuPage.Library -> {
-            val autoLoad = host.coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoLoadState)
+            val autoSave = host.coreSettingStore.isOn(SettingScope.Global, CoreSetting.AutoSaveState)
             ActionMenuDialog(
                 title = stringResource(R.string.home_menu_library),
                 actions = listOf(
                     MenuAction(stringResource(R.string.home_folders_title)) { host.dialog = GameDialog.LibraryFolders },
                     MenuAction(stringResource(R.string.home_rescan)) { host.rescan() },
-                    MenuAction(selected(stringResource(R.string.home_auto_load_state), autoLoad)) {
-                        host.coreSettingStore.set(SettingScope.Global, CoreSetting.AutoLoadState, if (autoLoad) CoreSetting.OFF else CoreSetting.ON)
+                    MenuAction(selected(stringResource(R.string.home_auto_save_state), autoSave)) {
+                        val value = if (autoSave) CoreSetting.OFF else CoreSetting.ON
+                        host.coreSettingStore.set(SettingScope.Global, CoreSetting.AutoSaveState, value)
+                        AutoSaveNotice.onChanged(context, CoreSetting.AutoSaveState, value)
                         open(EsdeMenuPage.Library)
                     },
                     MenuAction(stringResource(R.string.home_hidden_restore)) { host.dialog = GameDialog.HiddenGames },

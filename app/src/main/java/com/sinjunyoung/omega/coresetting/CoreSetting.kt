@@ -168,9 +168,12 @@ sealed class CoreSetting(
             CoreSettingMappings.supports(target.coreId, this) && (!target.game || target.board == NeoGeoBios.BOARD)
     }
 
-    data object AutoLoadState : CoreSetting(
-        id = "auto_load_state",
-        titleRes = R.string.home_auto_load_state,
+    // One switch for both halves: a save state written on exit (and when the app goes to the
+    // background) and loaded on the next start. Off by default: on heavy cores (3DS, Vita…) the
+    // save is a large serialization that holds up the exit and the next game's start.
+    data object AutoSaveState : CoreSetting(
+        id = "auto_save_state",
+        titleRes = R.string.home_auto_save_state,
         group = SettingGroup.System,
         systems = GameSystem.entries.toSet(),
         default = CoreSetting.OFF,
@@ -414,7 +417,7 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice(ON, R.string.video_on), SettingChoice(OFF, R.string.video_off))
 
         val all: List<CoreSetting>
-            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoLoadState, WiiControllerSetting)
+            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoSaveState, WiiControllerSetting)
 
         /** The settings a menu shows for [target]. */
         fun available(target: SettingTarget, group: SettingGroup? = null): List<CoreSetting> =

@@ -208,7 +208,8 @@
     <string name="home_add_to_folder">폴더에 넣기</string>
     <string name="home_all">전체</string>
     <string name="home_auto_folders">새 ROM을 기종별 폴더에 자동 정리</string>
-    <string name="home_auto_load_state">세이브 자동 로드</string>
+    <string name="home_auto_save_state">자동 세이브 (종료 시 저장 · 시작 시 이어하기)</string>
+    <string name="auto_save_heavy_warning">자동 세이브를 켰어요. 고사양 게임(3DS, 비타 등)에서는 종료·시작이 느려지거나 불안정해질 수 있어요.</string>
     <string name="home_random_game">랜덤 게임</string>
     <string name="home_delete_message">“%1$s”을(를) 삭제할까요? 세이브 파일은 남아 있어요.</string>
     <string name="home_delete_title">ROM 삭제</string>

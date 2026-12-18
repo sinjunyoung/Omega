@@ -4,6 +4,7 @@ import com.sinjunyoung.omega.core.EmulatorCore
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.LockSupport
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -61,12 +62,20 @@ class EmulationSession(private val core: EmulatorCore) {
             return null
         }
         val latch = CountDownLatch(1)
+        val abandoned = AtomicBoolean(false)
         var result: T? = null
         post {
-            result = task()
+            // Given up on by the caller before its turn came: not run at all. Left in the queue,
+            // a timed-out auto save still ran when the loop drained its tasks on stop, so the
+            // exit paid for a whole save state it then threw away
+            if (!abandoned.get()) {
+                result = task()
+            }
             latch.countDown()
         }
-        latch.await(timeoutMillis, TimeUnit.MILLISECONDS)
+        if (!latch.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
+            abandoned.set(true)
+        }
         return result
     }
 

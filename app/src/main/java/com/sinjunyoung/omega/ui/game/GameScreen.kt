@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import com.sinjunyoung.omega.core.WiiController
+import com.sinjunyoung.omega.coresetting.AutoSaveNotice
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.coresetting.CoreSettingMappings
 import com.sinjunyoung.omega.coresetting.CoreSettingValue
@@ -268,6 +269,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
 
     LaunchedEffect(rom) {
         CoreLifecycle.idle()
+        holder.autoSaveEnabled = { coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) }
         val descriptor = CoreChoices(context, paths).resolve(rom)
         GpuDriverSelection.apply(context, rom)?.let { Log.i(GAME_TAG, "GPU driver: ${it.name} (${it.libraryName})") }
         if (descriptor == null) {
@@ -321,7 +323,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             }
         }
         val auto = store.slot(StateSlot.AUTO_SLOT)
-        if (state is GameUiState.Running && mode == LaunchMode.First && launchProfile.supportsStates && coreSettingStore.isOn(gameScope, CoreSetting.AutoLoadState) && auto.exists) {
+        if (state is GameUiState.Running && mode == LaunchMode.First && launchProfile.supportsStates && coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) && auto.exists) {
             repeat(AUTO_LOAD_ATTEMPTS) {
                 if (holder.loadState(auto)) {
                     Log.i(GAME_TAG, "Auto state loaded")
@@ -462,6 +464,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         onControls = { controlsOpen = true },
         onCoreSetting = { setting, value ->
             coreSettingStore.set(gameScope, setting, value)
+            AutoSaveNotice.onChanged(context, setting, value)
             settingTarget?.let { coreSettings = coreSettingStore.values(gameScope, it, settingEnv) }
             if (setting.appliesLive) {
                 CoreSettingMappings.options(coreId, setting, value).takeIf { it.isNotEmpty() }?.let(holder::setOptions)
