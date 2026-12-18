@@ -7,7 +7,7 @@ import java.io.File
 
 object UserStorage {
     const val FOLDER = "Omega"
-    val MOVED = listOf("saves", "states", "system")
+    val MOVED = listOf("saves", "states", "system", "data")
 
     fun external(): File = File(Environment.getExternalStorageDirectory(), FOLDER)
 

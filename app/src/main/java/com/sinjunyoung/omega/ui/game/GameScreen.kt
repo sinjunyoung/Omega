@@ -140,7 +140,7 @@ private fun PlayTimeRecorder(rom: String) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     DisposableEffect(rom, owner) {
-        val stats = PlayStatsStore.get(context.filesDir)
+        val stats = PlayStatsStore.get(AppPaths(context).data)
         var since = -1L
         fun flush() {
             if (since >= 0L) {

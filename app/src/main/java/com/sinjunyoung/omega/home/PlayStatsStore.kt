@@ -23,10 +23,11 @@ data class PlayStat(
 }
 
 /**
- * Play counts, last played times and play times, in their own database (plays.db, next to marks.json). The history list
+ * Play counts, last played times and play times, in their own database: /Omega/data/plays.db, with the user's saves (in
+ * the app's own storage until storage access is given, then moved with the saves by StorageMigration). The history list
  * (CollectionKind.HISTORY and ES-DE's auto-lastplayed) is the played games by last played time.
  */
-class PlayStatsStore private constructor(file: File) {
+class PlayStatsStore private constructor(val file: File) {
     private val db: SQLiteDatabase = SQLiteDatabase.openOrCreateDatabase(file, null)
 
     init {
@@ -70,6 +71,11 @@ class PlayStatsStore private constructor(file: File) {
     @Synchronized
     fun forget(rom: String) {
         db.delete("plays", "rom = ?", arrayOf(rom))
+    }
+
+    @Synchronized
+    private fun close() {
+        db.close()
     }
 
     @Synchronized
@@ -134,9 +140,17 @@ class PlayStatsStore private constructor(file: File) {
         @Volatile
         private var instance: PlayStatsStore? = null
 
-        /** One connection for the app: the home screens and the game screen write to the same file. */
-        fun get(directory: File): PlayStatsStore = instance ?: synchronized(this) {
-            instance ?: PlayStatsStore(File(directory, FILE)).also { instance = it }
+        /**
+         * One connection for the app: the home screens and the game screen write to the same file. Another [directory]
+         * (the user data moved to /Omega) opens the file there instead.
+         */
+        fun get(directory: File): PlayStatsStore = synchronized(this) {
+            val file = File(directory, FILE)
+            instance?.takeIf { it.file == file } ?: run {
+                instance?.close()
+                directory.mkdirs()
+                PlayStatsStore(file).also { instance = it }
+            }
         }
     }
 }

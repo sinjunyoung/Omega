@@ -30,7 +30,7 @@ class HomeController(private val context: Context) {
     private val store = HomeLayoutStore(paths.root, paths.roms)
     private val settings = HomeSettings(context)
     private val marksStore = GameMarksStore(paths.root)
-    private val playStats = PlayStatsStore.get(paths.root)
+    private val playStats = PlayStatsStore.get(paths.data)
     private var scanned: List<RomEntry> = emptyList()
     private var pendingRefresh = false
     private val boards = mutableMapOf<String, String>()
