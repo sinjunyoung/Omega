@@ -46,4 +46,8 @@ mkdir -p "$out"
 (cd "$stage" && zip -qr "$out/${abi}_libomega_hakux.so.zip" libomega_hakux.so)
 mkdir -p "$out/symbols"
 cp "$build/hakux-lr_libretro_android.so" "$out/symbols/libomega_hakux.so"
+"$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -n "$build/hakux-lr_libretro_android.so" | grep "Build ID" || true
+if [ -f "$here/addresses.txt" ]; then
+    "$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-addr2line -f -C -i -e "$build/hakux-lr_libretro_android.so" $(cat "$here/addresses.txt")
+fi
 ls -l "$stage/libomega_hakux.so" "$out/${abi}_libomega_hakux.so.zip"
