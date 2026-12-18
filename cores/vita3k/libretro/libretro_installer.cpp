@@ -121,12 +121,20 @@ static void note_content_kind(const std::string &category) {
     install_step(s_forced_step);
 }
 
+// Whether a game is installed in ux0/app: its eboot.bin there, and the folder
+// not one a run without installing laid out and kept for the next run (its
+// lazy_<title id> marker there), which is no install
+static bool kept_layout(const fs::path &pref_path, const std::string &title_id);
+static bool game_installed_in_app(const fs::path &pref_path, const std::string &title_id) {
+    boost::system::error_code ec;
+    return fs::exists(pref_path / "ux0" / "app" / title_id / "eboot.bin", ec) && !kept_layout(pref_path, title_id);
+}
+
 // An update or DLC loaded on its own whose game is not installed: said once
 // the content has closed (a game, or one whose game starts, has no message;
 // the load progress showed the install, sco8487)
 static void installed_alone_message(const fs::path &pref_path, const GameInstallResult &result) {
-    boost::system::error_code ec;
-    if (fs::exists(pref_path / "ux0" / "app" / result.title_id / "eboot.bin", ec))
+    if (game_installed_in_app(pref_path, result.title_id))
         return;
     if (result.category.find("gp") != std::string::npos)
         lr_msg(lr_text("msg_update_installed"), 600);
@@ -2055,13 +2063,12 @@ static std::string installed_title_name(const fs::path &pref_path, const std::st
 // titles.tsv filled from what is on the memory card, once
 static std::map<std::string, TitleRecord> titles_from_disk(const fs::path &pref_path) {
     std::map<std::string, TitleRecord> titles;
-    boost::system::error_code ec;
     for (const auto &[id, when] : titles_with_data(pref_path)) {
         TitleRecord &r = titles[id];
         r.first_seen = when;
         r.name = installed_title_name(pref_path, id);
         // a game run without installing leaves no eboot.bin of its own behind
-        r.mode = !persistent_cache_dirs(pref_path, id).empty() ? "cache" : fs::exists(pref_path / "ux0" / "app" / id / "eboot.bin", ec) ? "install" : "run";
+        r.mode = !persistent_cache_dirs(pref_path, id).empty() ? "cache" : game_installed_in_app(pref_path, id) ? "install" : "run";
         r.size = title_size(pref_path, id, false);
     }
     save_titles(pref_path, titles);
@@ -2207,7 +2214,8 @@ static ContentPlan plan_content(const fs::path &pkg_path, const std::string &tit
     // from the PKG, with its update and DLC as chosen. Saves are not touched.
     // Only when the PKG can be run without installing - with no license for it
     // the start would install it again at once.
-    if (run_pkg && fs::exists(app / "eboot.bin", ec)
+    // (one laid out by a run without installing and kept is no install: it is used again)
+    if (run_pkg && game_installed_in_app(pref_path, title_id)
         && (lazy_pkg::is_archive(pkg_path) || fs::is_directory(pkg_path, ec)
             || !find_pkg_license(pkg_path, pref_path).empty())) {
         lr_load_progress(lr_text("msg_changing_run_mode"));
@@ -2300,7 +2308,7 @@ static ContentPlan plan_content(const fs::path &pkg_path, const std::string &tit
     // game has it all. One installed by loading its own PKG
     // stays installed, as its PKG may be anywhere, and so does one with no PKG
     // in the game's folder.
-    if (run_pkg && !fs::exists(app / "eboot.bin", ec)) {
+    if (run_pkg && !game_installed_in_app(pref_path, title_id)) {
         for (Dlc &dlc : dlcs) {
             if (!dlc.installed || dlc.path.empty() || fs::exists(manual_install_mark(pref_path, title_id, dlc.dlc_id), ec))
                 continue;
@@ -2319,7 +2327,7 @@ static ContentPlan plan_content(const fs::path &pkg_path, const std::string &tit
     // its PKG beside the game instead and its installed copy goes. One
     // installed by loading its own PKG stays, and so does one whose PKG is
     // not in the game's folder.
-    if (run_pkg && !fs::exists(app / "eboot.bin", ec)
+    if (run_pkg && !game_installed_in_app(pref_path, title_id)
         && !fs::exists(manual_install_mark(pref_path, title_id), ec)) {
         sfo::SfoAppInfo info;
         if (read_installed_sfo(patch, info) && !info.app_version.empty()
@@ -2348,7 +2356,7 @@ static ContentPlan plan_content(const fs::path &pkg_path, const std::string &tit
         if (read_installed_sfo(patch, info))
             patch_version = info.app_version;
     }
-    if (fs::exists(app / "eboot.bin", ec)) {
+    if (game_installed_in_app(pref_path, title_id)) {
         sfo::SfoAppInfo info;
         if (read_installed_sfo(app, info) && !game_info.version.empty() && info.app_version != game_info.version)
             merged_version = info.app_version;
@@ -2390,7 +2398,7 @@ static ContentPlan plan_content(const fs::path &pkg_path, const std::string &tit
     std::vector<ContentOption> options;
 
     // The title itself and how it runs (Remove Content is a list of its own, below)
-    const bool game_installed = fs::exists(app / "eboot.bin", ec);
+    const bool game_installed = game_installed_in_app(pref_path, title_id);
     // How an update or DLC that is not installed is used at this start: read out
     // of its PKG like the game, or installed along with an installed game
     const std::string pkg_mode = (run_pkg && !game_installed)
@@ -3635,10 +3643,9 @@ GameInstallResult ensure_game_installed(const fs::path &game_path, const fs::pat
     // An update or DLC loaded on its own starts its installed game, which then
     // gets its Content options like a game loaded itself (Shoegzer): its
     // update and DLC as they are installed, and Current Title
-    boost::system::error_code ec;
     const fs::path app = pref_path / "ux0" / "app" / result.title_id;
     if (result.success && !result.title_id.empty() && s_loaded_content.title_id.empty()
-        && fs::exists(app / "eboot.bin", ec)) {
+        && game_installed_in_app(pref_path, result.title_id)) {
         lr_log(RETRO_LOG_INFO, "%s: Content options from the installed game\n", result.title_id.c_str());
         plan_content(app, result.title_id, pref_path, false);
     }
