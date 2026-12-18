@@ -134,7 +134,7 @@ object SystemViewLoader {
     ): SystemViewData {
         val capabilities = cache.theme.capabilities
         val selection = cache.selection
-        val themes = systems.zip(cache.dataAll(systems))
+        val themes = EsdeStartup.timed("system themes (${systems.size})") { systems.zip(cache.dataAll(systems)) }
 
         val carouselElement = themes.firstNotNullOfOrNull { (_, data) ->
             data.elements("system").values.firstOrNull { it.type == "carousel" || it.type == "grid" || it.type == "textlist" }
@@ -142,6 +142,7 @@ object SystemViewLoader {
         val carousel = CarouselConfig.from(carouselElement?.takeIf { it.type == "carousel" }, screen.width, screen.height)
 
         // Building a page decodes its images; the pages are built several at a time.
+        val pagesStart = android.os.SystemClock.uptimeMillis()
         val pages = EsdeParallel.map(themes) { (system, data) ->
             val nodes = ArrayList<EsdeNode>()
             var staticImage: String? = null
@@ -181,6 +182,7 @@ object SystemViewLoader {
             )
         }
 
+        Log.i("OmegaStartup", "system pages (${pages.size}, ${pages.sumOf { it.nodes.size }} elements) took ${android.os.SystemClock.uptimeMillis() - pagesStart} ms")
         val transitionName = cache.transitionName(themes.map { it.second })
         val transition = transition(capabilities, transitionName, "systemToSystem")
 

@@ -13,6 +13,7 @@ import androidx.compose.runtime.key as composeKey
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -90,7 +91,11 @@ fun EsdeSystemView(
     }
 
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        withFrameNanos { }
+        EsdeStartup.mark("system view drawn")
+    }
 
     val horizontal = config.type == CarouselType.HORIZONTAL || config.type == CarouselType.HORIZONTAL_WHEEL
     val dragUnit = when (config.type) {

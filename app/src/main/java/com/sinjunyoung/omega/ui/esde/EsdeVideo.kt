@@ -37,7 +37,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import com.sinjunyoung.omega.esde.Affine
 import com.sinjunyoung.omega.esde.VideoLayout
 import com.sinjunyoung.omega.esde.VideoSizing
@@ -120,7 +122,7 @@ class EsdeVideoPlayer(
 
     @OptIn(UnstableApi::class)
     private fun createPlayer() {
-        val exo = ExoPlayer.Builder(context).build()
+        val exo = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setMediaCodecSelector(softwareFirst).setEnableDecoderFallback(true)).build()
         exo.volume = if (spec.audio) 1f else 0f
         // ExoPlayer loops the file itself instead of ending it and seeking back: going through the end of stream and a
         // seek flushes the hardware decoder, and that restart is where garbage frames showed up. The last pass
@@ -216,6 +218,16 @@ class EsdeVideoPlayer(
 
     companion object {
         private const val TAG = "OmegaTheme"
+
+        /**
+         * ES-DE decodes theme videos in software (FFmpeg; VideoHardwareDecoding is off by default and has no Android path).
+         * The hardware VP9 decoder put out half-decoded frames (green, blocks) whenever a video looped, so software
+         * decoders come first here too, with the hardware ones kept as the fallback.
+         */
+        @OptIn(UnstableApi::class)
+        private val softwareFirst = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+            MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder).sortedBy { it.hardwareAccelerated }
+        }
         private val sizes = HashMap<String, Pair<Int, Int>>()
 
         /** The display size, with the rotation of phone recordings applied. */

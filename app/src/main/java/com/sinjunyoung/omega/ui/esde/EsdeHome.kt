@@ -87,10 +87,16 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
     val biosRequired = stringResource(R.string.game_bios_required)
     val menuLabels = gameMenuLabels()
 
-    LaunchedEffect(Unit) { controller.load() }
+    LaunchedEffect(Unit) {
+        EsdeStartup.mark("ES-DE home shown")
+        controller.load()
+    }
 
     val lookup by produceState<ThemeLookup>(ThemeLookup.Loading, themeId) {
-        value = withContext(Dispatchers.IO) { ThemeCatalog.find(paths.themes, themeId)?.let { ThemeLookup.Found(it) } ?: ThemeLookup.Missing }
+        value = withContext(Dispatchers.IO) {
+            EsdeStartup.timed("theme lookup") { ThemeCatalog.find(paths.themes, themeId)?.let { ThemeLookup.Found(it) } ?: ThemeLookup.Missing }
+        }
+        EsdeStartup.mark("theme found")
     }
     val builtins by produceState<java.io.File?>(null) { value = withContext(Dispatchers.IO) { EsdeBuiltins.directory(context) } }
     val theme = (lookup as? ThemeLookup.Found)?.theme
@@ -134,6 +140,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             while (!controller.loaded) {
                 delay(16)
             }
+            EsdeStartup.mark("library loaded (${systems.size} systems)")
             val current = cache ?: return@produceState
             if (systems.isEmpty()) {
                 value = null
@@ -141,6 +148,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             }
             SystemViewLoader.reuse(value, current, systems)?.let { return@produceState }
             value = withContext(Dispatchers.IO) {
+                EsdeStartup.mark("system view load started")
                 SystemViewLoader.load(current, systems, screen, assets, GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }))
             }
         }
