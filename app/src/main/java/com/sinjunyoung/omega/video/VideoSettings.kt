@@ -32,10 +32,7 @@ sealed class VideoSetting<T : Any>(val id: String) {
 
         override fun decode(raw: String) = VideoFilter.entries.firstOrNull { it.name == raw }
 
-        override fun default(system: GameSystem?): VideoFilter = when (system) {
-            GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> VideoFilter.Lcd
-            else -> VideoFilter.Sharp
-        }
+        override fun default(system: GameSystem?): VideoFilter = VideoFilter.Nearest
     }
 
     data object Scale : VideoSetting<GraphicsMode>("graphics") {

@@ -79,7 +79,7 @@ object PlatformProfiles {
     private fun create(system: GameSystem): PlatformProfile = when (system) {
         GameSystem.NDS -> NdsProfile()
         GameSystem.N3DS -> N3dsProfile()
-        GameSystem.PSP, GameSystem.PS2, GameSystem.GC, GameSystem.WII -> VulkanProfile(system)
+        GameSystem.PS1, GameSystem.PSP, GameSystem.PS2, GameSystem.GC, GameSystem.WII -> VulkanProfile(system)
         else -> PlatformProfile(system)
     }
 }

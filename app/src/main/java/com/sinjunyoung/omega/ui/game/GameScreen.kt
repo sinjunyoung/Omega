@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,8 +102,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.sinjunyoung.omega.ui.common.BusyCircle
 
+private enum class LaunchMode { First, Reset }
+
+private data class Launch(val count: Int, val mode: LaunchMode)
+
 @Composable
 fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
+    var launch by remember(rom) { mutableStateOf(Launch(0, LaunchMode.First)) }
+    key(launch) {
+        GameSession(
+            rom = rom,
+            mode = launch.mode,
+            onRelaunch = { mode -> launch = Launch(launch.count + 1, mode) },
+            onExit = onExit,
+            debugShader = debugShader,
+        )
+    }
+}
+
+@Composable
+private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode) -> Unit, onExit: () -> Unit, debugShader: String?) {
     val context = LocalContext.current
     val paths = remember { AppPaths(context) }
     val holder = remember { GameHolder() }
@@ -228,7 +247,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             }
         }
         val auto = store.slot(StateSlot.AUTO_SLOT)
-        if (state is GameUiState.Running && settings.autoLoadState && auto.exists) {
+        if (state is GameUiState.Running && mode == LaunchMode.First && settings.autoLoadState && auto.exists) {
             repeat(AUTO_LOAD_ATTEMPTS) {
                 if (holder.loadState(auto)) {
                     Log.i(GAME_TAG, "Auto state loaded")
@@ -277,7 +296,6 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
 
     var textInputRequested by remember { mutableStateOf(false) }
     var keyboardVisible by remember { mutableStateOf(false) }
-    var restarting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var acceptsKeyboard by remember { mutableStateOf(false) }
     LaunchedEffect(state is GameUiState.Running) {
@@ -358,16 +376,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             val frame = holder.capture()
             frame != null && withContext(Dispatchers.IO) { CustomBoxart.save(paths.userRoot, rom, frame) }
         },
-        onReset = {
-            scope.launch {
-                restarting = true
-                try {
-                    holder.reset()
-                } finally {
-                    restarting = false
-                }
-            }
-        },
+        onReset = { onRelaunch(LaunchMode.Reset) },
         onKeyboard = if (acceptsKeyboard) {
             {
                 keyboardVisible = !keyboardVisible
@@ -430,8 +439,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     val showTouch = !rememberGamepadConnected()
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val current = state) {
-            is GameUiState.Preparing -> CenterStatus(stringResource(R.string.game_downloading_core), current.progress)
-            GameUiState.Loading -> CenterStatus(stringResource(R.string.game_loading), null)
+            is GameUiState.Preparing -> CenterStatus(stringResource(if (mode == LaunchMode.First) R.string.game_downloading_core else R.string.game_restarting), current.progress)
+            GameUiState.Loading -> CenterStatus(stringResource(if (mode == LaunchMode.First) R.string.game_loading else R.string.game_restarting), null)
             is GameUiState.Failed -> FailureView(current, onExit)
             is GameUiState.Running -> {
                 var touches by remember { mutableIntStateOf(0) }
@@ -450,7 +459,6 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                 ) {
                     RunningLayout(holder, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen, if (dualCapable) ScreenFit.Original else fit, singleRect)
                 }
-                RestartingOverlay(restarting)
                 if (showFps) {
                     FpsCounter(belowShoulders = shoulderOverlap, frames = holder::framesRun)
                 }
@@ -689,23 +697,6 @@ private suspend fun startGame(
 }
 
 @Composable
-private fun RestartingOverlay(restarting: Boolean) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(restarting) {
-        shown = false
-        if (restarting) {
-            delay(RESTART_OVERLAY_DELAY_MS)
-            shown = true
-        }
-    }
-    if (restarting && shown) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))) {
-            CenterStatus(stringResource(R.string.game_restarting), null)
-        }
-    }
-}
-
-@Composable
 private fun CenterStatus(message: String, progress: Float?) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -750,7 +741,6 @@ private const val GAME_TAG = "OmegaGame"
 private const val KEYBOARD_POLL_MS = 150L
 
 
-private const val RESTART_OVERLAY_DELAY_MS = 300L
 
 private const val AUTO_LOAD_ATTEMPTS = 10
 private const val AUTO_LOAD_RETRY_MS = 500L

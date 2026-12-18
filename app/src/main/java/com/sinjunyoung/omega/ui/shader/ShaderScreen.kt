@@ -4,18 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,14 +50,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.shader.LoadedShader
@@ -76,6 +70,7 @@ import com.sinjunyoung.omega.shader.ShaderPresetParser
 import com.sinjunyoung.omega.shader.ShaderSlot
 import com.sinjunyoung.omega.ui.common.ScopeHeader
 import com.sinjunyoung.omega.ui.common.ScopeTabs
+import com.sinjunyoung.omega.ui.common.SidePanel
 import com.sinjunyoung.omega.ui.common.pressable
 import com.sinjunyoung.omega.ui.common.scopeLabel
 import com.sinjunyoung.omega.ui.home.focusBorder
@@ -176,144 +171,123 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
         }
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(live != null) {
-                if (live != null) detectTapGestures { goBack() }
-            }
-            .focusProperties { exit = { FocusRequester.Cancel } }
-            .focusGroup(),
-    ) {
-        val panelWidth = if (live != null) min(maxWidth, maxOf(maxWidth * 0.5f, 360.dp)) else maxWidth
-        Surface(
-            color = MaterialTheme.colorScheme.surface.copy(alpha = if (live != null) 0.95f else 1f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(panelWidth)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+    SidePanel(docked = live != null, onOutside = goBack) {
+        ScopeHeader(title = stringResource(R.string.shader_title), scope = scope, gameTitle = gameTitle, onBack = onClose)
+        if (scopes.size > 1 && !editingParameters) {
+            ScopeTabs(scopes = scopes, selected = scope, onSelect = {
+                scope = it
+                folder = ""
+            })
+        }
+        if (!editingParameters) {
+            SlotTabs(selected = slot, onSelect = {
+                slot = it
+                folder = ""
+            })
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                ScopeHeader(title = stringResource(R.string.shader_title), scope = scope, gameTitle = gameTitle, onBack = onClose)
-                if (scopes.size > 1 && !editingParameters) {
-                    ScopeTabs(scopes = scopes, selected = scope, onSelect = {
-                        scope = it
-                        folder = ""
-                    })
+            val parsed = preset
+            if (editingParameters && parsed != null) {
+                item(key = "params-title") {
+                    ListRow(
+                        glyph = "↺",
+                        title = stringResource(R.string.shader_parameters_reset),
+                        subtitle = parsed.name,
+                        modifier = Modifier.focusRequester(firstFocus),
+                    ) {
+                        choices.resetParameters(scope, slot)
+                        revision++
+                        applyLive()
+                    }
                 }
-                if (!editingParameters) {
-                    SlotTabs(selected = slot, onSelect = {
-                        slot = it
-                        folder = ""
-                    })
+                items(parsed.parameters, key = { "param-${it.name}" }) { parameter ->
+                    val default = parsed.valueOf(parameter)
+                    val current = values[parameter.name] ?: default
+                    ParameterRow(parameter, current, changed = parameter.name in values) { value ->
+                        setParameter(parameter, value, default)
+                    }
                 }
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    val parsed = preset
-                    if (editingParameters && parsed != null) {
-                        item(key = "params-title") {
-                            ListRow(
-                                glyph = "↺",
-                                title = stringResource(R.string.shader_parameters_reset),
-                                subtitle = parsed.name,
-                                modifier = Modifier.focusRequester(firstFocus),
-                            ) {
-                                choices.resetParameters(scope, slot)
-                                revision++
-                                applyLive()
-                            }
-                        }
-                        items(parsed.parameters, key = { "param-${it.name}" }) { parameter ->
-                            val default = parsed.valueOf(parameter)
-                            val current = values[parameter.name] ?: default
-                            ParameterRow(parameter, current, changed = parameter.name in values) { value ->
-                                setParameter(parameter, value, default)
-                            }
-                        }
-                        return@LazyColumn
+                return@LazyColumn
+            }
+            if (!installed) {
+                item(key = "pack") { PackCard() }
+            }
+            item(key = "auto") {
+                val subtitle = when (scope) {
+                    SettingScope.Global -> stringResource(R.string.shader_auto_global)
+                    else -> {
+                        val owner = inherited.owner
+                        val ownerName = if (owner != null) scopeLabel(owner) else stringResource(R.string.scope_global)
+                        stringResource(R.string.shader_auto_inherit, ownerName, inherited.preset?.let(::presetName) ?: stringResource(R.string.shader_none))
                     }
-                    if (!installed) {
-                        item(key = "pack") { PackCard() }
-                    }
-                    item(key = "auto") {
-                        val subtitle = when (scope) {
-                            SettingScope.Global -> stringResource(R.string.shader_auto_global)
-                            else -> {
-                                val owner = inherited.owner
-                                val ownerName = if (owner != null) scopeLabel(owner) else stringResource(R.string.scope_global)
-                                stringResource(R.string.shader_auto_inherit, ownerName, inherited.preset?.let(::presetName) ?: stringResource(R.string.shader_none))
-                            }
-                        }
-                        OptionRow(
-                            title = stringResource(R.string.shader_auto),
-                            subtitle = subtitle,
-                            selected = own == null,
-                            modifier = Modifier.focusRequester(firstFocus),
-                        ) { choose(null) }
-                    }
-                    if (scope != SettingScope.Global) {
-                        item(key = "off") {
-                            OptionRow(
-                                title = stringResource(R.string.shader_off),
-                                subtitle = stringResource(R.string.shader_off_hint),
-                                selected = own == ShaderChoice.Off,
-                            ) { choose(ShaderChoice.Off) }
-                        }
-                    }
-                    if (ownPreset != null) {
-                        item(key = "current") {
-                            val count = preset?.parameters?.size ?: 0
-                            OptionRow(
-                                title = presetName(ownPreset),
-                                subtitle = if (count > 0) stringResource(R.string.shader_parameters, count) else ownPreset,
-                                selected = true,
-                            ) { if (count > 0) editingParameters = true }
+                }
+                OptionRow(
+                    title = stringResource(R.string.shader_auto),
+                    subtitle = subtitle,
+                    selected = own == null,
+                    modifier = Modifier.focusRequester(firstFocus),
+                ) { choose(null) }
+            }
+            if (scope != SettingScope.Global) {
+                item(key = "off") {
+                    OptionRow(
+                        title = stringResource(R.string.shader_off),
+                        subtitle = stringResource(R.string.shader_off_hint),
+                        selected = own == ShaderChoice.Off,
+                    ) { choose(ShaderChoice.Off) }
+                }
+            }
+            if (ownPreset != null) {
+                item(key = "current") {
+                    val count = preset?.parameters?.size ?: 0
+                    OptionRow(
+                        title = presetName(ownPreset),
+                        subtitle = if (count > 0) stringResource(R.string.shader_parameters, count) else ownPreset,
+                        selected = true,
+                    ) { if (count > 0) editingParameters = true }
+                }
+            }
+            error?.let { message ->
+                item(key = "error") {
+                    Text(
+                        stringResource(R.string.shader_failed, message.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().take(160)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+            if (installed) {
+                item(key = "pick-title") {
+                    SectionTitle(
+                        if (folder.isEmpty()) stringResource(R.string.shader_pick) else "${stringResource(R.string.shader_pick)} · $folder",
+                    )
+                }
+                if (folder.isNotEmpty()) {
+                    item(key = "up") {
+                        ListRow(glyph = "↑", title = stringResource(R.string.shader_up), subtitle = null) {
+                            folder = folder.substringBeforeLast('/', "")
                         }
                     }
-                    error?.let { message ->
-                        item(key = "error") {
-                            Text(
-                                stringResource(R.string.shader_failed, message.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().take(160)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
+                } else if (featured.isNotEmpty()) {
+                    item(key = "featured-title") { SectionTitle(stringResource(R.string.shader_featured)) }
+                    items(featured, key = { "featured-${it.path}" }) { entry ->
+                        ListRow(glyph = if (entry.path == ownPreset) "✓" else "◆", title = entry.name, subtitle = entry.path.substringBeforeLast('/')) {
+                            choose(ShaderChoice.Preset(entry.path))
                         }
                     }
-                    if (installed) {
-                        item(key = "pick-title") {
-                            SectionTitle(
-                                if (folder.isEmpty()) stringResource(R.string.shader_pick) else "${stringResource(R.string.shader_pick)} · $folder",
-                            )
-                        }
-                        if (folder.isNotEmpty()) {
-                            item(key = "up") {
-                                ListRow(glyph = "↑", title = stringResource(R.string.shader_up), subtitle = null) {
-                                    folder = folder.substringBeforeLast('/', "")
-                                }
-                            }
-                        } else if (featured.isNotEmpty()) {
-                            item(key = "featured-title") { SectionTitle(stringResource(R.string.shader_featured)) }
-                            items(featured, key = { "featured-${it.path}" }) { entry ->
-                                ListRow(glyph = if (entry.path == ownPreset) "✓" else "◆", title = entry.name, subtitle = entry.path.substringBeforeLast('/')) {
-                                    choose(ShaderChoice.Preset(entry.path))
-                                }
-                            }
-                            item(key = "all-title") { SectionTitle(stringResource(R.string.shader_all)) }
-                        }
-                        items(entries, key = { "entry-${it.path}" }) { entry ->
-                            if (entry.folder) {
-                                ListRow(glyph = "▸", title = entry.name, subtitle = null) { folder = entry.path }
-                            } else {
-                                ListRow(glyph = if (entry.path == ownPreset) "✓" else "◇", title = entry.name, subtitle = null) {
-                                    choose(ShaderChoice.Preset(entry.path))
-                                }
-                            }
+                    item(key = "all-title") { SectionTitle(stringResource(R.string.shader_all)) }
+                }
+                items(entries, key = { "entry-${it.path}" }) { entry ->
+                    if (entry.folder) {
+                        ListRow(glyph = "▸", title = entry.name, subtitle = null) { folder = entry.path }
+                    } else {
+                        ListRow(glyph = if (entry.path == ownPreset) "✓" else "◇", title = entry.name, subtitle = null) {
+                            choose(ShaderChoice.Preset(entry.path))
                         }
                     }
                 }

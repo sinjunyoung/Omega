@@ -72,10 +72,7 @@ class GameSettings(context: Context) {
 
     private fun rendererKey(system: GameSystem): String = "renderer_${system.name}"
 
-    private fun defaultFilter(system: GameSystem): VideoFilter = when (system) {
-        GameSystem.GB, GameSystem.GBC, GameSystem.GBA -> VideoFilter.Lcd
-        else -> VideoFilter.Sharp
-    }
+    private fun defaultFilter(system: GameSystem): VideoFilter = VideoFilter.Nearest
 
     private companion object {
         const val KEY_AUTO_LOAD_STATE = "auto_load_state"

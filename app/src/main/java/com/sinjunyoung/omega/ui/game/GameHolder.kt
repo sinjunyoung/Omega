@@ -33,7 +33,7 @@ class GameHolder : GamepadInput.Sink {
     private var surfaceHeight = 0
     private var backgroundPaused = false
     private var menuPaused = false
-    private var filter = VideoFilter.Sharp
+    private var filter = VideoFilter.Nearest
     private var sourceScale = 1
     private var shader: LoadedShader? = null
     private var fastForward = FastForwardSpeed.Normal
@@ -285,12 +285,6 @@ class GameHolder : GamepadInput.Sink {
         val target = core ?: return false
         val running = session ?: return false
         return running.call { target.setDisc(index) }
-    }
-
-    suspend fun reset() {
-        val target = core ?: return
-        val running = session ?: return
-        running.call { target.reset() }
     }
 
     fun setTouch(x: Float, y: Float, pressed: Boolean) {

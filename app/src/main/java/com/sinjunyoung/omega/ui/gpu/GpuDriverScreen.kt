@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +42,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -60,6 +57,7 @@ import com.sinjunyoung.omega.gpu.RemoteGpuDriver
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.ui.common.ScopeHeader
 import com.sinjunyoung.omega.ui.common.ScopeTabs
+import com.sinjunyoung.omega.ui.common.SidePanel
 import com.sinjunyoung.omega.ui.common.pressable
 import com.sinjunyoung.omega.ui.common.scopeLabel
 import com.sinjunyoung.omega.ui.home.ConfirmDialog
@@ -142,116 +140,108 @@ fun GpuDriverScreen(scopes: List<SettingScope>, gameTitle: String?, currentInfo:
 
     BackHandler(onBack = onClose)
 
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .focusProperties { exit = { FocusRequester.Cancel } }
-            .focusGroup(),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            ScopeHeader(title = stringResource(R.string.gpu_title), scope = scope, gameTitle = gameTitle, onBack = onClose)
-            if (scopes.size > 1) {
-                ScopeTabs(scopes = scopes, selected = scope, onSelect = { scope = it })
+    SidePanel(docked = inGame, onOutside = onClose) {
+        ScopeHeader(title = stringResource(R.string.gpu_title), scope = scope, gameTitle = gameTitle, onBack = onClose)
+        if (scopes.size > 1) {
+            ScopeTabs(scopes = scopes, selected = scope, onSelect = { scope = it })
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            item(key = "hint") {
+                Text(
+                    stringResource(R.string.gpu_vulkan_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item(key = "hint") {
+            if (currentInfo != null) {
+                item(key = "current") {
                     Text(
-                        stringResource(R.string.gpu_vulkan_only),
+                        stringResource(R.string.gpu_current, currentInfo),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
-                if (currentInfo != null) {
-                    item(key = "current") {
-                        Text(
-                            stringResource(R.string.gpu_current, currentInfo),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
-                    }
+            }
+            if (!drivers.supported) {
+                item(key = "unsupported") {
+                    Text(
+                        stringResource(R.string.gpu_unsupported),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(4.dp),
+                    )
                 }
-                if (!drivers.supported) {
-                    item(key = "unsupported") {
-                        Text(
-                            stringResource(R.string.gpu_unsupported),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                    }
-                    return@LazyColumn
+                return@LazyColumn
+            }
+            item(key = "auto") {
+                val subtitle = if (scope == SettingScope.Global) {
+                    stringResource(R.string.gpu_auto_global)
+                } else {
+                    val owner = inherited.owner
+                    val ownerName = if (owner != null) scopeLabel(owner) else stringResource(R.string.scope_global)
+                    stringResource(R.string.gpu_auto_inherit, ownerName, driverName(inherited.choice, installed))
                 }
-                item(key = "auto") {
-                    val subtitle = if (scope == SettingScope.Global) {
-                        stringResource(R.string.gpu_auto_global)
-                    } else {
-                        val owner = inherited.owner
-                        val ownerName = if (owner != null) scopeLabel(owner) else stringResource(R.string.scope_global)
-                        stringResource(R.string.gpu_auto_inherit, ownerName, driverName(inherited.choice, installed))
-                    }
-                    OptionRow(stringResource(R.string.gpu_auto), subtitle, own == null, Modifier.focusRequester(firstFocus)) { choose(null) }
+                OptionRow(stringResource(R.string.gpu_auto), subtitle, own == null, Modifier.focusRequester(firstFocus)) { choose(null) }
+            }
+            item(key = "system") {
+                OptionRow(stringResource(R.string.gpu_system), stringResource(R.string.gpu_system_hint), own == GpuDriverChoice.System) {
+                    choose(GpuDriverChoice.System)
                 }
-                item(key = "system") {
-                    OptionRow(stringResource(R.string.gpu_system), stringResource(R.string.gpu_system_hint), own == GpuDriverChoice.System) {
-                        choose(GpuDriverChoice.System)
-                    }
+            }
+            if (installed.isNotEmpty()) {
+                item(key = "installed-title") { SectionTitle(stringResource(R.string.gpu_installed)) }
+                items(installed, key = { "driver-${it.id}" }) { driver ->
+                    val selected = own == GpuDriverChoice.Custom(driver.id)
+                    OptionRow(
+                        title = driver.name,
+                        subtitle = listOf(driver.version, driver.libraryName).filter { it.isNotBlank() }.joinToString(" · "),
+                        selected = selected,
+                        action = stringResource(R.string.gpu_delete),
+                        onAction = { deleting = driver },
+                    ) { choose(GpuDriverChoice.Custom(driver.id)) }
                 }
-                if (installed.isNotEmpty()) {
-                    item(key = "installed-title") { SectionTitle(stringResource(R.string.gpu_installed)) }
-                    items(installed, key = { "driver-${it.id}" }) { driver ->
-                        val selected = own == GpuDriverChoice.Custom(driver.id)
-                        OptionRow(
-                            title = driver.name,
-                            subtitle = listOf(driver.version, driver.libraryName).filter { it.isNotBlank() }.joinToString(" · "),
-                            selected = selected,
-                            action = stringResource(R.string.gpu_delete),
-                            onAction = { deleting = driver },
-                        ) { choose(GpuDriverChoice.Custom(driver.id)) }
-                    }
-                }
-                item(key = "add-title") { SectionTitle(stringResource(R.string.gpu_add)) }
-                busy?.let { name ->
-                    item(key = "busy") {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
-                            Text(stringResource(R.string.gpu_installing, name), style = MaterialTheme.typography.bodySmall)
-                            val value = progress
-                            if (value == null) {
-                                BusyBar(modifier = Modifier.fillMaxWidth())
-                            } else {
-                                LinearProgressIndicator(progress = { value }, modifier = Modifier.fillMaxWidth())
-                            }
+            }
+            item(key = "add-title") { SectionTitle(stringResource(R.string.gpu_add)) }
+            busy?.let { name ->
+                item(key = "busy") {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                        Text(stringResource(R.string.gpu_installing, name), style = MaterialTheme.typography.bodySmall)
+                        val value = progress
+                        if (value == null) {
+                            BusyBar(modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(progress = { value }, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }
-                item(key = "file") {
-                    OptionRow(stringResource(R.string.gpu_add_file), stringResource(R.string.gpu_add_file_hint), selected = null) {
-                        picker.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                    }
+            }
+            item(key = "file") {
+                OptionRow(stringResource(R.string.gpu_add_file), stringResource(R.string.gpu_add_file_hint), selected = null) {
+                    picker.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                 }
-                item(key = "remote-title") { SectionTitle(stringResource(R.string.gpu_download)) }
-                val list = remote
-                when {
-                    list == null && !remoteFailed -> item(key = "remote-loading") {
-                        Text(stringResource(R.string.gpu_loading), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
-                    }
-                    list == null -> item(key = "remote-failed") {
-                        Text(stringResource(R.string.gpu_list_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp))
-                    }
-                    else -> items(list, key = { "remote-${it.url}" }) { entry ->
-                        OptionRow(
-                            title = entry.name,
-                            subtitle = listOf(entry.published, if (entry.size > 0) "%.1f MB".format(entry.size / 1048576f) else "").filter { it.isNotEmpty() }.joinToString(" · "),
-                            selected = null,
-                        ) {
-                            install(entry.name) { drivers.download(entry) { value -> progress = value } }
-                        }
+            }
+            item(key = "remote-title") { SectionTitle(stringResource(R.string.gpu_download)) }
+            val list = remote
+            when {
+                list == null && !remoteFailed -> item(key = "remote-loading") {
+                    Text(stringResource(R.string.gpu_loading), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
+                }
+                list == null -> item(key = "remote-failed") {
+                    Text(stringResource(R.string.gpu_list_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp))
+                }
+                else -> items(list, key = { "remote-${it.url}" }) { entry ->
+                    OptionRow(
+                        title = entry.name,
+                        subtitle = listOf(entry.published, if (entry.size > 0) "%.1f MB".format(entry.size / 1048576f) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                        selected = null,
+                    ) {
+                        install(entry.name) { drivers.download(entry) { value -> progress = value } }
                     }
                 }
             }

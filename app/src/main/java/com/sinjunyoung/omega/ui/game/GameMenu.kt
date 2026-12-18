@@ -75,6 +75,7 @@ import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.ui.common.MenuSwitch
+import com.sinjunyoung.omega.ui.common.SidePanel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,6 +100,9 @@ enum class MenuPage {
             Filter, Graphics, Renderer, Layout, Fit -> Display
             else -> Main
         }
+
+    val docked: Boolean
+        get() = this != Save && this != Load
 }
 
 class GameMenuActions(
@@ -150,143 +154,148 @@ fun GameMenu(
     val discChanged = stringResource(R.string.game_disc_changed)
     val discFailed = stringResource(R.string.game_disc_failed)
     val discNumber = stringResource(R.string.game_disc_number)
-    BackHandler {
-        if (page == MenuPage.Main) actions.onResume() else onPage(page.parent)
-    }
+    val back: () -> Unit = { if (page == MenuPage.Main) actions.onResume() else onPage(page.parent) }
+    BackHandler { back() }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                if (page == MenuPage.Main) actions.onResume() else onPage(page.parent)
-            }
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .padding(16.dp)
-                .widthIn(max = 600.dp)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                if (page != MenuPage.Main) {
-                    Text(
-                        text = "‹ " + stringResource(R.string.common_back),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onPage(page.parent) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
+    val body: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (page != MenuPage.Main) {
                 Text(
-                    text = when (page) {
-                        MenuPage.Main -> title
-                        MenuPage.Save -> stringResource(R.string.game_menu_save_state)
-                        MenuPage.Load -> stringResource(R.string.game_menu_load_state)
-                        MenuPage.Speed -> stringResource(R.string.game_menu_fast_forward)
-                        MenuPage.Filter -> stringResource(R.string.game_menu_filter)
-                        MenuPage.Disc -> stringResource(R.string.game_menu_disc)
-                        MenuPage.Layout, MenuPage.Fit -> stringResource(R.string.game_menu_layout)
-                        MenuPage.Graphics -> stringResource(R.string.game_menu_scale)
-                        MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
-                        MenuPage.Display -> stringResource(R.string.game_menu_graphics)
-                    },
+                    text = "‹ " + stringResource(R.string.common_back),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onPage(page.parent) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = when (page) {
+                    MenuPage.Main -> title
+                    MenuPage.Save -> stringResource(R.string.game_menu_save_state)
+                    MenuPage.Load -> stringResource(R.string.game_menu_load_state)
+                    MenuPage.Speed -> stringResource(R.string.game_menu_fast_forward)
+                    MenuPage.Filter -> stringResource(R.string.game_menu_filter)
+                    MenuPage.Disc -> stringResource(R.string.game_menu_disc)
+                    MenuPage.Layout, MenuPage.Fit -> stringResource(R.string.game_menu_layout)
+                    MenuPage.Graphics -> stringResource(R.string.game_menu_scale)
+                    MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
+                    MenuPage.Display -> stringResource(R.string.game_menu_graphics)
+                },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        when (page) {
+            MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
+            MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, actions, onPage)
+            MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
+            MenuPage.Load -> SlotPage(saving = false, actions = actions) { onPage(MenuPage.Main) }
+            MenuPage.Speed -> ChoicePage(
+                options = FastForwardSpeed.entries,
+                selected = speed,
+                label = { speedLabel(it) },
+            ) {
+                actions.onSpeed(it)
+                actions.onResume()
+            }
+            MenuPage.Filter -> ChoicePage(
+                options = VideoFilter.entries,
+                selected = filter,
+                label = { filterLabel(it) },
+            ) {
+                actions.onFilter(it)
+                onPage(MenuPage.Display)
+            }
+            MenuPage.Graphics -> if (graphics != null) {
+                ChoicePage(
+                    options = graphicsChoices,
+                    selected = graphics,
+                    label = { graphicsLabel(it) },
+                ) {
+                    actions.onGraphics(it)
+                    onPage(MenuPage.Display)
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                when (page) {
-                    MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
-                    MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, actions, onPage)
-                    MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
-                    MenuPage.Load -> SlotPage(saving = false, actions = actions) { onPage(MenuPage.Main) }
-                    MenuPage.Speed -> ChoicePage(
-                        options = FastForwardSpeed.entries,
-                        selected = speed,
-                        label = { speedLabel(it) },
-                    ) {
-                        actions.onSpeed(it)
+            }
+            MenuPage.Renderer -> if (renderer != null) {
+                ChoicePage(
+                    options = rendererChoices,
+                    selected = renderer,
+                    label = { stringResource(it.labelRes) },
+                ) {
+                    actions.onRenderer(it)
+                    onPage(MenuPage.Display)
+                }
+            }
+            MenuPage.Layout -> if (layout != null) {
+                ChoicePage(
+                    options = DsLayout.entries,
+                    selected = layout,
+                    label = { stringResource(it.labelRes) },
+                ) {
+                    actions.onLayout(it)
+                    if (it != DsLayout.Custom) {
                         actions.onResume()
                     }
-                    MenuPage.Filter -> ChoicePage(
-                        options = VideoFilter.entries,
-                        selected = filter,
-                        label = { filterLabel(it) },
-                    ) {
-                        actions.onFilter(it)
-                        onPage(MenuPage.Display)
-                    }
-                    MenuPage.Graphics -> if (graphics != null) {
-                        ChoicePage(
-                            options = graphicsChoices,
-                            selected = graphics,
-                            label = { graphicsLabel(it) },
-                        ) {
-                            actions.onGraphics(it)
-                            onPage(MenuPage.Display)
-                        }
-                    }
-                    MenuPage.Renderer -> if (renderer != null) {
-                        ChoicePage(
-                            options = rendererChoices,
-                            selected = renderer,
-                            label = { stringResource(it.labelRes) },
-                        ) {
-                            actions.onRenderer(it)
-                            onPage(MenuPage.Display)
-                        }
-                    }
-                    MenuPage.Layout -> if (layout != null) {
-                        ChoicePage(
-                            options = DsLayout.entries,
-                            selected = layout,
-                            label = { stringResource(it.labelRes) },
-                        ) {
-                            actions.onLayout(it)
-                            if (it != DsLayout.Custom) {
-                                actions.onResume()
-                            }
-                        }
-                    }
-                    MenuPage.Fit -> if (fit != null) {
-                        ChoicePage(
-                            options = ScreenFit.entries,
-                            selected = fit,
-                            label = { stringResource(it.labelRes) },
-                        ) {
-                            actions.onFit(it)
-                            if (it != ScreenFit.Custom) {
-                                actions.onResume()
-                            }
-                        }
-                    }
-                    MenuPage.Disc -> if (discs != null) {
-                        ChoicePage(
-                            options = (0 until discs.count).toList(),
-                            selected = discs.current,
-                            label = { discLabel(discs, it) },
-                        ) { index ->
-                            scope.launch {
-                                val label = discs.labels.getOrNull(index)?.takeIf { it.isNotBlank() } ?: discNumber.format(index + 1, discs.count)
-                                actions.onMessage(if (actions.onDisc(index)) discChanged.format(label) else discFailed)
-                                actions.onResume()
-                            }
-                        }
+                }
+            }
+            MenuPage.Fit -> if (fit != null) {
+                ChoicePage(
+                    options = ScreenFit.entries,
+                    selected = fit,
+                    label = { stringResource(it.labelRes) },
+                ) {
+                    actions.onFit(it)
+                    if (it != ScreenFit.Custom) {
+                        actions.onResume()
                     }
                 }
+            }
+            MenuPage.Disc -> if (discs != null) {
+                ChoicePage(
+                    options = (0 until discs.count).toList(),
+                    selected = discs.current,
+                    label = { discLabel(discs, it) },
+                ) { index ->
+                    scope.launch {
+                        val label = discs.labels.getOrNull(index)?.takeIf { it.isNotBlank() } ?: discNumber.format(index + 1, discs.count)
+                        actions.onMessage(if (actions.onDisc(index)) discChanged.format(label) else discFailed)
+                        actions.onResume()
+                    }
+                }
+            }
+        }
+    }
+
+    if (page.docked) {
+        SidePanel(docked = true, onOutside = back) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { body() }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { back() }
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .padding(16.dp)
+                    .widthIn(max = 600.dp)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) { body() }
             }
         }
     }
