@@ -16,6 +16,7 @@ import com.sinjunyoung.omega.esde.ThemeLoader
 import com.sinjunyoung.omega.esde.ThemeSelection
 import com.sinjunyoung.omega.esde.TransitionAnimation
 import com.sinjunyoung.omega.esde.Vec2
+import com.sinjunyoung.omega.esde.VideoSpec
 import java.io.File
 
 class CarouselImage(val bitmap: androidx.compose.ui.graphics.ImageBitmap, val frame: ImageFrame)
@@ -101,6 +102,13 @@ object SystemViewLoader {
                         itemText = element.string("text")
                     }
                     "image" -> EsdeNodeFactory.image(element, screen, assets, 30f)?.let(nodes::add)
+                    // SystemView plays a system's `path` video; without gameselectors a video has nothing else to show.
+                    "video" -> if (element.bool("visible") != false) {
+                        val spec = VideoSpec.from(element, screen.width, screen.height)
+                        if (spec.staticPath != null) {
+                            nodes += VideoNode(spec, stationaryOf(spec.stationary))
+                        }
+                    }
                     "text" -> {
                         if (element.has("metadata") || element.has("gameselector")) {
                             continue

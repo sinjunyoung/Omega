@@ -2,12 +2,14 @@ package com.sinjunyoung.omega.ui.esde
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key as composeKey
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -23,6 +25,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.sinjunyoung.omega.esde.Affine
@@ -50,6 +53,7 @@ fun EsdeSystemView(
     onMenu: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val config = data.carousel
@@ -95,7 +99,7 @@ fun EsdeSystemView(
         else -> config.itemSize.y
     }.let { if (abs(it) < 1f) 1f else it }
 
-    Canvas(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .focusRequester(focusRequester)
@@ -196,17 +200,93 @@ fun EsdeSystemView(
                 )
             },
     ) {
-        val viewCam = motion.viewCam
-        val entryCam = motion.entryCam
-        val animating = motion.animating
-        val fade = motion.fade
-        val items = CarouselLayout.items(config, entryCam, pages.size, motion.positiveDirection)
-        drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = false)
-        clipRect(0f, 0f, size.width, size.height) {
-            with(CarouselRenderer) { drawCarousel(config, visuals, items, motion.cursor, Affine.Identity) }
+        // The selected system's videos (ES-DE stops the others); each sits between two Canvas layers at its place in the
+        // drawing order, so what the theme puts above a video stays above it.
+        val cursor = motion.cursor
+        val videos = remember(data, cursor) { pages.getOrNull(cursor)?.nodes?.filterIsInstance<VideoNode>().orEmpty() }
+        val players = remember(data, cursor) { videos.map { EsdeVideoPlayer(context, it.spec.staticPath!!, it.spec, scope) } }
+        players.forEach { player -> composeKey(player) { VideoLifecycle(player) } }
+        // SystemView::update doesn't update the videos while the carousel scrolls with a held key.
+        val scrolling = motion.scrolling
+        LaunchedEffect(players, scrolling) {
+            if (!scrolling) {
+                players.forEach { it.start(if (it.spec.imageTypeNone) it.spec.startDelay else 0) }
+            }
         }
-        drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = true)
+        for (segment in 0..videos.size) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val viewCam = motion.viewCam
+                val entryCam = motion.entryCam
+                val animating = motion.animating
+                val fade = motion.fade
+                val layers = DrawLayers(segment, cursorSlot(viewCam, pages.size, motion.cursor, animating))
+                val items = CarouselLayout.items(config, entryCam, pages.size, motion.positiveDirection)
+                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = false, layers)
+                if (layers.drawing) {
+                    clipRect(0f, 0f, size.width, size.height) {
+                        with(CarouselRenderer) { drawCarousel(config, visuals, items, motion.cursor, Affine.Identity) }
+                    }
+                }
+                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = true, layers)
+            }
+            if (segment < videos.size) {
+                val node = videos[segment]
+                composeKey(players[segment]) {
+                    EsdeVideoLayer(players[segment]) { videoPlacement(node, config, screen, pages.size, motion, horizontal) }
+                }
+            }
+        }
     }
+}
+
+/** Which Canvas layer is drawing: the drawing order is split at each video of the selected system. */
+private class DrawLayers(val target: Int, val cursorSlot: Int?) {
+    var current = 0
+        private set
+
+    val drawing: Boolean get() = current == target
+
+    fun passVideo() {
+        current++
+    }
+}
+
+/** The page position (as in renderElements' loop) the selected system is drawn at; the nearest one if it's drawn twice. */
+private fun cursorSlot(viewCam: Float, count: Int, cursor: Int, animating: Boolean): Int? {
+    if (count == 0) {
+        return null
+    }
+    var before = viewCam.toInt()
+    var after = viewCam.toInt()
+    if (animating) {
+        before -= 1
+        after += 1
+    }
+    return (before..after).filter { Math.floorMod(it, count) == cursor }.minByOrNull { abs(it - viewCam) }
+}
+
+private fun videoPlacement(node: VideoNode, config: CarouselConfig, screen: EsdeScreen, count: Int, motion: CarouselMotion, horizontal: Boolean): VideoPlacement? {
+    val viewCam = motion.viewCam
+    val animating = motion.animating
+    val slot = cursorSlot(viewCam, count, motion.cursor, animating) ?: return null
+    val fade = motion.fade
+    val above = node.zIndex > config.zIndex
+    val offset = slot - viewCam
+    var transform = Affine.Identity.translate(
+        if (horizontal) Affine.round(offset * screen.width) else 0f,
+        if (horizontal) 0f else Affine.round(offset * screen.height),
+    )
+    var visible = true
+    if (animating && (node.stationary == Stationary.ALWAYS || node.stationary == Stationary.WITHIN_VIEW)) {
+        visible = motion.cursor == Math.floorMod(viewCam.roundToInt(), count)
+        transform = Affine.Identity
+    }
+    return VideoPlacement(
+        parent = transform,
+        visible = visible,
+        opacity = if (above && config.fadeAbovePrimary) 1f - fade else 1f,
+        dimming = if (!above) 1f - fade else 1f,
+    )
 }
 
 private fun DrawScope.drawPages(
@@ -220,6 +300,7 @@ private fun DrawScope.drawPages(
     fade: Float,
     horizontal: Boolean,
     above: Boolean,
+    layers: DrawLayers,
 ) {
     val count = pages.size
     if (count == 0) {
@@ -247,6 +328,15 @@ private fun DrawScope.drawPages(
         for (node in page.nodes) {
             val isAbove = node.zIndex > primaryZ
             if (isAbove != above) {
+                continue
+            }
+            if (node is VideoNode) {
+                if (index == cursor && i == layers.cursorSlot) {
+                    layers.passVideo()
+                }
+                continue
+            }
+            if (!layers.drawing) {
                 continue
             }
             var transform = pageTransform
@@ -289,6 +379,7 @@ internal fun DrawScope.drawNode(node: EsdeNode, boxes: Map<TextNode, TextBox>, p
                 node.tile,
             )
         }
+        is VideoNode -> Unit
         is TextNode -> {
             val box = boxes[node] ?: return
             val transform = EsdeTransforms.component(parent, node.pos, box.size, node.origin, 1f, node.rotation, node.rotationOrigin)

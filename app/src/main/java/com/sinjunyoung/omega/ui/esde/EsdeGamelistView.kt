@@ -5,12 +5,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key as composeKey
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +33,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -97,6 +100,7 @@ fun EsdeGamelistView(
     onSystem: (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val games = data.system.games
@@ -341,7 +345,44 @@ fun EsdeGamelistView(
         carousel?.jumpTo(target)
     }
 
-    Canvas(
+    // Videos: static ones play while the view is shown; the game's (the default video) restarts for each game once the
+    // cursor stops, after the delay during which its image shows, as GamelistView::updateView does.
+    val videoSlots = remember(data) { data.slots.withIndex().filter { it.value is GamelistSlot.Video }.map { it.index } }
+    val staticPlayers = remember(data) {
+        videoSlots.mapNotNull { index ->
+            val slot = data.slots[index] as GamelistSlot.Video
+            slot.spec.staticPath?.let { index to EsdeVideoPlayer(context, it, slot.spec, scope) }
+        }.toMap()
+    }
+    val gameKey = if (scrolling) null else selected?.key
+    val gamePlayers = remember(data, gameKey) {
+        if (gameKey == null) {
+            emptyMap()
+        } else {
+            videoSlots.mapNotNull { index ->
+                val slot = data.slots[index] as GamelistSlot.Video
+                if (slot.static) null else slot.spec.defaultPath?.let { index to EsdeVideoPlayer(context, it, slot.spec, scope) }
+            }.toMap()
+        }
+    }
+    val players = staticPlayers + gamePlayers
+    players.values.forEach { player -> composeKey(player) { VideoLifecycle(player) } }
+    LaunchedEffect(staticPlayers) {
+        staticPlayers.values.forEach { it.start(if (it.spec.imageTypeNone) it.spec.startDelay else 0) }
+    }
+    val shownGame = gameView?.key
+    LaunchedEffect(gamePlayers, shownGame) {
+        if (gameKey == null || shownGame != gameKey) {
+            return@LaunchedEffect
+        }
+        for ((index, player) in gamePlayers) {
+            // startVideoPlayer waits out the delay only when there's an image to show meanwhile (or imageType none).
+            val hasImage = gameView?.images?.containsKey(index) == true
+            player.start(if (hasImage || player.spec.imageTypeNone) player.spec.startDelay else 0)
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .focusRequester(focusRequester)
@@ -489,45 +530,84 @@ fun EsdeGamelistView(
                 )
             },
     ) {
-        val alpha = details.value
-        val view = gameView
-        for ((index, slot) in data.slots.withIndex()) {
-            when (slot) {
-                is GamelistSlot.Static -> drawNode(slot.node, staticBoxes, Affine.Identity, 1f, if (slot.scrollHide) alpha else 1f)
-                is GamelistSlot.GameImage -> view?.images?.get(index)?.let { drawNode(it, emptyMap(), Affine.Identity, 1f, alpha) }
-                is GamelistSlot.MetaText, is GamelistSlot.Date -> {
-                    val node = view?.texts?.get(index) ?: continue
-                    val box = gameBoxes[index] ?: continue
-                    drawTextBox(node, box, if (slot.scrollHide) alpha else 1f)
-                }
-                is GamelistSlot.Info -> infoBoxes[index]?.let { (node, box) -> drawTextBox(node, box, 1f) }
-                is GamelistSlot.Badges -> view?.badges?.get(index)?.let { drawBadges(slot.spec, it, alpha) }
-                is GamelistSlot.Primary -> when (primary) {
-                    is GamelistPrimary.TextList -> with(TextListRenderer) {
-                        val config = primary.config
-                        val marquee = if (config.horizontalScrolling && games.isNotEmpty()) {
-                            val layout = entryLayout(list!!.cursor)
-                            TextScroll.offsets(marqueeTime, layout.size.width.toFloat(), config.textWidth, marqueeSpeed, config.horizontalScrollSpeed, config.horizontalScrollGap, config.horizontalScrollDelay)
-                        } else {
-                            0f to 0f
+        for (segment in 0..videoSlots.size) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                var passed = 0
+                val alpha = details.value
+                val view = gameView
+                for ((index, slot) in data.slots.withIndex()) {
+                    if (slot is GamelistSlot.Video) {
+                        if (passed == segment && videoImageShown(slot, players[index])) {
+                            view?.images?.get(index)?.let { drawNode(it, emptyMap(), Affine.Identity, 1f, alpha) }
                         }
-                        drawTextList(config, games.size, list!!.cursor, entryLayout, selectorBitmap, marquee, 1f)
+                        passed++
+                        continue
                     }
-                    is GamelistPrimary.Grid -> with(GridRenderer) {
-                        val motion = list!!
-                        drawGrid(grid!!, motion.cursor, motion.lastCursor, motion.scrollPos, motion.transition, motion.animating, gridVisual, backgroundBitmap, selectorBitmap, 1f)
+                    if (passed != segment) {
+                        continue
                     }
-                    is GamelistPrimary.Carousel -> {
-                        val motion = carousel!!
-                        val items = CarouselLayout.items(primary.config, motion.entryCam, games.size, motion.positiveDirection)
-                        clipRect(0f, 0f, size.width, size.height) {
-                            with(CarouselRenderer) { drawCarousel(primary.config, carouselVisuals, items, motion.cursor, Affine.Identity) }
+                    when (slot) {
+                        is GamelistSlot.Video -> Unit
+                        is GamelistSlot.Static -> drawNode(slot.node, staticBoxes, Affine.Identity, 1f, if (slot.scrollHide) alpha else 1f)
+                        is GamelistSlot.GameImage -> view?.images?.get(index)?.let { drawNode(it, emptyMap(), Affine.Identity, 1f, alpha) }
+                        is GamelistSlot.MetaText, is GamelistSlot.Date -> {
+                            val node = view?.texts?.get(index) ?: continue
+                            val box = gameBoxes[index] ?: continue
+                            drawTextBox(node, box, if (slot.scrollHide) alpha else 1f)
+                        }
+                        is GamelistSlot.Info -> infoBoxes[index]?.let { (node, box) -> drawTextBox(node, box, 1f) }
+                        is GamelistSlot.Badges -> view?.badges?.get(index)?.let { drawBadges(slot.spec, it, alpha) }
+                        is GamelistSlot.Primary -> when (primary) {
+                            is GamelistPrimary.TextList -> with(TextListRenderer) {
+                                val config = primary.config
+                                val marquee = if (config.horizontalScrolling && games.isNotEmpty()) {
+                                    val layout = entryLayout(list!!.cursor)
+                                    TextScroll.offsets(marqueeTime, layout.size.width.toFloat(), config.textWidth, marqueeSpeed, config.horizontalScrollSpeed, config.horizontalScrollGap, config.horizontalScrollDelay)
+                                } else {
+                                    0f to 0f
+                                }
+                                drawTextList(config, games.size, list!!.cursor, entryLayout, selectorBitmap, marquee, 1f)
+                            }
+                            is GamelistPrimary.Grid -> with(GridRenderer) {
+                                val motion = list!!
+                                drawGrid(grid!!, motion.cursor, motion.lastCursor, motion.scrollPos, motion.transition, motion.animating, gridVisual, backgroundBitmap, selectorBitmap, 1f)
+                            }
+                            is GamelistPrimary.Carousel -> {
+                                val motion = carousel!!
+                                val items = CarouselLayout.items(primary.config, motion.entryCam, games.size, motion.positiveDirection)
+                                clipRect(0f, 0f, size.width, size.height) {
+                                    with(CarouselRenderer) { drawCarousel(primary.config, carouselVisuals, items, motion.cursor, Affine.Identity) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (segment < videoSlots.size) {
+                val index = videoSlots[segment]
+                val slot = data.slots[index] as GamelistSlot.Video
+                players[index]?.let { player ->
+                    composeKey(player) {
+                        EsdeVideoLayer(player) {
+                            VideoPlacement(Affine.Identity, true, if (slot.scrollHide) details.value else 1f, 1f)
                         }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * VideoComponent::renderStaticImage for a game video: the image shows when there's no video, during the start delay, and
+ * after the last pass with onIterationsDone image.
+ */
+private fun videoImageShown(slot: GamelistSlot.Video, player: EsdeVideoPlayer?): Boolean = when {
+    slot.static -> false
+    player == null -> true
+    player.done -> slot.spec.imageWhenDone
+    !player.started -> slot.spec.showsImageDuringDelay
+    else -> false
 }
 
 private val handledKeys = setOf(
@@ -599,10 +679,8 @@ private fun buildGameView(
                 } ?: slot.defaultValue ?: continue
                 texts[index] = slot.template.withText(value)
             }
-            is GamelistSlot.GameImage -> {
-                val path = gameData.media(slot.imageTypes, entry) ?: slot.element.path("default")?.takeIf { java.io.File(it).isFile } ?: continue
-                EsdeNodeFactory.image(slot.element, screen, assets, slot.zIndex, path)?.let { images[index] = it }
-            }
+            is GamelistSlot.GameImage -> gameImage(slot, entry, gameData, assets, screen)?.let { images[index] = it }
+            is GamelistSlot.Video -> slot.image?.let { gameImage(it, entry, gameData, assets, screen) }?.let { images[index] = it }
             is GamelistSlot.Badges -> {
                 val spec = slot.spec
                 val visible = spec.slots.filter { badge ->
@@ -622,6 +700,11 @@ private fun buildGameView(
         }
     }
     return GameView(entry.key, texts, images, badges)
+}
+
+private fun gameImage(slot: GamelistSlot.GameImage, entry: RomEntry, gameData: EsdeGameData, assets: EsdeAssets, screen: EsdeScreen): ImageNode? {
+    val path = gameData.media(slot.imageTypes, entry) ?: slot.element.path("default")?.takeIf { java.io.File(it).isFile } ?: return null
+    return EsdeNodeFactory.image(slot.element, screen, assets, slot.zIndex, path)
 }
 
 private fun DrawScope.drawBadges(spec: BadgeSpec, items: List<BadgeImage>, opacity: Float) {

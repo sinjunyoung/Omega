@@ -12,6 +12,7 @@ import com.sinjunyoung.omega.esde.TextListConfig
 import com.sinjunyoung.omega.esde.ThemeData
 import com.sinjunyoung.omega.esde.ThemeElement
 import com.sinjunyoung.omega.esde.Vec2
+import com.sinjunyoung.omega.esde.VideoSpec
 import java.io.File
 
 sealed class GamelistPrimary {
@@ -81,6 +82,17 @@ sealed class GamelistSlot {
         override val scrollHide get() = true
     }
 
+    /**
+     * A `<video>`: a static one ([VideoSpec.staticPath], playing for as long as the view is shown) or the game's video, which
+     * for Omega is the theme's default video, restarted for each game, with [image] (the game's imageType media) shown when
+     * there's no video and during the start delay.
+     */
+    class Video(val spec: VideoSpec, val image: GameImage?) : GamelistSlot() {
+        val static: Boolean get() = spec.staticPath != null
+        override val zIndex get() = spec.zIndex
+        override val scrollHide get() = if (static) spec.metadataElement else spec.imageTypes.isNotEmpty()
+    }
+
     class MetaText(
         val template: TextNode,
         val metadata: String,
@@ -147,10 +159,20 @@ object GamelistViewLoader {
                     }
                 }
                 "video" -> {
-                    // Omega has no game videos yet, so a video shows what ES-DE shows when a game has none: its image.
-                    val imageTypes = imageTypes(element.string("imageType"))
-                    if (imageTypes.isNotEmpty() && !element.has("path") && !element.has("gameselector")) {
-                        slots += GamelistSlot.GameImage(videoImage(element), element.float("zIndex") ?: 30f, imageTypes)
+                    val spec = VideoSpec.from(element, screen.width, screen.height)
+                    if (element.has("path")) {
+                        // GamelistView's static videos; a missing file leaves the element empty.
+                        if (spec.staticPath != null) {
+                            slots += GamelistSlot.Video(spec, null)
+                        }
+                    } else if (!element.has("gameselector")) {
+                        // Omega has no game videos yet, so this is what ES-DE shows for a game without one: the default
+                        // video if the theme has one, and the image.
+                        val imageTypes = imageTypes(element.string("imageType"))
+                        val image = if (imageTypes.isNotEmpty()) GamelistSlot.GameImage(videoImage(element), spec.zIndex, imageTypes) else null
+                        if (image != null || spec.defaultPath != null) {
+                            slots += GamelistSlot.Video(spec, image)
+                        }
                     }
                 }
                 "text" -> {
