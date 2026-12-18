@@ -12,9 +12,10 @@ import java.util.concurrent.Future
  * A file on a share, read through a block cache.
  *
  * Emulators read in small pieces (a 2 KiB disc sector, a 64 KiB chunk of a compressed image), and
- * over Wi-Fi each SMB request costs a round trip of a few ms. So reads are served from 1 MiB blocks:
- * the first read of a block fetches all of it, and reading blocks in order fetches the next ones in
- * the background, so a game streaming a disc rarely waits for the network.
+ * over Wi-Fi each SMB request costs a round trip of a few ms. So reads are served from 128 KiB blocks:
+ * the first read of a block fetches all of it, and reading blocks in order fetches up to 1 MiB ahead
+ * in the background, so a game streaming a disc rarely waits for the network while a probe reading
+ * a header fetches only the blocks it touches.
  */
 class NetFile internal constructor(private val share: NetShare, val relative: String, private val urgent: Boolean = false) : Closeable {
     @Volatile
@@ -31,6 +32,9 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
     private val pending = HashMap<Long, Future<ByteArray>>()
 
     private var lastBlock = -2L
+
+    /** Blocks read one after another so far. */
+    private var run = 0
 
     @Volatile
     private var closed = false
@@ -77,10 +81,14 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
     private fun block(index: Long): ByteArray {
         val waiting: Future<ByteArray>?
         synchronized(lock) {
-            val sequential = index == lastBlock + 1
-            lastBlock = index
-            if (sequential) {
-                readAhead(index)
+            // Read-ahead follows how the file is read: none for the scattered reads of a probe (a disc
+            // header, a CHD map), one block more for each further block read in order, up to MAX_AHEAD.
+            if (index != lastBlock) {
+                run = if (index == lastBlock + 1) run + 1 else 0
+                lastBlock = index
+                if (run > 0) {
+                    readAhead(index, minOf(run.toLong(), MAX_AHEAD))
+                }
             }
             blocks[index]?.let { return it }
             waiting = pending[index]
@@ -102,9 +110,9 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
         return data
     }
 
-    private fun readAhead(index: Long) {
+    private fun readAhead(index: Long, count: Long) {
         val lastIndex = (length - 1) / BLOCK
-        for (next in index + 1..minOf(index + READ_AHEAD, lastIndex)) {
+        for (next in index + 1..minOf(index + count, lastIndex)) {
             if (next in blocks || next in pending) {
                 continue
             }
@@ -181,12 +189,14 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
 
     private companion object {
         const val TAG = "OmegaSmb"
-        const val BLOCK = Smb.BLOCK_SIZE
-        const val MAX_BLOCKS = 16
-        const val READ_AHEAD = 2L
+        // Small enough that a probe reading a few sectors here and there fetches little (a server on
+        // SMB 2.0.2 sends at most 64 KiB a request); streaming reads ramp up the read-ahead instead.
+        const val BLOCK = 128 * 1024
+        const val MAX_BLOCKS = 128
+        const val MAX_AHEAD = 8L
         const val WAIT_S = 30L
 
-        val prefetcher = Executors.newFixedThreadPool(2) { runnable ->
+        val prefetcher = Executors.newFixedThreadPool(4) { runnable ->
             Thread(runnable, "OmegaSmbReadAhead").apply { isDaemon = true }
         }
     }

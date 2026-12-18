@@ -17,7 +17,11 @@ object DiscProbe {
 
     private val bootLine = Regex("BOOT2?\\s*=\\s*cdrom0?:\\\\*([^;\\s]+)", RegexOption.IGNORE_CASE)
 
-    fun probe(file: File): DiscInfo? = try {
+    private val memo = ProbeMemo()
+
+    fun probe(file: File): DiscInfo? = memo.get(file) { probeFile(file) }
+
+    private fun probeFile(file: File): DiscInfo? = try {
         when (file.extension.lowercase()) {
             "cue" -> DiscImage.openCue(file)?.use { fromImage(it) }
             "iso" -> DiscImage.openIso(file).use { fromImage(it) }

@@ -16,7 +16,11 @@ object NintendoDisc {
     private const val HEADER_SIZE = 0x20
     private val gameId = Regex("^[A-Z0-9]{4}")
 
-    fun probe(file: File): DiscInfo? = try {
+    private val memo = ProbeMemo()
+
+    fun probe(file: File): DiscInfo? = memo.get(file) { probeFile(file) }
+
+    private fun probeFile(file: File): DiscInfo? = try {
         RomFiles.random(file).use { handle ->
             if (file.extension.equals("wad", ignoreCase = true)) {
                 return wad(handle)
