@@ -2,8 +2,8 @@ package com.sinjunyoung.omega.ui.theme
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -23,9 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.core.view.WindowCompat
+import com.sinjunyoung.omega.esde.ThemeChoices
 
 enum class ThemeMode {
-    System,
     Dark,
     Light,
 }
@@ -33,19 +33,73 @@ enum class ThemeMode {
 object ThemeSettings {
     private const val PREFERENCES = "omega_theme"
     private const val KEY_MODE = "mode"
+    private const val KEY_ESDE = "esde_theme"
+    private const val KEY_VARIANT = "esde_variant"
+    private const val KEY_COLOR_SCHEME = "esde_color_scheme"
+    private const val KEY_FONT_SIZE = "esde_font_size"
+    private const val KEY_ASPECT_RATIO = "esde_aspect_ratio"
+    private const val KEY_LANGUAGE = "esde_language"
+    private const val KEY_TRANSITIONS = "esde_transitions"
 
-    var mode by mutableStateOf(ThemeMode.System)
+    var mode by mutableStateOf(ThemeMode.Dark)
         private set
 
+    var esde by mutableStateOf<String?>(null)
+        private set
+
+    var esdeChoices by mutableStateOf(ThemeChoices())
+        private set
+
+    val dark: Boolean get() = esde != null || mode == ThemeMode.Dark
+
     fun load(context: Context) {
-        val stored = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY_MODE, null)
-        mode = ThemeMode.entries.firstOrNull { it.name == stored } ?: ThemeMode.System
+        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val stored = preferences.getString(KEY_MODE, null)
+        mode = ThemeMode.entries.firstOrNull { it.name == stored } ?: if (systemDark(context)) ThemeMode.Dark else ThemeMode.Light
+        esde = preferences.getString(KEY_ESDE, null)
+        esdeChoices = ThemeChoices(
+            variant = preferences.getString(KEY_VARIANT, null).orEmpty(),
+            colorScheme = preferences.getString(KEY_COLOR_SCHEME, null).orEmpty(),
+            fontSize = preferences.getString(KEY_FONT_SIZE, null).orEmpty(),
+            aspectRatio = preferences.getString(KEY_ASPECT_RATIO, null) ?: "automatic",
+            language = preferences.getString(KEY_LANGUAGE, null) ?: "automatic",
+            transitions = preferences.getString(KEY_TRANSITIONS, null) ?: "automatic",
+        )
     }
 
     fun update(context: Context, value: ThemeMode) {
         mode = value
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putString(KEY_MODE, value.name).apply()
+        esde = null
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putString(KEY_MODE, value.name).remove(KEY_ESDE).apply()
     }
+
+    fun useEsde(context: Context, id: String) {
+        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (esde != id) {
+            esdeChoices = ThemeChoices()
+            preferences.edit()
+                .remove(KEY_VARIANT).remove(KEY_COLOR_SCHEME).remove(KEY_FONT_SIZE)
+                .remove(KEY_ASPECT_RATIO).remove(KEY_LANGUAGE).remove(KEY_TRANSITIONS)
+                .apply()
+        }
+        esde = id
+        preferences.edit().putString(KEY_ESDE, id).apply()
+    }
+
+    fun updateChoices(context: Context, choices: ThemeChoices) {
+        esdeChoices = choices
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+            .putString(KEY_VARIANT, choices.variant)
+            .putString(KEY_COLOR_SCHEME, choices.colorScheme)
+            .putString(KEY_FONT_SIZE, choices.fontSize)
+            .putString(KEY_ASPECT_RATIO, choices.aspectRatio)
+            .putString(KEY_LANGUAGE, choices.language)
+            .putString(KEY_TRANSITIONS, choices.transitions)
+            .apply()
+    }
+
+    private fun systemDark(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 }
 
 class WallpaperInk(
@@ -97,11 +151,7 @@ val WallpaperTextStyle: TextStyle
 
 @Composable
 fun OmegaTheme(content: @Composable () -> Unit) {
-    val darkTheme = when (ThemeSettings.mode) {
-        ThemeMode.System -> isSystemInDarkTheme()
-        ThemeMode.Dark -> true
-        ThemeMode.Light -> false
-    }
+    val darkTheme = ThemeSettings.dark
     val context = LocalContext.current
     val colorScheme = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

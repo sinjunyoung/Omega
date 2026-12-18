@@ -96,13 +96,17 @@ import com.sinjunyoung.omega.update.UpdateTask
 import com.sinjunyoung.omega.ui.theme.WallpaperText
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.sinjunyoung.omega.esde.EsdeTheme
+import com.sinjunyoung.omega.esde.ThemeCatalog
+import com.sinjunyoung.omega.storage.UserStorage
 import java.io.File
 import com.sinjunyoung.omega.ui.common.BusyBar
 
 private enum class HomeMenuSection { Library, Appearance, Theme }
 
 private fun ThemeMode.labelRes(): Int = when (this) {
-    ThemeMode.System -> R.string.theme_system
     ThemeMode.Dark -> R.string.theme_dark
     ThemeMode.Light -> R.string.theme_light
 }
@@ -172,6 +176,12 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var dialog by remember { mutableStateOf<HomeDialog?>(null) }
     var movingKey by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var esdeThemes by remember { mutableStateOf<List<EsdeTheme>>(emptyList()) }
+    LaunchedEffect(menuExpanded) {
+        if (menuExpanded) {
+            esdeThemes = withContext(Dispatchers.IO) { ThemeCatalog.scan(paths.themes) }
+        }
+    }
     var menuSection by remember { mutableStateOf<HomeMenuSection?>(null) }
     var addExpanded by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf<ScopeRequest?>(null) }
@@ -544,8 +554,25 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                 ThemeMode.entries.forEach { mode ->
                                                     DropdownMenuItem(
                                                         text = { Text(stringResource(mode.labelRes())) },
-                                                        trailingIcon = { RadioButton(selected = ThemeSettings.mode == mode, onClick = null) },
+                                                        trailingIcon = { RadioButton(selected = ThemeSettings.esde == null && ThemeSettings.mode == mode, onClick = null) },
                                                         onClick = { ThemeSettings.update(context, mode) },
+                                                    )
+                                                }
+                                                esdeThemes.forEach { theme ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(theme.displayName) },
+                                                        trailingIcon = { RadioButton(selected = ThemeSettings.esde == theme.id, onClick = null) },
+                                                        onClick = {
+                                                            menuExpanded = false
+                                                            ThemeSettings.useEsde(context, theme.id)
+                                                        },
+                                                    )
+                                                }
+                                                if (esdeThemes.isEmpty()) {
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(R.string.esde_theme_hint, "${UserStorage.FOLDER}/${ThemeCatalog.FOLDER}")) },
+                                                        enabled = false,
+                                                        onClick = {},
                                                     )
                                                 }
                                             }

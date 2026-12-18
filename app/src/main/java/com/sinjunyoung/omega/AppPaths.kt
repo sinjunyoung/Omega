@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega
 
 import android.content.Context
+import com.sinjunyoung.omega.esde.ThemeCatalog
 import com.sinjunyoung.omega.storage.UserStorage
 import java.io.File
 
@@ -16,6 +17,7 @@ class AppPaths(context: Context) {
     val saves: File = directory(userRoot, "saves")
     val states: File = directory(userRoot, "states")
     val system: File = directory(userRoot, "system")
+    val themes: File = directory(userRoot, ThemeCatalog.FOLDER)
     val icons: File = directory(root, "icons")
     val thumbnails: File = directory(root, "thumbnails")
     val running: File = directory(cacheRoot, "running")

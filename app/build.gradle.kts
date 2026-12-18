@@ -109,6 +109,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.core)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidsvg)
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)
 }

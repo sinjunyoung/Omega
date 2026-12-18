@@ -34,7 +34,9 @@ import com.sinjunyoung.omega.storage.FileLog
 import com.sinjunyoung.omega.storage.StorageMigration
 import com.sinjunyoung.omega.storage.UserStorage
 import com.sinjunyoung.omega.ui.game.GameScreen
+import com.sinjunyoung.omega.ui.esde.EsdeHome
 import com.sinjunyoung.omega.ui.home.HomeScreen
+import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -79,8 +81,14 @@ fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, debugSh
 
     key(storageRoot) {
         when (val rom = playing) {
-            null -> saveable.SaveableStateProvider(HOME_KEY) {
-                HomeScreen(onPlay = { playing = it }, addSource = addSource)
+            null -> if (ThemeSettings.esde != null && addSource == null) {
+                saveable.SaveableStateProvider(ESDE_KEY) {
+                    EsdeHome(onPlay = { playing = it })
+                }
+            } else {
+                saveable.SaveableStateProvider(HOME_KEY) {
+                    HomeScreen(onPlay = { playing = it }, addSource = addSource)
+                }
             }
             else -> GameScreen(
                 rom = rom,
@@ -115,3 +123,4 @@ private fun MigrationView() {
 }
 
 private const val HOME_KEY = "home"
+private const val ESDE_KEY = "esde"
