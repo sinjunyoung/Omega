@@ -270,7 +270,11 @@ object SystemViewLoader {
                             EsdeNodeFactory.text(element, screen, assets, 40f, "")?.let { template ->
                                 nodes += SelectedNode(
                                     template.zIndex, template.stationary, bindingOf(element),
-                                    SelectedNode.Kind.Date(template, metadata, element.string("format") ?: "%Y-%m-%d", element.string("defaultValue")?.let { if (it == ":space:") " " else it }),
+                                    SelectedNode.Kind.Date(
+                                        template, metadata, element.string("format") ?: "%Y-%m-%d",
+                                        element.string("defaultValue")?.let { if (it == ":space:") " " else it },
+                                        relative = element.bool("displayRelative") ?: (metadata == "lastplayed"),
+                                    ),
                                 )
                             }
                         }

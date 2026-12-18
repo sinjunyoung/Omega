@@ -104,7 +104,8 @@ sealed class GamelistSlot {
         override val zIndex get() = template.zIndex
     }
 
-    class Date(val template: TextNode, val metadata: String, val format: String, val defaultValue: String?) : GamelistSlot() {
+    /** [relative]: displayRelative, on by default for lastplayed ("3 days ago"). */
+    class Date(val template: TextNode, val metadata: String, val format: String, val defaultValue: String?, val relative: Boolean) : GamelistSlot() {
         override val zIndex get() = template.zIndex
         override val scrollHide get() = true
     }
@@ -207,7 +208,7 @@ object GamelistViewLoader {
                     }
                     val metadata = element.string("metadata")?.takeIf { it == "releasedate" || it == "lastplayed" } ?: continue
                     val template = EsdeNodeFactory.text(element, screen, assets, 40f, "") ?: continue
-                    slots += GamelistSlot.Date(template, metadata, element.string("format") ?: "%Y-%m-%d", defaultValue(element))
+                    slots += GamelistSlot.Date(template, metadata, element.string("format") ?: "%Y-%m-%d", defaultValue(element), element.bool("displayRelative") ?: (metadata == "lastplayed"))
                 }
                 "gamelistinfo" -> EsdeNodeFactory.text(element, screen, assets, 45f, "")?.let { slots += GamelistSlot.Info(it) }
                 "badges" -> badges(element, screen, builtins)?.let { slots += GamelistSlot.Badges(it, element.float("zIndex") ?: 35f) }

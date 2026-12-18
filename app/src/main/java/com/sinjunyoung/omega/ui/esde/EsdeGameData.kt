@@ -7,7 +7,10 @@ import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.coresetting.CoreSettingsStore
+import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.esde.GameMeta
+import com.sinjunyoung.omega.esde.MetadataLabels
+import com.sinjunyoung.omega.esde.TimeAgo
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gamedb.GameDetails
 import com.sinjunyoung.omega.home.HomeController
@@ -55,6 +58,7 @@ class EsdeGameData(private val context: Context, private val controller: HomeCon
                 synchronized(details) { details.put(info.id, it) }
             }
         }
+        val play = controller.plays[entry.key]
         return GameMeta(
             name = entry.displayTitle,
             fileName = entry.file.name,
@@ -71,6 +75,31 @@ class EsdeGameData(private val context: Context, private val controller: HomeCon
             emulator = coreChoices.resolve(entry)?.displayName,
             altEmulator = altEmulator(entry),
             customCollectionName = system.customCollectionName,
+            playCount = play?.playCount ?: 0,
+            playTime = play?.playTime ?: 0L,
+            lastPlayed = play?.lastPlayedTime,
         )
     }
+}
+
+/** ES-DE's metadata strings from Omega's resources. */
+fun esdeLabels(context: Context): MetadataLabels {
+    val resources = context.resources
+    return MetadataLabels(
+        yes = resources.getString(R.string.esde_yes),
+        no = resources.getString(R.string.esde_no),
+        unknown = resources.getString(R.string.esde_unknown),
+        never = resources.getString(R.string.esde_never),
+        minutes = { resources.getQuantityString(R.plurals.esde_minutes, it, it) },
+        hours = { count, number -> resources.getQuantityString(R.plurals.esde_hours, count, number) },
+        ago = { unit, count ->
+            val id = when (unit) {
+                TimeAgo.SECONDS -> R.plurals.esde_seconds_ago
+                TimeAgo.MINUTES -> R.plurals.esde_minutes_ago
+                TimeAgo.HOURS -> R.plurals.esde_hours_ago
+                TimeAgo.DAYS -> R.plurals.esde_days_ago
+            }
+            resources.getQuantityString(id, count, count)
+        },
+    )
 }

@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.ui.game
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -65,6 +66,7 @@ import com.sinjunyoung.omega.core.Ps1SystemFolder
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.CoreLifecycle
+import com.sinjunyoung.omega.home.PlayStatsStore
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.platform.CoreProfiles
@@ -115,6 +117,7 @@ private data class Launch(val count: Int, val mode: LaunchMode)
 
 @Composable
 fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
+    PlayTimeRecorder(rom.key)
     var launch by remember(rom) { mutableStateOf(Launch(0, LaunchMode.First)) }
     key(launch) {
         GameSession(
@@ -124,6 +127,44 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             onExit = onExit,
             debugShader = debugShader,
         )
+    }
+}
+
+/**
+ * Adds the time the game screen is in the foreground to the game's play time. Pausing (screen off, sleep, another app on
+ * top) stops the count, so sleep isn't counted; each pause writes what was counted, so a crash loses little. A restart
+ * from the menu keeps counting.
+ */
+@Composable
+private fun PlayTimeRecorder(rom: String) {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(rom, owner) {
+        val stats = PlayStatsStore.get(context.filesDir)
+        var since = -1L
+        fun flush() {
+            if (since >= 0L) {
+                val now = SystemClock.elapsedRealtime()
+                runCatching { stats.addTime(rom, now - since) }.onFailure { Log.w(GAME_TAG, "Play time not saved: ${it.message}") }
+                since = now
+            }
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> since = SystemClock.elapsedRealtime()
+                Lifecycle.Event.ON_PAUSE -> {
+                    flush()
+                    since = -1L
+                }
+                else -> Unit
+            }
+        }
+        // Adding the observer delivers ON_RESUME at once when the screen is already resumed.
+        owner.lifecycle.addObserver(observer)
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            flush()
+        }
     }
 }
 

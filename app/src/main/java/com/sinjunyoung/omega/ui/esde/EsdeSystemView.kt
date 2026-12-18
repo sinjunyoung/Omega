@@ -29,16 +29,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
-import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.esde.Affine
 import com.sinjunyoung.omega.esde.CarouselConfig
 import com.sinjunyoung.omega.esde.CarouselLayout
 import com.sinjunyoung.omega.esde.CarouselType
 import com.sinjunyoung.omega.esde.LetterCase
-import com.sinjunyoung.omega.esde.MetadataLabels
 import com.sinjunyoung.omega.esde.applyLetterCase
+import com.sinjunyoung.omega.home.PlayStat
 import com.sinjunyoung.omega.library.RomEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,8 +54,8 @@ fun EsdeSystemView(
     assets: EsdeAssets,
     gameData: EsdeGameData,
     favorites: Set<String>,
-    /** Omega's play history, most recent first: the gameselectors' lastplayed and mostplayed. */
-    history: List<String>,
+    /** The play database, for the gameselectors' lastplayed and mostplayed. */
+    plays: Map<String, PlayStat>,
     initialCursor: Int,
     onCursor: (Int) -> Unit,
     onOpen: (SystemPage) -> Unit,
@@ -68,7 +66,7 @@ fun EsdeSystemView(
     val context = LocalContext.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 64)
-    val labels = MetadataLabels(stringResource(R.string.esde_yes), stringResource(R.string.esde_no))
+    val labels = remember(context) { esdeLabels(context) }
     val config = data.carousel
     val pages = data.pages
     val currentOnCursor by rememberUpdatedState(onCursor)
@@ -221,16 +219,16 @@ fun EsdeSystemView(
         // drawing order, so what the theme puts above a video stays above it.
         val cursor = motion.cursor
 
-        // Gameselectors: selecting a system refreshes its selectors (random ones pick again; lastplayed follows the history)
+        // Gameselectors: selecting a system refreshes its selectors (random ones pick again; the others follow the plays)
         // and sets the elements showing their games. The pages left keep what they showed.
         val selections = remember(data) { HashMap<Int, Map<String, List<RomEntry>>>() }
         val contents = remember(data) { mutableStateMapOf<Int, SelectorContent>() }
-        LaunchedEffect(data, cursor, history, favorites) {
+        LaunchedEffect(data, cursor, plays, favorites) {
             val page = pages.getOrNull(cursor) ?: return@LaunchedEffect
             if (page.selectors.isEmpty()) {
                 return@LaunchedEffect
             }
-            val selected = SelectorContents.select(page, selections[cursor].orEmpty(), history)
+            val selected = SelectorContents.select(page, selections[cursor].orEmpty(), plays)
             selections[cursor] = selected
             contents[cursor] = withContext(Dispatchers.IO) { SelectorContents.build(page, selected, favorites, gameData, assets, screen, labels) }
         }

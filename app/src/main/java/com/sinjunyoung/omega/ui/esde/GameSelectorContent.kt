@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.ui.esde
 
 import com.sinjunyoung.omega.esde.DateText
+import com.sinjunyoung.omega.esde.GameSelection
 import com.sinjunyoung.omega.esde.GameSelector
 import com.sinjunyoung.omega.esde.GameSelectorBinding
 import com.sinjunyoung.omega.esde.GameSelectorSpec
@@ -8,6 +9,7 @@ import com.sinjunyoung.omega.esde.GamelistText
 import com.sinjunyoung.omega.esde.LetterCase
 import com.sinjunyoung.omega.esde.MetadataLabels
 import com.sinjunyoung.omega.esde.ThemeElement
+import com.sinjunyoung.omega.home.PlayStat
 import com.sinjunyoung.omega.library.RomEntry
 import java.io.File
 
@@ -28,7 +30,7 @@ class SelectedNode(
 
         class Text(val template: TextNode, val metadata: String, val defaultValue: String?, val systemNameSuffix: Boolean, val suffixCase: LetterCase) : Kind()
 
-        class Date(val template: TextNode, val metadata: String, val format: String, val defaultValue: String?) : Kind()
+        class Date(val template: TextNode, val metadata: String, val format: String, val defaultValue: String?, val relative: Boolean) : Kind()
     }
 }
 
@@ -46,13 +48,21 @@ class SelectorContent(
 object SelectorContents {
     /**
      * Refreshes [page]'s gameselectors (updateGameSelectors runs refreshGames for each when the system is selected).
-     * [previous] is the last selection; [history] Omega's play history, most recent first, which stands in for both
-     * lastplayed and mostplayed as Omega has no play count.
+     * [previous] is the last selection; [plays] the play database: lastplayed takes the played games last played first
+     * (getChildrenLastPlayed), mostplayed those played at least once, most played first (getChildrenMostPlayed).
      */
-    fun select(page: SystemPage, previous: Map<String, List<RomEntry>>, history: List<String>): Map<String, List<RomEntry>> {
-        val byKey = page.system.games.associateBy { it.key }
-        val played = history.mapNotNull { byKey[it] }
-        return page.selectors.associate { spec -> spec.name to GameSelector.refresh(spec, page.system.games, played, previous[spec.name].orEmpty()) }
+    fun select(page: SystemPage, previous: Map<String, List<RomEntry>>, plays: Map<String, PlayStat>): Map<String, List<RomEntry>> {
+        val games = page.system.games
+        val lastPlayed by lazy { games.filter { plays[it.key]?.played == true }.sortedByDescending { plays.getValue(it.key).lastPlayed } }
+        val mostPlayed by lazy { games.filter { (plays[it.key]?.playCount ?: 0) > 0 }.sortedByDescending { plays.getValue(it.key).playCount } }
+        return page.selectors.associate { spec ->
+            val played = when (spec.selection) {
+                GameSelection.LAST_PLAYED -> lastPlayed
+                GameSelection.MOST_PLAYED -> mostPlayed
+                GameSelection.RANDOM -> emptyList()
+            }
+            spec.name to GameSelector.refresh(spec, games, played, previous[spec.name].orEmpty())
+        }
     }
 
     /** Off the main thread: decodes images and reads game details. */
@@ -92,7 +102,7 @@ object SelectorContents {
                             val meta = gameData.meta(page.system, entry, entry.key in favorites)
                             val value = when (kind.metadata) {
                                 "releasedate" -> meta.year?.let { DateText.format(kind.format, it, null, null) }
-                                else -> null
+                                else -> DateText.lastPlayed(meta.lastPlayed, kind.relative, kind.format, labels, kind.defaultValue)
                             } ?: kind.defaultValue ?: continue
                             nodes[node] = kind.template.withText(value)
                         }

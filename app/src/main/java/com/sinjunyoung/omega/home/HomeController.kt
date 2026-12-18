@@ -30,6 +30,7 @@ class HomeController(private val context: Context) {
     private val store = HomeLayoutStore(paths.root, paths.roms)
     private val settings = HomeSettings(context)
     private val marksStore = GameMarksStore(paths.root)
+    private val playStats = PlayStatsStore.get(paths.root)
     private var scanned: List<RomEntry> = emptyList()
     private var pendingRefresh = false
     private val boards = mutableMapOf<String, String>()
@@ -43,7 +44,17 @@ class HomeController(private val context: Context) {
     private var allGamesCache: Pair<Map<String, RomEntry>, List<String>>? = null
         private set
 
-    var marks by mutableStateOf(marksStore.load())
+    // The history list comes from the play database; marks.json's old list is carried over to it once.
+    var marks by mutableStateOf(
+        marksStore.load().let { loaded ->
+            playStats.importHistory(loaded.history)
+            loaded.copy(history = playStats.history(GameMarks.HISTORY_SIZE))
+        },
+    )
+        private set
+
+    /** Play counts, last played and play times, by ROM key. */
+    var plays by mutableStateOf(playStats.all())
         private set
 
     var scan by mutableStateOf<ScanProgress?>(null)
@@ -165,7 +176,9 @@ class HomeController(private val context: Context) {
             }
         }
         update(layout.remove(rom))
+        playStats.forget(rom)
         updateMarks(marks.forget(rom))
+        plays = playStats.all()
         refresh()
     }
 
@@ -225,10 +238,13 @@ class HomeController(private val context: Context) {
     fun removeFromCollection(rom: String, kind: CollectionKind) = updateMarks(
         when (kind) {
             CollectionKind.FAVORITES -> marks.toggleFavorite(rom)
-            CollectionKind.HISTORY -> marks.removeHistory(rom)
+            CollectionKind.HISTORY -> {
+                playStats.hide(rom)
+                marks.copy(history = playStats.history(GameMarks.HISTORY_SIZE))
+            }
             CollectionKind.ALL -> marks
         },
-    )
+    ).also { plays = playStats.all() }
 
     fun createCollection(name: String): String {
         val id = newId()
@@ -270,7 +286,12 @@ class HomeController(private val context: Context) {
         applyTitles()
     }
 
-    fun played(rom: String) = updateMarks(marks.played(rom))
+    /** A launch: counted in the play database, which also orders the history list. */
+    fun played(rom: String) {
+        playStats.started(rom)
+        plays = playStats.all()
+        updateMarks(marks.copy(history = playStats.history(GameMarks.HISTORY_SIZE)))
+    }
 
     fun resolve(item: HomeItem): HomeItem = when (item) {
         is HomeItem.Collection -> HomeItem.Folder(

@@ -114,6 +114,38 @@ class GamelistLayoutTest {
     }
 
     @Test
+    fun playCountAndPlayTime() {
+        val labels = MetadataLabels("예", "아니요")
+        fun game(seconds: Long, count: Int = 3) =
+            GameMeta("Rockman", "rockman.nes", "rockman", "famicom", "패미컴", "famicom", "패미컴", playCount = count, playTime = seconds * 1000)
+        assertEquals("3", GamelistText.value("playcount", game(0), labels))
+        assertEquals("0", GamelistText.value("playcount", game(0, count = 0), labels))
+        // Steam's way: under 2 minutes is 1 minute, under 2 hours minutes, then hours with a tenth per 6 minutes.
+        assertEquals("unknown", GamelistText.value("playtime", game(0), labels))
+        assertEquals("-", GamelistText.value("playtime", game(0), labels, "-"))
+        assertEquals("1 minute", GamelistText.value("playtime", game(59), labels))
+        assertEquals("1 minute", GamelistText.value("playtime", game(119), labels))
+        assertEquals("94 minutes", GamelistText.value("playtime", game(94 * 60 + 30), labels))
+        assertEquals("2 hours", GamelistText.value("playtime", game(2 * 3600 + 5 * 60), labels))
+        assertEquals("12.7 hours", GamelistText.value("playtime", game(12 * 3600 + 45 * 60), labels))
+    }
+
+    @Test
+    fun lastPlayedRelativeOrFormatted() {
+        val labels = MetadataLabels("예", "아니요")
+        val now = 1_000_000_000_000L
+        assertEquals("never", DateText.relative(null, now, labels, null))
+        assertEquals("-", DateText.relative(null, now, labels, "-"))
+        assertEquals("1 second ago", DateText.relative(now - 1_000, now, labels, null))
+        assertEquals("5 minutes ago", DateText.relative(now - 5 * 60_000, now, labels, null))
+        assertEquals("1 hour ago", DateText.relative(now - 3_600_000, now, labels, null))
+        assertEquals("3 days ago", DateText.relative(now - 3 * 86_400_000L - 5_000, now, labels, null))
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        assertEquals("2001-09-09 01:46:40", DateText.format("%Y-%m-%d %H:%M:%S", now, utc, labels, null))
+        assertEquals("unknown", DateText.format("%Y-%m-%d", null, utc, labels, null))
+    }
+
+    @Test
     fun releaseDateWithoutMonthShowsYear() {
         assertEquals("1987", DateText.format("%Y-%m-%d", 1987, null, null))
         assertEquals("1987-03-05", DateText.format("%Y-%m-%d", 1987, 3, 5))

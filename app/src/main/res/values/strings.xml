@@ -511,6 +511,32 @@
     <string name="esde_favorite_count">%1$d favorites</string>
     <string name="esde_yes">Yes</string>
     <string name="esde_no">No</string>
+    <string name="esde_unknown">unknown</string>
+    <string name="esde_never">never</string>
+    <plurals name="esde_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="esde_hours">
+        <item quantity="one">%s hour</item>
+        <item quantity="other">%s hours</item>
+    </plurals>
+    <plurals name="esde_seconds_ago">
+        <item quantity="one">%d second ago</item>
+        <item quantity="other">%d seconds ago</item>
+    </plurals>
+    <plurals name="esde_minutes_ago">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="esde_hours_ago">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="esde_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
     <string name="esde_theme_missing">Theme not found. Pick another theme from the menu.</string>
     <string name="esde_no_games">No games yet. Add a folder with the light or dark theme first.</string>
     <string name="esde_menu_title">Theme</string>

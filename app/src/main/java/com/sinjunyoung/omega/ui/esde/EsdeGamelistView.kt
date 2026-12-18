@@ -105,7 +105,7 @@ fun EsdeGamelistView(
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val games = data.system.games
     val primary = data.primary
-    val labels = MetadataLabels(stringResource(R.string.esde_yes), stringResource(R.string.esde_no))
+    val labels = remember(context) { esdeLabels(context) }
     val currentOnCursor by rememberUpdatedState(onCursor)
     val initialIndex = remember(data) { games.indexOfFirst { it.key == initialGame }.coerceAtLeast(0) }
 
@@ -680,7 +680,7 @@ private fun buildGameView(
             is GamelistSlot.Date -> {
                 val value = when (slot.metadata) {
                     "releasedate" -> meta.year?.let { DateText.format(slot.format, it, null, null) }
-                    else -> null
+                    else -> DateText.lastPlayed(meta.lastPlayed, slot.relative, slot.format, labels, slot.defaultValue)
                 } ?: slot.defaultValue ?: continue
                 texts[index] = slot.template.withText(value)
             }

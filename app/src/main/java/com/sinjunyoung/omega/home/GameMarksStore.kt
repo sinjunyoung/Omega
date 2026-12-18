@@ -8,6 +8,7 @@ data class CustomCollection(val id: String, val name: String, val games: List<St
 
 data class GameMarks(
     val favorites: List<String> = emptyList(),
+    /** Played games, last played first; read from [PlayStatsStore] (marks.json kept it before). */
     val history: List<String> = emptyList(),
     val titles: Map<String, String> = emptyMap(),
     val collections: List<CustomCollection> = emptyList(),
@@ -27,10 +28,6 @@ data class GameMarks(
         list.add(index.coerceIn(0, list.size), rom)
         return copy(favorites = list)
     }
-
-    fun played(rom: String): GameMarks = copy(history = (listOf(rom) + (history - rom)).take(HISTORY_SIZE))
-
-    fun removeHistory(rom: String): GameMarks = copy(history = history - rom)
 
     fun retitle(rom: String, title: String?): GameMarks = copy(titles = if (title.isNullOrBlank()) titles - rom else titles + (rom to title.trim()))
 
@@ -90,6 +87,7 @@ class GameMarksStore(directory: File) {
             val titles = json.optJSONObject("titles")
             GameMarks(
                 favorites = json.optJSONArray("favorites").strings(),
+                // Only read to carry it over to the play database ([PlayStatsStore.importHistory]); no longer written.
                 history = json.optJSONArray("history").strings(),
                 titles = titles?.keys()?.asSequence()?.associateWith { titles.getString(it) }.orEmpty(),
                 collections = json.optJSONArray("collections").objects().map { collection ->
@@ -108,7 +106,6 @@ class GameMarksStore(directory: File) {
     fun save(marks: GameMarks) {
         val json = JSONObject()
             .put("favorites", JSONArray(marks.favorites))
-            .put("history", JSONArray(marks.history))
             .put("titles", JSONObject(marks.titles))
             .put(
                 "collections",

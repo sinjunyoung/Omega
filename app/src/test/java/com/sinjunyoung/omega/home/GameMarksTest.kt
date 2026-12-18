@@ -8,16 +8,6 @@ import org.junit.Test
 
 class GameMarksTest {
     @Test
-    fun historyKeepsMostRecentFirstAndCapsSize() {
-        var marks = GameMarks()
-        (1..25).forEach { marks = marks.played("g$it") }
-        marks = marks.played("g10")
-        assertEquals(GameMarks.HISTORY_SIZE, marks.history.size)
-        assertEquals("g10", marks.history.first())
-        assertEquals("g25", marks.history[1])
-    }
-
-    @Test
     fun favoritesToggleAndReorder() {
         val marks = GameMarks().toggleFavorite("a").toggleFavorite("b").toggleFavorite("c").moveFavorite("c", 0)
         assertEquals(listOf("c", "a", "b"), marks.favorites)
