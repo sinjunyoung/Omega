@@ -76,6 +76,7 @@ struct HostState {
     int16_t pointerPressed = 0;
     bool muteAudio = false;
     bool stretchAudio = false;
+    int fastForward = 1;
     TimeStretch stretch;
     std::vector<int16_t> stretched;
     retro_disk_control_ext_callback disk{};
@@ -304,6 +305,12 @@ bool environment(unsigned cmd, void* data) {
             return true;
         case RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK:
             g_host->audioCallback = data != nullptr ? *static_cast<const retro_audio_callback*>(data) : retro_audio_callback{};
+            return true;
+        case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
+            if (data == nullptr) {
+                return false;
+            }
+            *static_cast<bool*>(data) = g_host->fastForward > 1;
             return true;
         case RETRO_ENVIRONMENT_SET_FRAME_TIME_CALLBACK:
             g_host->frameTime = data != nullptr ? *static_cast<const retro_frame_time_callback*>(data) : retro_frame_time_callback{};
@@ -1014,10 +1021,19 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, 
     if (g_host == nullptr) {
         return;
     }
+    g_host->fastForward = multiplier;
     g_host->muteAudio = multiplier > kMaxStretchTempo;
     g_host->stretchAudio = multiplier > 1 && multiplier <= kMaxStretchTempo;
     g_host->stretch.setTempo(multiplier);
     g_host->stretch.reset();
+}
+
+JNIEXPORT jdouble JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_audioSeconds(JNIEnv*, jobject) {
+    if (g_host == nullptr || g_host->avInfo.timing.sample_rate <= 0.0) {
+        return -1.0;
+    }
+    return static_cast<double>(g_host->audioFramesWritten) / g_host->avInfo.timing.sample_rate;
 }
 
 JNIEXPORT void JNICALL

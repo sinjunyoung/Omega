@@ -99,6 +99,8 @@ internal object LibretroNative {
 
     external fun setAudioTempo(tempo: Double)
 
+    external fun audioSeconds(): Double
+
     external fun captureFrame(): IntArray?
 
     external fun unload()

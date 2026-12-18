@@ -220,6 +220,8 @@ class LibretroCore(
         }
     }
 
+    override fun audioSeconds(): Double = if (loaded) LibretroNative.audioSeconds() else -1.0
+
     override fun redraw() {
         if (loaded) {
             LibretroNative.redraw()

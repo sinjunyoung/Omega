@@ -1,0 +1,41 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+index 419c5fd..1bf54c8 100644
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -2159,6 +2159,8 @@ RETRO_API bool retro_load_game_special(unsigned game_type, const struct retro_ga
+ 	return false;
+ }
+ 
++static bool s_fast_forwarding = false;
++
+ RETRO_API void retro_unload_game(void)
+ {
+ 	// The frontend replays the last set_image indefinitely (menu background,
+@@ -2199,11 +2201,27 @@ RETRO_API void retro_unload_game(void)
+ #endif
+ 	LibretroCore::s_context_ready.store(false, std::memory_order_release);
+ 	LibretroCore::s_cpu_thread_initialized.store(false, std::memory_order_release);
++	s_fast_forwarding = false;
++}
++
++static void UpdateFastForward()
++{
++	bool fast_forwarding = false;
++	if (!environ_cb(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &fast_forwarding))
++		fast_forwarding = false;
++	if (fast_forwarding == s_fast_forwarding || !VMManager::HasValidVM())
++		return;
++	s_fast_forwarding = fast_forwarding;
++	Host::RunOnCPUThread([fast_forwarding]() {
++		if (VMManager::HasValidVM())
++			VMManager::SetLimiterMode(fast_forwarding ? LimiterModeType::Unlimited : LimiterModeType::Nominal);
++	}, false);
+ }
+ 
+ RETRO_API void retro_run(void)
+ {
+ 	input_poll_cb();
++	UpdateFastForward();
+ 
+ 	bool options_updated = false;
+ 	if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &options_updated) && options_updated)

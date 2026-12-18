@@ -71,6 +71,8 @@ interface EmulatorCore {
 
     fun setAudioTempo(tempo: Double)
 
+    fun audioSeconds(): Double
+
     fun redraw()
 
     fun releaseRenderer()

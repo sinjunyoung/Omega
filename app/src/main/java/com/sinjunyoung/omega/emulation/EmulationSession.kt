@@ -95,6 +95,7 @@ class EmulationSession(private val core: EmulatorCore) {
         var next = System.nanoTime()
         var windowStart = next
         var windowFrames = 0
+        var windowAudio = -1.0
         var audioTempo = 1.0
         while (running) {
             drainTasks()
@@ -111,6 +112,7 @@ class EmulationSession(private val core: EmulatorCore) {
                 audioTempo = currentSpeed.multiplier.toDouble()
                 windowStart = System.nanoTime()
                 windowFrames = 0
+                windowAudio = core.audioSeconds()
             }
             if (shouldPause) {
                 if (redrawRequested) {
@@ -121,6 +123,7 @@ class EmulationSession(private val core: EmulatorCore) {
                 next = System.nanoTime()
                 windowStart = next
                 windowFrames = 0
+                windowAudio = core.audioSeconds()
                 continue
             }
 
@@ -139,7 +142,10 @@ class EmulationSession(private val core: EmulatorCore) {
                 val now = System.nanoTime()
                 val elapsed = now - windowStart
                 if (elapsed >= TEMPO_WINDOW_NANOS) {
-                    val measured = (windowFrames.toDouble() * frameNanos / elapsed).coerceIn(1.0, currentSpeed.multiplier.toDouble())
+                    val audio = core.audioSeconds()
+                    val audioSpeed = if (windowAudio >= 0.0 && audio > windowAudio) (audio - windowAudio) * NANOS_PER_SECOND / elapsed else 0.0
+                    val frameSpeed = windowFrames.toDouble() * frameNanos / elapsed
+                    val measured = (if (audioSpeed > 0.0) audioSpeed else frameSpeed).coerceIn(1.0, currentSpeed.multiplier.toDouble())
                     val tempo = audioTempo + (measured - audioTempo) * TEMPO_SMOOTHING
                     if (kotlin.math.abs(tempo - audioTempo) >= audioTempo * TEMPO_THRESHOLD) {
                         audioTempo = tempo
@@ -147,6 +153,7 @@ class EmulationSession(private val core: EmulatorCore) {
                     }
                     windowStart = now
                     windowFrames = 0
+                    windowAudio = audio
                 }
             }
             next += frameNanos / currentSpeed.multiplier
@@ -185,6 +192,7 @@ class EmulationSession(private val core: EmulatorCore) {
         private const val TEMPO_WINDOW_NANOS = 300_000_000L
         private const val TEMPO_SMOOTHING = 0.6
         private const val TEMPO_THRESHOLD = 0.02
+        private const val NANOS_PER_SECOND = 1_000_000_000.0
         private const val ASPECT_CHECK_FRAMES = 30L
     }
 }
