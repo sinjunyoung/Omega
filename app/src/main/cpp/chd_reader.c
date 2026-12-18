@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <libchdr/chd.h>
 
@@ -11,6 +12,7 @@
 
 struct omega_chd {
     chd_file *chd;
+    FILE *file; /* set when opened from an fd: libchdr does not close it */
     uint32_t hunk_bytes;
     uint32_t total_hunks;
     uint32_t units_per_hunk;
@@ -80,16 +82,41 @@ static int read_track_one(omega_chd *image) {
     return 0;
 }
 
+static omega_chd *wrap(chd_file *chd, FILE *file);
+
 omega_chd *omega_chd_open(const char *path) {
     chd_file *chd = NULL;
     if (chd_open(path, CHD_OPEN_READ, NULL, &chd) != CHDERR_NONE || chd == NULL) {
         return NULL;
     }
+    return wrap(chd, NULL);
+}
+
+omega_chd *omega_chd_open_fd(int fd) {
+    FILE *file = fdopen(fd, "rb");
+    if (file == NULL) {
+        close(fd);
+        return NULL;
+    }
+    chd_file *chd = NULL;
+    if (chd_open_file(file, CHD_OPEN_READ, NULL, &chd) != CHDERR_NONE || chd == NULL) {
+        fclose(file);
+        return NULL;
+    }
+    return wrap(chd, file);
+}
+
+static omega_chd *wrap(chd_file *chd, FILE *file) {
+    /* From here on [file] is closed with the image, or here when there is none. */
     omega_chd *image = calloc(1, sizeof(omega_chd));
     if (image == NULL) {
         chd_close(chd);
+        if (file != NULL) {
+            fclose(file);
+        }
         return NULL;
     }
+    image->file = file;
     const chd_header *header = chd_get_header(chd);
     image->chd = chd;
     image->hunk_bytes = header->hunkbytes;
@@ -137,6 +164,9 @@ void omega_chd_close(omega_chd *image) {
     }
     if (image->chd != NULL) {
         chd_close(image->chd);
+    }
+    if (image->file != NULL) {
+        fclose(image->file);
     }
     free(image->hunk);
     free(image);

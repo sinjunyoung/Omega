@@ -93,6 +93,7 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
             title = stringResource(R.string.esde_menu_add),
             actions = listOf(
                 MenuAction(stringResource(R.string.home_add_folder)) { host.addFolder() },
+                MenuAction(stringResource(R.string.home_add_network)) { host.dialog = GameDialog.AddNetwork },
                 MenuAction(stringResource(R.string.home_add_files)) { host.importRoms() },
                 MenuAction(stringResource(R.string.home_add_collection)) { host.dialog = GameDialog.NewCollection(null) },
                 MenuAction(stringResource(R.string.home_add_bios)) { host.addBios() },

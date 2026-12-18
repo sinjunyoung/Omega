@@ -11,7 +11,6 @@ import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.VitaContent
 import com.sinjunyoung.omega.probe.ZipEntrySource
 import java.io.File
-import java.io.RandomAccessFile
 import java.util.zip.ZipFile
 
 object RomClassifier {
@@ -109,22 +108,28 @@ object RomClassifier {
 
     private fun vita(file: File): Result? = if (VitaContent.isArchiveGame(ZipNames.read(file))) Result(GameSystem.VITA, null) else null
 
-    private fun zip(file: File): Result? = ZipFile(file).use { zip ->
-        zip.entries().asSequence()
-            .filter { !it.isDirectory }
-            .mapNotNull { entry ->
-                val extension = entry.name.substringAfterLast('/').substringAfterLast('.', "").lowercase()
-                when {
-                    extension == "bin" -> entry.name.takeIf { genesisEntry(file, it) }?.let { Result(GameSystem.GENESIS, it) }
-                    extension in MsxRom.cartridgeExtensions ->
-                        entry.name.takeIf { ZipEntrySource(file, it).use(MsxRom::isCartridge) }?.let { Result(GameSystem.MSX, it) }
-                    extension in NeoGeoPocketRom.extensions ->
-                        (ZipEntrySource(file, entry.name).use(NeoGeoPocketRom::system) ?: GameSystem.fromExtension(extension))?.let { Result(it, entry.name) }
-                    else -> GameSystem.fromExtension(extension)?.takeIf { it !in DISC_SYSTEMS }?.let { Result(it, entry.name) }
-                }
+    private fun zip(file: File): Result? = zipEntries(file)
+        .filter { !it.isDirectory }
+        .mapNotNull { entry ->
+            val extension = entry.name.substringAfterLast('/').substringAfterLast('.', "").lowercase()
+            when {
+                extension == "bin" -> entry.name.takeIf { genesisEntry(file, it) }?.let { Result(GameSystem.GENESIS, it) }
+                extension in MsxRom.cartridgeExtensions ->
+                    entry.name.takeIf { ZipEntrySource(file, it).use(MsxRom::isCartridge) }?.let { Result(GameSystem.MSX, it) }
+                extension in NeoGeoPocketRom.extensions ->
+                    (ZipEntrySource(file, entry.name).use(NeoGeoPocketRom::system) ?: GameSystem.fromExtension(extension))?.let { Result(it, entry.name) }
+                else -> GameSystem.fromExtension(extension)?.takeIf { it !in DISC_SYSTEMS }?.let { Result(it, entry.name) }
             }
-            .firstOrNull()
-    }
+        }
+        .firstOrNull()
+
+    /** Entry names as ZipFile gives them; a zip on a share is read through [ZipNames], ZipFile needs a local path. */
+    private fun zipEntries(file: File): Sequence<ZipNames.Item> =
+        if (RomFiles.isNetwork(file)) {
+            ZipNames.items(file).asSequence()
+        } else {
+            ZipFile(file).use { zip -> zip.entries().asSequence().map { ZipNames.Item(it.name, it.size) }.toList() }.asSequence()
+        }
 
     private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII, GameSystem.WIIU)
 
@@ -132,7 +137,7 @@ object RomClassifier {
     private fun isMsxPlaylist(file: File): Boolean =
         DiscProbe.firstDisc(file)?.extension?.lowercase()?.let { it in MsxRom.mediaExtensions } == true
 
-    private fun genesisFile(file: File): Boolean = RandomAccessFile(file, "r").use { handle ->
+    private fun genesisFile(file: File): Boolean = RomFiles.random(file).use { handle ->
         if (handle.length() < 0x200) {
             return@use false
         }

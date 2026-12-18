@@ -15,6 +15,8 @@ import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomLibrary
 import com.sinjunyoung.omega.library.RomSources
 import com.sinjunyoung.omega.library.ScanProgress
+import com.sinjunyoung.omega.net.NetShare
+import com.sinjunyoung.omega.net.NetShares
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.update.UpdateCenter
 import java.text.Collator
@@ -26,6 +28,7 @@ import java.util.UUID
 class HomeController(private val context: Context) {
     private val paths = AppPaths(context)
     private val sources = RomSources(context)
+    private val netShares = NetShares(context)
     private val library = RomLibrary(context, paths, sources)
     private val store = HomeLayoutStore(paths.root, paths.roms)
     private val settings = HomeSettings(context)
@@ -61,6 +64,10 @@ class HomeController(private val context: Context) {
         private set
 
     var folders by mutableStateOf(sources.folders())
+        private set
+
+    /** Samba shared folders added as sources. */
+    var networks by mutableStateOf(netShares.all())
         private set
 
     var autoSystemFolders by mutableStateOf(settings.autoSystemFolders)
@@ -161,6 +168,18 @@ class HomeController(private val context: Context) {
     suspend fun removeFolder(path: String) {
         sources.removeFolder(path)
         folders = sources.folders()
+        refresh()
+    }
+
+    suspend fun addNetwork(share: NetShare) {
+        netShares.add(share)
+        networks = netShares.all()
+        refresh()
+    }
+
+    suspend fun removeNetwork(id: String) {
+        netShares.remove(id)
+        networks = netShares.all()
         refresh()
     }
 

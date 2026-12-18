@@ -89,6 +89,8 @@ sealed interface GameDialog {
 
     data object LibraryFolders : GameDialog
 
+    data object AddNetwork : GameDialog
+
     data object HiddenGames : GameDialog
 
     data object Permission : GameDialog
@@ -288,11 +290,18 @@ fun GameMenuDialogs(host: GameMenuHost) {
         )
         GameDialog.LibraryFolders -> LibraryFoldersDialog(
             folders = controller.folders,
+            networks = controller.networks,
             onAdd = {
                 host.dialog = null
                 host.addFolder()
             },
+            onAddNetwork = { host.dialog = GameDialog.AddNetwork },
             onRemove = { scope.launch { controller.removeFolder(it) } },
+            onRemoveNetwork = { scope.launch { controller.removeNetwork(it) } },
+            onDismiss = { if (host.dialog === current) host.dialog = null },
+        )
+        GameDialog.AddNetwork -> NetworkShareDialog(
+            onAdd = { scope.launch { controller.addNetwork(it) } },
             onDismiss = { if (host.dialog === current) host.dialog = null },
         )
         GameDialog.HiddenGames -> {

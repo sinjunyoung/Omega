@@ -1,9 +1,12 @@
 #include <android/native_window_jni.h>
 #include <dlfcn.h>
 #include <jni.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -505,7 +508,41 @@ bool bindApi(CoreApi& api) {
         && bind(h, api.getMemorySize, "retro_get_memory_size");
 }
 
+// From libomega_netfs.so: an fd reading a /omega-net/ path (this library is loaded before it, so
+// its own file calls do not go through the shim).
+static int (*g_netOpen)(const char*) = nullptr;
+
+static bool readNetFile(const std::string& path, std::vector<uint8_t>& out) {
+    int fd = g_netOpen(path.c_str());
+    if (fd < 0) {
+        LOGE("network open %s: %s", path.c_str(), strerror(errno));
+        return false;
+    }
+    struct stat info{};
+    if (fstat(fd, &info) != 0) {
+        close(fd);
+        return false;
+    }
+    out.resize(static_cast<size_t>(info.st_size));
+    size_t done = 0;
+    while (done < out.size()) {
+        ssize_t count = read(fd, out.data() + done, out.size() - done);
+        if (count < 0 && errno == EINTR) {
+            continue;
+        }
+        if (count <= 0) {
+            break;
+        }
+        done += static_cast<size_t>(count);
+    }
+    close(fd);
+    return done == out.size();
+}
+
 bool readFile(const std::string& path, std::vector<uint8_t>& out) {
+    if (g_netOpen != nullptr && path.rfind("/omega-net/", 0) == 0) {
+        return readNetFile(path, out);
+    }
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     if (!file) {
         return false;
@@ -598,6 +635,33 @@ std::string javaStringAt(JNIEnv* env, jobjectArray array, jsize index) {
 
 extern "C" {
 
+// Hands NetFds' methods to the shim, which calls them from the cores' threads.
+static void initNetfs(JNIEnv* env, void* shim) {
+    using Init = void (*)(JavaVM*, jclass, jmethodID, jmethodID);
+    auto init = reinterpret_cast<Init>(dlsym(shim, "omega_netfs_init"));
+    g_netOpen = reinterpret_cast<int (*)(const char*)>(dlsym(shim, "omega_netfs_open"));
+    jclass local = env->FindClass("com/sinjunyoung/omega/net/NetFds");
+    if (init == nullptr || local == nullptr) {
+        env->ExceptionClear();
+        LOGE("netfs shim: init or NetFds missing");
+        g_netOpen = nullptr;
+        return;
+    }
+    JavaVM* vm = nullptr;
+    env->GetJavaVM(&vm);
+    auto type = static_cast<jclass>(env->NewGlobalRef(local));
+    env->DeleteLocalRef(local);
+    jmethodID open = env->GetStaticMethodID(type, "open", "(Ljava/lang/String;)I");
+    jmethodID stat = env->GetStaticMethodID(type, "stat", "(Ljava/lang/String;)[J");
+    if (open == nullptr || stat == nullptr) {
+        env->ExceptionClear();
+        LOGE("netfs shim: NetFds methods missing");
+        g_netOpen = nullptr;
+        return;
+    }
+    init(vm, type, open, stat);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv* env, jobject, jstring corePath, jstring systemDir, jstring saveDir) {
     releaseCore();
@@ -610,6 +674,15 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv* env, jo
     static void* tmpfileShim = dlopen("libomega_tmpfile.so", RTLD_NOW | RTLD_GLOBAL);
     if (tmpfileShim == nullptr) {
         LOGE("tmpfile shim dlopen failed: %s", dlerror());
+    }
+    static void* netfsShim = nullptr;
+    if (netfsShim == nullptr) {
+        netfsShim = dlopen("libomega_netfs.so", RTLD_NOW | RTLD_GLOBAL);
+        if (netfsShim == nullptr) {
+            LOGE("netfs shim dlopen failed: %s", dlerror());
+        } else {
+            initNetfs(env, netfsShim);
+        }
     }
 
     std::string path = toString(env, corePath);

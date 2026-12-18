@@ -10,6 +10,11 @@ Java_com_sinjunyoung_omega_probe_ChdNative_open(JNIEnv *env, jobject, jstring pa
     return reinterpret_cast<jlong>(image);
 }
 
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_sinjunyoung_omega_probe_ChdNative_openFd(JNIEnv *, jobject, jint fd) {
+    return reinterpret_cast<jlong>(omega_chd_open_fd(fd));
+}
+
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_sinjunyoung_omega_probe_ChdNative_readSector(JNIEnv *env, jobject, jlong handle, jint lba) {
     auto *image = reinterpret_cast<omega_chd *>(handle);

@@ -8,6 +8,8 @@ import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.esde.ThemeCatalog
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gamedb.RomIdentifier
+import com.sinjunyoung.omega.net.NetShares
+import com.sinjunyoung.omega.net.SmbFile
 import com.sinjunyoung.omega.storage.UserStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +26,7 @@ data class ScanProgress(val done: Int, val total: Int)
 class RomLibrary(private val context: Context, private val paths: AppPaths, private val sources: RomSources) {
     private val store = RomMetadataStore(paths.root)
     private val icons = IconStore(paths.icons)
+    private val netShares = NetShares(context)
 
     fun cached(): List<RomEntry> = store.all().filter { it.file.path !in sources.hidden() }.sortedWith(ORDER)
 
@@ -32,7 +35,11 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         val started = System.currentTimeMillis()
         LocalBoxart.clear()
         ScanLog.reset()
-        val roots = listOf(paths.roms, paths.legacyRoms).distinctBy { it.path }.filter { it.isDirectory } + sources.folders().map(::File)
+        // A share that cannot be reached (server off, away from home) keeps its games as last scanned.
+        val (shares, offline) = netShares.all().map { SmbFile.of(it, "") }.partition { it.isDirectory }
+        offline.forEach { Log.w(TAG, "network folder unreachable, keeping its games: ${it.share.label}") }
+        val kept = offline.flatMap { store.under(it.path) }
+        val roots = listOf(paths.roms, paths.legacyRoms).distinctBy { it.path }.filter { it.isDirectory } + sources.folders().map(::File) + shares
         val hidden = sources.hidden()
         val excluded = (UserStorage.MOVED + CustomBoxart.FOLDER + ThemeCatalog.FOLDER).map { File(paths.userRoot, it) }
         val files = RomScanner.collect(roots, excluded).filter { it.path !in hidden }
@@ -58,7 +65,8 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
                     entry
                 }
             }.awaitAll().filterNotNull()
-        }
+        } + kept.filter { it.file.path !in hidden }
+        LocalBoxart.prepare(roms - kept.toSet())
         store.retainOnly(roms.map { it.file.path }.toSet())
         store.save()
         Log.i(TAG, "scan done: ${roms.size} roms from ${files.size} files in ${roots.size} roots (${System.currentTimeMillis() - started} ms), ${ScanLog.summary()}")

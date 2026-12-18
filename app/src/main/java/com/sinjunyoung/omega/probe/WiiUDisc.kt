@@ -1,7 +1,8 @@
 package com.sinjunyoung.omega.probe
 
+import com.sinjunyoung.omega.library.RomFiles
+import com.sinjunyoung.omega.library.RandomReader
 import java.io.File
-import java.io.RandomAccessFile
 
 /**
  * The product code of a Wii U disc image. The disc header in the first sector (WUP-P-ALZP-...) is not
@@ -16,12 +17,12 @@ object WiiUDisc {
     private const val HEADER_BYTES = 22
 
     fun productCode(file: File): String? = runCatching {
-        RandomAccessFile(file, "r").use { handle ->
+        RomFiles.random(file).use { handle ->
             WiiUMeta.productCode(String(readHeader(handle) ?: return null, Charsets.US_ASCII))
         }
     }.getOrNull()
 
-    private fun readHeader(handle: RandomAccessFile): ByteArray? {
+    private fun readHeader(handle: RandomReader): ByteArray? {
         val start = ByteArray(32)
         if (handle.length() < start.size) {
             return null

@@ -281,6 +281,9 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
         val options = layoutOptions + graphicsOptions + launchProfile.rendererOptions(renderer) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
         val systemDir = withContext(Dispatchers.IO) { Ps1SystemFolder(context, paths.system).systemDirFor(rom) }
+        if (RomPreparer.networkFolder(rom) != null) {
+            Toast.makeText(context, context.getString(R.string.game_network_folder_copy), Toast.LENGTH_LONG).show()
+        }
         state = startGame(rom, descriptor, paths, systemDir, holder, store.takeIf { launchProfile.supportsStates }, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {

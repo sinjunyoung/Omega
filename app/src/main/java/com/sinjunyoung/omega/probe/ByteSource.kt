@@ -1,9 +1,10 @@
 package com.sinjunyoung.omega.probe
 
+import com.sinjunyoung.omega.library.RomFiles
+import com.sinjunyoung.omega.library.ZipNames
 import java.io.Closeable
 import java.io.File
 import java.io.InputStream
-import java.io.RandomAccessFile
 import java.util.zip.ZipFile
 
 interface ByteSource : Closeable {
@@ -18,7 +19,7 @@ interface ByteSource : Closeable {
 }
 
 class FileSource(file: File) : ByteSource {
-    private val handle = RandomAccessFile(file, "r")
+    private val handle = RomFiles.random(file)
 
     override val length: Long = handle.length()
 
@@ -35,18 +36,23 @@ class FileSource(file: File) : ByteSource {
     override fun close() = handle.close()
 }
 
-class ZipEntrySource(file: File, entryName: String) : ByteSource {
-    private val zip = ZipFile(file)
-    private val entry = zip.getEntry(entryName) ?: throw java.io.IOException("$entryName not found")
+/** An entry of a zip, local (through ZipFile) or on a network share (through [ZipNames], as ZipFile needs a local path). */
+class ZipEntrySource(private val file: File, private val entryName: String) : ByteSource {
+    private val zip = if (RomFiles.isNetwork(file)) null else ZipFile(file)
+    private val entry = zip?.let { it.getEntry(entryName) ?: throw java.io.IOException("$entryName not found") }
     private var stream: InputStream? = null
     private var position = 0L
 
-    override val length: Long = entry.size
+    override val length: Long = entry?.size
+        ?: ZipNames.items(file).firstOrNull { it.name == entryName }?.size
+        ?: throw java.io.IOException("$entryName not found")
+
+    private fun openEntry(): InputStream = if (zip != null && entry != null) zip.getInputStream(entry) else ZipNames.open(file, entryName)
 
     override fun read(offset: Long, size: Int): ByteArray {
         if (offset < position || stream == null) {
             stream?.close()
-            stream = zip.getInputStream(entry)
+            stream = openEntry()
             position = 0
         }
         val input = stream ?: return ByteArray(0)
@@ -79,7 +85,7 @@ class ZipEntrySource(file: File, entryName: String) : ByteSource {
 
     override fun close() {
         stream?.close()
-        zip.close()
+        zip?.close()
     }
 }
 

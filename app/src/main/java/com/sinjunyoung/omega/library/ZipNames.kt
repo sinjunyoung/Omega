@@ -2,10 +2,11 @@ package com.sinjunyoung.omega.library
 
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
 
 object ZipNames {
     private const val EOCD = 0x06054b50
@@ -19,10 +20,82 @@ object ZipNames {
     private const val DEFLATED = 8
     private const val LOCAL = 0x04034b50
     private const val LOCAL_SIZE = 30
+    private const val UTF8_FLAG = 0x0800
 
-    private class Entry(val name: String, val method: Int, val compressedSize: Long, val size: Long, val offset: Long)
+    private class Entry(val name: String, val method: Int, val compressedSize: Long, val size: Long, val offset: Long, val utf8: Boolean, val raw: ByteArray)
+
+    /** An entry under the name ZipFile would give it: UTF-8 when the zip says so (flag bit 11), else ISO-8859-1. */
+    class Item(val name: String, val size: Long) {
+        val isDirectory: Boolean get() = name.endsWith('/')
+    }
 
     fun read(file: File): List<String> = entries(file).map { it.name }
+
+    /** Entries of a zip on a network share, which ZipFile cannot open (it needs a local path). */
+    fun items(file: File): List<Item> = entries(file).map { Item(decoded(it), it.size) }
+
+    /** A stream of the entry [name] (as [items] names it), read through [RomFiles] so it works on a share too. */
+    fun open(file: File, name: String): InputStream {
+        val entry = entries(file).firstOrNull { decoded(it) == name } ?: throw IOException("$name not found in ${file.name}")
+        if (entry.method != STORED && entry.method != DEFLATED) {
+            throw IOException("$name: unsupported zip method ${entry.method}")
+        }
+        val reader = RomFiles.random(file)
+        try {
+            val header = ByteArray(LOCAL_SIZE)
+            reader.seek(entry.offset)
+            reader.readFully(header)
+            val local = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+            if (local.getInt(0) != LOCAL) {
+                throw IOException("bad local header: ${file.path}")
+            }
+            val start = entry.offset + LOCAL_SIZE + (local.getShort(26).toInt() and 0xFFFF) + (local.getShort(28).toInt() and 0xFFFF)
+            val raw = RangeStream(reader, start, entry.compressedSize)
+            if (entry.method == STORED) {
+                return raw
+            }
+            val inflater = Inflater(true)
+            return object : InflaterInputStream(raw, inflater, 64 * 1024) {
+                override fun close() {
+                    super.close()
+                    inflater.end()
+                }
+            }
+        } catch (e: Exception) {
+            reader.close()
+            throw e
+        }
+    }
+
+    private fun decoded(entry: Entry): String = if (entry.utf8) String(entry.raw, Charsets.UTF_8) else entry.name
+
+    /** [length] bytes of [reader] from [start]; closing it closes the reader. */
+    private class RangeStream(private val reader: RandomReader, start: Long, length: Long) : InputStream() {
+        private var position = start
+        private val end = start + length
+
+        override fun read(): Int {
+            val one = ByteArray(1)
+            return if (read(one, 0, 1) == 1) one[0].toInt() and 0xFF else -1
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) {
+                return 0
+            }
+            if (position >= end) {
+                return -1
+            }
+            reader.seek(position)
+            val count = reader.read(b, off, minOf(len.toLong(), end - position).toInt())
+            if (count > 0) {
+                position += count
+            }
+            return count
+        }
+
+        override fun close() = reader.close()
+    }
 
     /** Bytes of the first entry whose raw (ISO-8859-1) name matches, or null; read here and not through ZipFile, which refuses zips with duplicate names. */
     fun readEntry(file: File, limit: Int, matches: (String) -> Boolean): ByteArray? {
@@ -30,7 +103,7 @@ object ZipNames {
         if (entry.size > limit || entry.compressedSize > Int.MAX_VALUE || (entry.method != STORED && entry.method != DEFLATED)) {
             return null
         }
-        return RandomAccessFile(file, "r").use { handle ->
+        return RomFiles.random(file).use { handle ->
             val header = ByteArray(LOCAL_SIZE)
             handle.seek(entry.offset)
             handle.readFully(header)
@@ -68,7 +141,7 @@ object ZipNames {
 
     fun hasCompressed(file: File): Boolean = entries(file).any { !it.name.endsWith('/') && it.method != STORED }
 
-    private fun entries(file: File): List<Entry> = RandomAccessFile(file, "r").use { handle ->
+    private fun entries(file: File): List<Entry> = RomFiles.random(file).use { handle ->
         val length = handle.length()
         val tailSize = minOf(length, (EOCD_SIZE + MAX_COMMENT).toLong()).toInt()
         val tail = ByteArray(tailSize)
@@ -102,6 +175,7 @@ object ZipNames {
         val entries = ArrayList<Entry>(minOf(count, 100_000L).toInt())
         var position = 0
         while (position + 46 <= directory.size && buffer.getInt(position) == CENTRAL) {
+            val flags = buffer.getShort(position + 8).toInt() and 0xFFFF
             val method = buffer.getShort(position + 10).toInt() and 0xFFFF
             var compressedSize = buffer.getInt(position + 20).toLong() and 0xFFFFFFFFL
             var uncompressedSize = buffer.getInt(position + 24).toLong() and 0xFFFFFFFFL
@@ -137,7 +211,15 @@ object ZipNames {
                 }
                 extra += 4 + dataSize
             }
-            entries += Entry(String(directory, position + 46, nameLength, Charsets.ISO_8859_1), method, compressedSize, uncompressedSize, localOffset)
+            entries += Entry(
+                String(directory, position + 46, nameLength, Charsets.ISO_8859_1),
+                method,
+                compressedSize,
+                uncompressedSize,
+                localOffset,
+                flags and UTF8_FLAG != 0,
+                directory.copyOfRange(position + 46, position + 46 + nameLength),
+            )
             position += 46 + nameLength + extraLength + commentLength
         }
         entries

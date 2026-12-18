@@ -44,7 +44,7 @@ object RomScanner {
 
     private fun isRomsetDiscFolder(directory: File): Boolean {
         val parent = directory.parentFile ?: return false
-        return ROMSET_ARCHIVES.any { File(parent, "${directory.name}.$it").isFile }
+        return ROMSET_ARCHIVES.any { RomFiles.child(parent, "${directory.name}.$it").isFile }
     }
 
     private val ROMSET_ARCHIVES = listOf("zip", "7z", "ZIP", "7Z")

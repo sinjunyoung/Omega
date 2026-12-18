@@ -226,6 +226,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                     },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_add_network)) },
+                                    onClick = {
+                                        addExpanded = false
+                                        menus.dialog = GameDialog.AddNetwork
+                                    },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_add_files)) },
                                     onClick = {
                                         addExpanded = false

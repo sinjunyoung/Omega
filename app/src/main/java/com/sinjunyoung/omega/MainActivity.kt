@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega
 
+import com.sinjunyoung.omega.net.NetFds
 import android.os.Bundle
 import android.system.Os
 import android.util.Log
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val appContext = applicationContext
         FileLog.start(appContext)
+        NetFds.init(appContext)
         runCatching { Os.setenv("TMPDIR", cacheDir.absolutePath, true) }
         RomClassifier.arcade = { GameDatabase.get(appContext).arcadeKind(it) }
         RomClassifier.romset = { GameDatabase.get(appContext).romsetSystem(it) }

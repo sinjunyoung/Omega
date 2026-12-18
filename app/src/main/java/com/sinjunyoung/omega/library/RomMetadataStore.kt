@@ -4,6 +4,7 @@ import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.GameInfo
 import com.sinjunyoung.omega.gamedb.Identification
 import com.sinjunyoung.omega.gamedb.MatchKind
+import com.sinjunyoung.omega.net.NetPaths
 import org.json.JSONObject
 import java.io.File
 
@@ -12,12 +13,12 @@ class RomMetadataStore(directory: File) {
     private val entries: JSONObject = load()
 
     @Synchronized
-    fun get(rom: File, database: String? = null): RomEntry? {
+    fun get(rom: File, database: String? = null, verify: Boolean = true): RomEntry? {
         val entry = entries.optJSONObject(rom.path) ?: return null
         if (database != null && entry.optString("db") != database) {
             return null
         }
-        if (entry.optInt("version") != VERSION || entry.optLong("size") != rom.length() || entry.optLong("modified") != rom.lastModified()) {
+        if (entry.optInt("version") != VERSION || (verify && (entry.optLong("size") != rom.length() || entry.optLong("modified") != rom.lastModified()))) {
             return null
         }
         val system = GameSystem.entries.firstOrNull { it.name == entry.optString("system") } ?: return null
@@ -78,7 +79,12 @@ class RomMetadataStore(directory: File) {
     }
 
     @Synchronized
-    fun all(): List<RomEntry> = entries.keys().asSequence().toList().mapNotNull { get(File(it)) }
+    fun all(): List<RomEntry> = entries.keys().asSequence().toList().mapNotNull { get(RomFiles.of(it), verify = !NetPaths.isNetwork(it)) }
+
+    /** The entries under [root] as last scanned, for a share that cannot be reached now. */
+    @Synchronized
+    fun under(root: String): List<RomEntry> =
+        entries.keys().asSequence().toList().filter { it.startsWith("$root/") }.mapNotNull { get(RomFiles.of(it), verify = false) }
 
     @Synchronized
     fun save() {

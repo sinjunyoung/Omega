@@ -25,5 +25,8 @@ class AppPaths(context: Context) {
     val thumbnails: File = directory(root, "thumbnails")
     val running: File = directory(cacheRoot, "running")
 
+    /** Copies of network files that are not read in place: folder games and box art. */
+    val network: File = directory(cacheRoot, "network")
+
     private fun directory(base: File, name: String): File = File(base, name).apply { mkdirs() }
 }

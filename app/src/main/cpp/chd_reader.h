@@ -11,6 +11,9 @@ typedef struct omega_chd omega_chd;
 
 omega_chd *omega_chd_open(const char *path);
 
+/* Takes ownership of [fd] (closed on failure too). */
+omega_chd *omega_chd_open_fd(int fd);
+
 int omega_chd_is_cd(const omega_chd *image);
 
 int omega_chd_read_sector(omega_chd *image, uint32_t lba, uint8_t *out);

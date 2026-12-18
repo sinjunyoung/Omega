@@ -1,0 +1,245 @@
+package com.sinjunyoung.omega.net
+
+import android.content.Context
+import android.util.Log
+import com.hierynomus.msdtyp.AccessMask
+import com.hierynomus.msfscc.FileAttributes
+import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation
+import com.hierynomus.msfscc.fileinformation.FileStandardInformation
+import com.hierynomus.mssmb2.SMB2CreateDisposition
+import com.hierynomus.mssmb2.SMB2ShareAccess
+import com.hierynomus.protocol.commons.EnumWithValue
+import com.hierynomus.smbj.SMBClient
+import com.hierynomus.smbj.SmbConfig
+import com.hierynomus.smbj.auth.AuthenticationContext
+import com.hierynomus.smbj.connection.Connection
+import com.hierynomus.smbj.session.Session
+import com.hierynomus.smbj.share.DiskShare
+import java.io.IOException
+import java.util.EnumSet
+import java.util.concurrent.TimeUnit
+
+/** One entry of a share folder. */
+data class NetEntry(val name: String, val directory: Boolean, val length: Long, val modified: Long)
+
+/**
+ * SMB2/3 access through smbj: one signed-in session per added share, opened on first use and
+ * opened again when the server dropped it (Wi-Fi sleep, server restart).
+ */
+object Smb {
+    private const val TAG = "OmegaSmb"
+
+    private val client by lazy {
+        SMBClient(
+            SmbConfig.builder()
+                .withTimeout(20, TimeUnit.SECONDS)
+                .withSoTimeout(20, TimeUnit.SECONDS)
+                .build(),
+        )
+    }
+
+    private class Open(val share: NetShare, val connection: Connection, val session: Session, val disk: DiskShare)
+
+    private val opens = HashMap<String, Open>()
+
+    private val failed = HashMap<String, Pair<Long, Exception>>()
+
+    private const val RETRY_MS = 30_000L
+
+    @Volatile
+    private var appContext: Context? = null
+
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    /** Where local copies of network files go (AppPaths.network). */
+    fun cacheRoot(): java.io.File? = appContext?.let { java.io.File(it.cacheDir, "network") }
+
+    @Volatile
+    private var known: List<NetShare>? = null
+
+    /** The added share a virtual path belongs to. */
+    fun shareOf(id: String): NetShare? {
+        val shares = known ?: appContext?.let { NetShares(it).all() }?.also { known = it } ?: return null
+        return shares.firstOrNull { it.id == id }
+    }
+
+    /** Called when the added shares changed: closes the sessions of shares no longer in [keep]. */
+    fun forget(keep: Set<String>) {
+        known = null
+        synchronized(opens) { failed.clear() }
+        val dropped = synchronized(opens) {
+            opens.keys.filter { it !in keep }.mapNotNull { opens.remove(it) }
+        }
+        dropped.forEach(::close)
+    }
+
+    /** Signs in to [share] and lists its folder, to check what the user typed. */
+    fun test(share: NetShare): List<NetEntry> {
+        val open = connect(share)
+        try {
+            return listIn(open.disk, share.remotePath(""))
+        } finally {
+            close(open)
+        }
+    }
+
+    fun list(share: NetShare, relative: String): List<NetEntry> = withShare(share) { listIn(it, share.remotePath(relative)) }
+
+    /** The entry at [relative], or null when there is none. */
+    fun stat(share: NetShare, relative: String): NetEntry? = withShare(share) { disk ->
+        val path = share.remotePath(relative)
+        if (path.isEmpty()) {
+            return@withShare NetEntry(share.share, true, 0, 0)
+        }
+        val info = try {
+            disk.getFileInformation(path)
+        } catch (e: com.hierynomus.mssmb2.SMBApiException) {
+            return@withShare null
+        }
+        NetEntry(
+            name = path.substringAfterLast('/'),
+            directory = EnumWithValue.EnumUtils.isSet(info.basicInformation.fileAttributes, FileAttributes.FILE_ATTRIBUTE_DIRECTORY),
+            length = info.standardInformation.endOfFile,
+            modified = info.basicInformation.lastWriteTime.toEpochMillis(),
+        )
+    }
+
+    /** Opens [relative] for reading; reads go through the returned file's block cache. */
+    fun open(share: NetShare, relative: String): NetFile = NetFile(share, relative)
+
+    internal class Handle(val file: com.hierynomus.smbj.share.File, val length: Long)
+
+    internal fun openHandle(share: NetShare, relative: String): Handle = withShare(share) { disk ->
+        val file = disk.openFile(
+            share.remotePath(relative),
+            EnumSet.of(AccessMask.GENERIC_READ),
+            null,
+            SMB2ShareAccess.ALL,
+            SMB2CreateDisposition.FILE_OPEN,
+            null,
+        )
+        Handle(file, file.getFileInformation(FileStandardInformation::class.java).endOfFile)
+    }
+
+    /** Runs [action] on the share's session, signing in again once when the old session is gone. */
+    private fun <T> withShare(share: NetShare, action: (DiskShare) -> T): T {
+        val first = session(share)
+        return try {
+            action(first.disk)
+        } catch (e: Exception) {
+            if (!isDisconnect(e, first)) {
+                throw e
+            }
+            Log.w(TAG, "${share.label}: reconnecting after ${e.javaClass.simpleName}: ${e.message}")
+            drop(share.id, first)
+            action(session(share).disk)
+        }
+    }
+
+    // An SMBApiException is the server's answer (no such file, access denied): the session is fine.
+    private fun isDisconnect(e: Exception, open: Open): Boolean = when {
+        e is com.hierynomus.mssmb2.SMBApiException -> false
+        !open.connection.isConnected || !open.disk.isConnected -> true
+        else -> e is com.hierynomus.protocol.transport.TransportException ||
+            e.cause is com.hierynomus.protocol.transport.TransportException ||
+            e is com.hierynomus.smbj.common.SMBRuntimeException
+    }
+
+    private fun session(share: NetShare): Open {
+        synchronized(opens) {
+            val current = opens[share.id]
+            if (current != null && current.share == share && current.connection.isConnected && current.disk.isConnected) {
+                return current
+            }
+            current?.let {
+                opens.remove(share.id)
+                close(it)
+            }
+            // A server that just did not answer is not tried again for a while: the scan, box art and
+            // the home screen would each wait out the connect timeout for every folder of it.
+            failed[share.id]?.let { (time, error) ->
+                if (System.currentTimeMillis() - time < RETRY_MS) {
+                    throw NetException(NetException.Reason.HOST, error)
+                }
+            }
+            return try {
+                connect(share).also {
+                    opens[share.id] = it
+                    failed.remove(share.id)
+                }
+            } catch (e: NetException) {
+                if (e.reason == NetException.Reason.HOST) {
+                    failed[share.id] = System.currentTimeMillis() to e
+                }
+                throw e
+            }
+        }
+    }
+
+    private fun drop(id: String, open: Open) {
+        synchronized(opens) {
+            if (opens[id] === open) {
+                opens.remove(id)
+            }
+        }
+        close(open)
+    }
+
+    private fun connect(share: NetShare): Open {
+        val connection = try {
+            client.connect(share.host)
+        } catch (e: IOException) {
+            throw NetException(NetException.Reason.HOST, e)
+        }
+        try {
+            val auth = if (share.guest) {
+                AuthenticationContext.guest()
+            } else {
+                AuthenticationContext(share.user, share.password.toCharArray(), share.domain.ifEmpty { null })
+            }
+            val session = try {
+                connection.authenticate(auth)
+            } catch (e: Exception) {
+                throw NetException(NetException.Reason.LOGIN, e)
+            }
+            val disk = try {
+                session.connectShare(share.share) as? DiskShare ?: throw IOException("${share.share} is not a disk share")
+            } catch (e: Exception) {
+                throw NetException(NetException.Reason.SHARE, e)
+            }
+            Log.i(TAG, "connected ${share.label} (${connection.negotiatedProtocol.dialect})")
+            return Open(share, connection, session, disk)
+        } catch (e: Exception) {
+            runCatching { connection.close() }
+            throw e
+        }
+    }
+
+    private fun close(open: Open) {
+        runCatching { open.disk.close() }
+        runCatching { open.session.close() }
+        runCatching { open.connection.close() }
+    }
+
+    private fun listIn(disk: DiskShare, path: String): List<NetEntry> =
+        disk.list(path).asSequence()
+            .filter { it.fileName != "." && it.fileName != ".." }
+            .map(::entryOf)
+            .toList()
+
+    private fun entryOf(info: FileIdBothDirectoryInformation) = NetEntry(
+        name = info.fileName,
+        directory = EnumWithValue.EnumUtils.isSet(info.fileAttributes, FileAttributes.FILE_ATTRIBUTE_DIRECTORY),
+        length = info.endOfFile,
+        modified = info.lastWriteTime.toEpochMillis(),
+    )
+
+    const val BLOCK_SIZE = 1 shl 20
+}
+
+/** Why connecting to a share failed, for a message the user can act on. */
+class NetException(val reason: Reason, cause: Throwable) : IOException(cause.message, cause) {
+    enum class Reason { HOST, LOGIN, SHARE }
+}

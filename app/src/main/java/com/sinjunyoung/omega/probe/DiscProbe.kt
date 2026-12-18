@@ -1,9 +1,9 @@
 package com.sinjunyoung.omega.probe
 
+import com.sinjunyoung.omega.library.RomFiles
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.ScanLog
 import java.io.File
-import java.io.RandomAccessFile
 
 data class DiscInfo(
     val system: GameSystem,
@@ -36,17 +36,17 @@ object DiscProbe {
     fun firstDisc(m3u: File): File? = discsOf(m3u).firstOrNull()
 
     fun discsOf(m3u: File): List<File> = try {
-        m3u.readLines()
+        RomFiles.readLines(m3u)
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .map { File(m3u.parentFile, it) }
+            .map { RomFiles.child(m3u.parentFile, it) }
     } catch (e: Exception) {
         ScanLog.failed("m3u read", m3u, e)
         emptyList()
     }
 
     fun cueTracks(cue: File): List<String> = try {
-        cue.readLines().mapNotNull { line ->
+        RomFiles.readLines(cue).mapNotNull { line ->
             Regex("^\\s*FILE\\s+\"?(.+?)\"?\\s+\\S+\\s*$", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1)
         }
     } catch (e: Exception) {
@@ -86,13 +86,13 @@ object DiscProbe {
     }
 
     private fun gdi(file: File): DiscImage? {
-        val line = file.readLines().drop(1).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        val line = RomFiles.readLines(file).drop(1).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
         val parts = Regex("\"[^\"]*\"|\\S+").findAll(line).map { it.value.trim('"') }.toList()
         if (parts.size < 5) {
             return null
         }
         val sectorSize = parts[3].toIntOrNull() ?: return null
-        val track = File(file.parentFile, parts[4]).takeIf { it.isFile } ?: return null
+        val track = RomFiles.child(file.parentFile, parts[4]).takeIf { it.isFile } ?: return null
         return RawImage(track, sectorSize, if (sectorSize == 2352) 16 else 0)
     }
 
@@ -113,7 +113,7 @@ object DiscProbe {
     }
 
     private fun pbp(file: File): DiscInfo? {
-        RandomAccessFile(file, "r").use { handle ->
+        RomFiles.random(file).use { handle ->
             val header = ByteArray(0x28)
             handle.readFully(header)
             if (header.ascii(0, 4) != "\u0000PBP") {

@@ -127,7 +127,7 @@ object FolderGames {
         if (isFolderGame(rom)) {
             val name = if (rom.system == GameSystem.EASYRPG) EASYRPG_INI else RGSS_INI
             val ini = rom.file.parentFile?.listFiles()?.firstOrNull { it.isFile && it.name.lowercase() == name } ?: return null
-            return if (ini.length() <= INI_LIMIT) ini.readBytes() else null
+            return if (ini.length() <= INI_LIMIT) RomFiles.readBytes(ini) else null
         }
         val target = if (rom.system == GameSystem.EASYRPG) {
             val names = ZipNames.read(rom.file).map { it.replace('\\', '/') }.filter { !it.endsWith('/') }
@@ -166,7 +166,7 @@ object FolderGames {
     fun isPc98Disk(file: File): Boolean = file.extension.lowercase() in pc98Disks
 
     fun isPc98Command(file: File): Boolean = file.extension.lowercase() == PC98_COMMAND && file.length() < 4096 &&
-        runCatching { file.readText().trimStart().startsWith("np2kai", ignoreCase = true) }
+        runCatching { RomFiles.readText(file).trimStart().startsWith("np2kai", ignoreCase = true) }
             .onFailure { ScanLog.failed("pc98 command read", file, it) }
             .getOrDefault(false)
 
@@ -194,7 +194,7 @@ object FolderGames {
             ?: disks.minByOrNull { it.name.lowercase() }
 
     private fun commandDisks(command: File): List<String> =
-        Regex("\"([^\"]+)\"").findAll(runCatching { command.readText() }.onFailure { ScanLog.failed("pc98 command read", command, it) }.getOrDefault(""))
+        Regex("\"([^\"]+)\"").findAll(runCatching { RomFiles.readText(command) }.onFailure { ScanLog.failed("pc98 command read", command, it) }.getOrDefault(""))
             .map { it.groupValues[1].substringAfterLast('/').substringAfterLast('\\').lowercase() }
             .toList()
 

@@ -1,9 +1,9 @@
 package com.sinjunyoung.omega.probe
 
+import com.sinjunyoung.omega.library.RomFiles
 import com.sinjunyoung.omega.library.ZipNames
 import android.util.Log
 import java.io.File
-import java.io.RandomAccessFile
 
 /**
  * PlayStation Vita games: a VPK or zip with the game's folder (eboot.bin and sce_sys/param.sfo, at its root or in
@@ -31,6 +31,9 @@ object VitaContent {
 
     fun isEboot(file: File): Boolean = file.name.equals(EBOOT, ignoreCase = true) && paramOf(file)?.isFile == true
 
+    /** An eboot.bin by name only (no file access): a Vita game kept as a folder. */
+    fun isEbootPath(file: File): Boolean = file.name.equals(EBOOT, ignoreCase = true)
+
     /** A Vita game's own PKG: content type 0x15 with category gd (an update is 0x15 too, with gp; DLC is 0x16). */
     fun isGamePkg(file: File): Boolean = pkgSfo(file)?.let { ParamSfo.parse(it)["CATEGORY"]?.startsWith("gd") } == true
 
@@ -39,7 +42,7 @@ object VitaContent {
      * (0x15). The header is big-endian: info_offset at 8, info_count at 12; each item is type, size, then its data.
      */
     private fun pkgSfo(file: File): ByteArray? = runCatching {
-        RandomAccessFile(file, "r").use { pkg ->
+        RomFiles.random(file).use { pkg ->
             if (pkg.length() < PKG_HEADER || pkg.readInt() != PKG_MAGIC) {
                 return@use null
             }
@@ -90,7 +93,7 @@ object VitaContent {
         }
         val folder = file.name.equals(EBOOT, ignoreCase = true)
         val data = if (folder) {
-            sceSys(file, "param.sfo")?.takeIf { it.length() <= PARAM_LIMIT }?.readBytes()
+            sceSys(file, "param.sfo")?.takeIf { it.length() <= PARAM_LIMIT }?.let(RomFiles::readBytes)
         } else {
             ZipNames.readEntry(file, PARAM_LIMIT) { isGameEntry(it, PARAM) }
                 ?: ZipNames.readEntry(file, PARAM_LIMIT) { it.replace('\\', '/').lowercase().endsWith(PARAM) }
@@ -101,7 +104,7 @@ object VitaContent {
         }
         val icon = runCatching {
             if (folder) {
-                sceSys(file, "icon0.png")?.takeIf { it.length() <= ICON_LIMIT }?.readBytes()
+                sceSys(file, "icon0.png")?.takeIf { it.length() <= ICON_LIMIT }?.let(RomFiles::readBytes)
             } else {
                 ZipNames.readEntry(file, ICON_LIMIT) { isGameEntry(it, ICON) }
                     ?: ZipNames.readEntry(file, ICON_LIMIT) { it.replace('\\', '/').lowercase().endsWith(ICON) }

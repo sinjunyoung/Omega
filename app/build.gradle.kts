@@ -77,6 +77,10 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+        resources {
+            // smbj's Bouncy Castle jar is a multi-release jar with an OSGi manifest per Java version.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
     }
 
     buildFeatures {
@@ -112,6 +116,7 @@ dependencies {
     implementation(libs.androidsvg)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.lottie)
+    implementation(libs.smbj)
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)
 }

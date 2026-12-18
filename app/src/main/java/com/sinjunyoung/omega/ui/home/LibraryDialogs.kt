@@ -18,12 +18,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.home.TileSize
+import com.sinjunyoung.omega.net.NetShare
 
 @Composable
 fun LibraryFoldersDialog(
     folders: List<String>,
+    networks: List<NetShare>,
     onAdd: () -> Unit,
+    onAddNetwork: () -> Unit,
     onRemove: (String) -> Unit,
+    onRemoveNetwork: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -34,7 +38,7 @@ fun LibraryFoldersDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (folders.isEmpty()) {
+                if (folders.isEmpty() && networks.isEmpty()) {
                     Text(stringResource(R.string.home_folders_empty))
                 }
                 for (folder in folders) {
@@ -43,9 +47,20 @@ fun LibraryFoldersDialog(
                         TextButton(onClick = { onRemove(folder) }) { Text(stringResource(R.string.home_folder_remove)) }
                     }
                 }
+                for (network in networks) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(network.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { onRemoveNetwork(network.id) }) { Text(stringResource(R.string.home_folder_remove)) }
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = onAdd) { Text(stringResource(R.string.home_add_folder)) } },
+        confirmButton = {
+            Row {
+                TextButton(onClick = onAddNetwork) { Text(stringResource(R.string.home_add_network)) }
+                TextButton(onClick = onAdd) { Text(stringResource(R.string.home_add_folder)) }
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) } },
     )
 }

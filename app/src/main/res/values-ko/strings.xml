@@ -561,4 +561,19 @@
     <string name="video_default">기본값</string>
     <string name="video_on">켜짐</string>
     <string name="video_off">꺼짐</string>
+    <string name="home_add_network">네트워크 폴더 추가</string>
+    <string name="network_add_title">네트워크 폴더 (삼바)</string>
+    <string name="network_host">서버 (IP 또는 이름)</string>
+    <string name="network_share">공유 폴더 이름</string>
+    <string name="network_folder">안쪽 폴더 (선택)</string>
+    <string name="network_user">사용자 (비우면 게스트)</string>
+    <string name="network_password">비밀번호</string>
+    <string name="network_hint">윈도우 공유 폴더나 NAS를 추가해요. 서버 칸에 smb://서버/공유/폴더 주소를 붙여 넣어도 돼요.</string>
+    <string name="network_checking">연결하는 중…</string>
+    <string name="network_add">추가</string>
+    <string name="network_error_host">서버에 연결할 수 없어요. 주소와 같은 네트워크에 있는지 확인해 주세요.</string>
+    <string name="network_error_login">로그인하지 못했어요. 사용자와 비밀번호를 확인해 주세요.</string>
+    <string name="network_error_share">공유 폴더를 찾을 수 없거나 이 계정으로 열 수 없어요.</string>
+    <string name="network_error_folder">공유 폴더 안에서 그 폴더를 찾을 수 없어요.</string>
+    <string name="game_network_folder_copy">네트워크 폴더에 폴더째 있는 게임이라 기기로 복사한 다음 실행해요. zip으로 묶어 두면 복사 없이 바로 실행돼요.</string>
 </resources>

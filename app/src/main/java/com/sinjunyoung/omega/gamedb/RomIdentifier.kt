@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.gamedb
 
+import com.sinjunyoung.omega.library.RomFiles
 import android.graphics.Bitmap
 import android.util.Log
 import com.sinjunyoung.omega.core.GameSystem
@@ -136,7 +137,7 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
         if (file.length() > ICON_LIMIT) {
             return null
         }
-        val (width, height, pixels) = WiiUMeta.decodeTga(file.readBytes()) ?: return null
+        val (width, height, pixels) = WiiUMeta.decodeTga(RomFiles.readBytes(file)) ?: return null
         val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
         return ByteArrayOutputStream().use { output ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)

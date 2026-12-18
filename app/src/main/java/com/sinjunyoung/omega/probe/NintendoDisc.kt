@@ -1,9 +1,10 @@
 package com.sinjunyoung.omega.probe
 
+import com.sinjunyoung.omega.library.RomFiles
+import com.sinjunyoung.omega.library.RandomReader
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.ScanLog
 import java.io.File
-import java.io.RandomAccessFile
 import java.util.zip.Inflater
 
 object NintendoDisc {
@@ -16,7 +17,7 @@ object NintendoDisc {
     private val gameId = Regex("^[A-Z0-9]{4}")
 
     fun probe(file: File): DiscInfo? = try {
-        RandomAccessFile(file, "r").use { handle ->
+        RomFiles.random(file).use { handle ->
             val header = when (file.extension.lowercase()) {
                 "rvz", "wia" -> wia(handle)
                 "gcz" -> gcz(handle)
@@ -38,7 +39,7 @@ object NintendoDisc {
         null
     }
 
-    private fun read(handle: RandomAccessFile, offset: Long, size: Int): ByteArray? {
+    private fun read(handle: RandomReader, offset: Long, size: Int): ByteArray? {
         if (offset < 0 || offset + size > handle.length()) {
             return null
         }
@@ -48,7 +49,7 @@ object NintendoDisc {
         return buffer
     }
 
-    private fun wia(handle: RandomAccessFile): ByteArray? {
+    private fun wia(handle: RandomReader): ByteArray? {
         val magic = read(handle, 0, 4)?.ascii(0, 3) ?: return null
         if (magic != "WIA" && magic != "RVZ") {
             return null
@@ -56,7 +57,7 @@ object NintendoDisc {
         return read(handle, 0x58, HEADER_SIZE)
     }
 
-    private fun gcz(handle: RandomAccessFile): ByteArray? {
+    private fun gcz(handle: RandomReader): ByteArray? {
         val header = read(handle, 0, 0x20) ?: return null
         if (header.u32le(0) != GCZ_MAGIC) {
             return null
@@ -88,7 +89,7 @@ object NintendoDisc {
         }
     }
 
-    private fun ciso(handle: RandomAccessFile): ByteArray? {
+    private fun ciso(handle: RandomReader): ByteArray? {
         val header = read(handle, 0, 8) ?: return null
         if (header.ascii(0, 4) != "CISO") {
             return null
@@ -96,7 +97,7 @@ object NintendoDisc {
         return read(handle, 0x8000, HEADER_SIZE)
     }
 
-    private fun wbfs(handle: RandomAccessFile): ByteArray? {
+    private fun wbfs(handle: RandomReader): ByteArray? {
         val header = read(handle, 0, 12) ?: return null
         if (header.ascii(0, 4) != "WBFS") {
             return null

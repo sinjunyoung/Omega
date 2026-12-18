@@ -1,5 +1,8 @@
 package com.sinjunyoung.omega.library
 
+import com.sinjunyoung.omega.net.NetCache
+import com.sinjunyoung.omega.net.Smb
+import com.sinjunyoung.omega.net.SmbFile
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -16,8 +19,22 @@ object LocalBoxart {
 
     fun find(rom: RomEntry): File? {
         val images = index(rom)?.images ?: return null
-        return names(rom).firstNotNullOfOrNull { images[it] }
+        val image = names(rom).firstNotNullOfOrNull { images[it] } ?: return null
+        // Images are decoded from a local path: one beside a game on a share is copied once, by
+        // [prepare] during the scan or here off the main thread (no network I/O on it).
+        val network = image as? SmbFile ?: return image
+        val cache = Smb.cacheRoot() ?: return null
+        return if (onMainThread()) NetCache.cachedFile(network, cache, BOXART_CACHE) else NetCache.copyFile(network, cache, BOXART_CACHE)
     }
+
+    /** Reads the boxart folders of games on a share and copies their images, so the home screen finds them without network access. */
+    fun prepare(roms: List<RomEntry>) {
+        roms.filter { RomFiles.isNetwork(it.file) }.forEach { rom -> runCatching { find(rom) } }
+    }
+
+    private fun onMainThread(): Boolean = android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
+
+    private const val BOXART_CACHE = "boxart"
 
     private fun names(rom: RomEntry): List<String> = listOfNotNull(
         rom.title,
@@ -27,6 +44,9 @@ object LocalBoxart {
 
     private fun index(rom: RomEntry): Index? {
         val container = FolderGames.container(rom) ?: return null
+        if (onMainThread() && RomFiles.isNetwork(container)) {
+            return folders[container.path]
+        }
         return folders.getOrPut(container.path) { Index(read(container)) }
     }
 

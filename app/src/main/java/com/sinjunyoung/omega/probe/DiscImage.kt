@@ -1,8 +1,8 @@
 package com.sinjunyoung.omega.probe
 
+import com.sinjunyoung.omega.library.RomFiles
 import java.io.Closeable
 import java.io.File
-import java.io.RandomAccessFile
 import java.util.zip.Inflater
 
 interface DiscImage : Closeable {
@@ -12,7 +12,7 @@ interface DiscImage : Closeable {
         private val sync = byteArrayOf(0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0)
 
         fun openIso(file: File): DiscImage {
-            val head = RandomAccessFile(file, "r").use { handle ->
+            val head = RomFiles.random(file).use { handle ->
                 ByteArray(16).also { if (handle.length() >= 16) handle.readFully(it) }
             }
             return if (head.copyOf(12).contentEquals(sync)) {
@@ -26,11 +26,11 @@ interface DiscImage : Closeable {
         fun openCue(cue: File): DiscImage? {
             var dataFile: File? = null
             var mode: String? = null
-            for (line in cue.readLines()) {
+            for (line in RomFiles.readLines(cue)) {
                 val trimmed = line.trim()
                 if (trimmed.startsWith("FILE", ignoreCase = true) && dataFile == null) {
                     val name = Regex("FILE\\s+\"?(.+?)\"?\\s+\\S+$", RegexOption.IGNORE_CASE).find(trimmed)?.groupValues?.get(1)
-                    dataFile = name?.let { File(cue.parentFile, it) }
+                    dataFile = name?.let { RomFiles.child(cue.parentFile, it) }
                 } else if (trimmed.startsWith("TRACK", ignoreCase = true) && mode == null) {
                     mode = trimmed.split(Regex("\\s+")).getOrNull(2)?.uppercase()
                 }
@@ -48,7 +48,7 @@ interface DiscImage : Closeable {
 }
 
 class RawImage(file: File, private val sectorSize: Int, private val dataOffset: Int) : DiscImage {
-    private val handle = RandomAccessFile(file, "r")
+    private val handle = RomFiles.random(file)
 
     override fun sector(lba: Long): ByteArray? {
         val position = lba * sectorSize + dataOffset
@@ -65,7 +65,7 @@ class RawImage(file: File, private val sectorSize: Int, private val dataOffset: 
 }
 
 class CsoImage(file: File) : DiscImage {
-    private val handle = RandomAccessFile(file, "r")
+    private val handle = RomFiles.random(file)
     private val blockSize: Int
     private val align: Int
     private val blocks: Int

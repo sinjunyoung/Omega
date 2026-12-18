@@ -28,7 +28,12 @@ add_library(omega_libretro SHARED
 add_library(omega_tmpfile SHARED tmpfile_shim.c)
 target_link_options(omega_tmpfile PRIVATE "-Wl,-z,global")
 
-add_dependencies(omega_libretro omega_tmpfile)
+add_library(omega_netfs SHARED netfs_shim.c)
+target_compile_options(omega_netfs PRIVATE -U_FORTIFY_SOURCE)
+target_link_options(omega_netfs PRIVATE "-Wl,-z,global")
+target_link_libraries(omega_netfs PRIVATE log)
+
+add_dependencies(omega_libretro omega_tmpfile omega_netfs)
 
 target_compile_definitions(omega_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR VK_NO_PROTOTYPES)
 
