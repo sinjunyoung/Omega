@@ -52,7 +52,21 @@ EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nint
 # meta.xml both carry; GameTDB's six-character IDs add the maker code (ALZP01), which neither does on its own.
 SERIAL_LENGTH = {"WIIU": 4}
 # GameTDB names the Wii U discs its own way (a colon, no language tags), so their box art is found by title and region.
-THUMB_BY_TITLE = {"WIIU"}
+THUMB_BY_TITLE = {"WIIU", "NGP", "NGPC"}
+# Titles No-Intro renamed after libretro-thumbnails named its images: dat title -> image title.
+THUMB_TITLE_ALIASES = {
+    "NGPC": {
+        "Fatal Fury - First Contact - Pocket Fighting Series": "Fatal Fury F-Contact - Pocket Fighting Series",
+        "Neo 21 - Pocket Casino Series": "Neo 21 - Real Casino Series",
+        "Neo Baccarat - Pocket Casino Series": "Neo Baccarat - Real Casino Series",
+        "Neo Cherry Master Color - Pocket Casino Series": "Neo Cherry Master Color - Real Casino Series",
+        "Neo Dragon's Wild - Pocket Casino Series": "Neo Dragon's Wild - Real Casino Series",
+        "Neo Mystery Bonus - Pocket Casino Series": "Neo Mystery Bonus - Real Casino Series",
+        "Neo Turf Masters - Pocket Sports Series": "Neo Turf Masters",
+        "Pachi-Slot Aruze Oukoku - Porcano 2": "Pachi-Slot Aruze Oukoku Pocket - Porcano 2",
+        "Pachi-Slot Aruze Oukoku Pocket - Ohanabi": "Pachi-Slot Aruze Oukoku Pocket - Oohanabi",
+    },
+}
 REDUMP_FILES = {"PS2": "redump_ps2.csv", "SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
 NINTENDO_DISC = {"GC", "WII"}
 NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "hod2bios": "NAOMI", "naomi2": "NAOMI2"}
@@ -173,15 +187,21 @@ def load_dat(source, builder):
     for system, dat, repo in sources:
         thumbs = set((source / "thumbs" / f"{repo}.txt").read_text(encoding="utf-8").splitlines())
         by_title = {}
+        any_region = {}
+        aliases = THUMB_TITLE_ALIASES.get(system, {})
         if system in THUMB_BY_TITLE:
-            for thumb in sorted(thumbs):
+            # Same title and region first; then the same title in any region, a release before a demo or beta.
+            for thumb in sorted(thumbs, key=lambda value: (bool(BAD_TAGS.search(value)), value)):
                 by_title.setdefault((name_key(base_title(thumb)), region_of(thumb, None)), thumb)
+                any_region.setdefault(name_key(base_title(thumb)), thumb)
         with open(source / "dat" / f"{dat}.tsv", encoding="utf-8") as handle:
             for row in csv.DictReader(handle, delimiter="\t"):
                 name = row["name"]
                 thumb = thumb_name(name)
-                if thumb not in thumbs:
-                    thumb = by_title.get((name_key(base_title(name)), region_of(name, row["region"])))
+                if thumb not in thumbs and system in THUMB_BY_TITLE:
+                    title = base_title(name)
+                    key = name_key(aliases.get(title, title))
+                    thumb = by_title.get((key, region_of(name, row["region"]))) or any_region.get(key)
                 game_id = builder.add_game(system, name, row["region"], thumb=thumb if thumb in thumbs else None)
                 builder.add_name(system, base_title(name), game_id)
                 for serial in row["serials"].split():
