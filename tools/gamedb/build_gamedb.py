@@ -37,6 +37,7 @@ SYSTEMS = {
     "DC": ("Sega - Dreamcast", "Sega_-_Dreamcast"),
     "GC": ("Nintendo - GameCube", "Nintendo_-_GameCube"),
     "WII": ("Nintendo - Wii", "Nintendo_-_Wii"),
+    "WIIU": ("Nintendo - Wii U", "Nintendo_-_Wii_U"),
     "XBOX": ("Microsoft - Xbox", "Microsoft_-_Xbox"),
     "MSX": ("Microsoft - MSX", "Microsoft_-_MSX"),
     "WS": ("Bandai - WonderSwan", "Bandai_-_WonderSwan"),
@@ -45,7 +46,12 @@ SYSTEMS = {
     "NGPC": ("SNK - Neo Geo Pocket Color", "SNK_-_Neo_Geo_Pocket_Color"),
 }
 # Systems whose games come from more than one dat; Omega's MSX holds MSX and MSX2 games because a ROM does not say which it needs.
-EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")]}
+EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nintendo - Wii U (Digital)", "Nintendo_-_Wii_U")]}
+# Wii U games are looked up by the four-character product code (ALZP of WUP-P-ALZP), which the disc header and
+# meta.xml both carry; GameTDB's six-character IDs add the maker code (ALZP01), which neither does on its own.
+SERIAL_LENGTH = {"WIIU": 4}
+# GameTDB names the Wii U discs its own way (a colon, no language tags), so their box art is found by title and region.
+THUMB_BY_TITLE = {"WIIU"}
 REDUMP_FILES = {"PS2": "redump_ps2.csv", "SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
 NINTENDO_DISC = {"GC", "WII"}
 NAOMI_BIOS = {"naomi": "NAOMI", "naomi-ko-h": "NAOMI", "naomi-jp-d": "NAOMI", "f355bios": "NAOMI", "f355dlx": "NAOMI", "airlbios": "NAOMI", "hod2bios": "NAOMI", "naomi2": "NAOMI2"}
@@ -77,6 +83,11 @@ def name_key(text):
 def id_key(value):
     value = re.sub(r"[^A-Z0-9]", "", value.upper())
     return value[2:] if value.startswith("GM") and len(value) > 8 else value
+
+
+def system_id(system, value):
+    key = id_key(value)
+    return key[:SERIAL_LENGTH[system]] if system in SERIAL_LENGTH else key
 
 
 def disc_serial(system, value):
@@ -160,14 +171,20 @@ def load_dat(source, builder):
     sources += [(system, dat, repo) for system, extra in EXTRA_DATS.items() for dat, repo in extra]
     for system, dat, repo in sources:
         thumbs = set((source / "thumbs" / f"{repo}.txt").read_text(encoding="utf-8").splitlines())
+        by_title = {}
+        if system in THUMB_BY_TITLE:
+            for thumb in sorted(thumbs):
+                by_title.setdefault((name_key(base_title(thumb)), region_of(thumb, None)), thumb)
         with open(source / "dat" / f"{dat}.tsv", encoding="utf-8") as handle:
             for row in csv.DictReader(handle, delimiter="\t"):
                 name = row["name"]
                 thumb = thumb_name(name)
+                if thumb not in thumbs:
+                    thumb = by_title.get((name_key(base_title(name)), region_of(name, row["region"])))
                 game_id = builder.add_game(system, name, row["region"], thumb=thumb if thumb in thumbs else None)
                 builder.add_name(system, base_title(name), game_id)
                 for serial in row["serials"].split():
-                    builder.add_id(system, "id", serial, game_id)
+                    builder.add_id(system, "id", system_id(system, serial), game_id)
                 for crc in row["crcs"].split():
                     builder.by_crc[(system, crc)].append(game_id)
 
@@ -298,6 +315,30 @@ def load_wiitdb(source, builder):
             builder.set_korean(game_id, str(name).strip())
 
 
+TDB_REGIONS = {"NTSC-U": "USA", "PAL": "Europe", "PAL-R": "Europe", "NTSC-J": "Japan"}
+
+
+def load_wiiutdb(source, builder):
+    """GameTDB's Wii U list: product codes for the eShop titles too, which the No-Intro dat names but does not number."""
+    by_title = {}
+    for game in builder.games:
+        if game["system"] == "WIIU":
+            by_title.setdefault((name_key(game["title"]), game["region"]), game["id"])
+    sheet = openpyxl.load_workbook(source / "wiiutdb.xlsx", read_only=True).worksheets[0]
+    for row in list(sheet.iter_rows(values_only=True))[1:]:
+        code = str(row[0] or "")[:4].upper()
+        name, name_en, region = (str(row[1] or "").strip(), str(row[2] or "").strip(), TDB_REGIONS.get(str(row[8] or "")))
+        if not VALID_CODE.match(code) or not (name_en or name):
+            continue
+        game_id = builder.by_id.get(("WIIU", code)) or by_title.get((name_key(name_en), region))
+        if game_id is None:
+            game_id = builder.add_game("WIIU", f"{name_en or name} ({region})" if region else name_en or name, region)
+            builder.add_name("WIIU", name_en or name, game_id)
+        builder.add_id("WIIU", "id", code, game_id)
+        if name:
+            builder.add_name("WIIU", name, game_id)
+
+
 def fill_thumbnails(builder):
     best = {}
     for game in builder.games:
@@ -313,7 +354,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "XBOX": "ko_titles_xbox.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NGP": "ko_titles_ngp.tsv", "NGPC": "ko_titles_ngp.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "WIIU": "ko_titles_wiiu.tsv", "XBOX": "ko_titles_xbox.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NGP": "ko_titles_ngp.tsv", "NGPC": "ko_titles_ngp.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
 
 
 def load_title_file(path):
@@ -559,7 +600,7 @@ def apply_meta(builder, meta, game_id, developer=None, publisher=None, year=None
         game["genres"] = meta.genre_codes(genre)
 
 
-TDB_FILES = {"nds_dstdb.xlsx": "NDS", "3dstdb.xlsx": "N3DS", "wiitdb.xlsx": None}
+TDB_FILES = {"nds_dstdb.xlsx": "NDS", "3dstdb.xlsx": "N3DS", "wiitdb.xlsx": None, "wiiutdb.xlsx": "WIIU"}
 KOREAN_META_SHEETS = {"PlayStation": "PS1", "PSP": "PSP"}
 
 
@@ -599,7 +640,7 @@ def load_meta_libretro(source, builder, meta):
                 if row["kind"] == "crc":
                     targets = [g for family in families for g in builder.by_crc.get((family, row["key"]), [])]
                 else:
-                    found = builder.by_id.get((system, id_key(row["key"])))
+                    found = builder.by_id.get((system, system_id(system, row["key"])))
                     targets = [found] if found else []
                 for game_id in targets:
                     apply_meta(builder, meta, game_id, row["developer"], row["publisher"], row["releaseyear"], row["genre"])
@@ -696,6 +737,7 @@ def build(source, output):
     load_redump(source, builder)
     load_pcsx2_index(source, builder)
     load_wiitdb(source, builder)
+    load_wiiutdb(source, builder)
     apply_korean_by_name(source, builder)
     load_arcade(source, builder)
     load_naomi(source, builder)

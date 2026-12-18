@@ -23,12 +23,14 @@ SYSTEMS = {
     "DC": "Sega - Dreamcast",
     "GC": "Nintendo - GameCube",
     "WII": "Nintendo - Wii",
+    "WIIU": "Nintendo - Wii U",
     "MSX": ("Microsoft - MSX", "Microsoft - MSX2", "Microsoft - MSX 2"),
     "WS": "Bandai - WonderSwan",
     "WSC": "Bandai - WonderSwan Color",
     "NGP": "SNK - Neo Geo Pocket",
     "NGPC": "SNK - Neo Geo Pocket Color",
 }
+MAIN_DAT_META = {"WIIU"}
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|(\()|(\))|([^\s()"]+)')
 
 
@@ -93,6 +95,8 @@ def extract(database, output):
         merged = {}
         names = (dats,) if isinstance(dats, str) else dats
         paths = [metadat / folder / f"{dat}.dat" for dat in names for folder in FOLDERS] + [metadat / f"{dat}.dat" for dat in names]
+        # The Wii U's details are in its main dat (from GameTDB), which metadat/ does not split out.
+        paths += [database / "dat" / f"{dat}.dat" for dat in names if system in MAIN_DAT_META]
         for path in paths:
             if not path.exists():
                 continue

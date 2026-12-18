@@ -7,7 +7,13 @@ import java.io.File
  * and meta/meta.xml beside it holds the title ID and the names, meta/iconTex.tga the icon.
  */
 object WiiUMeta {
-    data class Info(val titleId: String?, val title: String?, val iconFile: File?)
+    data class Info(val titleId: String?, val productCode: String?, val title: String?, val iconFile: File?)
+
+    /** The four characters after WUP-P- (ALZP in WUP-P-ALZP), the game code GameTDB and the game DB use. */
+    fun productCode(text: String?): String? =
+        PRODUCT_CODE.find(text.orEmpty().uppercase())?.groupValues?.get(1)
+
+    private val PRODUCT_CODE = Regex("WUP-[A-Z]-([A-Z0-9]{4})")
 
     private val LANGUAGES = listOf("ko", "ja", "en", "fr", "de", "it", "es", "zhs", "zht", "nl", "pt", "ru")
 
@@ -24,10 +30,11 @@ object WiiUMeta {
         val xml = meta.listFiles()?.firstOrNull { it.name.equals("meta.xml", ignoreCase = true) }
         val icon = meta.listFiles()?.firstOrNull { it.name.equals("iconTex.tga", ignoreCase = true) }
         if (xml == null) {
-            return Info(null, null, icon)
+            return Info(null, null, null, icon)
         }
-        val parsed = parse(xml.readText(Charsets.UTF_8))
-        return Info(parsed.first, parsed.second, icon)
+        val text = xml.readText(Charsets.UTF_8)
+        val parsed = parse(text)
+        return Info(parsed.first, productCode(element(text, "product_code")), parsed.second, icon)
     }
 
     /** Title ID (16 hex digits) and the best name: one in Hangul first, then English, then the rest. */

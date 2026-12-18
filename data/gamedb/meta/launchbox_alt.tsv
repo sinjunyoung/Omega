@@ -7675,6 +7675,8 @@ id	name
 11729	GunBullet
 11730	Gunbalina
 11732	Poitter's Point
+11744	Marvel Avengers: Battle for Earth
+11744	Marvel Avengers: Kampf um die Erde
 11748	Dragon Quest Swords: Die maskierte Königin und der Spiegelturm
 11748	Dragon Quest Swords - Kamen no Joou to Kagami no Tou
 11752	Pandora no Tou: Kimi no Moto e Kaeru made
@@ -7685,6 +7687,8 @@ id	name
 11771	Four Players' Tennis
 11771	Top Players' Tennis: Featuring Chris Evert & Ivan Lendl
 11771	World Super Tennis
+11778	Disney Epic Mickey 2: The Power of Two
+11778	Micky Epic: Die Macht der 2
 11784	Bubblegun Kid
 11785	Rat Attack
 11787	Rayman Junior
@@ -7787,7 +7791,13 @@ id	name
 12083	Patapon 2: Don-Chaka
 12083	啪嗒砰2
 12085	The Granstream Saga: Granstream Denki
+12086	Sports Connection
+12091	Transformers Prime: Das Spiel
 12099	Army Men: Omega Soldier
+12102	Sonic & All-Stars Racing Transformed
+12102	Sonic & All-Stars Racing Transformed: Special Edition
+12103	ABC Wipeout 3
+12104	Trine 2: Director's Cut
 12119	Mr. Heli
 12119	Mr. Heli
 12119	Mr. HELI no Daibouken
@@ -9309,6 +9319,7 @@ id	name
 15081	Road Blasters
 15089	Touch! Double Pen Sports
 15093	Sekaiju no Meikyuu IV: Denshou no Kyoshin
+15094	Injustice: Götter unter uns
 15116	Pinball Hall of Fame 3D: The Williams' Collection
 15122	Isanghan Naraui Princess
 15122	Ohimesama Debut
@@ -9365,10 +9376,15 @@ id	name
 15175	Dokapon Journey!: Nakayoku Kenka Shite
 15176	Alicia en el País de las Maravillas
 15176	爱丽丝梦游仙境
+15177	Need for Speed: Most Wanted U: A Criterion Game
 15181	Monster Hunter 3G
 15181	Monster Hunter 3 Ultimate Data Transfer Program
+15182	Monster Hunter 3G: HD Ver.
+15182	Monster Hunter 3 (tri-) G
 15183	Luigi Mansion 2
 15183	Luigi's Mansion 2
+15185	Biohazard: Revelations - Unveiled Edition
+15204	The Amazing Spider-Man
 15205	Looney Tunes: Perro & Lobo
 15205	Sheep, Dog 'n' Wolf
 15206	Fist of the North Star: The Legends of the True Savior
@@ -9556,6 +9572,12 @@ id	name
 16059	The Millennium European Paintball Series: Championship Paintball 2009
 16059	The Millennium European Paintball Series: Championship Paintball 2009
 16060	The Millenium European Paintball Series: Championship Paintball 2009
+16065	Simple Series for Wii U Vol. 1: The Family Party
+16067	Die Hüter des Lichts
+16067	DreamWorks Rise of the Guardians
+16067	Origen de los Guardianes, El
+16072	Beyonetta Tsu
+16074	Dragon Quest X: Mezameshi Itsutsu no Shuzoku Online
 16081	Transformers: Prime: Das Spiel
 16094	Shichida Shiki Training: Unou Tanren Unotan DS: Shun Kan Shoubu! Shuuchuuryoku
 16094	The Professor's Brain Trainer: Memory
@@ -9639,6 +9661,7 @@ id	name
 16407	Phinéas et Ferb
 16407	Phineas und Ferb
 16407	Phineas y Ferb
+16418	Romance of the Three Kingdoms 12
 16428	SBK 08: Superbike World Championship
 16429	SBK-08: Superbike World Championship
 16429	SBK-08: Superbike World Championship
@@ -9987,6 +10010,8 @@ id	name
 17788	Koenig der Loewen, Der: Simbas grosses Abenteuer
 17788	Le Roi Lion - Les Adventures de Simba
 17788	Roi Lion, Le: La Formidable Aventure de Simba
+17824	Zelda no Densetsu: Kaze no Takt HD
+17824	Zelda no Densetsu: Kaze no Takuto HD
 17846	Firestorm: Thunderhawk 2
 17853	Heaven's Gate
 17855	Joe & Mac: Caveman Ninja
@@ -10056,6 +10081,7 @@ id	name
 18058	Freshly-Picked: Tingle's Rosy Rupeeland: Tingle el Pimpollo y el Vergel de Rupialandia
 18058	Mogitate Tingle no Barairo Rupee Land
 18058	汀格尔的蔷薇色卢比乐园
+18060	Sonic: Lost World
 18061	Spirit: Der Wilde Mustang: Auf der Suche nach Homeland
 18061	Spirit: L'Etalon des Plaines: A la Recherche de la Terre Natale
 18061	Spirit: Stallion of the Cimarron - Search for Homeland
@@ -10079,6 +10105,8 @@ id	name
 18109	Die Croods: Steinzeit Party!
 18109	DreamWorks The Croods: Prehistoric Party
 18109	Los Croods: ¡Fiesta Prehistorica!
+18110	Die Schlümpfe 2
+18110	Los Pitufos 2
 18114	Die Schlümpfe 2
 18114	Les Schtroumpfs 2
 18114	Los Pitufos 2
@@ -10102,10 +10130,14 @@ id	name
 18146	欢迎回来!小机器人!开心富裕大扫除
 18146	欢迎回来!小机器人!开心富裕大扫除!
 18147	LEGO Legends of Chima: El Viaje de Laval
+18152	Mario & Sonic ai Giochi Olimpici Invernali di Sochi 2014
+18152	Mario & Sonic bei den Olympischen Winterspielen: Sotschi 2014
+18152	Mario y Sonic en los Juegos Olimpicos de Invierno Sochi 2014
 18157	Gottlieb Pinball Classics
 18159	Gottlieb Pinball Classics
 18165	Zelda no Densetsu: Kamigami no Triforce 2
 18165	Zelda ui Jeonseol: Sindeurui Triforce 2
+18166	Pac-Man und die Geisterabenteuer
 18169	Pac-Man e as Aventuras Fantasmagóricas
 18169	Pac-Man e le Avventure Mostruose
 18169	Pac-Man et les Aventures de Fantômes
@@ -10115,6 +10147,7 @@ id	name
 18182	시노비도: 이마시메
 18182	Shinobido: Imashime
 18187	Top Gun: Ace of the Sky
+18204	Splinter Cell: Blacklist
 18225	Asterix & Obelix
 18226	헤일로 2: 멀티 플레이 확장 팩
 18229	Populous: El Principio
@@ -10750,6 +10783,8 @@ id	name
 19421	Dahna: Megami Tanjō
 19421	Dahna: Megami Tanjou
 19425	Star Strike Portable
+19426	Disney DuckTales: Remastered
+19426	DuckTales: Remastered
 19428	Gravity Crash
 19435	GenSan
 19435	Ikuze! Gen-San: Yuuyake Daiku Monogatari
@@ -10820,6 +10855,7 @@ id	name
 19534	Disney's Der König der Löwen: Simbas grosses Abenteuer
 19534	Disney's The Lion King II: Simba's Mighty Adventure
 19535	海腹川背・旬
+19536	Donkey Kong: Tropical Freeze
 19545	Beatmania
 19545	beat mania for WonderSwan
 19546	Chaos Gear: Michibikareshi Mono
@@ -11094,6 +11130,7 @@ id	name
 20486	Nettou The King of Fighters '95
 20488	Byeorui Kirby: Triple Deluxe
 20488	Hoshi no Kirby: Triple Deluxe
+20490	Watch Dogs
 20499	Hua Mu Lan
 20499	Huā Mù Lán
 20499	Hua Mu Lan: Mulan
@@ -11106,6 +11143,7 @@ id	name
 20515	Mario's Photo Studio
 20524	Summer Athletics 2009
 20526	Arcade Classic 2: Centipede & Millipede
+20528	Famicom Remix 2
 20535	Tecmo World Cup '92
 20537	Slime World
 20547	Cooking Mama World: Hobbies & Fun
@@ -11355,6 +11393,9 @@ id	name
 21146	Shin Megami Tensei if
 21147	CBZ: CyBall Zone
 21147	Dead Ball Zone
+21148	스플래툰
+21148	スプラトゥーン
+21148	斯普拉遁的
 21159	Disney-Pixar Cars: Race-O-Rama
 21160	Disney Prinzessin: Mein Märchenhaftes Abenteuer
 21161	Disney The Princess and the Frog
@@ -11426,6 +11467,7 @@ id	name
 21325	Jack no Daibouken: Daimaou no Gyakushuu
 21325	Quest RPG: Brian's Journey
 21329	Super Bombliss
+21331	Shovel Knight
 21333	The King of Fighters Portable 94-98: Chapter of Orochi
 21337	PhotoKano
 21337	フォトカノ
@@ -11439,6 +11481,9 @@ id	name
 21386	18 Card Games
 21387	使命召唤4 - 现代战争
 21394	Phantom Brave Portable
+21419	Xenoblade Chronicles X
+21419	Xenoblade Cross
+21419	XenobladeX
 21427	One Piece: Unlimited World R
 21431	Shirokishi Monogatari Episode Portable: Dogma Wars
 21441	Star Ocean: La Esfera Azul
@@ -11471,6 +11516,7 @@ id	name
 21480	Ganbare Goemon: Kurofunetou no Nazo
 21480	Ganbare Goemon: Kurofune Tou no Nazo
 21481	Crazy Bikers
+21483	Adventure Time: Erkunde das Verlies und frag nicht warum!
 21489	The Amazing Spiderman: Lethal Foes
 21490	バイナリィランド
 21490	企鹅先生 冒险之旅
@@ -11611,6 +11657,7 @@ id	name
 21740	Star Hawk
 21744	Hoi Hoi: Game Boy Ban
 21745	Super Battletank: War in the Gulf
+21751	Oddworld: New n Tasty
 21755	Kinnikuman Nisei: Shinsedai Choujin vs. Densetsu Choujin
 21776	Selection II: Ankoku no Fuuin
 21777	Shippo de Bun
@@ -12055,6 +12102,7 @@ id	name
 23229	Bio Miracle Bokutte Upa
 23229	バイオミラクル ぼくってウパ
 23229	生命的奇迹 超级宝宝
+23230	ゼルダ無双
 23234	Puzzle Bobble 4
 23237	Millennium Soldier: Expendable
 23237	Seitai Heiki Expendable
@@ -12128,6 +12176,8 @@ id	name
 23459	Naruto Shippuuden: Narutimate Accel
 23462	K-1 Premium 2004 Dynamite!!
 23464	Dairantou Smash Bros. for Nintendo 3DS
+23465	Susume! Kinopio Taicho
+23465	Susume! Kinopio Taichou
 23478	Legend of Ogre Battle Gaiden: Prince of Zenobia
 23479	Ikki Tousen: Shining Dragon
 23482	Formula 1 05
@@ -12210,6 +12260,8 @@ id	name
 23587	Pokémon Saphir Alpha
 23587	Pokémon Zaffiro Alpha
 23587	Pokémon Zafiro Alfa
+23592	LEGO Batman 3: Jenseits von Gotham
+23592	LEGO Batman 3: Más allá de Gotham
 23593	LEGO Batman 3: Au-dela de Gotham
 23593	LEGO Batman 3: Gotham e Oltre
 23593	LEGO Batman 3: Jenseits von Gotham
@@ -12373,6 +12425,8 @@ id	name
 24040	Rudra no Hihō
 24040	Rudra no Hihou
 24040	Treasure of the Rudras
+24048	Famicom Remix 1 + 2
+24048	Famicom Remix 1+2
 24051	Battle Rangers
 24051	Narazumono Sentoubutai Bloody Wolf
 24052	Konami Ice Hockey
@@ -12673,6 +12727,8 @@ id	name
 24746	Dragon Ball Z: Leyendas de Poder
 24746	Dragon Ball Z: The Call of Destiny
 24752	怪物猎人携带版3rd
+24753	Disney Infinity 2.0: Play Without Limits
+24753	Disney Infinity: Marvel Super Heroes
 24754	Frozen: Olaf's Quest
 24771	Ring No Ouja
 24795	Chronicle of Dungeon Maker
@@ -12801,6 +12857,9 @@ id	name
 25027	Jikkyou Oshaberi Parodius: Forever with Me
 25029	Freak Out
 25029	Hippa Linda
+25043	Kirby and the Rainbow Paintbrush
+25043	Kirby und der Regenbogen-Pinsel
+25043	Touch! Kirby Super Rainbow
 25045	Como Entrenar a tu Dragon 2
 25045	Drachenzähmen leicht gemacht 2
 25045	DreamWorks How to Train Your Dragon 2
@@ -12874,6 +12933,11 @@ id	name
 25424	Wizardry II: Llylgamyn no Isan
 25425	Ultimate Duck Hunting: Hunting & Retrieving Ducks
 25427	Just Dance: Best Of
+25428	Croods, The - Prehistoric Party!
+25428	Die Croods: Steinzeit Party!
+25428	DreamWorks The Croods: Prehistoric Party!
+25428	I Croods: Festa Preistorica!
+25428	Los Croods: ¡Fiesta Prehistorica!
 25432	아네트여 다시햔먄
 25432	Anette Dasi Hyanmyan
 25432	Anett Futatabi
@@ -13620,6 +13684,7 @@ id	name
 26728	Rurouni Kenshin: Meiji Kenkaku Romantan: Ishin Gekitou Hen
 26729	Rurouni Kenshin - Meiji Kenkaku Romantan - Juuyuushi Inbou-hen
 26729	Rurouni Kenshin: Meiji Kenkaku Romantan: Juuyuushi Inbou Hen
+26734	Aban Hawkins & the 1001 Spikes
 26740	Cinderella: Magical Dreams
 26740	迪斯尼仙履奇缘 奇幻之旅
 26751	快乐的大脚
@@ -14031,6 +14096,11 @@ id	name
 27423	One Piece: Unlimited Cruise 2: Das Erwachen eines Helden
 27423	One Piece: Unlimited Cruise: Episode 2: Mezameru Yuusha
 27449	Hora De Aventura Hey Ice King! Why’d You Steal Our Garbage!
+27460	Sonic Boom: El Ascenso de Lyric
+27460	Sonic Boom: L'Ascensa di Lyric
+27460	Sonic Boom: L'Ascension de Lyric
+27460	Sonic Boom: Lyrics Aufstieg
+27460	Sonic Toon:Ancient Treasure
 27472	Yu-Gi-Oh Duel Monsters GX Tagforce
 27474	Valkyria Chronicles 3
 27474	Valkyria Chronicles III
@@ -14840,6 +14910,7 @@ id	name
 30442	Simple 1500 Series Vol. 89: The Power Shovel ni Norou!!
 30446	Pro Cycling Season 2008: Le Tour de France
 30457	Gundam Musou 2
+30465	LEGO La LEGO Pelicula el Videojuego
 30478	SGGG
 30478	セガガガ
 30478	世嘉嘉嘉
@@ -15917,6 +15988,8 @@ id	name
 33519	Mein erstes Katzenbaby
 33522	Teleshibai Wii
 33535	Die Noobs: Klein Aber gemein
+33560	LEGO Der Hobbit
+33560	LEGO El Hobbit
 33562	Pokemon Chou Fushigi no Dungeon
 33562	Pokémon Mundo Megamisterioso
 33562	Pokémon Mundo Megamisterioso
@@ -15974,6 +16047,7 @@ id	name
 33624	Adventure Kid: Màoxiǎn Xiǎozi
 33624	Adventurous Boy: Maoxian Xiaozi
 33624	冒险小子
+33627	Minecraft Wii U
 33630	Jambo! Safari: Die Wildhüter
 33630	Jambo! Safari: Ranger Adventure
 33632	Deca Sporta 3: Wii de Sports
@@ -16035,6 +16109,8 @@ id	name
 33767	Kidou Keisatsu Patlabor: Game Edition
 33784	AIII S.V.: A-Ressha de Ikou 3 Super Version
 33784	Take the A-Train III
+33799	Zelda no Densetsu: Twilight Princess HD
+33799	ゼルダの伝説 トワイライトプリンセス HD
 33808	Fate-stay night - Realta Nua
 33808	Fate-Stay Night: Realta Nua
 33811	Benkei Gaiden: Suna no Syou
@@ -16246,6 +16322,8 @@ id	name
 34145	仙界传 2
 34147	Nekketsu Koukou Dodgeball-bu: Kyouteki! Toukyuu Senshi no Maki
 34150	Shougi no Tatsujin
+34156	Project Zero: Maiden of Black Water
+34156	Zero: Nuregarasu no Miko
 34157	Hatsune Miku: Project Mirai Deluxe
 34164	Robot Ponkottsu 64: 7tsu no Umi no Caramel
 34164	Robot Ponkottsu 64: Caramel of the 7 Seas
@@ -16261,6 +16339,7 @@ id	name
 34199	Pro Evolution Soccer 2014
 34202	Soreyuke! BurunyanMan Portable
 34203	킹덤언더파이어: 히어로즈
+34243	Disney Infinity 3.0: Play Without Limits
 34262	３×３ ＥＹＥＳ　聖魔伝説
 34262	3x3 Eyes: Seima Densetsu
 34262	Seima Densetsu 3×3 Eyes
@@ -16536,6 +16615,7 @@ id	name
 34824	Samurai Deeper Kyou
 34824	サムライ ディーパー キョウ
 34824	鬼眼狂刀
+34842	LEGO Marvel's Avengers
 34844	LEGO Marvel's Avengers
 34844	LEGO Marvel Vengadores
 34861	Gynoug
@@ -17830,6 +17910,7 @@ id	name
 93753	Fate: Unlimited Codes
 93753	命运 无限代码
 93932	Top Gun: Ace of the Sky
+93943	Pac-Man und die Geisterabenteuer 2
 93944	RockMan Classics Collection
 94011	Chou Nekketsu Koukou Kunio-kun: Dodgeball-bu
 94011	Choyeolhyeolgogyo Kunio-gun Pigubu
@@ -18126,7 +18207,11 @@ id	name
 102488	Segata Sanshirou Shinken Yuugi
 102690	Doraemon: Nobita and the Land of Fairies
 103379	Magic Knight Rayearth 2nd.: The Missing Colors
+103382	Adventure Time: Finn und Jake auf Spurensuche
 103384	Yanya Caballista featuring Gawoo
+103506	Genei Ibunroku #FE
+103506	Illusory Revelations #FE
+103506	Tokyo Mirage Sessions FE
 103507	Akatsuki Flash Fight Axis Edition
 103507	アカツキ電光戦記Ausf.Achse
 103615	Winter Sports 2010: The Great Tournament
@@ -18188,6 +18273,9 @@ id	name
 105896	Locos por el Surf
 106103	Musou Orochi: Maou Sairin
 106103	无双大蛇：魔王再临增值版
+106293	Mario & Sonic ai Giochi Olimpici di Rio 2016
+106293	Mario & Sonic bei den Olympischen Spielen Rio 2016
+106293	Mario y Sonic en los Juegos Olimpicos Rio 2016
 106306	Blue Sphere
 106306	Sonic and Knuckles & Sonic 1
 106306	Sonic & Knuckles + Sonic 1
@@ -18387,6 +18475,9 @@ id	name
 115754	Dragon Quest: Shounen Yangus to Fushigi no Dungeon
 115762	Monster Hunter X
 115889	Shutokou Battle '94: Drift King
+116095	Pokémon Tekken
+116095	Pokken Tournament
+116095	ポッ拳
 116566	64 Ozumo 2
 116566	64 Ōzumō 2
 116665	Getter Love!!: Cho Renai Party Game Tanjo
@@ -18486,6 +18577,9 @@ id	name
 121608	Digimon Championship
 121624	Kodai Ouja: Kyouryuu King - 7-tsu no Kakera
 121638	Disney's Princess: Enchanted Journey
+121648	Sūpā Mario 3D Wārudo
+121648	Super Mario 3D World
+121648	スーパーマリオ 3Dワールド
 121732	3 Degrees Celcius
 121733	Atsui 12 Game: Furi Furi Party!
 121738	5-in-1 Solitaire
@@ -18668,6 +18762,8 @@ id	name
 122547	Sub
 122549	Daisenryaku VII Exceed
 122549	Dai Senryaku VII: Modern Military Tactics Exceed
+122566	LEGO Star Wars: Das Erwachen der Macht
+122566	LEGO Star Wars: El Despertar de la Fuerza
 122586	Ganbare Goemon: Kuru nara Koi! Ayashige Ikka no Kuroi Kage
 122592	Williams Pinball Classics
 122603	Dream Labyrinth: Kigurumi's Big Adventure
@@ -18880,6 +18976,7 @@ id	name
 123295	Gekisou Sentai Car Rangers
 123295	Gekitou Sentai Car Rangers
 123295	Power Rangers Turbo
+123298	Famicom Remix
 123303	Gundam Memories: Memories of Battle
 123304	Jitsuroku Oniyome Nikki: Shiuchi ni Taeru Otto no Rifujin Taiken Adventure
 123308	Choro Q 3
@@ -19094,6 +19191,8 @@ id	name
 123980	The Nameless Game
 123980	七日死亡游戏
 123985	Harry Potter y las Reliquias de la Muerte: Parte 2
+123994	Legend of Zelda, The : Breath of the Wild
+123994	Zelda no Densetsu: Breath of the Wild
 123996	Apprends avec Pokemon A la Conquete du Clavier
 123996	Apprends avec Pokémon A la Conquete du Clavier
 123996	Aprende con Pokemon: Aventura Entre Las Teclas
@@ -19162,6 +19261,7 @@ id	name
 124580	LEGO Star Wars: Force no Kakusei
 124580	LEGO Star Wars: Il Risveglio della Forza
 124580	LEGO Star Wars: Le Reveil de la Force
+124865	Shin Hokuto Musou
 124867	Bob Esponja: Aventura en la Atlantida
 124867	Bob l'Eponge: Bulle en Atlantide
 124867	SpongeBobs Atlantisches Abenteuer
@@ -19174,6 +19274,7 @@ id	name
 124901	Sonic Toon: Fire & Ice
 124905	Rent a Hero No.1
 124916	Inazuma Eleven GO Strikers 2013
+124926	Pokemon Rumble U
 125002	Adiboo & Das Geheimnis von Paziral
 125002	Adiboo y el secreto de Paziral
 125002	Adibou & Le secret de Paziral
@@ -20156,6 +20257,7 @@ id	name
 130204	Welcome to GameCube World!
 130303	Miniclip Sushi Go-Round
 130304	Transformers 3: Stealth Force Edition
+130305	ABC Wipeout: Create & Crash
 130312	Super Robot Wars A Portable
 130314	Masou Kishin II
 130314	Super Robot Wars OG Saga: Masou Kishin II: Revelation of Evil God
@@ -20692,6 +20794,7 @@ id	name
 133047	FIFA 10
 133047	FIFA 10 World Class Soccer
 133073	Arthur and the Minimoys
+133106	Runbow: Deluxe Edition
 133122	Exerion 1 + 2
 133122	Exerion 2 NA
 133124	Hoppingmad
@@ -20998,6 +21101,8 @@ id	name
 134288	Transport Tycoon 3D: Sl Kara Hajimeyou!!
 134289	Transformers: Beast Wars Metals
 134302	Fortune Street: Stop at My Shop
+134310	Hikuosu World
+134310	Pullblox World
 134318	Daniel X: Poder Definitivo
 134323	Double Sequence - Die Invasion der Q-Viren
 134324	Dungeon Explorer
@@ -21006,6 +21111,12 @@ id	name
 134326	George de la Jungle
 134326	George della Giungla
 134326	George der aus dem Dschungel kam
+134373	XType+
+134380	Youkai Watch Dance: Just Dance Special Version
+134386	Wii U Panorama View Birds in Flight
+134399	Disney-Pixar Cars 3: Driven to Win
+134403	Amiibo Touch & Play: Nintendo Classics Highlights
+134413	F1 Race Stars Powered Up Edition
 134418	钓鱼太郎
 134419	Umi no Nushi Tsuri
 134431	Simulation Pro Yakyu
@@ -21066,6 +21177,8 @@ id	name
 134858	Johnny Bravo: The Hukka-Mega-Mighty-Ultra-Extreme Date-O-Rama!
 134859	Monopoly: Mezase!! Daifugou Jinsei!!
 134861	Trivial Pursuit: Unlimited
+134868	Earth Bound
+134868	MOTHER
 134910	Yamamura Misa Suspense Series: Kyoto Zai-Tech Satsujin Jiken
 134910	Yamamura Misa Suspense Series: Kyouto Zai-Tech Satsujin Jiken
 134934	EarthBound Beginnings: 25th Anniversary Edition
@@ -21208,6 +21321,8 @@ id	name
 136062	Atelier Marie Plus
 136062	Marie no Atelier Plus: Salburg no Renkinjutsushi
 136065	Atelier Elie: Elie no Atelier: Salburg no Renkinjutsushi 2
+136071	Ryu ga Gotoku 1&2 HD for Wii U
+136071	Ryuu ga Gotoku 1 & 2 HD for Wii U
 136098	Bigs Fishing Derby
 136098	Sonic the Hedgehog 2: Big's Fishing Derby
 136113	Chu Liu Xiang: Xiang Shuai Chuanqi Zhi Xue Hai Piaoling
@@ -21246,6 +21361,7 @@ id	name
 136637	Net64
 136863	Minnade Mamotte Knight: Amazon's Running Diet
 136866	Gamble Hourouki
+136877	Fujiko F. Fujio Characters Great Gathering! Slightly Mysterious Noisy Party!!
 137256	2 Games in 1: Dragon Ball Z: Buu's Fury + Dragon Ball GT: Transformation
 137257	2 Games in 1: Finding Nemo: The Continuing Adventures + Incredibles
 137258	2 Games in 1 - Golden Nugget Casino + Texas Hold 'em Poker
@@ -21270,6 +21386,30 @@ id	name
 137291	Memorial Series: Sunsoft Vol. 5
 137292	Memorial Series: Sunsoft Vol. 6
 137292	Sunsoft Classics Vol.6
+137395	Monster High: 13 Desideri
+137395	Monster High: 13 Monstruo-Deseos
+137395	Monster High: 13 Wünsche
+137396	Die Pinguine aus Madagascar
+137396	DreamWorks Penguins of Madagascar
+137396	I Pinguini di Madagascar
+137396	Los Pinguinos de Madagascar
+137396	The Penguins of Madagascar
+137397	Disney Phineas and Ferb: Quest for Cool Stuff
+137397	Phineas und Ferb: Suche nach Super-Sachen
+137398	Disney Planes: Fire & Rescue
+137398	Planes 2: Immer im Einsatz
+137399	Nickelodeon SpongeBob SquarePants: Plankton's Robotic Revenge
+137399	Spongebob Schwammkopf: Planktons Fiese Robo-Rache
+137400	DreamWorks Turbo: Super Stunt Squad
+137400	Turbo: Die Super-Stunt-Gang
+137405	Barbie und ihre Schwestern: Die Rettung der Welpen
+137411	Como Entrenar a tu Dragon 2
+137411	Drachenzähmen leicht gemacht 2
+137411	Dragon Trainer 2
+137411	DreamWorks How to Train Your Dragon 2
+137416	DreamWorks Kung Fu Panda: Showdown of Legendary Legends
+137416	Kung Fu Panda: Showdown der Legenden
+137418	Disney Planes
 137422	テトリス フォーディー
 137422	俄罗斯方块4D
 137430	Hello Kitty: Lovely Fruit Park
@@ -22005,6 +22145,8 @@ id	name
 141454	ときめきメモリアル対戦ぱずるだま
 141456	Tokusou Kidoutai J SWAT
 141461	ウノデラックス
+141464	Snoopys Große Abenteuer
+141464	The Peanuts Movie: Snoopy's Grand Adventure
 141465	요괴워치 2: 끝판왕
 141465	Yo-Kai Watch 2: Mentespectros
 141465	Youkai Watch 2: Shinuchi
@@ -22129,6 +22271,8 @@ id	name
 142865	Double Action 53 Volume ONE
 142867	Global Gladiators
 142867	Mick & Mack: Global Gladiators
+142918	Minecraft: Story Mode: A Telltale Games Series: Das Komplette Abenteuer
+142918	Minecraft: Story Mode: The Complete Adventure
 142938	Choro Q
 142950	DDR 5th Mix
 142958	Dekisugi Chinkuru Pakku
@@ -22201,6 +22345,8 @@ id	name
 143575	Army Men: Lock 'n' Load
 143605	Bobobo-bo Bo-bobo Secret Technique 87.5 Explosive Fist of the Nosehair
 143615	SM64 Last Impact
+143622	Monster High: Aller Anfang ist schwer
+143622	Monster High: La Chica Nueva del Insti
 143625	Wangan Midnight
 143625	湾岸ミッドナイト
 143656	DoReMi Fantasy: Milon no DokiDoki Daibouken
@@ -22919,6 +23065,7 @@ id	name
 149669	Samurai Spirits, a True Story: Bushido Biographies
 149669	Shinsetsu Samurai Spirits: Bushidō Retsuden
 149693	Revolutionary Girl Utena: Itsuka Kakumei Sareru Monogatari
+149696	チャリ走 Ultra DX - 世界ツアー
 149748	风之咏叹调的迷宫
 149749	Super Demo World
 149749	Super Mario World: Super Demo World: The Legend Continues
@@ -23655,6 +23802,7 @@ id	name
 154949	Diguo Fengbao: Napoleon's War
 154949	Di Guo Feng Bao: Napoleon's War
 154949	Napoleons War
+154972	Batman: Arkham Origins Blackgate Deluxe Edition
 154983	Initial D Arcade Stage 7 Double Ace Cross
 154992	Real Bass Fishing: Top Angler
 154993	UEFA Euro 2008
@@ -24556,6 +24704,7 @@ id	name
 162548	Bob der Baumeister: Eye Toy
 162548	Bob the Builder
 162549	RTL Biathlon 2008
+162655	かいぞくポップ
 162680	SM64: The Green Comet
 162699	El Gato con Botas: La Vuelta al Mundo en 80 Días
 162699	Puss in Boots: Around the World in 80 Days
@@ -24576,6 +24725,8 @@ id	name
 162809	Super Hero Operations: Diedal's Ambition
 162809	Super Hero Sakusen: Diedal no Yabou
 162814	Tadaima Wakusei Kaitaku-chuu!
+162829	Dead House: Saisei
+162829	デッドハウス 再生
 162845	The Aka-Champion
 162851	Pool Paradise: International Edition
 162856	Abenteuer auf dem Reiterhof: Die Pferdeflüsterin
@@ -24740,6 +24891,8 @@ id	name
 164163	Numpla & Oekaki Puzzle
 164164	Pro Cycling Season 2007: Le Tour de France
 164233	DigimonTamers: PocketCulumon
+164244	Q.U.B.E.: Director's Cut
+164244	QUBE: Director's Cut
 164272	PowerFest 94: Super Mario Bros.: The Lost Levels
 164279	Gunslinger Girl. Volume.II
 164280	Gunslinger Girl. Volume.III
@@ -24809,6 +24962,7 @@ id	name
 164697	GitaDora! GuitarFreaks 4th Mix & Drummania 3rd Mix
 164698	GuitarFreaks & Drummania V
 164698	GuitarFreaksV & DrumManiaV
+164704	ZaciSa: Defense of the Crayon Dimensions!
 164705	FHMC Q*bert
 164735	Goukaku Boy Series: Eiken 2kyuu Level no Kaiwa Hyougen 333
 164735	Goukaku Boy Series: Yoku Tsukawareru Eiken 2-kyuu Level no Kaiwa Hyougen 333
@@ -24880,6 +25034,7 @@ id	name
 165214	2006 FIFA World Cup Deutsch Taikai
 165214	FIFA Fußball-Weltmeisterschaft Deutschland 2006
 165214	Mondiali FIFA 2006
+165229	Volgarr the Viking
 165236	Flowers in the Mirror
 165236	Jinghua Yuan
 165236	Jing Hua Yuan
@@ -24919,6 +25074,8 @@ id	name
 165818	Subor English Word Blaster
 165822	Didao Zhan
 165822	Di Dao Zhan
+165911	B3 Game Expo For Bees
+165912	Beatbuddy
 165945	The Hunt for the Chocolate Egg
 165960	Super Fighter III
 165965	Darkwing Duck: The New Levels
@@ -24983,6 +25140,7 @@ id	name
 166355	2 Games in 1: Power Rangers: Ninja Storm + Power Rangers: La Force du Temps
 166355	2 Games in 1: Power Rangers: Ninja Storm + Power Rangers: Time Force
 166355	2 Games in 1: Power Rangers: Time Force + Power Rangers: Ninja Storm
+166371	Run Run and Die: Mimi's Revenge
 166404	Gotha World
 166421	Mario Game V1.0
 166471	Complete Onside Soccer
@@ -25294,6 +25452,7 @@ id	name
 168480	Element Girls
 168480	Io e le Mie Amiche
 168480	Mes Copines et Moi: Ma Vie, Mes Secrets, Mon Univers
+168550	FIFA 13
 168558	Eiyuu Densetsu: Sora no Kiseki the 3rd
 168589	Winter X Games Snowboarding 2002
 168611	Teenage Mutant Ninja Turtles of Rage
@@ -25768,6 +25927,7 @@ id	name
 174212	Pokemon Blue Tears
 174212	Pokemon Tears
 174212	Pokémon Tears
+174229	The Pinball Arcade
 174232	Hanagumi Taisen Columns 2
 174232	Sakura Taisen - Hanagumi Taisen Columns 2
 174232	花組対戦コラムス2
@@ -26049,6 +26209,9 @@ id	name
 176476	Jikkyō Powerful Pro Yakyū 11 Chō Ketteiban
 176477	Jikkyō Powerful Pro Yakyū 10 Chō Ketteiban
 176477	Jikkyou Powerful Pro Yakyuu 10 Chou Ketteiban: 2003 Memorial
+176478	Skylanders: Spyro no Daibouken
+176479	Kamen Rider Summonride!
+176484	Ginsei Shougi: Kyoutendo Toufuu Raijin
 176486	Angel Wish: Kimi no Hohoemi ni Chu!
 176487	Ao no 6-go Saigetsufutai Hito: Time and Tide
 176487	Ao no 6-gou: Saigetsu Hito o Matazu: Time and Tide
@@ -26767,6 +26930,7 @@ id	name
 178986	Wander Vehicles: Doggy Bone Daisakusen
 178995	KO Drive
 179015	Code_18
+179066	EarthBound 2
 179074	Chou Gekijouban Kelolo Gunsoh 3: Tenkuu Daibouken de Arimasu!
 179074	超剧场版 - 库洛洛军曹3行动！天空大冒险是也！
 179075	Chou Gekijouban Keroro Gunsou: Enshuu Da yo!: Zenin Shuugou
@@ -27215,9 +27379,11 @@ id	name
 182107	Days of Thunder: Unreleased Version
 182118	SMB ルイージの謎
 182118	Super Mario Bros: Luigi no Nazo
+182229	Art Academy: Atelier
 182230	Magic: The Gathering (Dreamcast)
 182231	Sakura Taisen Kinematron Hana-gumi Mail
 182231	サクラ大戦キネマトロン 花組メール
+182235	Ballpoint Universe Infinite
 182281	Imi made Wakaru: Otona no Jukugo Renshuu: Kadokawa Ruigo Shin Jiten kara 5-man Mon
 182281	意味までわかる大人の熟語練習: 角川類語新辞典から5万問
 182295	Angry Birds DS
@@ -28309,14 +28475,26 @@ id	name
 196771	中原之霸者 三国将星传
 196779	Koukyoushihen: Eureka Seven
 196789	魔界战记 便携版
+196793	エース・オブ・シーフード
+196794	ARC Style: Yakyuu!! SP
 196805	Campus Challenge '92
 196805	Nintendo Campus Challenge 1992
+196829	ACE: Alien Cleanup Elite
 196837	Game Boy Advance Video - Shrek
 196839	数独
 196905	Yie Ar Kung Fu
 196961	Bibi Blocksberg: Das Grosse Hexenbesen-Rennen 2
+196967	D.M.L.C
+196967	DMLC!
+196967	D.M.L.C. -デスマッチラブコメ-
+196975	Nintendo Game Seminar 2013: Student Works
+196975	任天堂ゲームセミナー2013 受講生作品
 197016	Batman vs Predator
 197016	Batman vs. Predator
+197043	@SIMPLE DLシリーズ for Wii U Vol.1 THE 密室からの脱出 ～すべての始まり１６の謎～
+197043	The Misshitsukara no Dasshutsu: Subete no Hajimari 16 no Nazo
+197045	@SIMPLE DLシリーズ for Wii U Vol.2 THE 密室からの脱出2 ～消された19の記憶～
+197045	The Misshitsukara no Dasshutsu 2: Kesareta 19 no Kioku
 197196	Guitar Hero II God
 197203	Super Metroid Vitality
 197203	Super Metroid: V I T A L I T Y
@@ -28333,8 +28511,17 @@ id	name
 197409	かまいたちの夜2 - 監獄島のわらべ唄
 197409	恐怖惊魂夜2 - 监狱岛的童谣
 197409	镰鼬之夜2 - 监狱岛儿歌
+197435	アルクラッシュ
+197456	Minna de Uchuu Tour: ChariSou DX2
+197456	みんなで宇宙ツアー - チャリ走DX2
+197488	ジカンサタンサ
+197489	ミチコジャンプ!
+197490	ドキドキ手紙リレー
 197534	Maniac Mansion (Famicom Version)
 197534	Maniac Mansion Japan
+197556	Double Breakout II
+197670	Frenchy Bird
+197679	グレートレース
 197691	Mobile Suit Gundam SEED Destiny: Generation of C.E.
 197826	Pokemon FireRed Omega
 197826	Pokémon FireRed Omega
@@ -28348,6 +28535,8 @@ id	name
 198090	AVGN VS Ganon
 198155	Pokemon Picross
 198155	ポケモンピクロス
+198205	ケモノダッシュ!
+198218	学びゲット!
 198349	SOR2: The World Warrior
 198349	Streets of Rage 2: Street Fighter Heroes
 198349	Streets of Rage 2: The World Warrior: Special Air Combo Edition
@@ -28405,6 +28594,7 @@ id	name
 199722	炎のレンジャーマン
 199735	Xeno Crisis
 199839	Break Ball Challenge
+199867	Nova 111
 199886	Oshare Hamster to Kurasou: Issho ni Odekake
 199938	The Master's Fighter
 200018	Disney Pixar Cars
@@ -28899,6 +29089,7 @@ id	name
 208030	Super Smash Bros. Sonic 2 Mod
 208040	Jet Pak Man
 208061	Abbaye des Morts, L'
+208069	RTO
 208072	Mega Man Legends: Roll's Close Call
 208072	Rockman Dash 2: Episode 1: 'Roll-chan Kiki Ippatsu!' no Maki
 208079	Mega Man 3: My Little Pony: Dr. Discord's Conquest
@@ -29416,6 +29607,7 @@ id	name
 213806	Reknum: Fantasy of Dreams
 213809	Foxy Land
 213813	Papi Commando Reload: Tectoy Edition
+213873	Shutshimi
 213979	Pure Evil: 2-pack
 214024	Sonic 1: The Next Level
 214024	Sonic: Next Level
@@ -29426,6 +29618,7 @@ id	name
 214062	School Rumble: Neru Musume wa Sodatsu
 214063	Phantom Phantom of Inferno
 214064	School Rumble Nigakki: Kyoufu no Natsu Gasshuku! Youkan ni Yuurei Arawaru! Otakara o Megutte Makkou Shoubu!!! no Maki
+214071	Overworld Defender Remix
 214079	ナルト- 疾風伝 激闘忍者大戦! EX
 214080	疾風伝 激闘忍者大戦! EX 2
 214174	Vertical Shooting -The Best- (Hack)
@@ -29498,11 +29691,15 @@ id	name
 215561	SuperLite 1500 Series: Nankuro 2
 215563	SuperLite 1500 Series: Nankuro 3
 215564	SuperLite 1500 Series: Nankuro 4
+215587	Kamen Raidā Batoraido Wō II -  Premium TV & Movie Sound Edition
+215587	Kamen Rider Battride War II - Premium TV & Movie Sound Edition
 215623	FF5Spoof
 215623	FFVSpoof
 215623	Final Fantasy 5 Spoof
 215624	War of the Lions Tweak
 215624	WOTLTweak
+215643	PixlCross
+215729	Tiny Galaxy
 215759	Zdey: The Game
 215761	The Haunted Zone
 215769	Andro Dunos II
@@ -30538,6 +30735,9 @@ id	name
 425373	FFVI: Divergent Paths
 425457	Yuu Yuu Hakusho Final
 425457	Yu Yu Hakusho Final: Makai Saikyou Retsuden
+425494	Beat the Beat: Rhythm Paradise
+425494	Minna no Rhythm Tengoku
+425498	Hiryu No Ken: Ougi no Sho
 425572	Bingo: Wing
 425573	1500DS Spirits Vol. 3: Block Kuzushi
 425585	Teenage Mutant Ninja Turtles... of Rage Remix

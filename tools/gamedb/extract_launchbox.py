@@ -28,6 +28,7 @@ PLATFORMS = {
     "WonderSwan Color": "WSC",
     "SNK Neo Geo Pocket": "NGP",
     "SNK Neo Geo Pocket Color": "NGPC",
+    "Nintendo Wii U": "WIIU",
     "Arcade": "ARCADE",
 }
 SKIP = {"GameImage", "Emulator", "EmulatorPlatform", "GameController", "PlatformAlternateName"}

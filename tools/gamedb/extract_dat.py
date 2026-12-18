@@ -35,12 +35,14 @@ def serials_by_crc(paths):
     return result
 
 
-def extract(dat, output, serial_dats=()):
+def extract(dat, output, serial_dats=(), skip=()):
     text = Path(dat).read_text(encoding="utf-8")
     extra = serials_by_crc(serial_dats)
     rows = []
     for body in GAME.findall(text):
         name = NAME.search(body).group(1)
+        if any(f"({tag})" in name for tag in skip):
+            continue
         region = REGION.search(body)
         serial = SERIAL.search(body)
         crcs = []
@@ -59,5 +61,7 @@ def extract(dat, output, serial_dats=()):
 
 
 if __name__ == "__main__":
-    # usage: extract_dat.py <No-Intro or Redump dat> <output tsv> [metadat/serial dat ...]
-    extract(sys.argv[1], sys.argv[2], sys.argv[3:])
+    # usage: extract_dat.py <No-Intro or Redump dat> <output tsv> [metadat/serial dat ...] [--skip=DLC,Update,Unknown]
+    # --skip leaves out games whose name has one of those tags (the Wii U eShop dat's DLC and updates).
+    skip = tuple(tag for arg in sys.argv[3:] if arg.startswith("--skip=") for tag in arg[7:].split(",") if tag)
+    extract(sys.argv[1], sys.argv[2], [arg for arg in sys.argv[3:] if not arg.startswith("--skip=")], skip)

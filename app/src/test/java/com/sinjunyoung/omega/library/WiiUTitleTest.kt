@@ -2,6 +2,7 @@ package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.core.BiosCatalog
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.probe.WiiUDisc
 import com.sinjunyoung.omega.probe.WiiUMeta
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -105,13 +106,14 @@ class WiiUTitleTest {
     @Test
     fun readFindsMetaBesideCode() {
         val rpx = file("t/code/a.rpx")
-        file("t/meta/meta.xml", "<menu><title_id>0005000010101C00</title_id><longname_en>Game</longname_en></menu>")
+        file("t/meta/meta.xml", "<menu><title_id>0005000010101C00</title_id><product_code>WUP-P-ALZP</product_code><longname_en>Game</longname_en></menu>")
         file("t/meta/iconTex.tga")
 
         val info = WiiUMeta.read(rpx)
 
         assertNotNull(info)
         assertEquals("0005000010101C00", info!!.titleId)
+        assertEquals("ALZP", info.productCode)
         assertEquals("Game", info.title)
         assertEquals("iconTex.tga", info.iconFile?.name)
         assertNull(WiiUMeta.read(file("loose/b.rpx")))
@@ -142,5 +144,27 @@ class WiiUTitleTest {
         }
         assertNull(BiosCatalog.match("readme.txt", ""))
         assertEquals(listOf("Cemu/keys.txt"), BiosCatalog.filesFor(GameSystem.WIIU).map { it.path })
+    }
+
+    @Test
+    fun discProductCodeFromWudAndWux() {
+        val header = "WUP-P-ARKP-0-00".toByteArray(Charsets.US_ASCII)
+        val wud = File(root, "Game.wud").apply { writeBytes(header + ByteArray(0x8000)) }
+        assertEquals("ARKP", WiiUDisc.productCode(wud))
+
+        // WUX: 32-byte header, 3 sectors of 0x100 in the index table (sector 0 stored second), data from 0x100.
+        val sectorSize = 0x100
+        val out = java.io.ByteArrayOutputStream()
+        val head = java.nio.ByteBuffer.allocate(32).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        head.putInt(0x30585557).putInt(0x1099D02E).putInt(sectorSize).putInt(0).putLong(3L * sectorSize).putInt(0).putInt(0)
+        out.write(head.array())
+        val index = java.nio.ByteBuffer.allocate(12).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(1).putInt(0).putInt(0)
+        out.write(index.array())
+        out.write(ByteArray(sectorSize - 44))
+        out.write(ByteArray(sectorSize))
+        out.write(header + ByteArray(sectorSize - header.size))
+        val wux = File(root, "Game.wux").apply { writeBytes(out.toByteArray()) }
+        assertEquals("ARKP", WiiUDisc.productCode(wux))
+        assertNull(WiiUDisc.productCode(file("Bad.wud", "nothing here at all, really")))
     }
 }

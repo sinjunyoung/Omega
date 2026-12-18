@@ -14,6 +14,7 @@ import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.NdsBanner
 import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.VitaContent
+import com.sinjunyoung.omega.probe.WiiUDisc
 import com.sinjunyoung.omega.probe.WiiUMeta
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -48,9 +49,12 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                     }
                 }
             } else if (rom.system == GameSystem.WIIU) {
-                if (rom.file.extension.equals("rpx", ignoreCase = true)) {
+                val extension = rom.file.extension.lowercase()
+                if (extension == "wud" || extension == "wux") {
+                    header = CartridgeHeader(code = WiiUDisc.productCode(rom.file))
+                } else if (extension == "rpx") {
                     WiiUMeta.read(rom.file)?.let { meta ->
-                        header = CartridgeHeader(code = meta.titleId)
+                        header = CartridgeHeader(code = meta.productCode)
                         embeddedTitle = meta.title
                         meta.iconFile?.let(::wiiUIcon)?.let {
                             icons.save(rom.key, it)
