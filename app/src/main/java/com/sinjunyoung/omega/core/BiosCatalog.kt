@@ -45,7 +45,17 @@ object BiosCatalog {
 
     private val NAOMI2 = listOf(BiosFile("dc/naomi2.zip"))
 
-    private val NAMED = PS1 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2
+    // The PS2 core reads its BIOS from pcsx2/bios inside the system folder.
+    private const val PS2_FOLDER = "pcsx2/bios"
+
+    private val PS2 = listOf(
+        "scph10000.bin", "scph30004r.bin", "scph39001.bin", "scph50000.bin", "scph70012.bin", "scph77001.bin", "scph90001.bin",
+    ).map { BiosFile("$PS2_FOLDER/$it") }
+
+    // Dumps come with many names (SCPH-70012.bin, scph70012.rom, ...), so any SCPH-model file is accepted.
+    private val PS2_NAME = Regex("^scph[-_ ]?(\\d{5}[a-z]?)\\.(bin|rom\\d?)$")
+
+    private val NAMED = PS1 + PS2 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2
 
     private const val ARCADE_FOLDER = "fbneo"
 
@@ -57,6 +67,7 @@ object BiosCatalog {
 
     fun filesFor(system: GameSystem, boards: Collection<String> = emptyList()): List<BiosFile> = when (system) {
         GameSystem.PS1 -> PS1
+        GameSystem.PS2 -> PS2
         GameSystem.SEGACD -> SEGACD
         GameSystem.SATURN -> SATURN
         GameSystem.DC -> DREAMCAST
@@ -69,6 +80,7 @@ object BiosCatalog {
     fun match(fileName: String, md5: String): BiosFile? {
         NAMED.firstOrNull { md5 in it.md5 }?.let { return it }
         val name = fileName.lowercase()
+        PS2_NAME.matchEntire(name)?.let { return BiosFile("$PS2_FOLDER/scph${it.groupValues[1]}.${it.groupValues[2]}") }
         NAMED.firstOrNull { it.fileName.lowercase() == name }?.let { return it }
         if (name.endsWith(".zip")) {
             val board = name.removeSuffix(".zip")

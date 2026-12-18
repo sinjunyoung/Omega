@@ -80,6 +80,12 @@
     <string name="game_hotkey_loaded">Loaded slot %1$d.</string>
     <string name="game_hotkey_quit_confirm">Press again to quit.</string>
     <string name="game_hotkey_saved">Saved to slot %1$d.</string>
+    <string name="game_fit_ratio_locked">Ratio locked</string>
+    <string name="game_fit_ratio_free">Ratio free</string>
+    <string name="game_fit_edit_hint">Drag to move · pinch to resize · drag a corner for width/height</string>
+    <string name="game_fit_original">Original ratio</string>
+    <string name="game_fit_stretch">Stretch to fill</string>
+    <string name="game_fit_custom">Custom</string>
     <string name="game_layout_bottom_only">Bottom screen only</string>
     <string name="game_layout_bottom_screen">Bottom</string>
     <string name="game_layout_custom">Custom</string>
@@ -330,6 +336,9 @@
     <string name="bios_region_japan">Japan</string>
     <string name="bios_region_america">America</string>
     <string name="bios_region_europe">Europe</string>
+    <string name="bios_ps1">PS1 BIOS</string>
+    <string name="bios_ps1_value">PS1 BIOS: %1$s</string>
+    <string name="bios_auto">Auto (by game region)</string>
     <string name="bios_neogeo">Neo Geo BIOS</string>
     <string name="bios_neogeo_value">Neo Geo BIOS: %1$s</string>
     <string name="bios_neogeo_platform_default">Platform setting (%1$s)</string>

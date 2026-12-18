@@ -6,6 +6,7 @@ import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
+import com.sinjunyoung.omega.game.ScreenFit
 import com.sinjunyoung.omega.scope.ScopeLevel
 import com.sinjunyoung.omega.scope.SettingScope
 
@@ -70,6 +71,22 @@ sealed class VideoSetting<T : Any>(val id: String) {
         override fun decode(raw: String) = DsLayout.entries.firstOrNull { it.name == raw }
 
         override fun default(system: GameSystem?) = DsLayout.TopBottom
+
+        /** Two-screen layouts only exist for NDS and 3DS, so they are never set for everything. */
+        override fun isValid(system: GameSystem?, value: DsLayout): Boolean = system?.isDualScreen == true
+
+        override val allowedInGlobal: Boolean get() = false
+    }
+
+    /** How a single-screen platform fills the display; two-screen platforms use [Layout]. */
+    data object Fit : VideoSetting<ScreenFit>("screen_fit") {
+        override fun encode(value: ScreenFit) = value.name
+
+        override fun decode(raw: String) = ScreenFit.entries.firstOrNull { it.name == raw }
+
+        override fun default(system: GameSystem?) = ScreenFit.Original
+
+        override fun isValid(system: GameSystem?, value: ScreenFit): Boolean = system?.isDualScreen != true
     }
 
     data object DualScreen : VideoSetting<Boolean>("ds_dual_screen") {
@@ -78,6 +95,10 @@ sealed class VideoSetting<T : Any>(val id: String) {
         override fun decode(raw: String): Boolean? = raw.toBooleanStrictOrNull()
 
         override fun default(system: GameSystem?) = false
+
+        override fun isValid(system: GameSystem?, value: Boolean): Boolean = system?.isDualScreen == true
+
+        override val allowedInGlobal: Boolean get() = false
     }
 
     data object ShowFps : VideoSetting<Boolean>("show_fps") {
@@ -97,6 +118,9 @@ class VideoSettingsStore(context: Context) {
     init {
         if (!preferences.getBoolean(KEY_MIGRATED, false)) {
             migrate(context)
+        }
+        if (!preferences.getBoolean(KEY_MIGRATED_DUAL, false)) {
+            moveDualScreenSettings()
         }
     }
 
@@ -170,6 +194,26 @@ class VideoSettingsStore(context: Context) {
         preferences.edit().putBoolean(KEY_MIGRATED, true).apply()
     }
 
+    /**
+     * The two-screen layout and second display used to be saved for everything. They only exist for
+     * NDS and 3DS, so the old value moves to those platforms unless they already have their own.
+     */
+    private fun moveDualScreenSettings() {
+        val editor = preferences.edit()
+        for (id in listOf(VideoSetting.Layout.id, VideoSetting.DualScreen.id)) {
+            val globalKey = "${SettingScope.Global.storageKey}:$id"
+            val raw = preferences.getString(globalKey, null) ?: continue
+            for (system in GameSystem.entries.filter { it.isDualScreen }) {
+                val platformKey = "${SettingScope.Platform(system).storageKey}:$id"
+                if (!preferences.contains(platformKey)) {
+                    editor.putString(platformKey, raw)
+                }
+            }
+            editor.remove(globalKey)
+        }
+        editor.putBoolean(KEY_MIGRATED_DUAL, true).apply()
+    }
+
     private fun <T : Any> carry(scope: SettingScope, setting: VideoSetting<T>, raw: String) {
         val value = setting.decode(raw) ?: return
         if (setting.isValid(scope.system, value)) {
@@ -179,5 +223,6 @@ class VideoSettingsStore(context: Context) {
 
     private companion object {
         const val KEY_MIGRATED = "migrated_v1"
+        const val KEY_MIGRATED_DUAL = "migrated_dual_v2"
     }
 }

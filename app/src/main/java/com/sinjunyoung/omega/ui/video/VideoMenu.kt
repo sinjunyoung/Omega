@@ -9,6 +9,7 @@ import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
+import com.sinjunyoung.omega.game.ScreenFit
 import com.sinjunyoung.omega.platform.PlatformProfiles
 import com.sinjunyoung.omega.platform.VideoItem
 import com.sinjunyoung.omega.scope.SettingScope
@@ -23,7 +24,7 @@ import com.sinjunyoung.omega.video.VideoSettingsStore
 // where its values are saved: everything, that platform or that game. A value that is not set there
 // is inherited: game, then platform, then everything.
 
-private val GLOBAL_ITEMS = listOf(VideoItem.Filter, VideoItem.Shader, VideoItem.Layout, VideoItem.ShowFps)
+private val GLOBAL_ITEMS = listOf(VideoItem.Filter, VideoItem.Shader, VideoItem.Fit, VideoItem.ShowFps)
 
 fun videoItemsFor(scope: SettingScope, system: GameSystem?): List<VideoItem> =
     if (scope == SettingScope.Global || system == null) GLOBAL_ITEMS else PlatformProfiles.of(system).videoItems(null)
@@ -43,7 +44,7 @@ fun videoItemTitle(item: VideoItem): String = stringResource(
         VideoItem.Filter -> R.string.game_menu_filter
         VideoItem.Shader -> R.string.game_menu_shader
         VideoItem.GpuDriver -> R.string.gpu_title
-        VideoItem.Layout -> R.string.game_menu_layout
+        VideoItem.Layout, VideoItem.Fit -> R.string.game_menu_layout
         VideoItem.DualScreen -> R.string.game_menu_dual_screen
         VideoItem.ShowFps -> R.string.game_menu_show_fps
     },
@@ -63,6 +64,7 @@ fun videoMenuLabel(store: VideoSettingsStore, scope: SettingScope, system: GameS
         }
         VideoItem.Renderer -> store.resolve(scope, VideoSetting.Renderer, system).let { stringResource(it.value.labelRes) + source(it) }
         VideoItem.Layout -> store.resolve(scope, VideoSetting.Layout, system).let { stringResource(it.value.labelRes) + source(it) }
+        VideoItem.Fit -> store.resolve(scope, VideoSetting.Fit, system).let { stringResource(it.value.labelRes) + source(it) }
         VideoItem.DualScreen -> store.resolve(scope, VideoSetting.DualScreen, system).let { onOff(it.value) + source(it) }
         VideoItem.ShowFps -> store.resolve(scope, VideoSetting.ShowFps, system).let { onOff(it.value) + source(it) }
         VideoItem.Shader, VideoItem.GpuDriver -> null
@@ -93,6 +95,7 @@ fun videoChoiceActions(
             emptyList()
         }
         VideoItem.Layout -> choiceActions(store, scope, system, VideoSetting.Layout, DsLayout.entries.toList(), onDone) { stringResource(it.labelRes) }
+        VideoItem.Fit -> choiceActions(store, scope, system, VideoSetting.Fit, ScreenFit.entries.toList(), onDone) { stringResource(it.labelRes) }
         VideoItem.DualScreen -> choiceActions(store, scope, system, VideoSetting.DualScreen, listOf(true, false), onDone) { onOff(it) }
         VideoItem.ShowFps -> choiceActions(store, scope, system, VideoSetting.ShowFps, listOf(true, false), onDone) { onOff(it) }
         VideoItem.Shader, VideoItem.GpuDriver -> emptyList()

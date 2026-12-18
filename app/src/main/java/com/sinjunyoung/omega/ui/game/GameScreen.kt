@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -54,6 +56,7 @@ import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.NeoGeoBiosChoices
+import com.sinjunyoung.omega.core.Ps1BiosChoices
 import com.sinjunyoung.omega.core.WiiControllerChoices
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
@@ -61,6 +64,9 @@ import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.ScreenPlacementStore
+import com.sinjunyoung.omega.game.ScreenFit
+import com.sinjunyoung.omega.game.ScreenRect
+import com.sinjunyoung.omega.game.SingleScreenPlacementStore
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
@@ -87,6 +93,7 @@ import com.sinjunyoung.omega.video.VideoSetting
 import com.sinjunyoung.omega.video.VideoSettingsStore
 import com.sinjunyoung.omega.ui.shader.ShaderLive
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -128,6 +135,11 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     val placementStore = remember { ScreenPlacementStore(context) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var layoutEditing by remember { mutableStateOf(false) }
+    var fit by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Fit).value) }
+    val singleStore = remember { SingleScreenPlacementStore(context) }
+    var singleRect by remember { mutableStateOf<ScreenRect?>(null) }
+    var fitEditing by remember { mutableStateOf(false) }
+    LaunchedEffect(landscape) { singleRect = singleStore.resolve(gameScope, landscape) }
     var coreId by remember { mutableStateOf<String?>(null) }
     val graphicsChoices = GraphicsMode.choicesFor(rom.system, coreId)
     var graphics by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Scale).value) }
@@ -165,6 +177,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             shadersOpen = false
             gpuOpen = false
             layoutEditing = false
+            fitEditing = false
             menuPage = MenuPage.Main
         }
         if (menuOpen) {
@@ -189,7 +202,8 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         }
         holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
         val options = layoutOptions + graphicsOptions + renderer.options(rom.system, descriptor.id) + NeoGeoBiosChoices(context).options(rom) + WiiControllerChoices(context).options(rom)
-        state = startGame(rom, descriptor, paths, holder, store, filter, options) { state = it }
+        val systemDir = withContext(Dispatchers.IO) { Ps1BiosChoices(context, paths.system).systemDirFor(rom) }
+        state = startGame(rom, descriptor, paths, systemDir, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         if (state is GameUiState.Running) {
             val resolved = shaderChoices.resolve(rom)
@@ -317,6 +331,13 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             showFps = !showFps
             videoStore.set(gameScope, VideoSetting.ShowFps, showFps)
         },
+        onFit = {
+            fit = it
+            videoStore.set(gameScope, VideoSetting.Fit, it)
+            if (it == ScreenFit.Custom) {
+                fitEditing = true
+            }
+        },
         onLayout = {
             dsLayout = it
             videoStore.set(gameScope, VideoSetting.Layout, it)
@@ -432,7 +453,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         }
                     },
                 ) {
-                    RunningLayout(holder, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen)
+                    RunningLayout(holder, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen, if (dualCapable) ScreenFit.Original else fit, singleRect)
                 }
                 RestartingOverlay(restarting)
                 if (showFps) {
@@ -452,13 +473,14 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                     onMenu = { menuOpen = true },
                     onFastForward = toggleFastForward,
                 )
-                if (menuOpen && !controlsOpen && !shadersOpen && !gpuOpen && !layoutEditing) {
+                if (menuOpen && !controlsOpen && !shadersOpen && !gpuOpen && !layoutEditing && !fitEditing) {
                     GameMenu(
                         title = rom.displayTitle,
                         speed = speed,
                         filter = filter,
                         discs = discs,
                         layout = if (dualCapable && !holder.dualScreen && DsLayout.supported(coreId)) dsLayout else null,
+                        fit = if (dualCapable) null else fit,
                         graphics = graphics.takeIf { graphicsChoices.isNotEmpty() },
                         graphicsChoices = graphicsChoices,
                         graphicsLabel = { it.label(context, rom.system) },
@@ -485,6 +507,22 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         onSave = {
                             placementStore.save(rom.system, landscape, it)
                             holder.useCustomLayout(true, it)
+                            menuOpen = false
+                        },
+                    )
+                }
+                if (menuOpen && fitEditing && !dualCapable) {
+                    SingleScreenEditor(
+                        aspect = holder.aspectRatio,
+                        initial = singleRect,
+                        onPreview = { singleRect = it },
+                        onCancel = {
+                            singleRect = singleStore.resolve(gameScope, landscape)
+                            fitEditing = false
+                        },
+                        onSave = {
+                            singleStore.save(gameScope, landscape, it)
+                            singleRect = it
                             menuOpen = false
                         },
                     )
@@ -534,8 +572,35 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
 }
 
 @Composable
-private fun RunningLayout(holder: GameHolder, aspectRatio: Float, showTouch: Boolean, custom: Boolean) {
+private fun RunningLayout(
+    holder: GameHolder,
+    aspectRatio: Float,
+    showTouch: Boolean,
+    custom: Boolean,
+    fit: ScreenFit,
+    singleRect: ScreenRect?,
+) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    if (fit == ScreenFit.Stretch || (fit == ScreenFit.Custom && singleRect != null)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val area = if (fit == ScreenFit.Custom && singleRect != null) singleRect else ScreenRect(0f, 0f, 1f, 1f)
+            GameSurface(
+                holder = holder,
+                modifier = Modifier
+                    .offset(x = maxWidth * area.left, y = maxHeight * area.top)
+                    .size(width = maxWidth * area.width, height = maxHeight * area.height),
+            )
+            if (showTouch) {
+                if (landscape) {
+                    LandscapeTouchControls(onButton = holder::setButton)
+                } else {
+                    PortraitTouchControls(onButton = holder::setButton, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+                }
+            }
+        }
+        return
+    }
 
     if (custom) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -588,6 +653,7 @@ private suspend fun startGame(
     rom: RomEntry,
     descriptor: CoreDescriptor,
     paths: AppPaths,
+    systemDir: File,
     holder: GameHolder,
     store: StateStore,
     filter: VideoFilter,
@@ -611,7 +677,7 @@ private suspend fun startGame(
         onState(GameUiState.Loading)
         val loaded = withContext(Dispatchers.IO) {
             val playable = RomPreparer(paths).prepare(rom)
-            core.load(playable, paths.system, paths.saves, options)
+            core.load(playable, systemDir, paths.saves, options)
         }
         val info = core.videoInfo
         if (!loaded || info == null) {

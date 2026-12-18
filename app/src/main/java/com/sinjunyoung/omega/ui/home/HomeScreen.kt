@@ -59,6 +59,7 @@ import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.NeoGeoBios
 import com.sinjunyoung.omega.core.NeoGeoBiosChoices
+import com.sinjunyoung.omega.core.Ps1BiosChoices
 import com.sinjunyoung.omega.game.GameSettings
 import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.backup.BackupMode
@@ -130,6 +131,10 @@ private sealed interface HomeDialog {
 
     data class GameNeoGeo(val rom: RomEntry, val title: String) : HomeDialog
 
+    data object PlatformPs1 : HomeDialog
+
+    data class GamePs1(val rom: RomEntry, val title: String) : HomeDialog
+
     data class PickCollection(val rom: String) : HomeDialog
 
     data class NewCollection(val rom: String?) : HomeDialog
@@ -164,6 +169,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val paths = remember { AppPaths(context) }
     val coreChoices = remember { CoreChoices(context, paths) }
     val neoGeoChoices = remember { NeoGeoBiosChoices(context) }
+    val ps1Choices = remember { Ps1BiosChoices(context, paths.system) }
     val gameSettings = remember { GameSettings(context) }
     var autoLoadState by remember { mutableStateOf(gameSettings.autoLoadState) }
     val backupUi = remember { SaveBackupUi(context, scope) }
@@ -733,6 +739,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             val graphicsLabel = stringResource(R.string.game_menu_graphics)
             val saveLabel = stringResource(R.string.home_submenu, stringResource(R.string.backup_menu))
             val neoGeoLabel = stringResource(R.string.bios_neogeo)
+            val ps1Label = stringResource(R.string.bios_ps1)
             val historyRemoveLabel = stringResource(R.string.home_action_remove_history)
             val collectionAddLabel = stringResource(R.string.home_add_to_collection)
             val collectionRemoveLabel = stringResource(R.string.home_action_remove_from_collection)
@@ -751,6 +758,9 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             }
             if (entry != null && controller.arcadeBoard(entry) == NeoGeoBios.BOARD) {
                 actions += MenuAction(neoGeoLabel) { dialog = HomeDialog.GameNeoGeo(entry, title) }
+            }
+            if (entry != null && entry.system == GameSystem.PS1) {
+                actions += MenuAction(ps1Label) { dialog = HomeDialog.GamePs1(entry, title) }
             }
             if (entry != null) {
                 actions += MenuAction(controlsLabel) { controls = ScopeRequest(SettingScope.chainFor(entry), title) }
@@ -838,8 +848,10 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                 files = files,
                 isPresent = { it.isPresent(paths.system, searchDirs) },
                 neoGeo = if (hasNeoGeo) neoGeoChoices.systemChoice() else null,
+                ps1 = ps1Choices.systemChoice(),
                 onAdd = { biosPicker.launch(arrayOf("*/*")) },
                 onNeoGeo = { dialog = HomeDialog.PlatformNeoGeo },
+                onPs1 = { dialog = HomeDialog.PlatformPs1 },
                 onDismiss = { if (dialog === current) dialog = null },
             )
         }
@@ -848,6 +860,24 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
             current = neoGeoChoices.systemChoice(),
             platformDefault = null,
             onPick = { bios -> bios?.let(neoGeoChoices::setSystemChoice) },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        HomeDialog.PlatformPs1 -> Ps1BiosDialog(
+            title = stringResource(GameSystem.PS1.shortNameRes),
+            available = ps1Choices.available(),
+            current = ps1Choices.systemChoice(),
+            platformDefault = null,
+            showPlatformDefault = false,
+            onPick = { ps1Choices.setSystemChoice(it) },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
+        is HomeDialog.GamePs1 -> Ps1BiosDialog(
+            title = current.title,
+            available = ps1Choices.available(),
+            current = ps1Choices.gameChoice(current.rom),
+            platformDefault = ps1Choices.systemChoice(),
+            showPlatformDefault = true,
+            onPick = { ps1Choices.setGameChoice(current.rom, it) },
             onDismiss = { if (dialog === current) dialog = null },
         )
         is HomeDialog.GameNeoGeo -> NeoGeoBiosDialog(

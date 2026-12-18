@@ -80,6 +80,12 @@
     <string name="game_hotkey_loaded">슬롯 %1$d을 불러왔습니다.</string>
     <string name="game_hotkey_quit_confirm">한 번 더 누르면 종료합니다.</string>
     <string name="game_hotkey_saved">슬롯 %1$d에 저장했습니다.</string>
+    <string name="game_fit_ratio_locked">비율 고정</string>
+    <string name="game_fit_ratio_free">비율 자유</string>
+    <string name="game_fit_edit_hint">끌어서 이동 · 두 손가락으로 크기 · 모서리를 끌어 가로/세로 조정</string>
+    <string name="game_fit_original">원본 비율</string>
+    <string name="game_fit_stretch">채우기</string>
+    <string name="game_fit_custom">커스텀</string>
     <string name="game_layout_bottom_only">아래 화면만</string>
     <string name="game_layout_bottom_screen">아래</string>
     <string name="game_layout_custom">커스텀</string>
@@ -330,6 +336,9 @@
     <string name="bios_region_japan">일본</string>
     <string name="bios_region_america">미국</string>
     <string name="bios_region_europe">유럽</string>
+    <string name="bios_ps1">PS1 BIOS</string>
+    <string name="bios_ps1_value">PS1 BIOS: %1$s</string>
+    <string name="bios_auto">자동 (게임 지역에 따름)</string>
     <string name="bios_neogeo">네오지오 BIOS</string>
     <string name="bios_neogeo_value">네오지오 BIOS: %1$s</string>
     <string name="bios_neogeo_platform_default">플랫폼 설정 따름 (%1$s)</string>

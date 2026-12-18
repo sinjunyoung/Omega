@@ -95,6 +95,8 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val PSP_HEIGHT = 272
         private const val N64_WIDTH = 320
         private const val N64_HEIGHT = 240
+        private const val PS1_WIDTH = 320
+        private const val PS1_HEIGHT = 240
         private const val PS2_WIDTH = 640
         private const val PS2_HEIGHT = 448
         private const val NDS_WIDTH = 256
@@ -126,6 +128,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             GameSystem.N3DS -> N3DS_WIDTH to N3DS_HEIGHT
             GameSystem.GC, GameSystem.WII -> DOLPHIN_WIDTH to DOLPHIN_HEIGHT
             GameSystem.N64 -> N64_WIDTH to N64_HEIGHT
+            GameSystem.PS1 -> PS1_WIDTH to PS1_HEIGHT
             else -> null
         }
 

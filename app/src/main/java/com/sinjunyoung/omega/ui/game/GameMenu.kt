@@ -70,6 +70,7 @@ import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
+import com.sinjunyoung.omega.game.ScreenFit
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
@@ -87,6 +88,7 @@ enum class MenuPage {
     Filter,
     Disc,
     Layout,
+    Fit,
     Graphics,
     Renderer,
     Display,
@@ -94,7 +96,7 @@ enum class MenuPage {
 
     val parent: MenuPage
         get() = when (this) {
-            Filter, Graphics, Renderer, Layout -> Display
+            Filter, Graphics, Renderer, Layout, Fit -> Display
             else -> Main
         }
 }
@@ -107,6 +109,7 @@ class GameMenuActions(
     val onFilter: (VideoFilter) -> Unit,
     val onDisc: suspend (Int) -> Boolean,
     val onLayout: (DsLayout) -> Unit,
+    val onFit: (ScreenFit) -> Unit,
     val onGraphics: (GraphicsMode) -> Unit,
     val onRenderer: (RendererMode) -> Unit,
     val onDualScreen: () -> Unit,
@@ -130,6 +133,7 @@ fun GameMenu(
     filter: VideoFilter,
     discs: DiscState?,
     layout: DsLayout?,
+    fit: ScreenFit?,
     graphics: GraphicsMode?,
     graphicsChoices: List<GraphicsMode>,
     graphicsLabel: (GraphicsMode) -> String,
@@ -191,7 +195,7 @@ fun GameMenu(
                         MenuPage.Speed -> stringResource(R.string.game_menu_fast_forward)
                         MenuPage.Filter -> stringResource(R.string.game_menu_filter)
                         MenuPage.Disc -> stringResource(R.string.game_menu_disc)
-                        MenuPage.Layout -> stringResource(R.string.game_menu_layout)
+                        MenuPage.Layout, MenuPage.Fit -> stringResource(R.string.game_menu_layout)
                         MenuPage.Graphics -> stringResource(R.string.game_menu_scale)
                         MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
                         MenuPage.Display -> stringResource(R.string.game_menu_graphics)
@@ -206,7 +210,7 @@ fun GameMenu(
                 Spacer(modifier = Modifier.height(10.dp))
                 when (page) {
                     MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
-                    MenuPage.Display -> DisplayPage(filter, layout, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, actions, onPage)
+                    MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, actions, onPage)
                     MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
                     MenuPage.Load -> SlotPage(saving = false, actions = actions) { onPage(MenuPage.Main) }
                     MenuPage.Speed -> ChoicePage(
@@ -253,6 +257,18 @@ fun GameMenu(
                         ) {
                             actions.onLayout(it)
                             if (it != DsLayout.Custom) {
+                                actions.onResume()
+                            }
+                        }
+                    }
+                    MenuPage.Fit -> if (fit != null) {
+                        ChoicePage(
+                            options = ScreenFit.entries,
+                            selected = fit,
+                            label = { stringResource(it.labelRes) },
+                        ) {
+                            actions.onFit(it)
+                            if (it != ScreenFit.Custom) {
                                 actions.onResume()
                             }
                         }
@@ -322,6 +338,7 @@ private fun MainPage(
 private fun DisplayPage(
     filter: VideoFilter,
     layout: DsLayout?,
+    fit: ScreenFit?,
     graphics: GraphicsMode?,
     graphicsLabel: (GraphicsMode) -> String,
     renderer: RendererMode?,
@@ -338,6 +355,7 @@ private fun DisplayPage(
         MenuItem("✦", stringResource(R.string.game_menu_shader), shaderName ?: stringResource(R.string.shader_none)) { actions.onShaders() },
         renderer?.let { MenuItem("⚙", stringResource(R.string.gpu_title), null) { actions.onGpuDriver() } },
         layout?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Layout) } },
+        fit?.let { MenuItem("▤", stringResource(R.string.game_menu_layout), stringResource(it.labelRes)) { onPage(MenuPage.Fit) } },
         dualScreen?.let {
             MenuItem("⧉", stringResource(R.string.game_menu_dual_screen), null, toggle = it) {
                 actions.onDualScreen()

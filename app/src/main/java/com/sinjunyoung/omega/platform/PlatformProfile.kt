@@ -14,6 +14,7 @@ enum class VideoItem {
     Shader,
     GpuDriver,
     Layout,
+    Fit,
     DualScreen,
     ShowFps,
 }
@@ -30,8 +31,8 @@ open class PlatformProfile(val system: GameSystem) {
     /** True when the platform renders through Vulkan, so a GPU driver can be chosen. */
     open val usesGpuDriver: Boolean get() = false
 
-    /** Screen layout entries; platforms with a special screen setup add their own. */
-    protected open fun layoutItems(coreId: String?): List<VideoItem> = emptyList()
+    /** Screen layout entries: single-screen platforms choose how the picture fills the display. */
+    protected open fun layoutItems(coreId: String?): List<VideoItem> = listOf(VideoItem.Fit)
 
     fun videoItems(coreId: String? = null): List<VideoItem> = buildList {
         if (GraphicsMode.choicesFor(system, coreId).isNotEmpty()) {
