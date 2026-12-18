@@ -25,6 +25,7 @@ object DiscProbe {
             "pbp" -> pbp(file)
             "m3u" -> firstDisc(file)?.let { probe(it) }
             "chd" -> ChdImage(file).use { fromImage(it) }
+            "ccd", "mds", "toc" -> dataTrack(file)?.let { track -> DiscImage.openIso(track).use { fromImage(it) } }
             "gdi" -> gdi(file)?.use { fromImage(it) }
             else -> null
         }
@@ -42,6 +43,29 @@ object DiscProbe {
             .map { RomFiles.child(m3u.parentFile, it) }
     } catch (e: Exception) {
         ScanLog.failed("m3u read", m3u, e)
+        emptyList()
+    }
+
+    /**
+     * The image a CloneCD (.ccd → .img), Alcohol (.mds → .mdf) or cdrdao (.toc → its FILE/DATAFILE) description points to.
+     * Its first track is read like an .iso, which tells raw 2352-byte sectors from 2048-byte ones by the sync pattern.
+     */
+    fun dataTrack(file: File): File? = when (file.extension.lowercase()) {
+        "ccd" -> sibling(file, "img")
+        "mds" -> sibling(file, "mdf")
+        "toc" -> tocTracks(file).firstOrNull()?.let { RomFiles.child(file.parentFile, it) }?.takeIf { it.isFile }
+        else -> null
+    }
+
+    private fun sibling(file: File, extension: String): File? =
+        file.parentFile?.listFiles()?.firstOrNull { it.isFile && it.nameWithoutExtension == file.nameWithoutExtension && it.extension.equals(extension, ignoreCase = true) }
+
+    fun tocTracks(toc: File): List<String> = try {
+        RomFiles.readLines(toc).mapNotNull { line ->
+            Regex("^\\s*(?:DATA)?FILE\\s+\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(line)?.groupValues?.get(1)
+        }.distinct()
+    } catch (e: Exception) {
+        ScanLog.failed("toc read", toc, e)
         emptyList()
     }
 

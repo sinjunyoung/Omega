@@ -58,6 +58,7 @@ object RomScanner {
             when (file.extension.lowercase()) {
                 "m3u" -> DiscProbe.discsOf(file).forEach { names += it.name.lowercase() }
                 "cue" -> DiscProbe.cueTracks(file).forEach { names += it.substringAfterLast('/').substringAfterLast('\\').lowercase() }
+                "toc" -> DiscProbe.tocTracks(file).forEach { names += it.substringAfterLast('/').substringAfterLast('\\').lowercase() }
             }
         }
         return names

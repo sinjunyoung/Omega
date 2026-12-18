@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.library
 
+import com.sinjunyoung.omega.core.CoreRegistry
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.ArcadeKind
 import com.sinjunyoung.omega.probe.CartridgeHeaders
@@ -17,7 +18,7 @@ import java.io.File
 import java.util.zip.ZipFile
 
 object RomClassifier {
-    private val discExtensions = setOf("cue", "iso", "pbp", "m3u", "chd")
+    private val discExtensions = setOf("cue", "iso", "pbp", "m3u", "chd", "ccd", "mds", "toc")
     private val cartridgeExtensions = GameSystem.entries.flatMap { it.extensions }.toSet()
 
     private val arcadeExtensions = setOf("zip", "7z")
@@ -102,7 +103,7 @@ object RomClassifier {
             extension == "m3u" && isMsxPlaylist(file) -> Result(GameSystem.MSX, null)
             extension in MsxRom.cartridgeExtensions -> if (FileSource(file).use(MsxRom::isCartridge)) Result(GameSystem.MSX, null) else null
             extension in NeoGeoPocketRom.extensions -> (FileSource(file).use(NeoGeoPocketRom::system) ?: GameSystem.fromExtension(extension))?.let { Result(it, null) }
-            extension in discExtensions -> (DiscProbe.probe(file) ?: nintendoPlaylist(file))?.let { Result(it.system, null) }
+            extension in discExtensions -> (DiscProbe.probe(file) ?: nintendoPlaylist(file))?.let { Result(it.system, null) }?.takeIf { runnable(it.system, file) }
             extension in NintendoDisc.extensions -> NintendoDisc.probe(file)?.let { Result(it.system, null) }
             else -> GameSystem.fromExtension(extension)?.let { Result(it, null) }
         }
@@ -143,6 +144,10 @@ object RomClassifier {
         DiscProbe.firstDisc(file)?.extension?.lowercase()?.let { it in MsxRom.mediaExtensions } == true
 
     // A GameCube or Wii game on two discs lists them in an m3u like the CD systems; DiscProbe does not read Nintendo discs.
+    /** A disc in a description no core of its system opens (a Mega-CD game as .ccd) is left out, and the log says why. */
+    private fun runnable(system: GameSystem, file: File): Boolean =
+        CoreRegistry.coresFor(system).any { it.supports(file.extension) }.also { if (!it) ScanLog.unsupported(file, system) }
+
     private fun nintendoPlaylist(file: File): DiscInfo? =
         if (file.extension.equals("m3u", ignoreCase = true)) {
             DiscProbe.firstDisc(file)?.takeIf { it.extension.lowercase() in NintendoDisc.extensions }?.let(NintendoDisc::probe)

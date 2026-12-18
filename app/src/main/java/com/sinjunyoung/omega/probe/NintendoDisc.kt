@@ -18,6 +18,9 @@ object NintendoDisc {
 
     fun probe(file: File): DiscInfo? = try {
         RomFiles.random(file).use { handle ->
+            if (file.extension.equals("wad", ignoreCase = true)) {
+                return wad(handle)
+            }
             val header = when (file.extension.lowercase()) {
                 "rvz", "wia" -> wia(handle)
                 "gcz" -> gcz(handle)
@@ -48,6 +51,30 @@ object NintendoDisc {
         handle.readFully(buffer)
         return buffer
     }
+
+    /**
+     * A WiiWare, Virtual Console or channel WAD: a 0x20-byte header with the section sizes, then the certificates, ticket
+     * and TMD, each from a 0x40 boundary. The low half of the TMD's title ID (FAAE in 00010001-46414145) is the 4-character
+     * game ID GameTDB and the game DB use for it.
+     */
+    private fun wad(handle: RandomReader): DiscInfo? {
+        val header = read(handle, 0, 0x20) ?: return null
+        if (header.u32be(0) != 0x20L) {
+            return null
+        }
+        val certificates = header.u32be(0x08)
+        val ticket = header.u32be(0x10)
+        val tmd = header.u32be(0x14)
+        if (tmd < 0x1E4) {
+            return null
+        }
+        val tmdOffset = align(0x20) + align(certificates) + align(ticket)
+        val titleId = read(handle, tmdOffset + 0x18C, 8) ?: return null
+        val code = titleId.ascii(4, 4)?.uppercase()?.takeIf { gameId.matches(it) }
+        return DiscInfo(GameSystem.WII, code)
+    }
+
+    private fun align(size: Long): Long = (size + 0x3F) and 0x3FL.inv()
 
     private fun wia(handle: RandomReader): ByteArray? {
         val magic = read(handle, 0, 4)?.ascii(0, 3) ?: return null

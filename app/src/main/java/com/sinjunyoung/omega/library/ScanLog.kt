@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.library
 
 import android.util.Log
+import com.sinjunyoung.omega.core.GameSystem
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -27,6 +28,11 @@ object ScanLog {
     fun skipped(file: File) {
         skipped.incrementAndGet()
         Log.i(TAG, "not recognized: ${file.path}")
+    }
+
+    /** Counted with the unrecognized files when the scan drops it; this line only says why. */
+    fun unsupported(file: File, system: GameSystem) {
+        Log.i(TAG, "no ${system.name} core opens .${file.extension}: ${file.path}")
     }
 
     fun summary(): String = "${failures.get()} errors, ${skipped.get()} not recognized"

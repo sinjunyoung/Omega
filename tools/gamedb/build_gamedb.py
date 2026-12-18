@@ -336,6 +336,17 @@ def load_pcsx2_index(source, builder):
                 builder.set_korean(game_id, base_title(name))
 
 
+def wii_tdb_system(code, rom):
+    """GameTDB's Wii list holds GameCube discs (G, D, P) too; a .wad (WiiWare, Virtual Console, channels) is always the Wii's,
+    whatever its first letter (D and P are WiiWare demos and TurboGrafx games there)."""
+    if ".wad" in str(rom or "").lower():
+        return "WII"
+    return "GC" if code[0] in "GDP" else "WII"
+
+
+WAD_REGIONS = {"NTSC-U": "USA", "PAL": "Europe", "PAL-R": "Europe", "NTSC-J": "Japan", "NTSC-K": "Korea", "NTSC-T": "Taiwan"}
+
+
 def load_wiitdb(source, builder):
     sheet = openpyxl.load_workbook(source / "wiitdb.xlsx", read_only=True).worksheets[0]
     for row in list(sheet.iter_rows(values_only=True))[1:]:
@@ -343,8 +354,16 @@ def load_wiitdb(source, builder):
         if not code or len(str(code)) < 4 or not (name_en or name):
             continue
         code = str(code)[:4].upper()
-        system = "GC" if code[0] in "GDP" else "WII"
+        system = wii_tdb_system(code, row[9])
         game_id = builder.by_id.get((system, code))
+        if game_id is None and system == "WII" and ".wad" in str(row[9] or "").lower() and VALID_CODE.match(code):
+            # The Redump dat has discs only: a WAD's game is added from GameTDB, found by the 4-character title ID
+            # (the low half of the TMD's title ID), which the app reads out of the .wad.
+            wad_region = WAD_REGIONS.get(str(region or ""))
+            title = str(name_en or name).strip()
+            game_id = builder.add_game("WII", f"{title} ({wad_region})" if wad_region else title, wad_region)
+            builder.add_id("WII", "id", code, game_id)
+            builder.add_name("WII", title, game_id)
         if game_id is None:
             continue
         if name:
@@ -649,7 +668,7 @@ def load_meta_tdb(source, builder, meta):
             code = str(row[0] or "")[:4].upper()
             if len(code) < 4:
                 continue
-            system = fixed or ("GC" if code[0] in "GDP" else "WII")
+            system = fixed or wii_tdb_system(code, row[9])
             game_id = builder.by_id.get((system, code))
             if game_id:
                 apply_meta(builder, meta, game_id, row[3], row[4], row[5], row[6])

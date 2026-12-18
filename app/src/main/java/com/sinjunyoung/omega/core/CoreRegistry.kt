@@ -25,6 +25,8 @@ object CoreRegistry {
         ),
     )
 
+    /** CloneCD, Alcohol and cdrdao descriptions: Genesis Plus GX, PicoDrive and ARMSX2 (VMManager::IsDiscFileName) open none of them. */
+    private val CD_DESCRIPTIONS = setOf("ccd", "mds", "toc")
     private val segaCdBios = listOf("bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin")
     private val beetleSaturnBios = listOf("sega_101.bin", "mpr-17933.bin")
     private val saturnBios = listOf("saturn_bios.bin") + beetleSaturnBios
@@ -49,10 +51,11 @@ object CoreRegistry {
             CoreSource.Libretro("mednafen_psx_hw_libretro_android.so"),
             requiredSystemFiles = beetleBios,
             regionalSystemFiles = mapOf(Region.JAPAN to "scph5500.bin", Region.AMERICA to "scph5501.bin", Region.EUROPE to "scph5502.bin"),
+            unsupported = setOf("mds"),
         ),
-        CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so"), ps1Bios),
-        CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so")),
-        CoreDescriptor("armsx2", "ARMSX2", GameSystem.PS2, CoreSource.Omega("libomega_armsx2.so")),
+        CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so"), ps1Bios, unsupported = setOf("ccd", "toc")),
+        CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so"), unsupported = setOf("mds")),
+        CoreDescriptor("armsx2", "ARMSX2", GameSystem.PS2, CoreSource.Omega("libomega_armsx2.so"), unsupported = CD_DESCRIPTIONS),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),
         CoreDescriptor("melonds-ds", "melonDS DS", GameSystem.NDS, CoreSource.Libretro("melondsds_libretro_android.so")),
         CoreDescriptor("azahar", "Azahar", GameSystem.N3DS, CoreSource.Omega("libomega_azahar.so")),
@@ -79,11 +82,12 @@ object CoreRegistry {
             GameSystem.SEGACD,
             CoreSource.Libretro("genesis_plus_gx_libretro_android.so"),
             requiredSystemFiles = segaCdBios,
+            unsupported = CD_DESCRIPTIONS,
         ),
-        CoreDescriptor("picodrive-cd", "PicoDrive", GameSystem.SEGACD, CoreSource.Libretro("picodrive_libretro_android.so"), segaCdBios),
-        CoreDescriptor("yabasanshiro", "YabaSanshiro", GameSystem.SATURN, CoreSource.Libretro("yabasanshiro_libretro_android.so"), saturnBios),
-        CoreDescriptor("beetle-saturn", "Beetle Saturn", GameSystem.SATURN, CoreSource.Libretro("mednafen_saturn_libretro_android.so"), beetleSaturnBios),
-        CoreDescriptor("yabause", "Yabause", GameSystem.SATURN, CoreSource.Libretro("yabause_libretro_android.so"), saturnBios),
+        CoreDescriptor("picodrive-cd", "PicoDrive", GameSystem.SEGACD, CoreSource.Libretro("picodrive_libretro_android.so"), segaCdBios, unsupported = CD_DESCRIPTIONS),
+        CoreDescriptor("yabasanshiro", "YabaSanshiro", GameSystem.SATURN, CoreSource.Libretro("yabasanshiro_libretro_android.so"), saturnBios, unsupported = setOf("toc")),
+        CoreDescriptor("beetle-saturn", "Beetle Saturn", GameSystem.SATURN, CoreSource.Libretro("mednafen_saturn_libretro_android.so"), beetleSaturnBios, unsupported = setOf("mds")),
+        CoreDescriptor("yabause", "Yabause", GameSystem.SATURN, CoreSource.Libretro("yabause_libretro_android.so"), saturnBios, unsupported = setOf("toc")),
         CoreDescriptor("flycast", "Flycast", GameSystem.DC, CoreSource.Libretro("flycast_libretro_android.so")),
         CoreDescriptor("flycast-naomi", "Flycast", GameSystem.NAOMI, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi.zip")),
         CoreDescriptor("flycast-naomi2", "Flycast", GameSystem.NAOMI2, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi2.zip")),
