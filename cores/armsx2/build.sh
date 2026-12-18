@@ -22,6 +22,7 @@ fi
 git -C "$source_dir" fetch -q --depth 1 origin "$commit"
 git -C "$source_dir" checkout -q --force FETCH_HEAD
 git -C "$source_dir" apply "$here/microvu-shutdown-once.patch"
+git -C "$source_dir" apply "$here/vm-shutdown-on-unload.patch"
 
 ndk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/$ndk_version"
 if [ ! -d "$ndk" ]; then

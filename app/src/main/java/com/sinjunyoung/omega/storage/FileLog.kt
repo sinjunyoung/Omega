@@ -29,10 +29,14 @@ object FileLog {
             return
         }
         prune(target)
-        val name = SimpleDateFormat("yyMMdd_HHmmss", Locale.US).format(Date()) + SUFFIX
+        val now = Date()
+        val name = SimpleDateFormat("yyMMdd_HHmmss", Locale.US).format(now) + SUFFIX
+        val since = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(now)
         val file = File(target, name)
         try {
-            process = ProcessBuilder("logcat", "-v", "time", "--pid=${Process.myPid()}", "-f", file.path)
+            process = ProcessBuilder(
+                "logcat", "-v", "time", "-b", "main,system,crash", "--uid=${Process.myUid()}", "-T", since, "-f", file.path,
+            )
                 .redirectErrorStream(true)
                 .start()
             directory = target

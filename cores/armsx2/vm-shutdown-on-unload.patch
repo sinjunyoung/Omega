@@ -1,0 +1,13 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+index 1193679..419c5fd 100644
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -801,7 +801,7 @@ void LibretroCore::CPUThreadMain(VMBootParameters initial_params)
+ 		}
+ 	}
+ 
+-	if (VMManager::HasValidVM())
++	if (VMManager::HasValidVM() || VMManager::GetState() == VMState::Stopping)
+ 		VMManager::Shutdown(false);
+ 	if (MTGS::IsOpen())
+ 	{
