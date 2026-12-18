@@ -270,18 +270,29 @@ fun EsdeGamelistView(
             },
         )
     }
-    val carouselVisuals = remember(data, names, measurer) {
+    val carouselVisuals: List<CarouselVisual> = remember(data, names, measurer) {
         val config = (primary as? GamelistPrimary.Carousel)?.config
-        object : AbstractList<CarouselVisual>() {
-            override val size: Int get() = games.size
+        if (config == null) {
+            emptyList()
+        } else {
+            object : AbstractList<CarouselVisual>() {
+                override val size: Int get() = games.size
 
-            override fun get(index: Int): CarouselVisual {
-                itemImages[index]?.let { return CarouselVisual(it, null) }
-                val text = itemTexts.getOrPut(index) {
-                    val c = config!!
-                    EsdeTextLayout.measure(measurer, density, names.getOrElse(index) { "" }, assets.font(c.fontPath), c.fontSize, c.lineSpacing, c.itemHorizontalAlignment, c.scaledItemSize, c.textRelativeScale)
+                override fun get(index: Int): CarouselVisual {
+                    itemImages[index]?.let { return CarouselVisual(it, null) }
+                    val text = itemTexts.getOrPut(index) {
+                        EsdeTextLayout.measure(
+                            measurer, density, names.getOrElse(index) { "" }, assets.font(config.fontPath), config.fontSize, config.lineSpacing,
+                            config.itemHorizontalAlignment, config.scaledItemSize, config.textRelativeScale,
+                        )
+                    }
+                    return CarouselVisual(null, text)
                 }
-                return CarouselVisual(null, text)
+
+                // Compose compares remembered lambda captures with equals; a list's equals would read every item.
+                override fun equals(other: Any?): Boolean = this === other
+
+                override fun hashCode(): Int = System.identityHashCode(this)
             }
         }
     }
