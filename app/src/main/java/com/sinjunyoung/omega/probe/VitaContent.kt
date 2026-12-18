@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.probe
 
 import com.sinjunyoung.omega.library.ZipNames
+import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -15,6 +16,7 @@ object VitaContent {
     private const val EBOOT = "eboot.bin"
     private const val PARAM = "sce_sys/param.sfo"
     private const val ICON = "sce_sys/icon0.png"
+    private const val TAG = "OmegaLibrary"
     private val OVERLAY_FOLDERS = listOf("patch", "addcont", "repatch", "readdcont")
     private const val PARAM_LIMIT = 64 * 1024
     private const val ICON_LIMIT = 1024 * 1024
@@ -104,7 +106,11 @@ object VitaContent {
                 ZipNames.readEntry(file, ICON_LIMIT) { isGameEntry(it, ICON) }
                     ?: ZipNames.readEntry(file, ICON_LIMIT) { it.replace('\\', '/').lowercase().endsWith(ICON) }
             }
-        }.getOrNull()
+        }.onFailure { Log.w(TAG, "${file.name}: cannot read icon0.png", it) }
+            .getOrNull()
+        if (icon == null) {
+            Log.w(TAG, "${file.name}: no icon0.png read (missing, over ${ICON_LIMIT / 1024} KiB or stored in a way that cannot be read)")
+        }
         return Info(sfo["TITLE_ID"]?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }, sfo["TITLE"]?.trim()?.takeIf { it.isNotEmpty() }, icon)
     }
 

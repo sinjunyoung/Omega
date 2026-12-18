@@ -128,7 +128,7 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                 }
             }
         }
-        Log.i(TAG, "${rom.file.name}: code=${code ?: "-"} header=${header.headerTitle ?: "-"} -> ${info?.name ?: "no match"} (${match ?: "-"})")
+        Log.i(TAG, "${rom.file.name}: code=${code ?: "-"} header=${header.headerTitle ?: "-"} icon=${if (hasIcon) "yes" else "no"} -> ${info?.name ?: "no match"} (${match ?: "-"})")
         return Identification(code, info, match, embeddedTitle, hasIcon)
     }
 
