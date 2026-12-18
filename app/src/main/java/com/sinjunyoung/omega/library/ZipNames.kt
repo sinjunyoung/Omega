@@ -5,6 +5,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.Inflater
 
 object ZipNames {
     private const val EOCD = 0x06054b50
@@ -14,10 +15,55 @@ object ZipNames {
     private const val EOCD_SIZE = 22
     private const val MAX_COMMENT = 0xFFFF
     private const val STORED = 0
+    private const val DEFLATED = 8
+    private const val LOCAL = 0x04034b50
+    private const val LOCAL_SIZE = 30
 
-    private class Entry(val name: String, val method: Int)
+    private class Entry(val name: String, val method: Int, val compressedSize: Long, val size: Long, val offset: Long)
 
     fun read(file: File): List<String> = entries(file).map { it.name }
+
+    /** Bytes of the first entry whose raw (ISO-8859-1) name matches, or null; read here and not through ZipFile, which refuses zips with duplicate names. */
+    fun readEntry(file: File, limit: Int, matches: (String) -> Boolean): ByteArray? {
+        val entry = entries(file).firstOrNull { !it.name.endsWith('/') && matches(it.name) } ?: return null
+        if (entry.size > limit || entry.compressedSize > Int.MAX_VALUE || (entry.method != STORED && entry.method != DEFLATED)) {
+            return null
+        }
+        return RandomAccessFile(file, "r").use { handle ->
+            val header = ByteArray(LOCAL_SIZE)
+            handle.seek(entry.offset)
+            handle.readFully(header)
+            val local = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+            if (local.getInt(0) != LOCAL) {
+                throw IOException("bad local header: ${file.path}")
+            }
+            val nameLength = local.getShort(26).toInt() and 0xFFFF
+            val extraLength = local.getShort(28).toInt() and 0xFFFF
+            val data = ByteArray(entry.compressedSize.toInt())
+            handle.seek(entry.offset + LOCAL_SIZE + nameLength + extraLength)
+            handle.readFully(data)
+            if (entry.method == STORED) {
+                data
+            } else {
+                val inflater = Inflater(true)
+                try {
+                    inflater.setInput(data)
+                    val out = ByteArray(entry.size.toInt())
+                    var filled = 0
+                    while (filled < out.size && !inflater.finished()) {
+                        val count = inflater.inflate(out, filled, out.size - filled)
+                        if (count == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
+                            break
+                        }
+                        filled += count
+                    }
+                    out.copyOf(filled)
+                } finally {
+                    inflater.end()
+                }
+            }
+        }
+    }
 
     fun hasCompressed(file: File): Boolean = entries(file).any { !it.name.endsWith('/') && it.method != STORED }
 
@@ -56,13 +102,16 @@ object ZipNames {
         var position = 0
         while (position + 46 <= directory.size && buffer.getInt(position) == CENTRAL) {
             val method = buffer.getShort(position + 10).toInt() and 0xFFFF
+            val compressedSize = buffer.getInt(position + 20).toLong() and 0xFFFFFFFFL
+            val uncompressedSize = buffer.getInt(position + 24).toLong() and 0xFFFFFFFFL
+            val localOffset = buffer.getInt(position + 42).toLong() and 0xFFFFFFFFL
             val nameLength = buffer.getShort(position + 28).toInt() and 0xFFFF
             val extraLength = buffer.getShort(position + 30).toInt() and 0xFFFF
             val commentLength = buffer.getShort(position + 32).toInt() and 0xFFFF
             if (position + 46 + nameLength > directory.size) {
                 break
             }
-            entries += Entry(String(directory, position + 46, nameLength, Charsets.ISO_8859_1), method)
+            entries += Entry(String(directory, position + 46, nameLength, Charsets.ISO_8859_1), method, compressedSize, uncompressedSize, localOffset)
             position += 46 + nameLength + extraLength + commentLength
         }
         entries

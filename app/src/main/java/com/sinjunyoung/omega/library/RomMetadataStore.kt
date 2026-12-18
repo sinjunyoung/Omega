@@ -21,6 +21,9 @@ class RomMetadataStore(directory: File) {
             return null
         }
         val system = GameSystem.entries.firstOrNull { it.name == entry.optString("system") } ?: return null
+        if (!system.identifiable && entry.optInt("titles") != FOLDER_TITLES) {
+            return null
+        }
         val info = if (entry.has("id")) {
             GameInfo(
                 id = entry.getLong("id"),
@@ -57,6 +60,7 @@ class RomMetadataStore(directory: File) {
             .put("match", identification.match?.name ?: "")
             .put("embedded", identification.embeddedTitle ?: "")
             .put("icon", identification.hasIcon)
+            .put("titles", FOLDER_TITLES)
         identification.info?.let { info ->
             entry.put("id", info.id)
                 .put("name", info.name)
@@ -91,5 +95,8 @@ class RomMetadataStore(directory: File) {
 
     private companion object {
         const val VERSION = 5
+
+        /** Bumped when titles of folder games (EasyRPG, RGSS, PC-98) change how they are read, so only those entries are read again. */
+        const val FOLDER_TITLES = 1
     }
 }

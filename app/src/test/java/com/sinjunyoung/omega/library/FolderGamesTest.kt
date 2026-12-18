@@ -205,4 +205,81 @@ class FolderGamesTest {
         assertEquals(2, ZipNames.read(target).count { it == "Audio/a.ogg" })
         assertEquals(GameSystem.RGSS, RomResolver.resolve(target)?.system)
     }
+
+    private fun bytes(path: String, content: ByteArray): File =
+        File(root, path).apply {
+            parentFile?.mkdirs()
+            writeBytes(content)
+        }
+
+    private fun zipWith(path: String, charset: Charset, entries: Map<String, ByteArray>): File {
+        val target = File(root, path).apply { parentFile?.mkdirs() }
+        ZipOutputStream(target.outputStream(), charset).use { out ->
+            entries.forEach { (name, content) ->
+                out.putNextEntry(ZipEntry(name))
+                out.write(content)
+                out.closeEntry()
+            }
+        }
+        return target
+    }
+
+    @Test
+    fun easyRpgFolderTitleComesFromRpgRtIni() {
+        val cp949 = Charset.forName("MS949")
+        file("easyrpg/folder name/RPG_RT.ldb")
+        bytes("easyrpg/folder name/RPG_RT.ini", "[RPG_RT]\r\nGameTitle=그림의 공터\r\nMapEditMode=1\r\n".toByteArray(cp949))
+
+        val game = scan().single()
+
+        assertEquals("그림의 공터", FolderGames.embeddedTitle(game))
+        assertEquals("folder name", game.title)
+    }
+
+    @Test
+    fun easyRpgZipTitleComesFromIniNextToTheDatabase() {
+        val cp949 = Charset.forName("MS949")
+        val archive = zipWith(
+            "easyrpg/달.zip",
+            cp949,
+            mapOf(
+                "달의 이야기/RPG_RT.ldb" to byteArrayOf(1),
+                "달의 이야기/RPG_RT.ini" to "[RPG_RT]\r\nGameTitle=달의 이야기 한글판\r\n".toByteArray(cp949),
+            ),
+        )
+
+        val game = RomResolver.resolve(archive)!!
+
+        assertEquals("달의 이야기 한글판", FolderGames.embeddedTitle(game))
+    }
+
+    @Test
+    fun rgssTitleComesFromGameIni() {
+        file("mkxp/Another/Game.ini", "\uFEFF[Game]\r\nLibrary=System\\RGSS301.dll\r\nTitle=포켓몬스터 어나더 레드\r\n")
+        file("mkxp/Another/Game.rgss3a")
+        val archive = zipWith(
+            "mkxp/Japanese.zip",
+            Charsets.UTF_8,
+            mapOf(
+                "Game.ini" to "[Game]\r\nTitle=ドラゴン\r\n".toByteArray(Charset.forName("windows-31j")),
+                "Game.rgss2a" to byteArrayOf(1),
+            ),
+        )
+
+        val folder = scan().single { it.file.extension.equals("ini", ignoreCase = true) }
+
+        assertEquals("포켓몬스터 어나더 레드", FolderGames.embeddedTitle(folder))
+        assertEquals("ドラゴン", FolderGames.embeddedTitle(RomResolver.resolve(archive)!!))
+    }
+
+    @Test
+    fun missingTitleFallsBackToTheFolderName() {
+        file("easyrpg/폴더 이름/RPG_RT.ldb")
+        file("easyrpg/폴더 이름/RPG_RT.ini", "[RPG_RT]\r\nGameTitle=\r\n")
+
+        val game = scan().single()
+
+        assertNull(FolderGames.embeddedTitle(game))
+        assertEquals("폴더 이름", game.copy(identification = com.sinjunyoung.omega.gamedb.Identification()).displayTitle)
+    }
 }

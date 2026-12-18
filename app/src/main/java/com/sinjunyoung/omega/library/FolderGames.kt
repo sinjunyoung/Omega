@@ -2,11 +2,15 @@ package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.core.GameSystem
 import java.io.File
+import java.nio.ByteBuffer
 import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 
 object FolderGames {
     const val EASYRPG_DATABASE = "rpg_rt.ldb"
+    private const val EASYRPG_INI = "rpg_rt.ini"
     private const val RGSS_INI = "game.ini"
+    private const val INI_LIMIT = 64 * 1024
     private val rgssArchives = setOf("rgssad", "rgss2a", "rgss3a")
     private val rgssScripts = setOf("scripts.rxdata", "scripts.rvdata", "scripts.rvdata2")
 
@@ -61,14 +65,89 @@ object FolderGames {
 
     private fun decodeEntryName(raw: String): String {
         val bytes = raw.toByteArray(Charsets.ISO_8859_1)
-        val utf8 = Charsets.UTF_8.newDecoder()
-        return runCatching { utf8.decode(java.nio.ByteBuffer.wrap(bytes)).toString() }.getOrNull()
-            ?: legacyCharset()?.let { String(bytes, it) }
+        return decodeText(bytes, listOf(Charsets.UTF_8))
+            ?: legacyCharset?.let { String(bytes, it) }
             ?: raw
     }
 
-    private fun legacyCharset(): Charset? = listOf("MS949", "x-windows-949", "EUC-KR", "Shift_JIS")
-        .firstNotNullOfOrNull { runCatching { Charset.forName(it) }.getOrNull() }
+    private val legacyCharset: Charset? by lazy { charsets(listOf("MS949", "x-windows-949", "EUC-KR", "Shift_JIS")).firstOrNull() }
+
+    /** The first charset that decodes the bytes without errors (a UTF-8 byte order mark is dropped). */
+    private fun decodeText(bytes: ByteArray, charsets: List<Charset>): String? {
+        val text = if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) bytes.copyOfRange(3, bytes.size) else bytes
+        return charsets.firstNotNullOfOrNull { charset ->
+            runCatching {
+                charset.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(text))
+                    .toString()
+            }.getOrNull()
+        }
+    }
+
+    private fun charsets(vararg groups: List<String>): List<Charset> =
+        groups.mapNotNull { names -> names.firstNotNullOfOrNull { runCatching { Charset.forName(it) }.getOrNull() } }
+
+    // CP949 decodes nearly any Shift_JIS text into rare extended Hangul (ドラゴン -> 긤깋긕깛), so a title is tried as plain
+    // KS X 1001 (EUC-KR) first, then Shift_JIS, and only then as CP949 for the extended syllables.
+    private val titleCharsets: List<Charset> by lazy {
+        charsets(listOf("UTF-8"), listOf("EUC-KR"), listOf("windows-31j", "Shift_JIS"), listOf("MS949", "x-windows-949"))
+    }
+
+    /** The title the game names itself: RPG_RT.ini [RPG_RT] GameTitle (EasyRPG) or Game.ini [Game] Title (RGSS). */
+    fun embeddedTitle(rom: RomEntry): String? {
+        val (section, key) = when (rom.system) {
+            GameSystem.EASYRPG -> "rpg_rt" to "gametitle"
+            GameSystem.RGSS -> "game" to "title"
+            else -> return null
+        }
+        val bytes = runCatching { iniBytes(rom) }
+            .onFailure { ScanLog.failed("title ini read", rom.file, it) }
+            .getOrNull() ?: return null
+        val text = titleText(bytes) ?: return null
+        return iniValue(text, section, key)
+    }
+
+    private fun iniBytes(rom: RomEntry): ByteArray? {
+        if (isFolderGame(rom)) {
+            val name = if (rom.system == GameSystem.EASYRPG) EASYRPG_INI else RGSS_INI
+            val ini = rom.file.parentFile?.listFiles()?.firstOrNull { it.isFile && it.name.lowercase() == name } ?: return null
+            return if (ini.length() <= INI_LIMIT) ini.readBytes() else null
+        }
+        val target = if (rom.system == GameSystem.EASYRPG) {
+            val names = ZipNames.read(rom.file).map { it.replace('\\', '/') }.filter { !it.endsWith('/') }
+            val database = easyRpgEntry(names) ?: return null
+            database.substringBeforeLast('/', "").let { if (it.isEmpty()) EASYRPG_INI else "${it.lowercase()}/$EASYRPG_INI" }
+        } else {
+            RGSS_INI
+        }
+        return ZipNames.readEntry(rom.file, INI_LIMIT) { it.replace('\\', '/').lowercase() == target }
+    }
+
+    internal fun titleText(bytes: ByteArray): String? = decodeText(bytes, titleCharsets)
+
+    internal fun iniValue(text: String, section: String, key: String): String? {
+        var current = ""
+        var fallback: String? = null
+        for (raw in text.lineSequence()) {
+            val line = raw.trim()
+            if (line.startsWith('[') && line.endsWith(']')) {
+                current = line.substring(1, line.length - 1).trim().lowercase()
+                continue
+            }
+            val separator = line.indexOf('=')
+            if (separator <= 0 || line.substring(0, separator).trim().lowercase() != key) {
+                continue
+            }
+            val value = line.substring(separator + 1).trim().trim('"').trim().takeIf { it.isNotEmpty() } ?: continue
+            if (current == section) {
+                return value
+            }
+            fallback = fallback ?: value
+        }
+        return fallback
+    }
 
     fun isPc98Disk(file: File): Boolean = file.extension.lowercase() in pc98Disks
 

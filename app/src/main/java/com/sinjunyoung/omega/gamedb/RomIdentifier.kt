@@ -2,6 +2,7 @@ package com.sinjunyoung.omega.gamedb
 
 import android.util.Log
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.library.FolderGames
 import com.sinjunyoung.omega.library.IconStore
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.probe.ByteSource
@@ -15,7 +16,7 @@ import com.sinjunyoung.omega.probe.NintendoDisc
 class RomIdentifier(private val database: GameDatabase, private val icons: IconStore) {
     fun identify(rom: RomEntry): Identification {
         if (!rom.system.identifiable) {
-            return Identification()
+            return Identification(embeddedTitle = FolderGames.embeddedTitle(rom))
         }
         val entryName = rom.archiveEntry?.substringAfterLast('/')
         val region = entryName?.let(NameKey::regionHint) ?: NameKey.regionHint(rom.file.name)
