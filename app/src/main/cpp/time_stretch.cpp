@@ -8,6 +8,7 @@ constexpr double kSequenceSeconds = 0.040;
 constexpr double kOverlapSeconds = 0.010;
 constexpr double kSeekSeconds = 0.015;
 constexpr double kCorrelationRate = 16000.0;
+constexpr double kMinTempo = 0.25;
 
 int16_t clamp16(float value) {
     return static_cast<int16_t>(std::max(-32768.0f, std::min(32767.0f, std::round(value))));
@@ -23,7 +24,7 @@ void TimeStretch::configure(double sampleRate) {
 }
 
 void TimeStretch::setTempo(double tempo) {
-    tempo_ = std::max(1.0, tempo);
+    tempo_ = std::max(kMinTempo, tempo);
 }
 
 void TimeStretch::reset() {

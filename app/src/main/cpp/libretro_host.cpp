@@ -51,6 +51,8 @@ struct CoreApi {
 
 constexpr int kMaxPorts = 4;
 constexpr int kMaxStretchTempo = 4;
+constexpr double kMinStretchTempo = 0.5;
+constexpr double kSlowStretchStart = 0.98;
 constexpr int kButtonCount = 16;
 
 struct HostState {
@@ -1038,10 +1040,12 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_audioSeconds(JNIEnv*, jo
 
 JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setAudioTempo(JNIEnv*, jobject, jdouble tempo) {
-    if (g_host == nullptr || !g_host->stretchAudio) {
+    if (g_host == nullptr || g_host->muteAudio) {
         return;
     }
-    g_host->stretch.setTempo(std::min(static_cast<double>(kMaxStretchTempo), static_cast<double>(tempo)));
+    double clamped = std::max(kMinStretchTempo, std::min(static_cast<double>(kMaxStretchTempo), static_cast<double>(tempo)));
+    g_host->stretch.setTempo(clamped);
+    g_host->stretchAudio = g_host->fastForward > 1 || clamped < kSlowStretchStart;
 }
 
 JNIEXPORT jintArray JNICALL

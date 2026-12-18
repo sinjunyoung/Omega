@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -20,7 +21,7 @@ static double measureFrequency(const std::vector<int16_t>& out, double rate) {
     return crossings * rate / frames;
 }
 
-static void run(double rate, int tempo) {
+static void run(double rate, double tempo) {
     TimeStretch stretch;
     stretch.configure(rate);
     stretch.setTempo(tempo);
@@ -47,19 +48,19 @@ static void run(double rate, int tempo) {
         maxJump = std::max(maxJump, std::abs(all[i * 2] - all[(i - 1) * 2]));
     }
     int smooth = static_cast<int>(12000 * 2 * M_PI * freq / rate * 1.6) + 2;
-    printf("rate %.0f tempo %d: length ratio %.3f pitch %.1f Hz max step %d (limit %d)\n", rate, tempo, ratio, measured, maxJump, smooth);
+    printf("rate %.0f tempo %.2f: length ratio %.3f pitch %.1f Hz max step %d (limit %d)\n", rate, tempo, ratio, measured, maxJump, smooth);
     char label[96];
-    snprintf(label, sizeof(label), "tempo %d at %.0f Hz shortens audio", tempo, rate);
-    check(std::fabs(ratio - 1.0 / tempo) < 0.05, label);
-    snprintf(label, sizeof(label), "tempo %d at %.0f Hz keeps pitch", tempo, rate);
+    snprintf(label, sizeof(label), "tempo %.2f at %.0f Hz changes length to match", tempo, rate);
+    check(std::fabs(ratio - 1.0 / tempo) < 0.05 * std::max(1.0, 1.0 / tempo), label);
+    snprintf(label, sizeof(label), "tempo %.2f at %.0f Hz keeps pitch", tempo, rate);
     check(std::fabs(measured - freq) < 10.0, label);
-    snprintf(label, sizeof(label), "tempo %d at %.0f Hz has no clicks", tempo, rate);
+    snprintf(label, sizeof(label), "tempo %.2f at %.0f Hz has no clicks", tempo, rate);
     check(maxJump <= smooth, label);
 }
 
 int main() {
     for (double rate : {32040.0, 44100.0, 48000.0, 65536.0, 384000.0}) {
-        for (int tempo : {2, 3, 4}) {
+        for (double tempo : {0.5, 0.67, 0.8, 2.0, 3.0, 4.0}) {
             run(rate, tempo);
         }
     }
