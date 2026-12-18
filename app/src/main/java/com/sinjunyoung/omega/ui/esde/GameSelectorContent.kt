@@ -23,7 +23,7 @@ class SelectedNode(
     val binding: GameSelectorBinding,
     val kind: Kind,
 ) : EsdeNode() {
-    override val renderDuringTransitions: Boolean get() = false
+    override val renderDuringTransitions: Boolean get() = true
 
     sealed class Kind {
         class Image(val element: ThemeElement, val imageTypes: List<String>) : Kind()

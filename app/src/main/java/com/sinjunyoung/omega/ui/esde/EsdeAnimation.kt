@@ -44,7 +44,7 @@ class AnimationNode private constructor(
 ) : EsdeNode() {
     override val zIndex: Float get() = spec.zIndex
     override val stationary: Stationary = stationaryOf(spec.stationary)
-    override val renderDuringTransitions: Boolean get() = false
+    override val renderDuringTransitions: Boolean get() = true
 
     val frame = ImageFrame(size)
 

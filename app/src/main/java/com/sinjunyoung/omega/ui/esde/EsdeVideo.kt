@@ -65,7 +65,7 @@ class VideoNode(
     val imageElement: com.sinjunyoung.omega.esde.ThemeElement? = null,
 ) : EsdeNode() {
     override val zIndex: Float get() = spec.zIndex
-    override val renderDuringTransitions: Boolean get() = false
+    override val renderDuringTransitions: Boolean get() = true
 }
 
 /**

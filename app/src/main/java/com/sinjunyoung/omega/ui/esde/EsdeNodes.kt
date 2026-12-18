@@ -201,7 +201,7 @@ object EsdeNodeFactory {
         return ImageNode(
             zIndex = element.float("zIndex") ?: defaultZIndex,
             stationary = stationaryOf(element.string("stationary")),
-            renderDuringTransitions = element.bool("renderDuringTransitions") ?: false,
+            renderDuringTransitions = element.bool("renderDuringTransitions") ?: true,
             pos = element.pair("pos")?.let(screen::denormalize) ?: Vec2.Zero,
             origin = element.pair("origin")?.clamp(0f, 1f) ?: Vec2.Zero,
             rotation = rotation,
@@ -257,7 +257,7 @@ object EsdeNodeFactory {
         return TextNode(
             zIndex = element.float("zIndex") ?: defaultZIndex,
             stationary = stationaryOf(element.string("stationary")),
-            renderDuringTransitions = false,
+            renderDuringTransitions = true,
             pos = element.pair("pos")?.let(screen::denormalize) ?: Vec2.Zero,
             sizeSpec = size,
             origin = element.pair("origin")?.clamp(0f, 1f) ?: Vec2.Zero,

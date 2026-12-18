@@ -75,12 +75,22 @@ sealed class GamelistSlot {
     /** Hidden while scrolling fast, like ES-DE's scrollHide components. */
     abstract val scrollHide: Boolean
 
+    /** The element's `stationary`: held on the screen during view slides (GamelistView::render). */
+    open val stationary: Stationary get() = Stationary.NEVER
+
+    /** The element's `renderDuringTransitions` (images only; true for every other element, as in ES-DE). */
+    open val renderDuringTransitions: Boolean get() = true
+
     class Static(val node: EsdeNode, override val scrollHide: Boolean) : GamelistSlot() {
         override val zIndex get() = node.zIndex
+        override val stationary get() = node.stationary
+        override val renderDuringTransitions get() = node.renderDuringTransitions
     }
 
     class GameImage(val element: ThemeElement, override val zIndex: Float, val imageTypes: List<String>) : GamelistSlot() {
         override val scrollHide get() = true
+        override val stationary = stationaryOf(element.string("stationary"))
+        override val renderDuringTransitions = element.bool("renderDuringTransitions") ?: true
     }
 
     /**
@@ -92,6 +102,7 @@ sealed class GamelistSlot {
         val static: Boolean get() = spec.staticPath != null
         override val zIndex get() = spec.zIndex
         override val scrollHide get() = if (static) spec.metadataElement else spec.imageTypes.isNotEmpty()
+        override val stationary = stationaryOf(spec.stationary)
     }
 
     class MetaText(
@@ -103,21 +114,24 @@ sealed class GamelistSlot {
         override val scrollHide: Boolean,
     ) : GamelistSlot() {
         override val zIndex get() = template.zIndex
+        override val stationary get() = template.stationary
     }
 
     /** [relative]: displayRelative, on by default for lastplayed ("3 days ago"). */
     class Date(val template: TextNode, val metadata: String, val format: String, val defaultValue: String?, val relative: Boolean) : GamelistSlot() {
         override val zIndex get() = template.zIndex
         override val scrollHide get() = true
+        override val stationary get() = template.stationary
     }
 
-    class Badges(val spec: BadgeSpec, override val zIndex: Float) : GamelistSlot() {
+    class Badges(val spec: BadgeSpec, override val zIndex: Float, override val stationary: Stationary) : GamelistSlot() {
         override val scrollHide get() = true
     }
 
     class Info(val template: TextNode) : GamelistSlot() {
         override val zIndex get() = template.zIndex
         override val scrollHide get() = false
+        override val stationary get() = template.stationary
     }
 
     class Primary(override val zIndex: Float) : GamelistSlot() {
@@ -214,7 +228,7 @@ object GamelistViewLoader {
                     slots += GamelistSlot.Date(template, metadata, element.string("format") ?: "%Y-%m-%d", defaultValue(element), element.bool("displayRelative") ?: (metadata == "lastplayed"))
                 }
                 "gamelistinfo" -> EsdeNodeFactory.text(element, screen, assets, 45f, "")?.let { slots += GamelistSlot.Info(it) }
-                "badges" -> badges(element, screen, builtins)?.let { slots += GamelistSlot.Badges(it, element.float("zIndex") ?: 35f) }
+                "badges" -> badges(element, screen, builtins)?.let { slots += GamelistSlot.Badges(it, element.float("zIndex") ?: 35f, stationaryOf(element.string("stationary"))) }
             }
         }
         val resolved = primary ?: GamelistPrimary.TextList(TextListConfig.from(null, screen.width, screen.height)).also {

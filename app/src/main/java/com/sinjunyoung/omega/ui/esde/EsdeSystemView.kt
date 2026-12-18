@@ -115,6 +115,9 @@ fun EsdeSystemView(
     val optionsLabel = stringResource(R.string.esde_help_options)
     val menuLabel = stringResource(R.string.esde_help_menu)
 
+    // The stage's view slide, for the elements held on the screen (betweenViews) or hidden (renderDuringTransitions).
+    val placement = LocalStagePlacement.current
+
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -303,18 +306,18 @@ fun EsdeSystemView(
                 val fade = motion.fade
                 val layers = DrawLayers(segment, cursorSlot(viewCam, pages.size, motion.cursor, animating))
                 val items = CarouselLayout.items(config, entryCam, pages.size, motion.positiveDirection)
-                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = false, layers, selectorDraw)
+                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = false, layers, selectorDraw, placement)
                 if (layers.drawing) {
                     clipRect(0f, 0f, size.width, size.height) {
                         with(CarouselRenderer) { drawCarousel(config, visuals, items, motion.cursor, Affine.Identity) }
                     }
                 }
-                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = true, layers, selectorDraw)
+                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = true, layers, selectorDraw, placement)
             }
             if (segment < videos.size) {
                 val node = videos[segment]
                 composeKey(players[segment]) {
-                    EsdeVideoLayer(players[segment]) { videoPlacement(node, config, screen, pages.size, motion, horizontal) }
+                    EsdeVideoLayer(players[segment]) { videoPlacement(node, config, screen, pages.size, motion, horizontal, placement) }
                 }
             }
         }
@@ -374,7 +377,15 @@ private fun cursorSlot(viewCam: Float, count: Int, cursor: Int, animating: Boole
     return (before..after).filter { Math.floorMod(it, count) == cursor }.minByOrNull { abs(it - viewCam) }
 }
 
-private fun videoPlacement(node: VideoNode, config: CarouselConfig, screen: EsdeScreen, count: Int, motion: CarouselMotion, horizontal: Boolean): VideoPlacement? {
+private fun videoPlacement(
+    node: VideoNode,
+    config: CarouselConfig,
+    screen: EsdeScreen,
+    count: Int,
+    motion: CarouselMotion,
+    horizontal: Boolean,
+    placement: StagePlacement?,
+): VideoPlacement? {
     val viewCam = motion.viewCam
     val animating = motion.animating
     val slot = cursorSlot(viewCam, count, motion.cursor, animating) ?: return null
@@ -389,6 +400,8 @@ private fun videoPlacement(node: VideoNode, config: CarouselConfig, screen: Esde
     if (animating && (node.stationary == Stationary.ALWAYS || node.stationary == Stationary.WITHIN_VIEW)) {
         visible = motion.cursor == Math.floorMod(viewCam.roundToInt(), count)
         transform = Affine.Identity
+    } else if (!animating && placement.holds(node.stationary)) {
+        transform = placement!!.onScreen
     }
     return VideoPlacement(
         parent = transform,
@@ -411,6 +424,7 @@ private fun DrawScope.drawPages(
     above: Boolean,
     layers: DrawLayers,
     selector: SelectorDraw,
+    placement: StagePlacement?,
 ) {
     val count = pages.size
     if (count == 0) {
@@ -449,7 +463,7 @@ private fun DrawScope.drawPages(
                 if (cursorVideo && node in selector.playing) {
                     // The image goes under its video, in the layer before it.
                     if (drawImage) {
-                        drawPlaced(node, image!!, boxes, pageTransform, animating, index, nearest, screen, above, fade, config)
+                        drawPlaced(node, image!!, boxes, pageTransform, animating, index, nearest, screen, above, fade, config, placement)
                     }
                     layers.passVideo()
                     continue
@@ -465,12 +479,16 @@ private fun DrawScope.drawPages(
                 continue
             }
             val shownBoxes = if (shown !== node) selector.boxes[index].orEmpty() else boxes
-            drawPlaced(node, shown, shownBoxes, pageTransform, animating, index, nearest, screen, above, fade, config)
+            drawPlaced(node, shown, shownBoxes, pageTransform, animating, index, nearest, screen, above, fade, config, placement)
         }
     }
 }
 
-/** Draws [shown] where [node] goes: stationary nodes stay put while the systems slide. */
+/**
+ * Draws [shown] where [node] goes (SystemView::renderElements): withinView and always nodes stay put while the systems slide,
+ * betweenViews and always ones while the camera slides to or from a gamelist (and the carousel is still); a node with
+ * renderDuringTransitions false isn't drawn during that slide.
+ */
 private fun DrawScope.drawPlaced(
     node: EsdeNode,
     shown: EsdeNode,
@@ -483,13 +501,19 @@ private fun DrawScope.drawPlaced(
     above: Boolean,
     fade: Float,
     config: CarouselConfig,
+    placement: StagePlacement?,
 ) {
+    if (placement?.hides(shown.renderDuringTransitions) == true) {
+        return
+    }
     var transform = pageTransform
     if (animating && (node.stationary == Stationary.ALWAYS || node.stationary == Stationary.WITHIN_VIEW)) {
         if (index != nearest) {
             return
         }
         transform = Affine.Identity
+    } else if (!animating && placement.holds(node.stationary)) {
+        transform = placement!!.onScreen
     }
     val dimming = if (!above) 1f - fade else 1f
     val opacity = if (above && config.fadeAbovePrimary) 1f - fade else 1f

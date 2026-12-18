@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -316,6 +317,9 @@ fun EsdeGamelistView(
         }
     }
 
+    // The stage's view slide, for the elements held on the screen (stationary) or hidden (renderDuringTransitions).
+    val placement = LocalStagePlacement.current
+
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     BackHandler(onBack = onBack)
@@ -583,47 +587,55 @@ fun EsdeGamelistView(
                 val alpha = details.value
                 val view = gameView
                 for ((index, slot) in data.slots.withIndex()) {
+                    // GamelistView::render: a stationary element is drawn where it is on the screen while the camera
+                    // slides; the gamelist left drops it in a gamelist to gamelist slide.
+                    val skipped = placement.skips(slot.stationary, slot.renderDuringTransitions)
+                    val parent = placement.parentFor(slot.stationary, Affine.Identity)
                     if (slot is GamelistSlot.Video) {
-                        if (passed == segment && videoImageShown(slot, players[index])) {
-                            view?.images?.get(index)?.let { drawNode(it, emptyMap(), Affine.Identity, 1f, alpha) }
+                        if (passed == segment && !skipped && videoImageShown(slot, players[index])) {
+                            view?.images?.get(index)?.let { drawNode(it, emptyMap(), parent, 1f, alpha) }
                         }
                         passed++
                         continue
                     }
-                    if (passed != segment) {
+                    if (passed != segment || skipped) {
                         continue
                     }
-                    when (slot) {
-                        is GamelistSlot.Video -> Unit
-                        is GamelistSlot.Static -> drawNode(slot.node, staticBoxes, Affine.Identity, 1f, if (slot.scrollHide) alpha else 1f)
-                        is GamelistSlot.GameImage -> view?.images?.get(index)?.let { drawNode(it, emptyMap(), Affine.Identity, 1f, alpha) }
-                        is GamelistSlot.MetaText, is GamelistSlot.Date -> {
-                            val node = view?.texts?.get(index) ?: continue
-                            val box = gameBoxes[index] ?: continue
-                            drawTextBox(node, box, if (slot.scrollHide) alpha else 1f)
-                        }
-                        is GamelistSlot.Info -> infoBoxes[index]?.let { (node, box) -> drawTextBox(node, box, 1f) }
-                        is GamelistSlot.Badges -> view?.badges?.get(index)?.let { drawBadges(slot.spec, it, alpha) }
-                        is GamelistSlot.Primary -> when (primary) {
-                            is GamelistPrimary.TextList -> with(TextListRenderer) {
-                                val config = primary.config
-                                val marquee = if (config.horizontalScrolling && games.isNotEmpty()) {
-                                    val layout = entryLayout(list!!.cursor)
-                                    TextScroll.offsets(marqueeTime, layout.size.width.toFloat(), config.textWidth, marqueeSpeed, config.horizontalScrollSpeed, config.horizontalScrollGap, config.horizontalScrollDelay)
-                                } else {
-                                    0f to 0f
+                    translate(parent.tx, parent.ty) {
+                        when (slot) {
+                            is GamelistSlot.Video -> Unit
+                            is GamelistSlot.Static -> drawNode(slot.node, staticBoxes, Affine.Identity, 1f, if (slot.scrollHide) alpha else 1f)
+                            is GamelistSlot.GameImage -> view?.images?.get(index)?.let { drawNode(it, emptyMap(), Affine.Identity, 1f, alpha) }
+                            is GamelistSlot.MetaText, is GamelistSlot.Date -> {
+                                val node = view?.texts?.get(index)
+                                val box = gameBoxes[index]
+                                if (node != null && box != null) {
+                                    drawTextBox(node, box, if (slot.scrollHide) alpha else 1f)
                                 }
-                                drawTextList(config, games.size, list!!.cursor, entryLayout, selectorBitmap, marquee, 1f)
                             }
-                            is GamelistPrimary.Grid -> with(GridRenderer) {
-                                val motion = list!!
-                                drawGrid(grid!!, motion.cursor, motion.lastCursor, motion.scrollPos, motion.transition, motion.animating, gridVisual, backgroundBitmap, selectorBitmap, 1f)
-                            }
-                            is GamelistPrimary.Carousel -> {
-                                val motion = carousel!!
-                                val items = CarouselLayout.items(primary.config, motion.entryCam, games.size, motion.positiveDirection)
-                                clipRect(0f, 0f, size.width, size.height) {
-                                    with(CarouselRenderer) { drawCarousel(primary.config, carouselVisuals, items, motion.cursor, Affine.Identity) }
+                            is GamelistSlot.Info -> infoBoxes[index]?.let { (node, box) -> drawTextBox(node, box, 1f) }
+                            is GamelistSlot.Badges -> view?.badges?.get(index)?.let { drawBadges(slot.spec, it, alpha) }
+                            is GamelistSlot.Primary -> when (primary) {
+                                is GamelistPrimary.TextList -> with(TextListRenderer) {
+                                    val config = primary.config
+                                    val marquee = if (config.horizontalScrolling && games.isNotEmpty()) {
+                                        val layout = entryLayout(list!!.cursor)
+                                        TextScroll.offsets(marqueeTime, layout.size.width.toFloat(), config.textWidth, marqueeSpeed, config.horizontalScrollSpeed, config.horizontalScrollGap, config.horizontalScrollDelay)
+                                    } else {
+                                        0f to 0f
+                                    }
+                                    drawTextList(config, games.size, list!!.cursor, entryLayout, selectorBitmap, marquee, 1f)
+                                }
+                                is GamelistPrimary.Grid -> with(GridRenderer) {
+                                    val motion = list!!
+                                    drawGrid(grid!!, motion.cursor, motion.lastCursor, motion.scrollPos, motion.transition, motion.animating, gridVisual, backgroundBitmap, selectorBitmap, 1f)
+                                }
+                                is GamelistPrimary.Carousel -> {
+                                    val motion = carousel!!
+                                    val items = CarouselLayout.items(primary.config, motion.entryCam, games.size, motion.positiveDirection)
+                                    clipRect(0f, 0f, size.width, size.height) {
+                                        with(CarouselRenderer) { drawCarousel(primary.config, carouselVisuals, items, motion.cursor, Affine.Identity) }
+                                    }
                                 }
                             }
                         }
@@ -636,7 +648,12 @@ fun EsdeGamelistView(
                 players[index]?.let { player ->
                     composeKey(player) {
                         EsdeVideoLayer(player) {
-                            VideoPlacement(Affine.Identity, true, if (slot.scrollHide) details.value else 1f, 1f)
+                            VideoPlacement(
+                                parent = placement.parentFor(slot.stationary, Affine.Identity),
+                                visible = !placement.skips(slot.stationary, slot.renderDuringTransitions),
+                                opacity = if (slot.scrollHide) details.value else 1f,
+                                dimming = 1f,
+                            )
                         }
                     }
                 }
