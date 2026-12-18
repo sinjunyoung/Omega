@@ -267,5 +267,8 @@ class LibretroCore(
     companion object {
         @Volatile
         private var owner: LibretroCore? = null
+
+        /** Whether a core has a game loaded (read on [com.sinjunyoung.omega.emulation.CoreLifecycle], where loads run). */
+        val anyLoaded: Boolean get() = owner != null
     }
 }

@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.ui.home
 
 import android.content.Context
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,16 +24,19 @@ import com.sinjunyoung.omega.core.BiosCatalog
 import com.sinjunyoung.omega.core.BiosImporter
 import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.core.libretro.LibretroCore
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.coresetting.CoreSettingsStore
 import com.sinjunyoung.omega.coresetting.SettingEnv
 import com.sinjunyoung.omega.coresetting.SettingGroup
 import com.sinjunyoung.omega.coresetting.SettingTarget
+import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.StorageAccess
 import com.sinjunyoung.omega.platform.PlatformProfiles
+import com.sinjunyoung.omega.platform.VitaLayoutCache
 import com.sinjunyoung.omega.platform.VideoItem
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
@@ -190,6 +194,19 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
 
     internal fun settingPicked() {
         settingsRevision++
+    }
+
+    /** Vita3K's kept layouts removed (VitaLayoutCache), on the core thread and only while no game is loaded. */
+    fun clearVitaCache() {
+        scope.launch {
+            val freed = CoreLifecycle.call { if (LibretroCore.anyLoaded) null else VitaLayoutCache.clear(paths.system) }
+            val message = if (freed == null) {
+                context.getString(R.string.vita_cache_busy)
+            } else {
+                context.getString(R.string.vita_cache_cleared, Formatter.formatShortFileSize(context, freed))
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
     }
 }
 
@@ -399,7 +416,12 @@ fun GameMenuDialogs(host: GameMenuHost) {
                     MenuAction(coreSettingMenuLabel(host.coreSettingStore, current.scope, setting, host.settingEnvFor(current.scope, current.system))) {
                         host.dialog = GameDialog.CoreSettingChoice(current, current.scope, current.system, setting, subtitleRes)
                     }
-                },
+                } + listOfNotNull(
+                    // what Vita3K keeps laid out between runs of a game run without installing (VitaLayoutCache)
+                    MenuAction(stringResource(R.string.vita_cache_clear)) { host.clearVitaCache() }.takeIf {
+                        current.system == GameSystem.VITA && current.group == SettingGroup.System && current.scope is SettingScope.Platform
+                    },
+                ),
                 subtitle = stringResource(subtitleRes),
                 onBack = current.back?.let { back ->
                     {

@@ -662,8 +662,15 @@ struct Mount {
     // kept in memory and written when the mount goes (disk_flush): after a
     // crash the blocks of that run are only decrypted again (sco8487)
     fs::path cache_dir;
-    // A DLC's: says its folder in ux0/addcont is this run's, not an install
+    // A DLC's: says its folder in ux0/addcont is laid out, not an install
     fs::path marker;
+    // The note of this folder kept laid out for the next run (save_keep), and
+    // which content it is for; empty for an install
+    fs::path keep_file;
+    std::string keep_id;
+    // Which entry each unicv.db table is (its salt): kept in the note, so that
+    // the next run need not tell the files apart by their first sectors again
+    std::map<std::uint32_t, std::string> salt_names;
     struct DiskFile {
         bool loaded = false;
         bool dirty = false;
@@ -702,6 +709,9 @@ std::vector<std::shared_ptr<Mount>> s_dlcs;
 // Persistent Cache's folder (set_cache_root), empty for none
 fs::path s_cache_root;
 
+// The notes of the folders kept laid out (set_keep_root), empty for none
+fs::path s_keep_root;
+
 // The mount of `mounts` with a placeholder at key still to be read out of its source
 std::shared_ptr<Mount> with_pending(const std::vector<std::shared_ptr<Mount>> &mounts, const std::string &key) {
     for (const auto &m : mounts) {
@@ -722,6 +732,98 @@ std::uint32_t fnv1a(const std::string &text) {
         h *= 16777619u;
     }
     return h;
+}
+
+// What is kept laid out between runs (sco: every start laid the whole game
+// out again, 30 seconds on a phone, though it had not changed): each folder's
+// note says which content it is for, which entries are on the disk in full and
+// which table each entry is. An entry is taken as in full only when its file
+// has the entry's size: a placeholder is an empty file, and a file an update
+// was laid over was emptied again, so a note left by a run that crashed (it is
+// written once the folder is laid out, again when it is closed) only ever has
+// too few, whose files are then read out of the content again.
+constexpr const char *KEEP_MAGIC = "omega-keep 1";
+
+fs::path keep_path(const fs::path &app_dir) {
+    char name[32];
+    snprintf(name, sizeof(name), "%08x.txt", fnv1a(app_dir.lexically_normal().generic_string()));
+    return s_keep_root / name;
+}
+
+// The content a folder is laid out from, told by the source's own id (its size
+// and folder), its entries (names, places, sizes) and the license
+std::string keep_id_of(const Source &source, const std::string &source_id, const std::string &zrif) {
+    std::string all;
+    for (const auto &e : source.entries())
+        all += fmt::format("{}\n{}\n{}\n{}\n", e.name, e.offset, e.size, e.directory ? 1 : 0);
+    return fmt::format("{} {} {:08x} {:08x}", source_id, source.entries().size(), fnv1a(all), fnv1a(zrif));
+}
+
+bool in_full(const fs::path &host, std::uint64_t size) {
+    boost::system::error_code ec;
+    return fs::is_regular_file(host, ec) && fs::file_size(host, ec) == size && !ec;
+}
+
+std::string key_of(const fs::path &app_dir, const std::string &name) {
+    return upper((app_dir / name).lexically_normal().generic_string());
+}
+
+// The note of a mount, written beside and renamed over the last one
+void save_keep(Mount &m) {
+    if (m.keep_file.empty())
+        return;
+    std::lock_guard lock(m.mutex);
+    boost::system::error_code ec;
+    fs::create_directories(m.keep_file.parent_path(), ec);
+    const fs::path tmp = fs_utils::path_concat(m.keep_file, ".tmp");
+    {
+        fs::ofstream out(tmp.string(), std::ios::trunc);
+        out << KEEP_MAGIC << "\n" << "id " << m.keep_id << "\n";
+        for (const auto &[salt, name] : m.salt_names)
+            out << "map " << salt << " " << name << "\n";
+        for (const auto &e : m.source->entries()) {
+            if (e.directory)
+                continue;
+            const std::string key = key_of(m.app_host, e.name);
+            if (m.redirects.contains(key))
+                out << "over " << e.name << "\n";
+            else if (!m.pending.contains(key) && in_full(m.app_host / e.name, e.size))
+                out << "real " << e.name << "\n";
+        }
+        if (!out.flush())
+            return;
+    }
+    fs::rename(tmp, m.keep_file, ec);
+    if (ec)
+        fs::remove(tmp, ec);
+}
+
+bool read_keep(const fs::path &file, const std::string &id, std::set<std::string> &real, std::set<std::string> &over,
+    std::map<std::uint32_t, std::string> &salts) {
+    fs::ifstream in(file.string());
+    std::string line;
+    if (!std::getline(in, line) || line != KEEP_MAGIC || !std::getline(in, line) || line != "id " + id)
+        return false;
+    while (std::getline(in, line)) {
+        if (line.starts_with("real "))
+            real.insert(line.substr(5));
+        else if (line.starts_with("over "))
+            over.insert(line.substr(5));
+        else if (line.starts_with("map ")) {
+            const std::size_t space = line.find(' ', 4);
+            if (space == std::string::npos)
+                return false;
+            salts[static_cast<std::uint32_t>(std::strtoul(line.c_str() + 4, nullptr, 10))] = line.substr(space + 1);
+        }
+    }
+    return true;
+}
+
+// The files the game is started with, decrypted before it runs: what the core
+// reads itself (param.sfo, the executable, its modules) and what is too small
+// to be worth waiting for
+bool at_start_entry(const std::string &lower_name, std::uint64_t size) {
+    return size <= EAGER_SIZE || lower_name.starts_with("sce_sys/") || lower_name.starts_with("sce_module/") || lower_name == "eboot.bin";
 }
 
 fs::path Mount::disk_path(const Pending &p, const char *ext) const {
@@ -1390,6 +1492,116 @@ bool map_by_first_sector(Mount &m, const std::vector<const Source::Entry *> &can
     return true;
 }
 
+// A folder kept laid out by an earlier run of the same content (its note,
+// read_keep, says so) made a mount again: its files in full are used as they
+// are, the rest are placeholders again, and only what the game starts with and
+// is not there in full is decrypted. False, with the folder untouched, when it
+// cannot be: the caller then lays the content out anew.
+bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, const std::string &id, bool has_pfs, bool unicv_image) {
+    if (has_pfs && !unicv_image)
+        return false; // an icv.db PFS's page mapper reads the first sectors off the disk
+    // (over: files an update or rePatch was laid over last time, which it is
+    // again after this: not decrypted at start, only read out of the content if
+    // nothing lies over them any more)
+    std::set<std::string> real, over;
+    std::map<std::uint32_t, std::string> salts;
+    boost::system::error_code ec;
+    if (!fs::is_directory(app_dir, ec) || !read_keep(keep_file, id, real, over, salts))
+        return false;
+    m.app_host = app_dir.lexically_normal();
+    m.app_dir = psvpfs::path(m.app_host.native());
+
+    std::vector<const Source::Entry *> rest, at_start;
+    unsigned kept = 0;
+    for (const auto &e : m.source->entries()) {
+        const fs::path host = app_dir / e.name;
+        if (e.directory) {
+            fs::create_directories(host, ec);
+            continue;
+        }
+        const std::string name = string_utils::tolower(e.name);
+        if (real.contains(e.name) && in_full(host, e.size)) {
+            kept++;
+            continue;
+        }
+        // the PFS metadata is needed whole to mount the rest
+        if (name.starts_with("sce_pfs/"))
+            return false;
+        fs::create_directories(host.parent_path(), ec);
+        const bool start = at_start_entry(name, e.size) && !over.contains(e.name);
+        // unencrypted, what the game starts with is written as it is (as build_from does)
+        if (!has_pfs && start) {
+            if (!m.source->write_entry(e, host, e.size))
+                return false;
+            kept++;
+            continue;
+        }
+        // a placeholder is an empty file: one there already is left as it is
+        if (!(fs::is_regular_file(host, ec) && fs::file_size(host, ec) == 0 && !ec) && !m.source->write_entry(e, host, 0))
+            return false;
+        rest.push_back(&e);
+        if (start)
+            at_start.push_back(&e);
+    }
+
+    if (has_pfs) {
+        m.cryptops = CryptoOperationsFactory::create(CryptoOperationsTypes::openssl);
+        m.f00d = F00DKeyEncryptorFactory::create(F00DEncryptorTypes::native, m.cryptops);
+        m.unicv_db = std::make_unique<UnicvDbParser>(m.app_dir, m.log);
+        if (m.unicv_db->parse() < 0)
+            return false;
+        m.files_db = std::make_unique<FilesDbParser>(m.cryptops, m.f00d, m.log, m.klicensee, m.app_dir);
+        if (m.files_db->parse() < 0)
+            return false;
+        std::map<std::string, const sce_ng_pfs_file_t *> files;
+        for (const auto &f : m.files_db->get_files())
+            files[upper(f.path().get_value().lexically_normal().generic_string())] = &f;
+        std::map<std::string, const Source::Entry *> entries;
+        for (const auto &e : m.source->entries())
+            if (!e.directory)
+                entries[key_of(app_dir, e.name)] = &e;
+        std::set<const Source::Entry *> waiting(rest.begin(), rest.end());
+        for (const auto &t : m.unicv_db->get_idatabase()->m_tables) {
+            if (t->get_header()->get_numSectors() == 0)
+                continue;
+            const auto salt = salts.find(t->get_icv_salt());
+            if (salt == salts.end())
+                return false;
+            const std::string key = key_of(app_dir, salt->second);
+            const auto file = files.find(key);
+            const auto entry = entries.find(key);
+            if (file == files.end() || entry == entries.end())
+                continue;
+            m.salt_names[t->get_icv_salt()] = salt->second;
+            if (!waiting.contains(entry->second))
+                continue;
+            Mount::Pending p;
+            p.entry = entry->second;
+            p.file = file->second;
+            p.table = t;
+            m.pending[key] = p;
+        }
+    }
+    for (const Source::Entry *e : rest) {
+        const std::string key = key_of(app_dir, e->name);
+        if (!m.pending.contains(key)) {
+            Mount::Pending p;
+            p.entry = e;
+            m.pending[key] = p;
+        }
+    }
+    for (const Source::Entry *e : at_start) {
+        const std::string key = key_of(app_dir, e->name);
+        Mount::Pending p = m.pending[key];
+        m.pending.erase(key);
+        if (!(m.streamable(p) ? m.stream_to_place(p) : m.materialize(p)))
+            return false;
+    }
+    lr_log(RETRO_LOG_INFO, "%s: kept from the last run in %s: %u files used as they are, %zu decrypted at start\n",
+        m.source->kind(), app_dir.generic_string().c_str(), kept, at_start.size());
+    return true;
+}
+
 // A content's folder (app_dir) laid out from a source: its PFS metadata and
 // what is needed at start written, the rest placeholders of their size read
 // out of the source as the game goes. A source with no PFS (an unencrypted
@@ -1458,11 +1670,6 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
         }
     }
 
-    fs::remove_all(app_dir, ec);
-    fs::create_directories(app_dir);
-    m->app_host = app_dir.lexically_normal();
-    m->app_dir = psvpfs::path(m->app_host.native());
-
     // A PFS with one hash per block (unicv.db, as every game's has) has its
     // files told apart here, by their first sectors read out of the PKG
     // (map_by_first_sector), so nothing of them is written before it is
@@ -1470,6 +1677,23 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
     // the first sectors from disk.
     const bool unicv_image = std::any_of(m->source->entries().begin(), m->source->entries().end(),
         [](const Source::Entry &e) { return string_utils::tolower(e.name) == "sce_pfs/unicv.db"; });
+
+    // Laid out already by a run of the same content: used as it is
+    if (!for_install && !s_keep_root.empty()) {
+        m->keep_file = keep_path(app_dir);
+        m->keep_id = keep_id_of(*m->source, source_id, zrif);
+        if (reuse_kept(*m, app_dir, m->keep_file, m->keep_id, has_pfs, unicv_image)) {
+            save_keep(*m);
+            return m;
+        }
+        m->pending.clear();
+        m->salt_names.clear();
+    }
+
+    fs::remove_all(app_dir, ec);
+    fs::create_directories(app_dir);
+    m->app_host = app_dir.lexically_normal();
+    m->app_dir = psvpfs::path(m->app_host.native());
 
     // Directories, and the PFS metadata in full: it is needed to mount the
     // rest. The files read before or as the game starts are decrypted once the
@@ -1484,8 +1708,7 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
         fs::create_directories(host.parent_path());
         const std::string name = string_utils::tolower(e.name);
         const bool metadata = name.starts_with("sce_pfs/");
-        const bool start = !for_install && !metadata
-            && (e.size <= EAGER_SIZE || name.starts_with("sce_sys/") || name.starts_with("sce_module/") || name == "eboot.bin");
+        const bool start = !for_install && !metadata && at_start_entry(name, e.size);
         if (metadata || (start && !unicv_image)) {
             if (!m->source->write_entry(e, host, e.size)) {
                 error = "cannot write " + e.name;
@@ -1576,6 +1799,7 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
             p.file = file->second;
             p.table = t;
             m->pending[key] = p;
+            m->salt_names[t->get_icv_salt()] = entry->second->name;
             if (std::find(rest.begin(), rest.end(), entry->second) == rest.end())
                 eager_now.push_back(key);
         }
@@ -1613,6 +1837,8 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
         }
     }
 
+    // and noted, for the next run of the same content
+    save_keep(*m);
     return m;
 }
 
@@ -1920,27 +2146,27 @@ bool mount_dlc(const fs::path &pkg_path, const std::string &content_id, const st
     const std::string dlc_id = content_id.size() > 20 ? content_id.substr(20) : content_id;
     const fs::path dir = s_mount->app_host.parent_path().parent_path() / "addcont" / title / dlc_id;
     boost::system::error_code ec;
-    // Left by a run the frontend did not end (its marker still there): no
-    // installation, it goes
+    // Laid out by an earlier run (its marker there): no installation, used
+    // again or laid out anew by build
     const fs::path marker = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / ("dlc_" + title + "_" + dlc_id);
-    if (fs::exists(marker, ec)) {
-        fs::remove_all(dir, ec);
-        fs::remove(marker, ec);
-    }
+    const bool kept = fs::exists(marker, ec);
     // Installed already: that installation is used
-    if (fs::exists(dir, ec)) {
+    if (!kept && fs::exists(dir, ec)) {
         error = "installed already";
         return false;
     }
+    // marked before anything is laid out: a run cut short leaves no folder
+    // that looks installed
+    fs::create_directories(marker.parent_path(), ec);
+    fs::ofstream(marker.string()).put('\n');
     std::shared_ptr<Mount> dlc = build(pkg_path, dir, zrif, title + "_" + dlc_id, error, true);
     if (!dlc) {
         fs::remove_all(dir, ec);
+        fs::remove(marker, ec);
         return false;
     }
     lr_log(RETRO_LOG_INFO, "PKG: DLC %s laid out in %s, read out of its PKG\n", pkg_path.generic_string().c_str(),
         dir.generic_string().c_str());
-    fs::create_directories(marker.parent_path(), ec);
-    fs::ofstream(marker.string()).put('\n');
     dlc->marker = marker;
     s_dlcs.push_back(std::move(dlc));
     return true;
@@ -2060,11 +2286,9 @@ bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, 
     const fs::path dir = s_mount->app_host.parent_path().parent_path() / "addcont" / title / dlc_id;
     boost::system::error_code ec;
     const fs::path marker = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / ("dlc_" + title + "_" + dlc_id);
-    if (fs::exists(marker, ec)) {
-        fs::remove_all(dir, ec);
-        fs::remove(marker, ec);
-    }
-    if (fs::exists(dir, ec)) {
+    // laid out by an earlier run (its marker there): used again, or laid out anew
+    const bool kept = fs::exists(marker, ec);
+    if (!kept && fs::exists(dir, ec)) {
         error = "installed already";
         return false;
     }
@@ -2072,15 +2296,18 @@ bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, 
     if (!reader->open(archive_path, prefix, error))
         return false;
     const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
+    // marked before anything is laid out: a run cut short leaves no folder
+    // that looks installed
+    fs::create_directories(marker.parent_path(), ec);
+    fs::ofstream(marker.string()).put('\n');
     std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, zrif, title + "_" + dlc_id, error, false);
     if (!dlc) {
         fs::remove_all(dir, ec);
+        fs::remove(marker, ec);
         return false;
     }
     lr_log(RETRO_LOG_INFO, "VPK/ZIP: DLC %s in %s laid out in %s\n", prefix.c_str(), archive_path.generic_string().c_str(),
         dir.generic_string().c_str());
-    fs::create_directories(marker.parent_path(), ec);
-    fs::ofstream(marker.string()).put('\n');
     dlc->marker = marker;
     s_dlcs.push_back(std::move(dlc));
     return true;
@@ -2091,19 +2318,47 @@ void unmount() {
     vfs::host_open_hook = nullptr;
     vfs::host_size_hook = nullptr;
     open_file_hook = nullptr;
-    boost::system::error_code ec;
+    // kept laid out, each with its note as it is now (the files decrypted
+    // whole while the game ran are in it), and with a DLC's its marker
     for (const auto &layer : s_layers)
-        fs::remove_all(layer->app_host, ec);
+        save_keep(*layer);
     s_layers.clear();
-    for (const auto &dlc : s_dlcs) {
-        fs::remove_all(dlc->app_host, ec);
-        fs::remove(dlc->marker, ec);
-    }
+    for (const auto &dlc : s_dlcs)
+        save_keep(*dlc);
     s_dlcs.clear();
     if (!s_mount)
         return;
-    fs::remove_all(s_mount->app_host, ec);
+    save_keep(*s_mount);
     s_mount.reset();
+}
+
+void discard() {
+    vfs::host_file_hook = nullptr;
+    vfs::host_open_hook = nullptr;
+    vfs::host_size_hook = nullptr;
+    open_file_hook = nullptr;
+    boost::system::error_code ec;
+    const auto drop = [&](const Mount &m) {
+        fs::remove_all(m.app_host, ec);
+        if (!m.keep_file.empty())
+            fs::remove(m.keep_file, ec);
+        if (!m.marker.empty())
+            fs::remove(m.marker, ec);
+    };
+    for (const auto &layer : s_layers)
+        drop(*layer);
+    s_layers.clear();
+    for (const auto &dlc : s_dlcs)
+        drop(*dlc);
+    s_dlcs.clear();
+    if (!s_mount)
+        return;
+    drop(*s_mount);
+    s_mount.reset();
+}
+
+void set_keep_root(const fs::path &keep_root) {
+    s_keep_root = keep_root;
 }
 
 void set_cache_root(const fs::path &cache_root) {

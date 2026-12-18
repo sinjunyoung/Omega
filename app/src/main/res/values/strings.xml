@@ -393,6 +393,9 @@
     <string name="bios_add_files">Add BIOS files</string>
     <string name="home_keys_settings">Key file</string>
     <string name="home_keys_done">Key file added</string>
+    <string name="vita_cache_clear">Clear cache</string>
+    <string name="vita_cache_cleared">Cache cleared (%1$s)</string>
+    <string name="vita_cache_busy">A game is running, so the cache cannot be cleared</string>
     <string name="keys_settings_title">%1$s key file</string>
     <string name="keys_settings_hint">Only .wud and .wux disc images need keys. Tap Add key file and pick your keys.txt.</string>
     <string name="keys_add_file">Add key file</string>

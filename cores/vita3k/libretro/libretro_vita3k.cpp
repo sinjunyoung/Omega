@@ -1953,6 +1953,7 @@ static GameInstallResult open_content() {
     if (!s_holes_supported && pkg_mode_name == "cache")
         pkg_mode_name = "run";
     lazy_pkg::set_cache_root(pkg_mode_name == "cache" ? pref_path / "cache" / "pkg" : fs::path());
+    lazy_pkg::set_keep_root(pref_path / "ux0" / "libretro_pkg" / "keep");
     set_content_option_accessors(
         [](const std::string &key) { return std::string(get_core_option_value(key.c_str(), "")); },
         [](const std::string &key, const std::string &value) {
@@ -2074,16 +2075,13 @@ static GameInstallResult open_content() {
 }
 
 // The other end of open_content, once the guest has stopped: a game run
-// without installing is laid out no more (its marker goes with it), and what
-// was turned off in Content is deleted
+// without installing stays laid out for its next run (with its marker, which
+// says it is no install), and what was turned off in Content is deleted
 static void close_content() {
     vfs::host_path_hook = nullptr;
     vfs::host_dir_hook = nullptr;
-    if (lazy_pkg::mounted()) {
+    if (lazy_pkg::mounted())
         lazy_pkg::unmount();
-        boost::system::error_code ec;
-        fs::remove(fs_utils::utf8_to_path(libretro.vita_dir) / "ux0" / "libretro_pkg" / ("lazy_" + libretro.installed_title_id), ec);
-    }
     content_closed();
     enforce_storage_limit(fs_utils::utf8_to_path(libretro.vita_dir), libretro.installed_title_id);
 }

@@ -991,10 +991,46 @@ static std::string archive_zrif(const ZipPtr &zip, const std::string &content_pa
 }
 
 // The marker of a game run without installing (lazy_pkg), there while its
-// files are laid out in ux0/app: one left by a run the frontend did not end
-// says that folder is no installation
+// files are laid out in ux0/app, which they stay between runs (lazy_pkg's
+// notes): it says that folder is no installation
 static fs::path lazy_marker(const fs::path &pref_path, const std::string &title_id) {
     return pref_path / "ux0" / "libretro_pkg" / fmt::format("lazy_{}", title_id);
+}
+
+// Whether ux0/app/<title id> is a game laid out by a run without installing,
+// kept for the next one, rather than an install
+static bool kept_layout(const fs::path &pref_path, const std::string &title_id) {
+    boost::system::error_code ec;
+    return fs::exists(lazy_marker(pref_path, title_id), ec);
+}
+
+// What runs without installing kept laid out for a title, removed: its game,
+// its DLC, its update and rePatch layers and reAddcont. Before the title is
+// installed (Run Mode turned off), so that the layout is not taken for an
+// install.
+static void drop_kept_layout(const fs::path &pref_path, const std::string &title_id) {
+    const fs::path ux0 = pref_path / "ux0";
+    const fs::path notes = ux0 / "libretro_pkg";
+    boost::system::error_code ec;
+    if (kept_layout(pref_path, title_id)) {
+        fs::remove_all(ux0 / "app" / title_id, ec);
+        fs::remove(lazy_marker(pref_path, title_id), ec);
+    }
+    const std::string dlc_prefix = "dlc_" + title_id + "_";
+    std::vector<fs::path> dlc_markers;
+    for (fs::directory_iterator it(notes, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        if (name.starts_with(dlc_prefix))
+            dlc_markers.push_back(it->path());
+    }
+    ec.clear();
+    for (const fs::path &marker : dlc_markers) {
+        fs::remove_all(ux0 / "addcont" / title_id / marker.filename().string().substr(dlc_prefix.size()), ec);
+        fs::remove(marker, ec);
+    }
+    for (const fs::path &layer : { notes / ("update_" + title_id), notes / ("rePatch_" + title_id), notes / "reAddcont" / title_id })
+        fs::remove_all(layer, ec);
+    lr_log(RETRO_LOG_INFO, "%s: what runs without installing kept laid out is removed, the title is installed\n", title_id.c_str());
 }
 
 // Directories the core deletes go to ux0/libretro_pkg/trash first, in one
@@ -1046,32 +1082,16 @@ void remove_dead_runs(const fs::path &pref_path) {
     boost::system::error_code ec;
     const bool trash = fs::exists(trash_dir(pref_path), ec);
     ec.clear();
-    // what a run not closed left laid out: entry, and the layout it is for
-    std::vector<std::pair<fs::path, fs::path>> dead;
-    for (fs::directory_iterator it(notes, ec), end; !ec && it != end; it.increment(ec)) {
-        const fs::path &entry = it->path();
-        const std::string name = entry.filename().string();
-        fs::path layout;
-        if (name.starts_with("lazy_"))
-            layout = ux0 / "app" / name.substr(5);
-        else if (name.starts_with("dlc_") && name.size() > 4 + 9 + 1 && name[4 + 9] == '_')
-            layout = ux0 / "addcont" / name.substr(4, 9) / name.substr(4 + 9 + 1);
-        else if (boost::system::error_code dir_ec; !name.starts_with("update_") || !fs::is_directory(entry, dir_ec))
-            continue; // (update_choice_<title> is a note, not a layout)
-        dead.emplace_back(entry, layout);
-    }
+    // What runs without installing laid out (lazy_<title>, dlc_<title>_<DLC>,
+    // update_<title>) is no longer removed here, closed or not: it is kept for
+    // the next run, and lazy_pkg lays out anew what does not match its note
+    // (sco: every start laid the whole game out again)
+    (void)ux0;
+    (void)notes;
     if (trash) {
         removing_titles();
         fs::remove_all(trash_dir(pref_path), ec);
         lr_log(RETRO_LOG_INFO, "Deleted what a deletion that was not finished left in ux0/libretro_pkg/trash\n");
-    }
-    for (const auto &[entry, layout] : dead) {
-        removing_titles();
-        if (!layout.empty())
-            fs::remove_all(layout, ec);
-        fs::remove_all(entry, ec);
-        lr_log(RETRO_LOG_INFO, "Left by a run that was not closed, removed: %s\n",
-            (layout.empty() ? entry : layout).generic_string().c_str());
     }
 }
 
@@ -3050,8 +3070,11 @@ static GameInstallResult handle_pkg_game(const fs::path &pkg_path, const fs::pat
 
     std::string zrif = find_pkg_license(pkg_path, pref_path);
 
-    // Run without installing: a game's PKG not installed in any form
-    if (run_pkg && !zrif.empty() && !fs::exists(pref_path / "ux0" / "app" / title_id / "eboot.bin")) {
+    // Run without installing: a game's PKG not installed in any form (or laid
+    // out by a run before, kept)
+    if (!run_pkg && kept_layout(pref_path, title_id))
+        drop_kept_layout(pref_path, title_id);
+    if (run_pkg && !zrif.empty() && (!fs::exists(pref_path / "ux0" / "app" / title_id / "eboot.bin") || kept_layout(pref_path, title_id))) {
         std::string error;
         install_step("msg_preparing_title");
         const fs::path app_dir = pref_path / "ux0" / "app" / title_id;
@@ -3072,11 +3095,17 @@ static GameInstallResult handle_pkg_game(const fs::path &pkg_path, const fs::pat
             note_content_kind(result.category);
             }
             if (!apply_content(plan, title_id, zrif, pref_path, sys_lang, true)) {
-                lazy_pkg::unmount();
+                lazy_pkg::discard();
                 fs::remove(lazy_marker(pref_path, title_id));
                 return GameInstallResult{};
             }
             return result;
+        }
+        // what was laid out before it failed is no install
+        lazy_pkg::discard();
+        {
+            boost::system::error_code ec;
+            fs::remove_all(app_dir, ec);
         }
         fs::remove(lazy_marker(pref_path, title_id));
         if (error.rfind(lazy_pkg::NO_ROOM, 0) == 0) {
@@ -3183,14 +3212,16 @@ static GameInstallResult handle_folder_content(const fs::path &game_path, const 
         fs::remove_all(app_path);
     const std::string zrif = encrypted ? license_to_zrif(work_bin, pref_path) : std::string();
 
-    if (run_pkg && !fs::exists(app_path / "eboot.bin")) {
+    if (!run_pkg && kept_layout(pref_path, info.title_id))
+        drop_kept_layout(pref_path, info.title_id);
+    if (run_pkg && (!fs::exists(app_path / "eboot.bin") || kept_layout(pref_path, info.title_id))) {
         std::string error;
         install_step("msg_preparing_title");
         mark_lazy_run(pref_path, info.title_id);
         if (lazy_pkg::mount_folder(content_dir, app_path, zrif, error)) {
             write_license(pref_path, info.title_id, info.content_id, zrif);
             if (!apply_content(plan, info.title_id, zrif, pref_path, sys_lang, true)) {
-                lazy_pkg::unmount();
+                lazy_pkg::discard();
                 fs::remove(lazy_marker(pref_path, info.title_id));
                 return GameInstallResult{};
             }
@@ -3202,6 +3233,12 @@ static GameInstallResult handle_folder_content(const fs::path &game_path, const 
             note_content_kind(result.category);
             result.content_id = info.content_id;
             return result;
+        }
+        // what was laid out before it failed is no install
+        lazy_pkg::discard();
+        {
+            boost::system::error_code ec;
+            fs::remove_all(app_path, ec);
         }
         fs::remove(lazy_marker(pref_path, info.title_id));
         if (error.rfind(lazy_pkg::NO_ROOM, 0) == 0) {
@@ -3369,7 +3406,9 @@ static GameInstallResult install_or_open(const fs::path &game_path, const fs::pa
         if (plan.reinstall_game)
             fs::remove_all(app_path);
     }
-    if (run_pkg && is_game && !fs::exists(app_path / "eboot.bin")) {
+    if (!run_pkg && is_game && kept_layout(pref_path, result.title_id))
+        drop_kept_layout(pref_path, result.title_id);
+    if (run_pkg && is_game && (!fs::exists(app_path / "eboot.bin") || kept_layout(pref_path, result.title_id))) {
         const std::string &zrif = archive_license;
         std::string error;
         install_step("msg_preparing_title");
@@ -3413,12 +3452,18 @@ static GameInstallResult install_or_open(const fs::path &game_path, const fs::pa
             }
             fclose(fp);
             if (!apply_content(plan, result.title_id, zrif, pref_path, sys_lang, true)) {
-                lazy_pkg::unmount();
+                lazy_pkg::discard();
                 fs::remove(lazy_marker(pref_path, result.title_id));
                 return GameInstallResult{};
             }
             result.success = true;
             return result;
+        }
+        // what was laid out before it failed is no install
+        lazy_pkg::discard();
+        {
+            boost::system::error_code ec;
+            fs::remove_all(app_path, ec);
         }
         fs::remove(lazy_marker(pref_path, result.title_id));
         if (error.rfind(lazy_pkg::NO_ROOM, 0) == 0) {

@@ -18,7 +18,8 @@
 // decrypted as it is read (open_file_hook), and nothing of it is written; one
 // opened to write, read whole (vfs::host_file_hook) or with one hash over all of
 // it (an icv file) is decrypted into its place first. With Persistent Cache the
-// blocks read are also kept for the next run. unmount() removes the lot.
+// blocks read are also kept for the next run. unmount() keeps what is laid
+// out for the next run of the same content; discard() removes the lot.
 namespace lazy_pkg {
 
 // How an error starts when the drive has no room (a run without installing, with or
@@ -103,8 +104,16 @@ bool mount_archive_readdcont(const fs::path &archive_path, const std::string &pr
 // content, never one of its own
 bool is_override_folder(const std::string &prefix);
 
-// Removes what mount() laid out, and stops decrypting on open
+// Stops decrypting on open; what mount() laid out is kept, with a note of it
+// (kept_root), and used again by the next mount of the same content
 void unmount();
+// unmount(), what was laid out removed with its notes: for a start that failed
+void discard();
+
+// Where the notes of what is kept laid out go (ux0/libretro_pkg/keep): one
+// per folder laid out, saying which content it is, which of its files are
+// decrypted in full and which PFS table each file is. Set before mount().
+void set_keep_root(const fs::path &keep_root);
 
 bool mounted();
 

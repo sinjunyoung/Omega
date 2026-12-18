@@ -393,6 +393,9 @@
     <string name="bios_add_files">BIOS 파일 추가</string>
     <string name="home_keys_settings">키 파일 설정</string>
     <string name="home_keys_done">키 파일을 추가했어요</string>
+    <string name="vita_cache_clear">캐시 비우기</string>
+    <string name="vita_cache_cleared">캐시를 비웠어요 (%1$s)</string>
+    <string name="vita_cache_busy">게임이 실행 중이라 비울 수 없어요</string>
     <string name="keys_settings_title">%1$s 키 파일</string>
     <string name="keys_settings_hint">.wud·.wux 디스크 이미지만 키가 필요해요. 키 파일 추가를 눌러 keys.txt를 골라 주세요.</string>
     <string name="keys_add_file">키 파일 추가</string>
