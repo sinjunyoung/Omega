@@ -27,10 +27,20 @@ if [ ! -d "$ndk" ]; then
 fi
 
 (cd "$source_dir" && python3 tools/native/linux-deps.py)
-(cd "$source_dir" && ANDROID_NDK="$ndk" JOBS="$(nproc)" sh tools/native/android-libretro.sh "omega-${commit::7}")
+
+deps="$source_dir/build/deps"
+build="$(mktemp -d)"
+cmake -S "$source_dir/native" -B "$build" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+    -DNC_DEPS="$deps" -DHAKUX_FEX_DIR="$deps/fex" \
+    -DHAKUX_BUILD_TESTS=OFF -DHAKUX_BUILD_LIBRETRO=ON -DHAKUX_DSP_JIT=OFF \
+    -DHAKUX_VERSION="omega-${commit::7}"
+cmake --build "$build" --target hakux_libretro -j"$(nproc)"
 
 stage="$(mktemp -d)"
-cp "$source_dir/build/package/hakux-lr-omega-${commit::7}-android-arm64/hakux-lr_libretro_android.so" "$stage/libomega_hakux.so"
+"$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip -o "$stage/libomega_hakux.so" "$build/hakux-lr_libretro_android.so"
 
 mkdir -p "$out"
 (cd "$stage" && zip -qr "$out/${abi}_libomega_hakux.so.zip" libomega_hakux.so)
