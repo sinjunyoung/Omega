@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidsvg)
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.lottie)
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)
 }

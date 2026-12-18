@@ -175,6 +175,8 @@ object GamelistViewLoader {
                         }
                     }
                 }
+                // Faded out while scrolling fast only when it's a metadataElement.
+                "animation" -> AnimationNode.create(element, screen, decode = true)?.let { slots += GamelistSlot.Static(it, it.spec.metadataElement) }
                 "text" -> {
                     if (element.has("gameselector")) {
                         continue

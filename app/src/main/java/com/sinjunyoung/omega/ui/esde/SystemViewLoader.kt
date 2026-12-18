@@ -158,7 +158,15 @@ object SystemViewLoader {
             minOf(distance, count - distance)
         }
         val started = android.os.SystemClock.uptimeMillis()
-        EsdeParallel.map(order) { index -> data.pages[index].nodes.filterIsInstance<ImageNode>().forEach { it.decode(assets) } }
+        EsdeParallel.map(order) { index ->
+            for (node in data.pages[index].nodes) {
+                when (node) {
+                    is ImageNode -> node.decode(assets)
+                    is AnimationNode -> node.decode()
+                    else -> Unit
+                }
+            }
+        }
         Log.i("OmegaStartup", "other system pages' images took ${android.os.SystemClock.uptimeMillis() - started} ms")
     }
 
@@ -200,6 +208,7 @@ object SystemViewLoader {
                         itemText = element.string("text")
                     }
                     "image" -> EsdeNodeFactory.image(element, screen, assets, 30f, decode = decode)?.let(nodes::add)
+                    "animation" -> AnimationNode.create(element, screen, decode)?.let(nodes::add)
                     // SystemView plays a system's `path` video; without gameselectors a video has nothing else to show.
                     "video" -> if (element.bool("visible") != false) {
                         val spec = VideoSpec.from(element, screen.width, screen.height)

@@ -345,6 +345,11 @@ fun EsdeGamelistView(
         carousel?.jumpTo(target)
     }
 
+    // Animations play from the start whenever the view is shown (GamelistView::onShow's resetComponent).
+    val animations = remember(data) { data.slots.mapNotNull { (it as? GamelistSlot.Static)?.node as? AnimationNode } }
+    AnimationTicker(animations)
+    AnimationRelease(data) { animations }
+
     // Videos: static ones play while the view is shown; the game's (the default video) restarts for each game once the
     // cursor stops, after the delay during which its image shows, as GamelistView::updateView does.
     val videoSlots = remember(data) { data.slots.withIndex().filter { it.value is GamelistSlot.Video }.map { it.index } }

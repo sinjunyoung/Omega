@@ -211,6 +211,11 @@ fun EsdeSystemView(
         val videos = remember(data, cursor) { pages.getOrNull(cursor)?.nodes?.filterIsInstance<VideoNode>().orEmpty() }
         val players = remember(data, cursor) { videos.map { EsdeVideoPlayer(context, it.spec.staticPath!!, it.spec, scope) } }
         players.forEach { player -> composeKey(player) { VideoLifecycle(player) } }
+        // The selected system's animations play from the start (onCursorChanged's resetComponent); the system left keeps
+        // the frame it was at (onTransition's setPauseAnimation).
+        val animations = remember(data, cursor) { pages.getOrNull(cursor)?.nodes?.filterIsInstance<AnimationNode>().orEmpty() }
+        AnimationTicker(animations)
+        AnimationRelease(data) { pages.flatMap { it.nodes.filterIsInstance<AnimationNode>() } }
         // SystemView::update doesn't update the videos while the carousel scrolls with a held key.
         val scrolling = motion.scrolling
         LaunchedEffect(players, scrolling) {
@@ -385,6 +390,10 @@ internal fun DrawScope.drawNode(node: EsdeNode, boxes: Map<TextNode, TextBox>, p
             )
         }
         is VideoNode -> Unit
+        is AnimationNode -> {
+            val bitmap = node.bitmap ?: return
+            esdeImage(node.transform(parent), bitmap, node.frame, node.paint(opacity, dimming))
+        }
         is TextNode -> {
             val box = boxes[node] ?: return
             val transform = EsdeTransforms.component(parent, node.pos, box.size, node.origin, 1f, node.rotation, node.rotationOrigin)
