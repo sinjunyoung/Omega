@@ -41,7 +41,7 @@ object NetFds {
         val (id, relative) = NetPaths.split(path) ?: return -OsConstants.ENOENT
         val share = Smb.shareOf(id) ?: return -OsConstants.ENOENT
         val file = try {
-            Smb.open(share, relative)
+            Smb.open(share, relative, urgent = true)
         } catch (e: com.hierynomus.mssmb2.SMBApiException) {
             Log.w(TAG, "open $path: ${e.status}")
             return -OsConstants.ENOENT
@@ -77,29 +77,30 @@ object NetFds {
      * [directory 0/1, size, modified ms] of [path], or null when there is nothing there. Called from
      * native code; cores ask the same path several times while loading, so answers are kept briefly.
      */
+    /**
+     * [directory 0/1, size, modified ms] of [path], or null when there is nothing there. Called from
+     * native code; cores ask the same path several times while loading, so answers are kept briefly.
+     * Only answers the server gave are kept: a failed request is tried again on the next call.
+     */
     @JvmStatic
     @Keep
     fun stat(path: String): LongArray? {
         val now = android.os.SystemClock.elapsedRealtime()
         stats[path]?.takeIf { now - it.time < STAT_TTL_MS }?.let { return it.value }
-        return lookup(path).also {
-            if (stats.size > 256) {
-                stats.clear()
-            }
-            stats[path] = Stat(now, it)
-        }
-    }
-
-    private fun lookup(path: String): LongArray? {
         val (id, relative) = NetPaths.split(path) ?: return null
         val share = Smb.shareOf(id) ?: return null
         val entry = try {
-            Smb.stat(share, relative)
+            Smb.stat(share, relative, urgent = true)
         } catch (e: Exception) {
             Log.w(TAG, "stat $path: ${e.message}")
-            null
-        } ?: return null
-        return longArrayOf(if (entry.directory) 1 else 0, entry.length, entry.modified)
+            return null
+        }
+        val value = entry?.let { longArrayOf(if (it.directory) 1 else 0, it.length, it.modified) }
+        if (stats.size > 256) {
+            stats.clear()
+        }
+        stats[path] = Stat(now, value)
+        return value
     }
 
     private class Callback(private val file: NetFile, private val path: String, private val thread: HandlerThread) : ProxyFileDescriptorCallback() {

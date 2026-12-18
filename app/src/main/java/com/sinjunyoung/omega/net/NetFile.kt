@@ -16,8 +16,8 @@ import java.util.concurrent.Future
  * the first read of a block fetches all of it, and reading blocks in order fetches the next ones in
  * the background, so a game streaming a disc rarely waits for the network.
  */
-class NetFile internal constructor(private val share: NetShare, val relative: String) : Closeable {
-    private var handle: Smb.Handle = Smb.openHandle(share, relative)
+class NetFile internal constructor(private val share: NetShare, val relative: String, private val urgent: Boolean = false) : Closeable {
+    private var handle: Smb.Handle = Smb.openHandle(share, relative, urgent)
 
     val length: Long = handle.length
 
@@ -151,7 +151,7 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
     private fun reopen() {
         synchronized(lock) {
             runCatching { handle.file.close() }
-            handle = Smb.openHandle(share, relative)
+            handle = Smb.openHandle(share, relative, urgent)
         }
     }
 

@@ -89,7 +89,7 @@ object Smb {
     fun list(share: NetShare, relative: String): List<NetEntry> = withShare(share) { listIn(it, share.remotePath(relative)) }
 
     /** The entry at [relative], or null when there is none. */
-    fun stat(share: NetShare, relative: String): NetEntry? = withShare(share) { disk ->
+    fun stat(share: NetShare, relative: String, urgent: Boolean = false): NetEntry? = withShare(share, urgent) { disk ->
         val path = share.remotePath(relative)
         if (path.isEmpty()) {
             return@withShare NetEntry(share.share, true, 0, 0)
@@ -108,11 +108,11 @@ object Smb {
     }
 
     /** Opens [relative] for reading; reads go through the returned file's block cache. */
-    fun open(share: NetShare, relative: String): NetFile = NetFile(share, relative)
+    fun open(share: NetShare, relative: String, urgent: Boolean = false): NetFile = NetFile(share, relative, urgent)
 
     internal class Handle(val file: com.hierynomus.smbj.share.File, val length: Long)
 
-    internal fun openHandle(share: NetShare, relative: String): Handle = withShare(share) { disk ->
+    internal fun openHandle(share: NetShare, relative: String, urgent: Boolean = false): Handle = withShare(share, urgent) { disk ->
         val file = disk.openFile(
             share.remotePath(relative),
             EnumSet.of(AccessMask.GENERIC_READ),
@@ -125,9 +125,9 @@ object Smb {
     }
 
     /** Runs [action] on the share's session, signing in again once when the old session is gone. */
-    private fun <T> withShare(share: NetShare, action: (DiskShare) -> T): T {
+    private fun <T> withShare(share: NetShare, urgent: Boolean = false, action: (DiskShare) -> T): T {
         val started = System.currentTimeMillis()
-        val first = session(share)
+        val first = session(share, urgent)
         val waited = System.currentTimeMillis() - started
         if (waited > SLOW_MS) {
             Log.w(TAG, "${share.label}: waited $waited ms for the session")
@@ -140,7 +140,7 @@ object Smb {
             }
             Log.w(TAG, "${share.label}: reconnecting after ${e.javaClass.simpleName}: ${e.message}")
             drop(share.id, first)
-            action(session(share).disk)
+            action(session(share, urgent).disk)
         }
     }
 
@@ -153,7 +153,8 @@ object Smb {
             e is com.hierynomus.smbj.common.SMBRuntimeException
     }
 
-    private fun session(share: NetShare): Open {
+    /** [urgent]: a game being opened, which tries the server even while it is in the wait after a failure. */
+    private fun session(share: NetShare, urgent: Boolean = false): Open {
         synchronized(opens) {
             val current = opens[share.id]
             if (current != null && current.share == share && current.connection.isConnected && current.disk.isConnected) {
@@ -166,7 +167,9 @@ object Smb {
             // A server that just did not answer is not tried again for a while: the scan, box art and
             // the home screen would each wait out the connect timeout for every folder of it.
             failed[share.id]?.let { (time, error) ->
-                if (System.currentTimeMillis() - time < RETRY_MS) {
+                val since = System.currentTimeMillis() - time
+                if (since < RETRY_MS && !urgent) {
+                    Log.i(TAG, "${share.label}: not trying again ${since / 1000} s after: ${error.message}")
                     throw NetException(NetException.Reason.HOST, error)
                 }
             }
@@ -176,6 +179,7 @@ object Smb {
                     failed.remove(share.id)
                 }
             } catch (e: NetException) {
+                Log.w(TAG, "${share.label}: cannot connect (${e.reason}): ${e.cause?.javaClass?.simpleName}: ${e.cause?.message}")
                 if (e.reason == NetException.Reason.HOST) {
                     failed[share.id] = System.currentTimeMillis() to e
                 }
