@@ -194,23 +194,31 @@ object Smb {
             throw NetException(NetException.Reason.HOST, e)
         }
         try {
-            val auth = if (share.guest) {
-                AuthenticationContext.guest()
+            // No account: guest, then anonymous, as the share picker (NetDiscovery) signed in.
+            val auths = if (share.guest) {
+                listOf(AuthenticationContext.guest(), AuthenticationContext.anonymous())
             } else {
-                AuthenticationContext(share.user, share.password.toCharArray(), share.domain.ifEmpty { null })
+                listOf(AuthenticationContext(share.user, share.password.toCharArray(), share.domain.ifEmpty { null }))
             }
-            val session = try {
-                connection.authenticate(auth)
-            } catch (e: Exception) {
-                throw NetException(NetException.Reason.LOGIN, e)
+            var failure: Exception? = null
+            for (auth in auths) {
+                val session = try {
+                    connection.authenticate(auth)
+                } catch (e: Exception) {
+                    failure = NetException(NetException.Reason.LOGIN, e)
+                    continue
+                }
+                val disk = try {
+                    session.connectShare(share.share) as? DiskShare ?: throw IOException("${share.share} is not a disk share")
+                } catch (e: Exception) {
+                    runCatching { session.close() }
+                    failure = NetException(NetException.Reason.SHARE, e)
+                    continue
+                }
+                Log.i(TAG, "connected ${share.label} (${connection.negotiatedProtocol.dialect})")
+                return Open(share, connection, session, disk)
             }
-            val disk = try {
-                session.connectShare(share.share) as? DiskShare ?: throw IOException("${share.share} is not a disk share")
-            } catch (e: Exception) {
-                throw NetException(NetException.Reason.SHARE, e)
-            }
-            Log.i(TAG, "connected ${share.label} (${connection.negotiatedProtocol.dialect})")
-            return Open(share, connection, session, disk)
+            throw failure ?: NetException(NetException.Reason.LOGIN, IOException("login failed"))
         } catch (e: Exception) {
             runCatching { connection.close() }
             throw e

@@ -13,6 +13,7 @@ media3 = "1.5.1"
 # 6.6.8 and later need compileSdk 36.
 lottie = "6.6.7"
 smbj = "0.15.0"
+dcerpc = "0.12.13"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -33,6 +34,7 @@ androidsvg = { group = "com.caverock", name = "androidsvg-aar", version.ref = "a
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 lottie = { group = "com.airbnb.android", name = "lottie", version.ref = "lottie" }
 smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }
+dcerpc = { group = "com.rapid7.client", name = "dcerpc", version.ref = "dcerpc" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

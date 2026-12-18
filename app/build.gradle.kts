@@ -80,6 +80,8 @@ android {
         resources {
             // smbj's Bouncy Castle jar is a multi-release jar with an OSGi manifest per Java version.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            // dcerpc brings commons-io and commons-lang3, each with the same license files.
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
         }
     }
 
@@ -117,6 +119,9 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.lottie)
     implementation(libs.smbj)
+    // Lists a server's shared folders (srvsvc NetShareEnum) for picking one; it is built on smbj
+    // 0.14, whose classes it uses are the same in 0.15.
+    implementation(libs.dcerpc)
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)
 }
