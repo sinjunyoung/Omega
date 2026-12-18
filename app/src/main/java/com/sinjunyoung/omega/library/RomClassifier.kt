@@ -6,6 +6,7 @@ import com.sinjunyoung.omega.probe.CartridgeHeaders
 import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.FileSource
 import com.sinjunyoung.omega.probe.MsxRom
+import com.sinjunyoung.omega.probe.NeoGeoPocketRom
 import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.VitaContent
 import com.sinjunyoung.omega.probe.ZipEntrySource
@@ -95,6 +96,7 @@ object RomClassifier {
             extension == "cso" -> Result(DiscProbe.probe(file)?.system ?: GameSystem.PSP, null)
             extension == "m3u" && isMsxPlaylist(file) -> Result(GameSystem.MSX, null)
             extension in MsxRom.cartridgeExtensions -> if (FileSource(file).use(MsxRom::isCartridge)) Result(GameSystem.MSX, null) else null
+            extension in NeoGeoPocketRom.extensions -> (FileSource(file).use(NeoGeoPocketRom::system) ?: GameSystem.fromExtension(extension))?.let { Result(it, null) }
             extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }
             extension in NintendoDisc.extensions -> NintendoDisc.probe(file)?.let { Result(it.system, null) }
             else -> GameSystem.fromExtension(extension)?.let { Result(it, null) }
@@ -115,6 +117,8 @@ object RomClassifier {
                     extension == "bin" -> entry.name.takeIf { genesisEntry(file, it) }?.let { Result(GameSystem.GENESIS, it) }
                     extension in MsxRom.cartridgeExtensions ->
                         entry.name.takeIf { ZipEntrySource(file, it).use(MsxRom::isCartridge) }?.let { Result(GameSystem.MSX, it) }
+                    extension in NeoGeoPocketRom.extensions ->
+                        (ZipEntrySource(file, entry.name).use(NeoGeoPocketRom::system) ?: GameSystem.fromExtension(extension))?.let { Result(it, entry.name) }
                     else -> GameSystem.fromExtension(extension)?.takeIf { it !in DISC_SYSTEMS }?.let { Result(it, entry.name) }
                 }
             }

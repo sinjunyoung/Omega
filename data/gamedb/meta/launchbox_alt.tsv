@@ -10227,6 +10227,39 @@ id	name
 18474	Disney Princesas: Cuentos Encantados
 18476	Farm Life: Cuida tu Granja
 18476	Farm Life: Manage Your Own Farm
+18478	Baseball Stars Color: Pocket Sports Series
+18478	Pocket Sports Series: Baseball Stars
+18479	Sonic Pocket Adventure
+18481	Samurai Shodown! 2
+18481	Samurai Spirits! 2
+18482	Pocket Tennis Color: Pocket Sports Series
+18483	King of Fighters R-2: Pocket Fighting Series
+18484	w Rouman Tokubetsu Hen-Gekka no Kenshi: Tsuki ni Saku Hana, Chiri Yuku Hana
+18487	Big Tournament Golf
+18489	Fatal Fury F-Contact: Pocket Fighting Series
+18489	Garou Densetsu F-Contact: Pocket Fighting Series
+18493	Cotton: Fantastic Night Dreams
+18501	Dive Alert: Rebecca Hen
+18502	Dive Alert: Burn Hen
+18503	Shinki Sekai Evolution: Hateshinai Dungeon
+18505	SNK vs. Capcom: Card Fighters' Clash: Capcom Version
+18505	SNK vs. Capcom: Gekitotsu Card Fighters - Capcom Supporter Version
+18506	SNK vs. Capcom: Card Fighters' Clash - SNK Version
+18506	SNK vs. Capcom: Gekitotsu Card Fighters - SNK Supporter Version
+18507	Renketsu Puzzle Tsunagete Pon! Color
+18508	Tsunagete Pon! 2
+18512	Oekaki Puzzle
+18513	Neo 21: Pocket Casino Series
+18513	Neo 21: Real Casino Series
+18513	Neo Twenty One
+18514	Neo Dragon's Wild: Pocket Casino Series
+18514	Neo Dragon's Wild: Real Casino Series
+18515	Neo Baccarat: Pocket Casino Series
+18515	Neo Baccarat: Real Casino Series
+18516	Neo Cherry Master Color: Pocket Casino Series
+18516	Neo Cherry Master Color: Real Casino Series
+18517	Neo Mystery Bonus: Pocket Casino Series
+18517	Neo Mystery Bonus: Real Casino Series
 18519	Golf Paradise
 18523	SuperLite Gold Series: Minna no Chess
 18524	Fussball Manager 2005
@@ -11889,6 +11922,9 @@ id	name
 22442	Splatter House: Super Deformed
 22442	Splatter House: Wanpaku Graffiti
 22443	帝国战机
+22445	Puzzle Bobble Mini
+22445	Puzzle Bobble Mini
+22446	NeoGeo Cup '98 Plus Color: Pocket Sports Series
 22455	太阳超人
 22456	Nickelodeon Go, Diego, Go! Great Dinosaur Rescue
 22457	Nick Jr. Go Diego Go! Safari Rescue
@@ -12092,6 +12128,7 @@ id	name
 23459	Naruto Shippuuden: Narutimate Accel
 23462	K-1 Premium 2004 Dynamite!!
 23464	Dairantou Smash Bros. for Nintendo 3DS
+23478	Legend of Ogre Battle Gaiden: Prince of Zenobia
 23479	Ikki Tousen: Shining Dragon
 23482	Formula 1 05
 23484	Gran Turismo Concept 2002: Tokyo-Geneva
@@ -14013,6 +14050,8 @@ id	name
 27574	Dragon Ball Z: Harukanaru Gokuu Densetsu
 27579	Megpoid the Music Sharp
 27579	メグッポイド ザ ミュージック シャープ Megpoid the Music Sharp
+27580	Wrestling Madness
+27582	Mega Man: Battle & Fighters
 27587	Anchor Field Z
 27589	Bakusō Dekotora Densetsu for WonderSwan
 27589	Bakusou Dekotora Densetsu for WonderSwan
@@ -14163,6 +14202,10 @@ id	name
 27852	ビートダウン
 27856	Giftpia
 27856	ギフトピア
+27868	Baseball Stars: Pocket Sports Series
+27868	棒球明星-口袋运动系列
+27869	King of Fighters R-1
+27871	Neo Geo Cup '98
 27875	Jimmy Neutron un Garcon Genial: L'Attaque des Twonkies
 27877	奇幻慢舞!
 27878	一本正经
@@ -16202,6 +16245,7 @@ id	name
 34144	Yogi Bär: Das Videospiel
 34145	仙界传 2
 34147	Nekketsu Koukou Dodgeball-bu: Kyouteki! Toukyuu Senshi no Maki
+34150	Shougi no Tatsujin
 34157	Hatsune Miku: Project Mirai Deluxe
 34164	Robot Ponkottsu 64: 7tsu no Umi no Caramel
 34164	Robot Ponkottsu 64: Caramel of the 7 Seas
@@ -16428,6 +16472,8 @@ id	name
 34649	La Wares
 34652	Super Chinese World 3
 34652	Super Chinese World 3: Chou Jigen Daisakusen
+34657	Densha de Go! 2 on Neo Geo Pocket
+34657	电车 GO 2
 34669	twcup90b1
 34676	Eclipse
 34676	Ekkusu
@@ -19454,6 +19500,11 @@ id	name
 127577	Croket! 3: Granu Oukoku no Nazo
 127577	可乐饼3 砂糖王国之谜
 127585	Genseishin Justirisers: Souchaku! Hoshi no Senshi-tachi
+127617	Pachi-slot Aruze Oukoku Porcano 2
+127618	Pachi-Slot Aruze Oukoku Pocket: Ohanabi
+127622	Pachi Slot Aruze Oukoku Pocket : DH2
+127624	Pachinko Hissyou Guide: Pocket Parlor
+127626	Nige-ron-pa
 127637	Indien Dans La Ville, Un
 127637	Little Indian In Big City
 127652	Contra III: The Alien Wars
@@ -20140,6 +20191,7 @@ id	name
 130547	Counter Terrorist Special Forces: Fire for Effect
 130547	CT Special Forces: Nemesis Strike
 130549	Gui Yi
+130554	SNK vs. Capcom: Card Fighters 2: Expand Edition
 130556	Art Style: AQUARIO
 130556	Art Style: Aquia
 130556	Art Style: AQUITE
@@ -20223,6 +20275,7 @@ id	name
 131553	Rabu ando Desutoroi
 131553	ラブアンドデストロイ
 131557	Star Wars Rogue Squadron III: Rebel Strike (Limited Edition Preview Disc)
+131583	KOF: Battle de Paradise
 131643	요괴워치 2: 본가
 131643	Yo-Kai Watch 2: Carnánimas
 131643	Youkai Watch 2: Honke
@@ -25151,6 +25204,8 @@ id	name
 167525	三国志GB 2
 167527	Sanrio Timenet: Future Arc
 167528	仙界异闻录准提大战 仙界传封神演义
+167547	King of Fighters R-1 & Melon-chan no Seichou Nikki: Pocket Fighting Series
+167547	King of Fighters R-1: Pocket Fighting Series & Melon-chan no Seichou Nikki
 167549	SD高达外传 骑士高达物语
 167549	Shin SD Gundam Gaiden - Knight Gundam Story
 167608	O-chan no Oekaki Logic
@@ -29794,6 +29849,8 @@ id	name
 219825	The Castlevania Adventure DX
 219826	SMW: Luminescent
 219827	Lucky Star: Ryouou Gakuen Outousai Portable
+219935	Puzzle Link
+219935	Renketsu Puzzle: Tsunagete Pon!
 220016	Luigi's Mansion: First Person Optimized
 220088	Daytona Championship USA: NSE
 220133	Super Mario World: Super Mario Bros. 1X

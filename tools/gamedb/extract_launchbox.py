@@ -26,6 +26,8 @@ PLATFORMS = {
     "Microsoft Xbox": "XBOX",
     "WonderSwan": "WS",
     "WonderSwan Color": "WSC",
+    "SNK Neo Geo Pocket": "NGP",
+    "SNK Neo Geo Pocket Color": "NGPC",
     "Arcade": "ARCADE",
 }
 SKIP = {"GameImage", "Emulator", "EmulatorPlatform", "GameController", "PlatformAlternateName"}

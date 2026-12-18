@@ -278,6 +278,12 @@
     <string name="system_wsc">원더스완 컬러</string>
     <string name="system_wsc_badge">WSC</string>
     <string name="system_wsc_short">WSC</string>
+    <string name="system_ngp">네오지오 포켓</string>
+    <string name="system_ngp_badge">NGP</string>
+    <string name="system_ngp_short">NGP</string>
+    <string name="system_ngpc">네오지오 포켓 컬러</string>
+    <string name="system_ngpc_badge">NGPC</string>
+    <string name="system_ngpc_short">NGPC</string>
     <string name="system_genesis">메가드라이브</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>

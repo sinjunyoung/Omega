@@ -41,6 +41,8 @@ SYSTEMS = {
     "MSX": ("Microsoft - MSX", "Microsoft_-_MSX"),
     "WS": ("Bandai - WonderSwan", "Bandai_-_WonderSwan"),
     "WSC": ("Bandai - WonderSwan Color", "Bandai_-_WonderSwan_Color"),
+    "NGP": ("SNK - Neo Geo Pocket", "SNK_-_Neo_Geo_Pocket"),
+    "NGPC": ("SNK - Neo Geo Pocket Color", "SNK_-_Neo_Geo_Pocket_Color"),
 }
 # Systems whose games come from more than one dat; Omega's MSX holds MSX and MSX2 games because a ROM does not say which it needs.
 EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")]}
@@ -311,7 +313,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "XBOX": "ko_titles_xbox.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "XBOX": "ko_titles_xbox.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NGP": "ko_titles_ngp.tsv", "NGPC": "ko_titles_ngp.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
 
 
 def load_title_file(path):

@@ -10,6 +10,8 @@ object EsdeSystemNames {
         GameSystem.GBC -> "gbc"
         GameSystem.WS -> "wonderswan"
         GameSystem.WSC -> "wonderswancolor"
+        GameSystem.NGP -> "ngp"
+        GameSystem.NGPC -> "ngpc"
         GameSystem.GBA -> "gba"
         GameSystem.N64 -> "n64"
         GameSystem.NDS -> "nds"

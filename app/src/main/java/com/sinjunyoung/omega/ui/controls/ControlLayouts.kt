@@ -89,6 +89,8 @@ object ControlLayouts {
         )
         GameSystem.PS1, GameSystem.PS2, GameSystem.PSP, GameSystem.VITA -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
         GameSystem.XBOX -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
+        // Beetle NeoPop and RACE both read the console's A from the RetroPad's B and its B from the RetroPad's A.
+        GameSystem.NGP, GameSystem.NGPC -> items(InputControl.B to "A", InputControl.A to "B")
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(
             InputControl.B to "1",
             InputControl.A to "2",
@@ -101,7 +103,7 @@ object ControlLayouts {
     }
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX -> emptyList()
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX, GameSystem.NGP, GameSystem.NGPC -> emptyList()
         GameSystem.SATURN -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
         GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")
@@ -159,6 +161,7 @@ object ControlLayouts {
         GameSystem.WIIU -> items(InputControl.Start to "+", InputControl.Select to "−")
         GameSystem.MSX -> items(InputControl.Select to "KEYBOARD")
         GameSystem.WS, GameSystem.WSC -> items(InputControl.Start to "START", InputControl.Select to "ROTATE")
+        GameSystem.NGP, GameSystem.NGPC -> items(InputControl.Start to "OPTION")
         else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
     }
 }

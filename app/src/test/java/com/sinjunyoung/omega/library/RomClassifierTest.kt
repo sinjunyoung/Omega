@@ -174,4 +174,26 @@ class RomClassifierTest {
         assertEquals(GameSystem.WSC, result?.system)
         assertEquals("Super Robot Taisen Compact 3.wsc", result?.archiveEntry)
     }
+
+    @Test
+    fun classifiesNeoGeoPocketByExtension() {
+        assertEquals(GameSystem.NGP, RomClassifier.classify(image("King of Fighters R-1.ngp", 0x10000) {})?.system)
+        assertEquals(GameSystem.NGPC, RomClassifier.classify(image("SNK vs. Capcom - Card Fighters Clash.ngc", 0x10000) {})?.system)
+        assertEquals(GameSystem.NGPC, RomClassifier.classify(image("Metal Slug 2nd Mission.ngpc", 0x10000) {})?.system)
+        val result = RomClassifier.classify(zip("Sonic the Hedgehog - Pocket Adventure.zip", "Sonic the Hedgehog - Pocket Adventure.ngc"))
+        assertEquals(GameSystem.NGPC, result?.system)
+        assertEquals("Sonic the Hedgehog - Pocket Adventure.ngc", result?.archiveEntry)
+    }
+
+    // Korean patches of color games are often named .ngp; the header's color flag decides, as it does for the cores.
+    @Test
+    fun classifiesNeoGeoPocketByTheColorFlag() {
+        fun header(color: Boolean): (ByteArray) -> Unit = { data ->
+            "COPYRIGHT BY SNK CORPORATION".toByteArray(Charsets.ISO_8859_1).copyInto(data)
+            data[0x23] = if (color) 0x10 else 0x00
+        }
+        assertEquals(GameSystem.NGPC, RomClassifier.classify(image("KOFR-2.NGP", 0x10000, header(true)))?.system)
+        assertEquals(GameSystem.NGP, RomClassifier.classify(image("KOFR-1.NGP", 0x10000, header(false)))?.system)
+        assertEquals(GameSystem.NGP, RomClassifier.classify(image("Neo Cherry Master.ngc", 0x10000, header(false)))?.system)
+    }
 }

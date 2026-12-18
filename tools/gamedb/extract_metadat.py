@@ -26,6 +26,8 @@ SYSTEMS = {
     "MSX": ("Microsoft - MSX", "Microsoft - MSX2", "Microsoft - MSX 2"),
     "WS": "Bandai - WonderSwan",
     "WSC": "Bandai - WonderSwan Color",
+    "NGP": "SNK - Neo Geo Pocket",
+    "NGPC": "SNK - Neo Geo Pocket Color",
 }
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|(\()|(\))|([^\s()"]+)')
 

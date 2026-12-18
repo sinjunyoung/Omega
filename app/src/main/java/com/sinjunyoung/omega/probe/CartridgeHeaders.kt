@@ -24,6 +24,7 @@ object CartridgeHeaders {
         GameSystem.GENESIS -> genesis(source.read(0, 0x200))
         GameSystem.SNES -> superFamicom(source)
         GameSystem.WS, GameSystem.WSC -> WonderSwanRom.header(source)
+        GameSystem.NGP, GameSystem.NGPC -> NeoGeoPocketRom.header(source)
         else -> CartridgeHeader()
     }
 

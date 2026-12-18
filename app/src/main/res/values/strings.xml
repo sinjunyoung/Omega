@@ -278,6 +278,12 @@
     <string name="system_wsc">WonderSwan Color</string>
     <string name="system_wsc_badge">WSC</string>
     <string name="system_wsc_short">WSC</string>
+    <string name="system_ngp">Neo Geo Pocket</string>
+    <string name="system_ngp_badge">NGP</string>
+    <string name="system_ngp_short">NGP</string>
+    <string name="system_ngpc">Neo Geo Pocket Color</string>
+    <string name="system_ngpc_badge">NGPC</string>
+    <string name="system_ngpc_short">NGPC</string>
     <string name="system_genesis">Genesis</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>

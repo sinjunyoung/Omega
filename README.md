@@ -17,6 +17,7 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 | 게임보이 / 게임보이 컬러 | SameBoy, Gambatte | |
 | 게임보이 어드밴스 | mGBA | |
 | 원더스완 / 원더스완 컬러 | Beetle Cygne | |
+| 네오지오 포켓 / 네오지오 포켓 컬러 | Beetle NeoPop, RACE | |
 | 닌텐도 64 | Mupen64Plus-Next | |
 | 닌텐도 DS | melonDS (Omega 빌드), melonDS DS | |
 | 닌텐도 3DS | Azahar (Omega 빌드), Citra, Panda3DS | |
@@ -92,6 +93,7 @@ Roms/
 | 게임보이 어드밴스 | `gba` | 확장자. zip 안에 넣어도 됩니다 |
 | 원더스완 | `ws` | 확장자. zip 안에 넣어도 됩니다. 세로 게임은 게임 중 SELECT를 누르면 화면이 세로로 돕니다 |
 | 원더스완 컬러 | `wsc` | 확장자. zip 안에 넣어도 됩니다. 세로 게임은 게임 중 SELECT를 누르면 화면이 세로로 돕니다 |
+| 네오지오 포켓 / 네오지오 포켓 컬러 | `ngp` `ngc` `ngpc` `npc` | 롬 헤더의 컬러 표시로 흑백·컬러를 나눕니다 (한글패치는 컬러 게임도 `ngp`인 경우가 많아서). zip 안에 넣어도 됩니다 |
 | 닌텐도 64 | `n64` `z64` `v64` | 확장자. zip 안에 넣어도 됩니다 |
 | 닌텐도 DS | `nds` | 확장자. zip 안에 넣어도 됩니다 |
 | 닌텐도 3DS | `3ds` `cci` `cxi` `bcci` `bcxi` `3dsx` `zcci` `zcxi` `z3dsx` | 확장자. zip으로 묶으면 인식하지 않습니다. Citra·Panda3DS는 `3ds` `3dsx` `cci` `cxi`만 실행합니다 |
@@ -167,6 +169,7 @@ NAOMI GD-ROM 게임처럼 롬셋 zip 옆에 **같은 이름의 폴더**가 있�
    | 게임보이 컬러 | 헤더의 게임 코드 (컬러 전용·겸용 롬만) |
    | 게임보이 어드밴스 | 헤더의 게임 코드 (예: `BPEE`) |
    | 원더스완 / 원더스완 컬러 | 롬 끝 헤더의 제작사·컬러 표시·게임 번호로 만든 카탈로그 번호 (예: `SWJ-BPRC09`) |
+   | 네오지오 포켓 / 네오지오 포켓 컬러 | 헤더의 카탈로그 번호 (예: `0033`) |
    | 닌텐도 64 | 헤더의 게임 코드 (`z64` `v64` `n64` 바이트 순서 자동 처리) |
    | 닌텐도 DS | 헤더의 게임 코드 |
    | 닌텐도 3DS | 프로덕트 코드 |
@@ -213,7 +216,7 @@ PC-98, RPG 쯔꾸르 2000/2003, RPG 쯔꾸르 XP/VX/VX Ace는 게임 코드가 �
 아래 순서로 찾습니다.
 
 1. **직접 지정한 썸네일**: `/Omega/boxart/<기종>/<파일 이름>.png`. 게임 중 메뉴의 **화면 캡처 후 썸네일 지정**으로 현재 화면을 저장하거나, 같은 이름으로 직접 넣어도 됩니다.
-   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `WS` `WSC` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `VITA` `GC` `WII` `ARCADE` `PC98` `EASYRPG` `RGSS`
+   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `WS` `WSC` `NGP` `NGPC` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `VITA` `GC` `WII` `ARCADE` `PC98` `EASYRPG` `RGSS`
    - `<파일 이름>`: 표시 이름이 아니라 롬 파일 이름(확장자 제외)입니다. 폴더로 된 게임(PC-98·쯔꾸르)은 폴더 이름입니다.
 2. **게임 옆 `boxart` 폴더**: 롬과 같은 폴더에 `boxart` 폴더가 있으면 그 안에서 롬 파일 이름(또는 zip 안의 파일 이름)과 같은 이미지를 사용합니다. 이 폴더가 있으면 다운로드하지 않습니다. 폴더로 된 게임은 게임 폴더 옆에 두면 됩니다.
 3. **롬 안의 아이콘**: NDS·3DS는 롬에 든 아이콘을 사용합니다.
