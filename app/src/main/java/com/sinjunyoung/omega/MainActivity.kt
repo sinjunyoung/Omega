@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import com.sinjunyoung.omega.scope.SettingScope
+import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.video.VideoSetting
 import com.sinjunyoung.omega.video.VideoSettingsStore
 import com.sinjunyoung.omega.gamedb.GameDatabase
@@ -46,7 +47,7 @@ class MainActivity : ComponentActivity() {
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
         val debugShader = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_SHADER) else null
         if (savedInstanceState == null && BuildConfig.DEBUG && intent.hasExtra(EXTRA_DUAL_SCREEN)) {
-            VideoSettingsStore(this).set(SettingScope.Global, VideoSetting.DualScreen, intent.getBooleanExtra(EXTRA_DUAL_SCREEN, false))
+            VideoSettingsStore(this).set(SettingScope.Platform(GameSystem.NDS), VideoSetting.DualScreen, intent.getBooleanExtra(EXTRA_DUAL_SCREEN, false))
         }
         if (savedInstanceState == null && BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_GPU_TEST, false)) {
             lifecycleScope.launch { testGpuDrivers() }
