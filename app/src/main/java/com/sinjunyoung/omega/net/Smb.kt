@@ -46,12 +46,56 @@ object Smb {
 
     private const val RETRY_MS = 30_000L
     private const val SLOW_MS = 2_000L
+    private const val KEEPALIVE_S = 60L
+    private const val PING_TIMEOUT_S = 10L
 
     @Volatile
     private var appContext: Context? = null
 
     fun init(context: Context) {
         appContext = context.applicationContext
+        startKeepAlive()
+    }
+
+    private val keepAlive = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "OmegaSmbKeepAlive").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var keepAliveStarted = false
+
+    /**
+     * Keeps the open sessions alive as Windows does: an SMB2 ECHO to each server every minute, so a
+     * NAS or router does not drop a session left idle while a game runs. A server that does not answer
+     * is signed in to again right then, not when the next game or scan needs it.
+     */
+    private fun startKeepAlive() {
+        if (keepAliveStarted) {
+            return
+        }
+        keepAliveStarted = true
+        keepAlive.scheduleWithFixedDelay({ runCatching { ping() } }, KEEPALIVE_S, KEEPALIVE_S, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    private fun ping() {
+        val current = synchronized(opens) { opens.values.toList() }
+        for (open in current) {
+            val alive = try {
+                val connection = open.connection
+                connection.isConnected && open.disk.isConnected &&
+                    connection.send<com.hierynomus.mssmb2.SMB2Packet>(com.hierynomus.mssmb2.messages.SMB2Echo(connection.negotiatedProtocol.dialect))
+                        .get(PING_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS) != null
+            } catch (e: Exception) {
+                Log.w(TAG, "${open.share.label}: keep-alive failed: ${e.javaClass.simpleName}: ${e.message}")
+                false
+            }
+            if (!alive) {
+                drop(open.share.id, open)
+                val share = shareOf(open.share.id) ?: continue
+                runCatching { session(share, urgent = true) }
+                    .onSuccess { Log.i(TAG, "${share.label}: signed in again after a dropped session") }
+            }
+        }
     }
 
     /** Where local copies of network files go (AppPaths.network). */
