@@ -32,6 +32,12 @@ object NavigationSounds {
     private const val TAG = "OmegaTheme"
     private const val ASSETS = "esde/sounds"
 
+    /**
+     * Not ES-DE's (which mixes them at 70%): theme sounds are mostly quiet clicks, far below game audio, and below 4x they
+     * can't be heard, so they're always played at four times the file's level.
+     */
+    const val VOLUME = 400
+
     private var pool: SoundPool? = null
     private var sources: List<String>? = null
     private val samples = IntArray(NavSound.entries.size)

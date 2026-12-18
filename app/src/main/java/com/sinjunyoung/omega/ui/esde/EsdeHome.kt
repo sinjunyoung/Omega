@@ -124,8 +124,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
         val screen = EsdeScreen(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val locale = Locale.getDefault().let { "${it.language}_${it.country}" }
         val cache = remember(theme, choices, screen) { theme?.let { EsdeThemeCache(it, choices, screen, locale, paths.userRoot) } }
-        val soundVolume = ThemeSettings.navigationVolume
-        LaunchedEffect(cache, systems, soundVolume) {
+        LaunchedEffect(cache, systems) {
             val current = cache ?: return@LaunchedEffect
             if (systems.isEmpty()) {
                 return@LaunchedEffect
@@ -133,7 +132,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             withContext(Dispatchers.IO) {
                 // ViewController::preload: the first system theme with an `all` view gives the sounds for every view.
                 val soundTheme = systems.firstNotNullOfOrNull { system -> current.data(system).takeIf { it.hasView("all") } }
-                NavigationSounds.load(context, NavigationSounds.themePaths(soundTheme), soundVolume)
+                NavigationSounds.load(context, NavigationSounds.themePaths(soundTheme), NavigationSounds.VOLUME)
             }
         }
         val systemView by produceState<SystemViewData?>(null, cache, systems) {

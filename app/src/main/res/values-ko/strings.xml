@@ -519,7 +519,6 @@
     <string name="esde_menu_variant">변형: %1$s</string>
     <string name="esde_menu_color_scheme">색 구성: %1$s</string>
     <string name="esde_menu_navigation_sounds">효과음</string>
-    <string name="esde_menu_navigation_volume">효과음 크기: %1$d배</string>
     <string name="esde_selected">✓ %1$s</string>
     <string name="home_menu_appearance">모양</string>
     <string name="video_inherit">상속</string>

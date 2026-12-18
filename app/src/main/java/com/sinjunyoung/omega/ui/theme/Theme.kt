@@ -41,10 +41,6 @@ object ThemeSettings {
     private const val KEY_LANGUAGE = "esde_language"
     private const val KEY_TRANSITIONS = "esde_transitions"
     private const val KEY_NAVIGATION_SOUNDS = "esde_navigation_sounds"
-    private const val KEY_NAVIGATION_VOLUME = "esde_navigation_volume"
-
-    /** Loudness choices for navigation sounds, as a percentage of the file's own level. */
-    val navigationVolumes = listOf(100, 200, 400)
 
     var mode by mutableStateOf(ThemeMode.Dark)
         private set
@@ -57,13 +53,6 @@ object ThemeSettings {
 
     /** ES-DE's NavigationSounds setting, on by default as there. */
     var navigationSounds by mutableStateOf(true)
-        private set
-
-    /**
-     * Not in ES-DE (which mixes them at 70%): theme sounds are mostly quiet clicks, far below game audio, so they can be
-     * played louder than the file.
-     */
-    var navigationVolume by mutableStateOf(100)
         private set
 
     val dark: Boolean get() = esde != null || mode == ThemeMode.Dark
@@ -82,17 +71,11 @@ object ThemeSettings {
             transitions = preferences.getString(KEY_TRANSITIONS, null) ?: "automatic",
         )
         navigationSounds = preferences.getBoolean(KEY_NAVIGATION_SOUNDS, true)
-        navigationVolume = preferences.getInt(KEY_NAVIGATION_VOLUME, 100).takeIf { it in navigationVolumes } ?: 100
     }
 
     fun updateNavigationSounds(context: Context, on: Boolean) {
         navigationSounds = on
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_NAVIGATION_SOUNDS, on).apply()
-    }
-
-    fun updateNavigationVolume(context: Context, percent: Int) {
-        navigationVolume = percent
-        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putInt(KEY_NAVIGATION_VOLUME, percent).apply()
     }
 
     fun update(context: Context, value: ThemeMode) {

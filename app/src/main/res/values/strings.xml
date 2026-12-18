@@ -519,7 +519,6 @@
     <string name="esde_menu_variant">Variant: %1$s</string>
     <string name="esde_menu_color_scheme">Color scheme: %1$s</string>
     <string name="esde_menu_navigation_sounds">Navigation sounds</string>
-    <string name="esde_menu_navigation_volume">Navigation sound volume: %1$dx</string>
     <string name="esde_selected">✓ %1$s</string>
     <string name="home_menu_appearance">Appearance</string>
     <string name="video_inherit">Inherit</string>
