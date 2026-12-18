@@ -72,6 +72,12 @@ jobs:
           name: core-${{ matrix.core }}-${{ matrix.abi }}
           path: out/*.zip
 
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('out/symbols/*') != '' }}
+        with:
+          name: symbols-${{ matrix.core }}-${{ matrix.abi }}
+          path: out/symbols/*
+
   publish:
     needs: build
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}

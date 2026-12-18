@@ -44,4 +44,6 @@ stage="$(mktemp -d)"
 
 mkdir -p "$out"
 (cd "$stage" && zip -qr "$out/${abi}_libomega_hakux.so.zip" libomega_hakux.so)
+mkdir -p "$out/symbols"
+cp "$build/hakux-lr_libretro_android.so" "$out/symbols/libomega_hakux.so"
 ls -l "$stage/libomega_hakux.so" "$out/${abi}_libomega_hakux.so.zip"
