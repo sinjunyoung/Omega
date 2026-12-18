@@ -272,6 +272,12 @@
     <string name="system_gbc">Game Boy Color</string>
     <string name="system_gbc_badge">GBC</string>
     <string name="system_gbc_short">GBC</string>
+    <string name="system_ws">WonderSwan</string>
+    <string name="system_ws_badge">WS</string>
+    <string name="system_ws_short">WS</string>
+    <string name="system_wsc">WonderSwan Color</string>
+    <string name="system_wsc_badge">WSC</string>
+    <string name="system_wsc_short">WSC</string>
     <string name="system_genesis">Genesis</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>

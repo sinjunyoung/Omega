@@ -23,8 +23,21 @@ def serials_of(text):
     return result
 
 
-def extract(dat, output):
+def serials_by_crc(paths):
+    """libretro-database keeps some systems' serials (WonderSwan) apart from the No-Intro dat, in metadat/serial by CRC."""
+    result = {}
+    for path in paths:
+        for body in GAME.findall(Path(path).read_text(encoding="utf-8")):
+            serial = SERIAL.search(body)
+            if serial:
+                for crc in CRC.findall(body):
+                    result.setdefault(crc.upper(), serials_of(serial.group(1)))
+    return result
+
+
+def extract(dat, output, serial_dats=()):
     text = Path(dat).read_text(encoding="utf-8")
+    extra = serials_by_crc(serial_dats)
     rows = []
     for body in GAME.findall(text):
         name = NAME.search(body).group(1)
@@ -34,7 +47,10 @@ def extract(dat, output):
         for crc in CRC.findall(body):
             if crc.upper() not in crcs:
                 crcs.append(crc.upper())
-        rows.append((name, region.group(1) if region else "", " ".join(serials_of(serial.group(1)) if serial else []), " ".join(crcs)))
+        serials = serials_of(serial.group(1)) if serial else []
+        for crc in crcs:
+            serials += [value for value in extra.get(crc, []) if value not in serials]
+        rows.append((name, region.group(1) if region else "", " ".join(serials), " ".join(crcs)))
     with open(output, "w", encoding="utf-8", newline="") as handle:
         handle.write("name\tregion\tserials\tcrcs\n")
         for row in rows:
@@ -43,4 +59,5 @@ def extract(dat, output):
 
 
 if __name__ == "__main__":
-    extract(sys.argv[1], sys.argv[2])
+    # usage: extract_dat.py <No-Intro or Redump dat> <output tsv> [metadat/serial dat ...]
+    extract(sys.argv[1], sys.argv[2], sys.argv[3:])

@@ -18,6 +18,8 @@ enum class GameSystem(
     GB(R.string.system_gb, R.string.system_gb_short, setOf("gb"), "Nintendo - Game Boy"),
     GBC(R.string.system_gbc, R.string.system_gbc_short, setOf("gbc"), "Nintendo - Game Boy Color"),
     GBA(R.string.system_gba, R.string.system_gba_short, setOf("gba"), "Nintendo - Game Boy Advance"),
+    WS(R.string.system_ws, R.string.system_ws_short, setOf("ws"), "Bandai - WonderSwan"),
+    WSC(R.string.system_wsc, R.string.system_wsc_short, setOf("wsc"), "Bandai - WonderSwan Color"),
     N64(R.string.system_n64, R.string.system_n64_short, setOf("n64", "z64", "v64"), "Nintendo - Nintendo 64"),
     NDS(R.string.system_nds, R.string.system_nds_short, setOf("nds"), "Nintendo - Nintendo DS", 0f..1f, 256),
     N3DS(R.string.system_3ds, R.string.system_3ds_short, setOf("3ds", "cci", "cxi", "bcci", "bcxi", "3dsx", "zcci", "zcxi", "z3dsx"), "Nintendo - Nintendo 3DS", 0.1f..0.9f, 400),

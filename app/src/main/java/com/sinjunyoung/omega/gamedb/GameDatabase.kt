@@ -151,6 +151,7 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
 
     private fun familyOf(system: GameSystem): Array<String> = when (system) {
         GameSystem.GB, GameSystem.GBC -> arrayOf(GameSystem.GB.name, GameSystem.GBC.name)
+        GameSystem.WS, GameSystem.WSC -> arrayOf(GameSystem.WS.name, GameSystem.WSC.name)
         else -> arrayOf(system.name)
     }
 

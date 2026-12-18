@@ -165,4 +165,13 @@ class RomClassifierTest {
         val playlist = File(directory, "Snatcher.m3u").apply { writeText("Snatcher (Disk 1).dsk\nSnatcher (Disk 2).dsk\n") }
         assertEquals(GameSystem.MSX, RomClassifier.classify(playlist)?.system)
     }
+
+    @Test
+    fun classifiesWonderSwanByExtension() {
+        assertEquals(GameSystem.WS, RomClassifier.classify(image("Super Robot Taisen Compact.ws", 0x10000) {})?.system)
+        assertEquals(GameSystem.WSC, RomClassifier.classify(image("Final Fantasy.wsc", 0x10000) {})?.system)
+        val result = RomClassifier.classify(zip("Super Robot Taisen Compact 3.zip", "Super Robot Taisen Compact 3.wsc"))
+        assertEquals(GameSystem.WSC, result?.system)
+        assertEquals("Super Robot Taisen Compact 3.wsc", result?.archiveEntry)
+    }
 }

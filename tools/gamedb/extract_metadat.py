@@ -24,6 +24,8 @@ SYSTEMS = {
     "GC": "Nintendo - GameCube",
     "WII": "Nintendo - Wii",
     "MSX": ("Microsoft - MSX", "Microsoft - MSX2", "Microsoft - MSX 2"),
+    "WS": "Bandai - WonderSwan",
+    "WSC": "Bandai - WonderSwan Color",
 }
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|(\()|(\))|([^\s()"]+)')
 

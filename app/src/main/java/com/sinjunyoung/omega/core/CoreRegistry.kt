@@ -89,6 +89,8 @@ object CoreRegistry {
         CoreDescriptor("flycast-naomi2", "Flycast", GameSystem.NAOMI2, CoreSource.Libretro("flycast_libretro_android.so"), listOf("dc/naomi2.zip")),
         CoreDescriptor("dolphin-gc", "Dolphin", GameSystem.GC, CoreSource.Libretro("dolphin_libretro_android.so", DOLPHIN_SYSTEM)),
         CoreDescriptor("dolphin-wii", "Dolphin", GameSystem.WII, CoreSource.Libretro("dolphin_libretro_android.so", DOLPHIN_SYSTEM)),
+        CoreDescriptor("beetle-wswan-ws", "Beetle Cygne", GameSystem.WS, CoreSource.Libretro("mednafen_wswan_libretro_android.so")),
+        CoreDescriptor("beetle-wswan-wsc", "Beetle Cygne", GameSystem.WSC, CoreSource.Libretro("mednafen_wswan_libretro_android.so")),
         CoreDescriptor("bluemsx", "blueMSX", GameSystem.MSX, CoreSource.Libretro("bluemsx_libretro_android.so", BLUEMSX_SYSTEM)),
         CoreDescriptor("fmsx", "fMSX", GameSystem.MSX, CoreSource.Libretro("fmsx_libretro_android.so"), fmsxBios),
         CoreDescriptor("np2kai", "Neko Project II Kai", GameSystem.PC98, CoreSource.Libretro("np2kai_libretro_android.so")),

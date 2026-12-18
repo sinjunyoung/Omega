@@ -272,6 +272,12 @@
     <string name="system_gbc">게임보이 컬러</string>
     <string name="system_gbc_badge">GBC</string>
     <string name="system_gbc_short">GBC</string>
+    <string name="system_ws">원더스완</string>
+    <string name="system_ws_badge">WS</string>
+    <string name="system_ws_short">WS</string>
+    <string name="system_wsc">원더스완 컬러</string>
+    <string name="system_wsc_badge">WSC</string>
+    <string name="system_wsc_short">WSC</string>
     <string name="system_genesis">메가드라이브</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>

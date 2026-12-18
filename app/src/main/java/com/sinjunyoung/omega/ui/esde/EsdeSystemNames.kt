@@ -8,6 +8,8 @@ object EsdeSystemNames {
         GameSystem.SNES -> "sfc"
         GameSystem.GB -> "gb"
         GameSystem.GBC -> "gbc"
+        GameSystem.WS -> "wonderswan"
+        GameSystem.WSC -> "wonderswancolor"
         GameSystem.GBA -> "gba"
         GameSystem.N64 -> "n64"
         GameSystem.NDS -> "nds"

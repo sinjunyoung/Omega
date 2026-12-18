@@ -77,7 +77,7 @@ object ControlLayouts {
     private fun items(vararg pairs: Pair<InputControl, String>): List<ControlItem> = pairs.map { ControlItem(it.first, it.second) }
 
     private fun faceFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA, GameSystem.MSX -> items(InputControl.A to "A", InputControl.B to "B")
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA, GameSystem.MSX, GameSystem.WS, GameSystem.WSC -> items(InputControl.A to "A", InputControl.B to "B")
         GameSystem.N64 -> items(InputControl.B to "A", InputControl.Y to "B")
         GameSystem.GENESIS, GameSystem.SEGACD -> items(
             InputControl.Y to "A",
@@ -116,6 +116,13 @@ object ControlLayouts {
             InputControl.R3 to "R3",
         )
         GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
+        // Beetle Cygne puts the Y pad (Y1 up, Y2 right, Y3 down, Y4 left) on R2, R, L2 and L; the D-pad is the X pad.
+        GameSystem.WS, GameSystem.WSC -> items(
+            InputControl.L to "Y4",
+            InputControl.R to "Y2",
+            InputControl.L2 to "Y3",
+            InputControl.R2 to "Y1",
+        )
         GameSystem.VITA -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "REAR")
         GameSystem.XBOX -> items(
             InputControl.L to "WH",
@@ -151,6 +158,7 @@ object ControlLayouts {
         GameSystem.XBOX -> items(InputControl.Start to "START", InputControl.Select to "BACK")
         GameSystem.WIIU -> items(InputControl.Start to "+", InputControl.Select to "−")
         GameSystem.MSX -> items(InputControl.Select to "KEYBOARD")
+        GameSystem.WS, GameSystem.WSC -> items(InputControl.Start to "START", InputControl.Select to "ROTATE")
         else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
     }
 }

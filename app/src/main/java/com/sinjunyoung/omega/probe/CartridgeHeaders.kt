@@ -23,6 +23,7 @@ object CartridgeHeaders {
         GameSystem.N64 -> nintendo64(source.read(0, 0x40))
         GameSystem.GENESIS -> genesis(source.read(0, 0x200))
         GameSystem.SNES -> superFamicom(source)
+        GameSystem.WS, GameSystem.WSC -> WonderSwanRom.header(source)
         else -> CartridgeHeader()
     }
 

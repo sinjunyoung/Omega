@@ -24,6 +24,8 @@ PLATFORMS = {
     "Sega Naomi": "NAOMI",
     "Sega Naomi 2": "NAOMI2",
     "Microsoft Xbox": "XBOX",
+    "WonderSwan": "WS",
+    "WonderSwan Color": "WSC",
     "Arcade": "ARCADE",
 }
 SKIP = {"GameImage", "Emulator", "EmulatorPlatform", "GameController", "PlatformAlternateName"}
