@@ -56,7 +56,7 @@ class SmbFile private constructor(
 
     override fun listFiles(): Array<File>? = try {
         val started = System.currentTimeMillis()
-        Smb.list(share, relative).map { SmbFile(share, join(relative, it.name), it, true) }.toTypedArray().also {
+        Smb.list(share, relative).map<NetEntry, File> { SmbFile(share, join(relative, it.name), it, true) }.toTypedArray().also {
             Log.i(TAG, "list ${share.label}/$relative: ${it.size} entries in ${System.currentTimeMillis() - started} ms")
         }
     } catch (e: Exception) {
