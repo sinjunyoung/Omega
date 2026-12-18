@@ -31,6 +31,7 @@ enum class GameSystem(
     NAOMI2(R.string.system_naomi2, R.string.system_naomi2_short, emptySet(), "Sega - Naomi 2"),
     GC(R.string.system_gc, R.string.system_gc_short, setOf("gcm"), "Nintendo - GameCube"),
     WII(R.string.system_wii, R.string.system_wii_short, setOf("wbfs", "wad"), "Nintendo - Wii"),
+    XBOX(R.string.system_xbox, R.string.system_xbox_short, emptySet(), "Microsoft - Xbox"),
     ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games"),
     PC98(R.string.system_pc98, R.string.system_pc98_short, emptySet(), "NEC - PC-98", identifiable = false),
     EASYRPG(R.string.system_easyrpg, R.string.system_easyrpg_short, emptySet(), "RPG Maker 2000 - 2003", identifiable = false),
@@ -43,7 +44,7 @@ enum class GameSystem(
     val isRomsetArcade: Boolean get() = this == ARCADE || this == NAOMI || this == NAOMI2
 
     companion object {
-        private val ANALOG = setOf(N64, PS2, PSP, N3DS, DC, NAOMI, NAOMI2, GC, WII)
+        private val ANALOG = setOf(N64, PS2, PSP, N3DS, DC, NAOMI, NAOMI2, GC, WII, XBOX)
 
         fun fromExtension(extension: String): GameSystem? {
             val ext = extension.lowercase()

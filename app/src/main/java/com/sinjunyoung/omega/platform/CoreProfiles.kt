@@ -176,3 +176,17 @@ object MupenProfile : CoreProfile() {
         return mapOf("mupen64plus-43screensize" to "${WIDTH * scale}x${HEIGHT * scale}")
     }
 }
+
+object HakuxProfile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(4)
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf("hakux_render_scale" to scaleOf(mode).toString())
+
+    override val renderers: List<RendererMode> get() = listOf(RendererMode.Vulkan)
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.Vulkan)
+
+    override val supportsStates: Boolean get() = false
+}

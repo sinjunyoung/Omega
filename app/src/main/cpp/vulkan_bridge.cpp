@@ -35,6 +35,23 @@ VulkanBridge* self(void* handle) {
     return static_cast<VulkanBridge*>(handle);
 }
 
+std::vector<const char*> mergeNames(const char* const* names, uint32_t count, const std::vector<const char*>& extras) {
+    std::vector<const char*> merged(names, names + count);
+    for (const char* extra : extras) {
+        bool present = false;
+        for (const char* name : merged) {
+            if (std::strcmp(name, extra) == 0) {
+                present = true;
+                break;
+            }
+        }
+        if (!present) {
+            merged.push_back(extra);
+        }
+    }
+    return merged;
+}
+
 std::mutex g_loaderMutex;
 std::string g_driverDirectory;
 std::string g_driverLibrary;
@@ -197,6 +214,17 @@ bool VulkanBridge::createInstance() {
         }
     }
 
+    if (negotiatesV2() && negotiation_->create_instance != nullptr) {
+        instanceExtras_ = enabled;
+        instance_ = negotiation_->create_instance(vkGetInstanceProcAddr, &application, wrapInstance, this);
+        if (instance_ == VK_NULL_HANDLE) {
+            LOGE("Core could not create the Vulkan instance");
+            return false;
+        }
+        volkLoadInstance(instance_);
+        return true;
+    }
+
     VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     info.pApplicationInfo = &application;
     info.enabledExtensionCount = static_cast<uint32_t>(enabled.size());
@@ -209,6 +237,57 @@ bool VulkanBridge::createInstance() {
     }
     volkLoadInstance(instance_);
     return true;
+}
+
+bool VulkanBridge::negotiatesV2() const {
+    return negotiation_ != nullptr && negotiation_->interface_version >= 2;
+}
+
+VkInstance VulkanBridge::wrapInstance(void* opaque, const VkInstanceCreateInfo* info) {
+    if (info == nullptr) {
+        return VK_NULL_HANDLE;
+    }
+    std::vector<const char*> names = mergeNames(info->ppEnabledExtensionNames, info->enabledExtensionCount, self(opaque)->instanceExtras_);
+    VkInstanceCreateInfo merged = *info;
+    merged.enabledExtensionCount = static_cast<uint32_t>(names.size());
+    merged.ppEnabledExtensionNames = names.data();
+    VkInstance instance = VK_NULL_HANDLE;
+    VkResult result = vkCreateInstance(&merged, nullptr, &instance);
+    if (result != VK_SUCCESS) {
+        LOGE("vkCreateInstance for the core failed: %d", result);
+        return VK_NULL_HANDLE;
+    }
+    return instance;
+}
+
+VkDevice VulkanBridge::wrapDevice(VkPhysicalDevice gpu, void* opaque, const VkDeviceCreateInfo* info) {
+    if (info == nullptr || gpu == VK_NULL_HANDLE) {
+        return VK_NULL_HANDLE;
+    }
+    uint32_t count = 0;
+    vkEnumerateDeviceExtensionProperties(gpu, nullptr, &count, nullptr);
+    std::vector<VkExtensionProperties> available(count);
+    vkEnumerateDeviceExtensionProperties(gpu, nullptr, &count, available.data());
+    std::vector<const char*> extras;
+    for (const char* name : self(opaque)->deviceExtras_) {
+        for (const auto& extension : available) {
+            if (std::strcmp(extension.extensionName, name) == 0) {
+                extras.push_back(name);
+                break;
+            }
+        }
+    }
+    std::vector<const char*> names = mergeNames(info->ppEnabledExtensionNames, info->enabledExtensionCount, extras);
+    VkDeviceCreateInfo merged = *info;
+    merged.enabledExtensionCount = static_cast<uint32_t>(names.size());
+    merged.ppEnabledExtensionNames = names.data();
+    VkDevice device = VK_NULL_HANDLE;
+    VkResult result = vkCreateDevice(gpu, &merged, nullptr, &device);
+    if (result != VK_SUCCESS) {
+        LOGE("vkCreateDevice for the core failed: %d", result);
+        return VK_NULL_HANDLE;
+    }
+    return device;
 }
 
 void VulkanBridge::createSurface() {
@@ -268,7 +347,26 @@ bool VulkanBridge::createDevice() {
     }
     foreignQueue_ = sharedSupported_;
 
-    if (negotiation_ != nullptr && negotiation_->create_device != nullptr) {
+    if (negotiatesV2() && negotiation_->create_device2 != nullptr) {
+        createSurface();
+        deviceExtras_ = required;
+        retro_vulkan_context context{};
+        bool created = negotiation_->create_device2(&context, instance_, gpu_, surface_, vkGetInstanceProcAddr, wrapDevice, this);
+        if (!created) {
+            LOGI("Core declined the chosen Vulkan device, letting it choose");
+            context = {};
+            created = negotiation_->create_device2(&context, instance_, VK_NULL_HANDLE, surface_, vkGetInstanceProcAddr, wrapDevice, this);
+        }
+        if (!created) {
+            LOGE("Core could not create the Vulkan device");
+            return false;
+        }
+        gpu_ = context.gpu != VK_NULL_HANDLE ? context.gpu : gpu_;
+        device_ = context.device;
+        queue_ = context.queue;
+        queueFamily_ = context.queue_family_index;
+        LOGI("Vulkan device created by the core (negotiation v2)");
+    } else if (negotiation_ != nullptr && negotiation_->create_device != nullptr) {
         createSurface();
         retro_vulkan_context context{};
         if (!negotiation_->create_device(&context, instance_, gpu_, surface_, vkGetInstanceProcAddr,

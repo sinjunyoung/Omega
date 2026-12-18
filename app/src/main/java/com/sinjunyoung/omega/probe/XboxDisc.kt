@@ -1,0 +1,83 @@
+package com.sinjunyoung.omega.probe
+
+import com.sinjunyoung.omega.core.GameSystem
+
+object XboxDisc {
+    private const val SECTOR = 2048
+    private const val MAGIC = "MICROSOFT*XBOX*MEDIA"
+    private const val VOLUME_SECTOR = 32L
+    private const val MAX_DIRECTORY_SECTORS = 64L
+    private const val MAX_HEADER_SECTORS = 32
+    private const val CERTIFICATE_SIZE = 0x5C
+    private const val TITLE_CHARS = 40
+    private val partitionSectors = longArrayOf(0L, 0x18300000L / SECTOR, 0xFD90000L / SECTOR, 0x2080000L / SECTOR)
+
+    fun read(image: DiscImage): DiscInfo? {
+        for (partition in partitionSectors) {
+            val volume = image.sector(partition + VOLUME_SECTOR) ?: continue
+            if (volume.ascii(0, MAGIC.length) != MAGIC || volume.ascii(0x7EC, MAGIC.length) != MAGIC) {
+                continue
+            }
+            val executable = findDefaultXbe(image, partition, volume.u32le(20), volume.u32le(24))
+            val certificate = executable?.let { readCertificate(image, partition + it) }
+            return DiscInfo(GameSystem.XBOX, certificate?.first, certificate?.second)
+        }
+        return null
+    }
+
+    private fun findDefaultXbe(image: DiscImage, partition: Long, rootSector: Long, rootSize: Long): Long? {
+        val sectors = ((rootSize + SECTOR - 1) / SECTOR).coerceIn(1L, MAX_DIRECTORY_SECTORS)
+        for (index in 0 until sectors) {
+            val sector = image.sector(partition + rootSector + index) ?: return null
+            var offset = 0
+            while (offset + 14 <= SECTOR) {
+                if (sector.u16le(offset) == 0xFFFF) {
+                    break
+                }
+                val nameLength = sector.u8(offset + 13)
+                if (offset + 14 + nameLength > SECTOR) {
+                    break
+                }
+                val name = String(sector, offset + 14, nameLength, Charsets.ISO_8859_1)
+                if (name.equals("default.xbe", ignoreCase = true)) {
+                    return sector.u32le(offset + 4)
+                }
+                offset += (14 + nameLength + 3) and 3.inv()
+            }
+        }
+        return null
+    }
+
+    private fun readCertificate(image: DiscImage, start: Long): Pair<String, String?>? {
+        val header = readSectors(image, start, 2) ?: return null
+        if (header.ascii(0, 4) != "XBEH") {
+            return null
+        }
+        val offset = (header.u32le(0x118) - header.u32le(0x104)).takeIf { it in 0L..(MAX_HEADER_SECTORS * SECTOR - CERTIFICATE_SIZE).toLong() }?.toInt() ?: return null
+        val needed = (offset + CERTIFICATE_SIZE + SECTOR - 1) / SECTOR
+        val data = if (needed <= 2) header else readSectors(image, start, needed) ?: return null
+        val titleId = data.u32le(offset + 8)
+        val title = String(data, offset + 0x0C, TITLE_CHARS * 2, Charsets.UTF_16LE).substringBefore('\u0000').trim().ifEmpty { null }
+        return serialOf(titleId) to title
+    }
+
+    private fun readSectors(image: DiscImage, start: Long, count: Int): ByteArray? {
+        val result = ByteArray(count * SECTOR)
+        for (index in 0 until count) {
+            val sector = image.sector(start + index) ?: return null
+            sector.copyInto(result, index * SECTOR)
+        }
+        return result
+    }
+
+    private fun serialOf(titleId: Long): String {
+        val first = ((titleId shr 24) and 0xFF).toInt().toChar()
+        val second = ((titleId shr 16) and 0xFF).toInt().toChar()
+        val number = (titleId and 0xFFFF).toInt()
+        return if (first.isLetterOrDigit() && second.isLetterOrDigit()) {
+            "$first$second-${number.toString().padStart(3, '0')}"
+        } else {
+            titleId.toString(16).uppercase().padStart(8, '0')
+        }
+    }
+}

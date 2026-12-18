@@ -59,6 +59,9 @@
     <string name="core_setting_accurate_mul">Accurate shader multiplication</string>
     <string name="core_setting_cpu_clock">CPU clock</string>
     <string name="core_setting_n3ds_model">3DS model</string>
+    <string name="core_setting_xbox_accuracy">Accuracy</string>
+    <string name="core_setting_xbox_language">Language</string>
+    <string name="core_setting_xbox_region">Video region</string>
     <string name="game_disc_changed">Switched to %1$s</string>
     <string name="game_disc_failed">Could not change the disc</string>
     <string name="game_disc_number">Disc %1$d / %2$d</string>
@@ -304,6 +307,9 @@
     <string name="system_wii">Wii</string>
     <string name="system_wii_badge">Wii</string>
     <string name="system_wii_short">Wii</string>
+    <string name="system_xbox">Xbox</string>
+    <string name="system_xbox_badge">XB</string>
+    <string name="system_xbox_short">Xbox</string>
     <string name="system_snes">SNES</string>
     <string name="system_snes_badge">SNES</string>
     <string name="system_snes_short">SNES</string>
@@ -346,6 +352,13 @@
     <string name="bios_neogeo">Neo Geo BIOS</string>
     <string name="n3ds_model_new">New 3DS</string>
     <string name="n3ds_model_old">Old 3DS</string>
+    <string name="xbox_accuracy_high">Accuracy first</string>
+    <string name="xbox_accuracy_medium">Balanced</string>
+    <string name="xbox_accuracy_potato">Speed first (potato)</string>
+    <string name="xbox_region_auto">Automatic</string>
+    <string name="xbox_region_ntsc_j">Japan (NTSC-J)</string>
+    <string name="xbox_region_ntsc_m">Americas (NTSC-M)</string>
+    <string name="xbox_region_pal">Europe (PAL)</string>
     <string name="neogeo_bios_unibios">UniBIOS</string>
     <string name="neogeo_bios_mvs_eur">MVS Europe/Asia</string>
     <string name="neogeo_bios_mvs_usa">MVS USA</string>

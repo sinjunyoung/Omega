@@ -88,6 +88,7 @@ object ControlLayouts {
             InputControl.R to "Z",
         )
         GameSystem.PS1, GameSystem.PS2, GameSystem.PSP -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
+        GameSystem.XBOX -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(
             InputControl.B to "1",
             InputControl.A to "2",
@@ -107,6 +108,14 @@ object ControlLayouts {
         GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP, GameSystem.RGSS -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.N3DS -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
         GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
+        GameSystem.XBOX -> items(
+            InputControl.L to "WH",
+            InputControl.R to "BK",
+            InputControl.L2 to "LT",
+            InputControl.R2 to "RT",
+            InputControl.L3 to "LS",
+            InputControl.R3 to "RS",
+        )
         GameSystem.PS1, GameSystem.PS2 -> items(
             InputControl.L to "L1",
             InputControl.R to "R1",
@@ -130,6 +139,7 @@ object ControlLayouts {
         GameSystem.GENESIS, GameSystem.SEGACD -> items(InputControl.Start to "START", InputControl.Select to "MODE")
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(InputControl.Start to "START", InputControl.Select to "COIN")
         GameSystem.SATURN, GameSystem.DC, GameSystem.GC -> items(InputControl.Start to "START")
+        GameSystem.XBOX -> items(InputControl.Start to "START", InputControl.Select to "BACK")
         else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
     }
 }

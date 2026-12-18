@@ -240,7 +240,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
         val options = layoutOptions + graphicsOptions + launchProfile.rendererOptions(renderer) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
         val systemDir = withContext(Dispatchers.IO) { Ps1SystemFolder(context, paths.system).systemDirFor(rom) }
-        state = startGame(rom, descriptor, paths, systemDir, holder, store, filter, options) { state = it }
+        state = startGame(rom, descriptor, paths, systemDir, holder, store.takeIf { launchProfile.supportsStates }, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {
             Log.i(GAME_TAG, "Compressed RGSS zip: ${rom.file.name}")
@@ -265,7 +265,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             }
         }
         val auto = store.slot(StateSlot.AUTO_SLOT)
-        if (state is GameUiState.Running && mode == LaunchMode.First && coreSettingStore.isOn(gameScope, CoreSetting.AutoLoadState) && auto.exists) {
+        if (state is GameUiState.Running && mode == LaunchMode.First && launchProfile.supportsStates && coreSettingStore.isOn(gameScope, CoreSetting.AutoLoadState) && auto.exists) {
             repeat(AUTO_LOAD_ATTEMPTS) {
                 if (holder.loadState(auto)) {
                     Log.i(GAME_TAG, "Auto state loaded")
@@ -432,6 +432,9 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                 return@action
             }
             val toast = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+            if (control in STATE_HOTKEYS && !CoreProfiles.of(coreId).supportsStates) {
+                return@action
+            }
             when (control) {
                 InputControl.Quit -> onExit()
                 InputControl.SaveState, InputControl.LoadState -> {
@@ -520,6 +523,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                         showFps = showFps,
                         shaderName = shaderName,
                         coreSettings = coreSettings,
+                        states = profile.supportsStates,
                         page = menuPage,
                         onPage = { menuPage = it },
                         actions = actions,
@@ -687,7 +691,7 @@ private suspend fun startGame(
     paths: AppPaths,
     systemDir: File,
     holder: GameHolder,
-    store: StateStore,
+    store: StateStore?,
     filter: VideoFilter,
     options: Map<String, String>,
     onState: (GameUiState) -> Unit,
@@ -710,7 +714,7 @@ private suspend fun startGame(
         val playable = withContext(Dispatchers.IO) { RomPreparer(paths).prepare(rom) }
         val job = currentCoroutineContext()[Job]
         val loaded = CoreLifecycle.call {
-            val ok = core.load(playable, systemDir, paths.saves, options)
+            val ok = core.load(playable, systemDir, descriptor.saveFolder?.let { File(paths.saves, it).apply { mkdirs() } } ?: paths.saves, options)
             if (ok && job?.isActive == false) {
                 core.unload()
                 false
@@ -781,3 +785,5 @@ private const val KEYBOARD_POLL_MS = 150L
 
 private const val AUTO_LOAD_ATTEMPTS = 10
 private const val AUTO_LOAD_RETRY_MS = 500L
+
+private val STATE_HOTKEYS = setOf(InputControl.SaveState, InputControl.LoadState, InputControl.SlotPrevious, InputControl.SlotNext)

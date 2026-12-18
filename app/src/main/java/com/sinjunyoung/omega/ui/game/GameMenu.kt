@@ -156,6 +156,7 @@ fun GameMenu(
     showFps: Boolean,
     shaderName: String?,
     coreSettings: List<CoreSettingValue>,
+    states: Boolean,
     page: MenuPage,
     onPage: (MenuPage) -> Unit,
     actions: GameMenuActions,
@@ -206,7 +207,7 @@ fun GameMenu(
         }
         Spacer(modifier = Modifier.height(10.dp))
         when (page) {
-            MenuPage.Main -> MainPage(speed, filter, discs, shaderName, coreSettings.any { it.setting.group == SettingGroup.System }, actions, onPage)
+            MenuPage.Main -> MainPage(speed, filter, discs, shaderName, coreSettings.any { it.setting.group == SettingGroup.System }, states, actions, onPage)
             MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, coreSettings, actions, onPage) {
                 editing = it
                 onPage(MenuPage.CoreOption)
@@ -338,6 +339,7 @@ private fun MainPage(
     discs: DiscState?,
     shaderName: String?,
     hasSystem: Boolean,
+    states: Boolean,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
 ) {
@@ -348,8 +350,8 @@ private fun MainPage(
     val thumbnailFailed = stringResource(R.string.game_thumbnail_failed)
     val items = listOfNotNull(
         MenuItem("▶", stringResource(R.string.game_menu_resume), null) { actions.onResume() },
-        MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) },
-        MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) },
+        if (states) MenuItem("⤓", stringResource(R.string.game_menu_save_state), null) { onPage(MenuPage.Save) } else null,
+        if (states) MenuItem("⤒", stringResource(R.string.game_menu_load_state), null) { onPage(MenuPage.Load) } else null,
         MenuItem("»", stringResource(R.string.game_menu_fast_forward), speedLabel(speed)) { onPage(MenuPage.Speed) },
         discs?.let { MenuItem("◉", stringResource(R.string.game_menu_disc), stringResource(R.string.game_disc_number, it.current + 1, it.count)) { onPage(MenuPage.Disc) } },
         MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },

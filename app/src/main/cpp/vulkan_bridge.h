@@ -42,6 +42,8 @@ private:
     static void lockQueue(void* handle);
     static void unlockQueue(void* handle);
     static void setSignalSemaphore(void* handle, VkSemaphore semaphore);
+    static VkInstance wrapInstance(void* opaque, const VkInstanceCreateInfo* info);
+    static VkDevice wrapDevice(VkPhysicalDevice gpu, void* opaque, const VkDeviceCreateInfo* info);
 
     bool createInstance();
     bool createDevice();
@@ -53,6 +55,7 @@ private:
     void destroyTarget();
     uint32_t memoryType(uint32_t bits, VkMemoryPropertyFlags flags) const;
     bool hasDeviceExtension(const char* name) const;
+    bool negotiatesV2() const;
 
     const retro_hw_render_context_negotiation_interface_vulkan* negotiation_ = nullptr;
     retro_hw_render_interface_vulkan interface_{};
@@ -67,6 +70,8 @@ private:
     bool foreignQueue_ = false;
     bool sharedSupported_ = false;
     std::vector<VkExtensionProperties> deviceExtensions_;
+    std::vector<const char*> instanceExtras_;
+    std::vector<const char*> deviceExtras_;
     PFN_vkGetAndroidHardwareBufferPropertiesANDROID getBufferProperties_ = nullptr;
 
     std::mutex queueMutex_;

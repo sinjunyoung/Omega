@@ -10,6 +10,7 @@ import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.NeoGeoBios
 import com.sinjunyoung.omega.core.WiiController
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.platform.CoreProfiles
 import java.io.File
 
 enum class SettingGroup {
@@ -177,7 +178,62 @@ sealed class CoreSetting(
     ) {
         override val fixedChoices: List<SettingChoice> get() = onOff
 
-        override fun visible(target: SettingTarget): Boolean = true
+        override fun visible(target: SettingTarget): Boolean = CoreProfiles.statesSupported(target.system, target.coreId)
+    }
+
+    data object XboxAccuracy : CoreSetting(
+        id = "xbox_accuracy",
+        titleRes = R.string.core_setting_xbox_accuracy,
+        group = SettingGroup.Graphics,
+        systems = setOf(GameSystem.XBOX),
+        default = "medium",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("potato", R.string.xbox_accuracy_potato),
+                SettingChoice("medium", R.string.xbox_accuracy_medium),
+                SettingChoice("high", R.string.xbox_accuracy_high),
+            )
+    }
+
+    data object XboxLanguage : CoreSetting(
+        id = "xbox_language",
+        titleRes = R.string.core_setting_xbox_language,
+        group = SettingGroup.System,
+        systems = setOf(GameSystem.XBOX),
+        default = "korean",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("korean", text = "한국어"),
+                SettingChoice("english", text = "English"),
+                SettingChoice("japanese", text = "日本語"),
+                SettingChoice("chinese", text = "中文 (繁體)"),
+                SettingChoice("german", text = "Deutsch"),
+                SettingChoice("french", text = "Français"),
+                SettingChoice("spanish", text = "Español"),
+                SettingChoice("italian", text = "Italiano"),
+                SettingChoice("portuguese", text = "Português"),
+            )
+    }
+
+    data object XboxRegion : CoreSetting(
+        id = "xbox_region",
+        titleRes = R.string.core_setting_xbox_region,
+        group = SettingGroup.System,
+        systems = setOf(GameSystem.XBOX),
+        default = CoreSetting.AUTO,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice(AUTO, R.string.xbox_region_auto),
+                SettingChoice("ntsc-m", R.string.xbox_region_ntsc_m),
+                SettingChoice("ntsc-j", R.string.xbox_region_ntsc_j),
+                SettingChoice("pal", R.string.xbox_region_pal),
+            )
     }
 
     data object WiiControllerSetting : CoreSetting(
@@ -201,7 +257,7 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice(ON, R.string.video_on), SettingChoice(OFF, R.string.video_off))
 
         val all: List<CoreSetting>
-            get() = listOf(GbScreenColor, N3dsAccurateMul, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, AutoLoadState, WiiControllerSetting)
+            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, AutoLoadState, WiiControllerSetting)
 
         /** The settings a menu shows for [target]. */
         fun available(target: SettingTarget, group: SettingGroup? = null): List<CoreSetting> =

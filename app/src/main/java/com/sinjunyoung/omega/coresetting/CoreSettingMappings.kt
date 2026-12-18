@@ -39,6 +39,11 @@ object CoreSettingMappings {
         "fbneo" to mapOf(
             CoreSetting.NeoGeoBiosSetting to { value: String -> mapOf(NeoGeoBios.OPTION to value) },
         ),
+        "hakux" to mapOf(
+            CoreSetting.XboxAccuracy to { value: String -> mapOf("hakux_accuracy_level" to value) },
+            CoreSetting.XboxLanguage to { value: String -> mapOf("hakux_language" to value) },
+            CoreSetting.XboxRegion to { value: String -> mapOf("hakux_video_region" to value) },
+        ),
         "dolphin-wii" to mapOf(
             CoreSetting.WiiControllerSetting to { value: String ->
                 val controller = WiiController.of(value) ?: WiiController.DEFAULT

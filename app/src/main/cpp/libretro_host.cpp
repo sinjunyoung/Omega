@@ -251,7 +251,7 @@ bool environment(unsigned cmd, void* data) {
             if (support == nullptr) {
                 return false;
             }
-            support->interface_version = support->interface_type == RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN ? 1 : 0;
+            support->interface_version = support->interface_type == RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN ? RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN_VERSION : 0;
             return true;
         }
         case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE: {
@@ -317,6 +317,16 @@ bool environment(unsigned cmd, void* data) {
             }
             *static_cast<bool*>(data) = g_host->fastForward > 1;
             return true;
+        case RETRO_ENVIRONMENT_GET_THROTTLE_STATE: {
+            if (data == nullptr) {
+                return false;
+            }
+            auto* throttle = static_cast<retro_throttle_state*>(data);
+            const double fps = g_host->avInfo.timing.fps > 1.0 ? g_host->avInfo.timing.fps : 60.0;
+            throttle->mode = g_host->fastForward > 1 ? RETRO_THROTTLE_FAST_FORWARD : RETRO_THROTTLE_VSYNC;
+            throttle->rate = static_cast<float>(fps * g_host->fastForward);
+            return true;
+        }
         case RETRO_ENVIRONMENT_SET_FRAME_TIME_CALLBACK:
             g_host->frameTime = data != nullptr ? *static_cast<const retro_frame_time_callback*>(data) : retro_frame_time_callback{};
             return true;

@@ -25,6 +25,8 @@ open class CoreProfile {
 
     open val layoutSupported: Boolean get() = true
 
+    open val supportsStates: Boolean get() = true
+
     fun layoutOptions(layout: DsLayout, swapped: Boolean = false): Map<String, String> =
         layoutValues(layout, swapped && !layout.composedByApp)
 
@@ -57,6 +59,7 @@ object CoreProfiles {
         "dolphin-gc" to DolphinProfile,
         "dolphin-wii" to DolphinProfile,
         "mupen64plus-next" to MupenProfile,
+        "hakux" to HakuxProfile,
     )
 
     private val none = CoreProfile()
@@ -69,6 +72,9 @@ object CoreProfiles {
 
     fun renderers(system: GameSystem, coreId: String?): List<RendererMode> =
         if (coreId != null) of(coreId).renderers else union(system) { it.renderers }
+
+    fun statesSupported(system: GameSystem, coreId: String?): Boolean =
+        if (coreId != null) of(coreId).supportsStates else CoreRegistry.coresFor(system).any { of(it.id).supportsStates }
 
     private fun <T : Enum<T>> union(system: GameSystem, pick: (CoreProfile) -> List<T>): List<T> =
         CoreRegistry.coresFor(system).flatMap { pick(of(it.id)) }.distinct().sortedBy { it.ordinal }

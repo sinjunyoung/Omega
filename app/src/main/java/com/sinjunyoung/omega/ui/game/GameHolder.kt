@@ -156,7 +156,7 @@ class GameHolder : GamepadInput.Sink {
         }
     }
 
-    fun attach(core: EmulatorCore, store: StateStore, filter: VideoFilter) {
+    fun attach(core: EmulatorCore, store: StateStore?, filter: VideoFilter) {
         this.core = core
         this.store = store
         this.filter = filter

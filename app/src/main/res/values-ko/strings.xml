@@ -59,6 +59,9 @@
     <string name="core_setting_accurate_mul">정확한 셰이더 곱셈</string>
     <string name="core_setting_cpu_clock">CPU 클럭</string>
     <string name="core_setting_n3ds_model">3DS 모델</string>
+    <string name="core_setting_xbox_accuracy">정확도</string>
+    <string name="core_setting_xbox_language">언어</string>
+    <string name="core_setting_xbox_region">비디오 지역</string>
     <string name="game_disc_changed">%1$s(으)로 교체했어요</string>
     <string name="game_disc_failed">디스크를 교체하지 못했어요</string>
     <string name="game_disc_number">디스크 %1$d / %2$d</string>
@@ -304,6 +307,9 @@
     <string name="system_wii">Wii</string>
     <string name="system_wii_badge">Wii</string>
     <string name="system_wii_short">Wii</string>
+    <string name="system_xbox">엑스박스</string>
+    <string name="system_xbox_badge">XB</string>
+    <string name="system_xbox_short">Xbox</string>
     <string name="system_snes">슈퍼 패미컴</string>
     <string name="system_snes_badge">SFC</string>
     <string name="system_snes_short">SFC</string>
@@ -346,6 +352,13 @@
     <string name="bios_neogeo">네오지오 BIOS</string>
     <string name="n3ds_model_new">New 3DS</string>
     <string name="n3ds_model_old">구형 3DS</string>
+    <string name="xbox_accuracy_high">정확도 우선</string>
+    <string name="xbox_accuracy_medium">균형</string>
+    <string name="xbox_accuracy_potato">속도 우선(포테이토)</string>
+    <string name="xbox_region_auto">자동</string>
+    <string name="xbox_region_ntsc_j">일본 (NTSC-J)</string>
+    <string name="xbox_region_ntsc_m">북미 (NTSC-M)</string>
+    <string name="xbox_region_pal">유럽 (PAL)</string>
     <string name="neogeo_bios_unibios">유니바이오스</string>
     <string name="neogeo_bios_mvs_eur">MVS 유럽/아시아</string>
     <string name="neogeo_bios_mvs_usa">MVS 미국</string>

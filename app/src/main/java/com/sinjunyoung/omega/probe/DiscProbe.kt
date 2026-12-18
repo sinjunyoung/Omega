@@ -57,11 +57,12 @@ object DiscProbe {
     private fun fromImage(image: DiscImage): DiscInfo? {
         sega(image)?.let { return it }
         val iso = Iso9660(image)
-        val system = iso.systemId ?: return null
+        val system = iso.systemId
         return when {
+            system == null -> XboxDisc.read(image)
             system.contains("PSP", ignoreCase = true) -> psp(iso)
             system.contains("PLAYSTATION", ignoreCase = true) -> playStation(iso)
-            else -> null
+            else -> XboxDisc.read(image)
         }
     }
 
