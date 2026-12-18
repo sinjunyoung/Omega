@@ -334,7 +334,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                     text = { Text(stringResource(R.string.home_rescan)) },
                                                     onClick = {
                                                         menuExpanded = false
-                                                        scope.launch { controller.refresh() }
+                                                        scope.launch { controller.rescanAll() }
                                                     },
                                                 )
                                                 DropdownMenuItem(

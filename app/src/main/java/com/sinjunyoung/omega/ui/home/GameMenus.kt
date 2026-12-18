@@ -168,7 +168,7 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
     }
 
     fun rescan() {
-        scope.launch { controller.refresh() }
+        scope.launch { controller.rescanAll() }
     }
 
     /** A platform's entries: BIOS (when it needs any), controls, graphics, sound and system settings. */
