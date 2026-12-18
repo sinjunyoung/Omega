@@ -1893,6 +1893,71 @@ bool mount_update(const fs::path &pkg_path, const std::string &zrif, std::string
     return true;
 }
 
+// An update or DLC bundled in the game's own VPK/ZIP (patch/<title id>/,
+// addcont/<title id>/<DLC>/ beside app/<title id>/): laid out as mount_update
+// and mount_dlc do, read out of the archive's folder (prefix) where they lie
+bool mount_archive_update(const fs::path &archive_path, const std::string &prefix, const std::string &zrif, std::string &error) {
+    if (!s_mount) {
+        error = "no game mounted";
+        return false;
+    }
+    auto reader = std::make_unique<ArchiveReader>();
+    if (!reader->open(archive_path, prefix, error))
+        return false;
+    const std::string title = s_mount->app_host.filename().string();
+    const fs::path dir = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / ("update_" + title);
+    boost::system::error_code ec;
+    const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
+    std::shared_ptr<Mount> layer = build_from(std::move(reader), id, dir, zrif, title + "_update", error, false);
+    if (!layer)
+        return false;
+    unsigned replaced;
+    {
+        std::lock_guard lock(s_mount->mutex);
+        replaced = overlay_dir(*s_mount, layer->app_host, true);
+    }
+    lr_log(RETRO_LOG_INFO, "VPK/ZIP: update %s in %s laid over the game, %u files read out of it\n",
+        prefix.c_str(), archive_path.generic_string().c_str(), replaced);
+    s_layers.push_back(std::move(layer));
+    return true;
+}
+
+bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, const std::string &content_id, const std::string &zrif, std::string &error) {
+    if (!s_mount) {
+        error = "no game mounted";
+        return false;
+    }
+    const std::string title = s_mount->app_host.filename().string();
+    const std::string dlc_id = content_id.size() > 20 ? content_id.substr(20) : content_id;
+    const fs::path dir = s_mount->app_host.parent_path().parent_path() / "addcont" / title / dlc_id;
+    boost::system::error_code ec;
+    const fs::path marker = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / ("dlc_" + title + "_" + dlc_id);
+    if (fs::exists(marker, ec)) {
+        fs::remove_all(dir, ec);
+        fs::remove(marker, ec);
+    }
+    if (fs::exists(dir, ec)) {
+        error = "installed already";
+        return false;
+    }
+    auto reader = std::make_unique<ArchiveReader>();
+    if (!reader->open(archive_path, prefix, error))
+        return false;
+    const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
+    std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, zrif, title + "_" + dlc_id, error, false);
+    if (!dlc) {
+        fs::remove_all(dir, ec);
+        return false;
+    }
+    lr_log(RETRO_LOG_INFO, "VPK/ZIP: DLC %s in %s laid out in %s\n", prefix.c_str(), archive_path.generic_string().c_str(),
+        dir.generic_string().c_str());
+    fs::create_directories(marker.parent_path(), ec);
+    fs::ofstream(marker.string()).put('\n');
+    dlc->marker = marker;
+    s_dlcs.push_back(std::move(dlc));
+    return true;
+}
+
 void unmount() {
     vfs::host_file_hook = nullptr;
     vfs::host_open_hook = nullptr;

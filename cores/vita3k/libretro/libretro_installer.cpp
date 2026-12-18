@@ -3307,6 +3307,28 @@ static GameInstallResult install_or_open(const fs::path &game_path, const fs::pa
         mark_lazy_run(pref_path, result.title_id);
         if (lazy_pkg::mount_archive(game_path, game_content_path, app_path, zrif, error)) {
             write_license(pref_path, result.title_id, result.content_id, zrif);
+            // The update and DLC bundled in the same archive, run the same way: the
+            // install below takes them too, and without them a game patched there
+            // (a translation in patch/<title id>) found none of its files
+            for (const auto &cpath : content_paths) {
+                if (cpath == game_content_path)
+                    continue;
+                sfo::SfoAppInfo extra;
+                if (!read_sfo_from_archive(zip, cpath, extra, sys_lang) || extra.app_title_id != result.title_id)
+                    continue;
+                std::string extra_error;
+                if (extra.app_category.find("gp") != std::string::npos) {
+                    // An update is decrypted with its game's license
+                    if (!lazy_pkg::mount_archive_update(game_path, cpath, zrif, extra_error))
+                        lr_log(RETRO_LOG_WARN, "Archive: bundled update %s not laid over the game: %s\n", cpath.c_str(), extra_error.c_str());
+                } else if (extra.app_category == "ac") {
+                    const std::string dlc_zrif = archive_zrif(zip, cpath, pref_path);
+                    if (lazy_pkg::mount_archive_dlc(game_path, cpath, extra.app_content_id, dlc_zrif, extra_error))
+                        write_license(pref_path, result.title_id, extra.app_content_id, dlc_zrif);
+                    else
+                        lr_log(RETRO_LOG_WARN, "Archive: bundled DLC %s not laid out: %s\n", cpath.c_str(), extra_error.c_str());
+                }
+            }
             fclose(fp);
             if (!apply_content(plan, result.title_id, zrif, pref_path, sys_lang, true)) {
                 lazy_pkg::unmount();

@@ -86,6 +86,9 @@ bool mount_update(const fs::path &pkg_path, const std::string &zrif, std::string
 // A DLC's PKG laid out in ux0/addcont/<title id>/<DLC id> the same way, read
 // out of its PKG with its own license; not if that DLC is installed already
 bool mount_dlc(const fs::path &pkg_path, const std::string &content_id, const std::string &zrif, std::string &error);
+// An update or DLC bundled in the game's own VPK/ZIP, in the folder prefix of it
+bool mount_archive_update(const fs::path &archive_path, const std::string &prefix, const std::string &zrif, std::string &error);
+bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, const std::string &content_id, const std::string &zrif, std::string &error);
 
 // Removes what mount() laid out, and stops decrypting on open
 void unmount();
