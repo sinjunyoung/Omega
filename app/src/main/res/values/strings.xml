@@ -307,6 +307,9 @@
     <string name="system_wii">Wii</string>
     <string name="system_wii_badge">Wii</string>
     <string name="system_wii_short">Wii</string>
+    <string name="system_wiiu">Wii U</string>
+    <string name="system_wiiu_badge">WiiU</string>
+    <string name="system_wiiu_short">Wii U</string>
     <string name="system_xbox">Xbox</string>
     <string name="system_xbox_badge">XB</string>
     <string name="system_xbox_short">Xbox</string>

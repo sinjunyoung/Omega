@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.gamedb
 
+import android.graphics.Bitmap
 import android.util.Log
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.library.FolderGames
@@ -12,6 +13,9 @@ import com.sinjunyoung.omega.probe.CtrImage
 import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.NdsBanner
 import com.sinjunyoung.omega.probe.NintendoDisc
+import com.sinjunyoung.omega.probe.WiiUMeta
+import java.io.ByteArrayOutputStream
+import java.io.File
 
 class RomIdentifier(private val database: GameDatabase, private val icons: IconStore) {
     fun identify(rom: RomEntry): Identification {
@@ -40,6 +44,17 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                     disc.icon?.let {
                         icons.save(rom.key, it)
                         hasIcon = true
+                    }
+                }
+            } else if (rom.system == GameSystem.WIIU) {
+                if (rom.file.extension.equals("rpx", ignoreCase = true)) {
+                    WiiUMeta.read(rom.file)?.let { meta ->
+                        header = CartridgeHeader(code = meta.titleId)
+                        embeddedTitle = meta.title
+                        meta.iconFile?.let(::wiiUIcon)?.let {
+                            icons.save(rom.key, it)
+                            hasIcon = true
+                        }
                     }
                 }
             } else if (rom.system == GameSystem.N3DS) {
@@ -103,7 +118,21 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
         return Identification(code, info, match, embeddedTitle, hasIcon)
     }
 
+    private fun wiiUIcon(file: File): ByteArray? {
+        if (file.length() > ICON_LIMIT) {
+            return null
+        }
+        val (width, height, pixels) = WiiUMeta.decodeTga(file.readBytes()) ?: return null
+        val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        return ByteArrayOutputStream().use { output ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+            bitmap.recycle()
+            output.toByteArray()
+        }
+    }
+
     private companion object {
+        const val ICON_LIMIT = 1L shl 20
         const val TAG = "OmegaLibrary"
         val SEGA_DISCS = setOf(GameSystem.SEGACD, GameSystem.SATURN, GameSystem.DC)
     }

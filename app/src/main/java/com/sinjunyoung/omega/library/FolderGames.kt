@@ -25,11 +25,25 @@ object FolderGames {
     fun isRgssIni(file: File): Boolean = file.name.lowercase() == RGSS_INI && isRgssFolder(file.parentFile)
 
     fun folderGame(children: Array<File>): File? {
+        wiiUTitle(children)?.let { return it }
         val files = children.filter { it.isFile }
         files.firstOrNull(::isEasyRpgDatabase)?.let { return it }
         val ini = files.firstOrNull { it.name.lowercase() == RGSS_INI } ?: return null
         return ini.takeIf { isRgssFolder(it.parentFile) }
     }
+
+    /** An extracted Wii U title (code/ with the .rpx, meta/ beside it): the .rpx, and its content/ is not walked. */
+    private fun wiiUTitle(children: Array<File>): File? {
+        val code = children.firstOrNull { it.isDirectory && it.name.equals("code", ignoreCase = true) } ?: return null
+        if (children.none { it.isDirectory && it.name.equals("meta", ignoreCase = true) }) {
+            return null
+        }
+        return code.listFiles()?.filter { it.isFile && it.extension.equals("rpx", ignoreCase = true) }?.minByOrNull { it.name.lowercase() }
+    }
+
+    // Path shape only (no file access, titles are asked for often): the scanner takes an .rpx from code/ only beside meta/.
+    private fun isWiiUTitle(rom: RomEntry): Boolean =
+        rom.file.extension.equals("rpx", ignoreCase = true) && rom.file.parentFile?.name.equals("code", ignoreCase = true)
 
     private fun isRgssFolder(directory: File?): Boolean {
         val children = directory?.listFiles() ?: return false
@@ -187,6 +201,7 @@ object FolderGames {
     fun isFolderGame(rom: RomEntry): Boolean = when (rom.system) {
         GameSystem.EASYRPG, GameSystem.RGSS -> !rom.file.extension.equals("zip", ignoreCase = true)
         GameSystem.PC98 -> !isSystemFolder(rom.file.parentFile)
+        GameSystem.WIIU -> isWiiUTitle(rom)
         else -> false
     }
 
@@ -194,7 +209,11 @@ object FolderGames {
         rom.system == GameSystem.RGSS && rom.file.extension.equals("zip", ignoreCase = true) &&
             runCatching { ZipNames.hasCompressed(rom.file) }.getOrDefault(false)
 
-    fun gameRoot(rom: RomEntry): File = if (isFolderGame(rom)) rom.file.parentFile ?: rom.file else rom.file
+    fun gameRoot(rom: RomEntry): File = when {
+        !isFolderGame(rom) -> rom.file
+        rom.system == GameSystem.WIIU -> rom.file.parentFile?.parentFile ?: rom.file
+        else -> rom.file.parentFile ?: rom.file
+    }
 
     fun title(rom: RomEntry): String = if (isFolderGame(rom)) gameRoot(rom).name else rom.file.nameWithoutExtension
 

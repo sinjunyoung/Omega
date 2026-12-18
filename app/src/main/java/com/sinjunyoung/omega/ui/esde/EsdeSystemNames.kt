@@ -23,6 +23,7 @@ object EsdeSystemNames {
         GameSystem.NAOMI2 -> "naomi2"
         GameSystem.GC -> "gc"
         GameSystem.WII -> "wii"
+        GameSystem.WIIU -> "wiiu"
         GameSystem.ARCADE -> "fbneo"
         GameSystem.PC98 -> "pc98"
         GameSystem.EASYRPG -> "easyrpg"

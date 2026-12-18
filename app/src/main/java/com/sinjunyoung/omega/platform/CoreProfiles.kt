@@ -190,3 +190,12 @@ object HakuxProfile : CoreProfile() {
 
     override val supportsStates: Boolean get() = false
 }
+
+/** Cemu on Android has only its Vulkan back end, and no way to serialize the Wii U, so no save states. */
+object CemuProfile : CoreProfile() {
+    override val renderers: List<RendererMode> get() = listOf(RendererMode.Vulkan)
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.Vulkan)
+
+    override val supportsStates: Boolean get() = false
+}

@@ -71,6 +71,7 @@ object CoreRegistry {
         CoreDescriptor("easyrpg", "EasyRPG Player", GameSystem.EASYRPG, CoreSource.Libretro("easyrpg_libretro_android.so")),
         CoreDescriptor("mkxp-z", "mkxp-z", GameSystem.RGSS, CoreSource.Omega("libomega_mkxpz.so")),
         CoreDescriptor("hakux", "hakuX", GameSystem.XBOX, CoreSource.Omega("libomega_hakux.so"), saveFolder = "Xbox"),
+        CoreDescriptor("cemu", "Cemu", GameSystem.WIIU, CoreSource.Omega("libomega_cemu.so")),
     )
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }

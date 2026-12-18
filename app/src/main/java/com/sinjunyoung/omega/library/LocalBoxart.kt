@@ -26,7 +26,7 @@ object LocalBoxart {
     ).map { it.lowercase() }.distinct()
 
     private fun index(rom: RomEntry): Index? {
-        val container = (if (rom.system.identifiable) rom.file.parentFile else FolderGames.container(rom)) ?: return null
+        val container = FolderGames.container(rom) ?: return null
         return folders.getOrPut(container.path) { Index(read(container)) }
     }
 

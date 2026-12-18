@@ -110,7 +110,7 @@ object RomClassifier {
             .firstOrNull()
     }
 
-    private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII)
+    private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII, GameSystem.WIIU)
 
     private fun genesisFile(file: File): Boolean = RandomAccessFile(file, "r").use { handle ->
         if (handle.length() < 0x200) {

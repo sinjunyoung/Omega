@@ -60,6 +60,7 @@ object CoreProfiles {
         "dolphin-wii" to DolphinProfile,
         "mupen64plus-next" to MupenProfile,
         "hakux" to HakuxProfile,
+        "cemu" to CemuProfile,
     )
 
     private val none = CoreProfile()

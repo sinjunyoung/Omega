@@ -11,7 +11,7 @@ on:
     inputs:
       cores:
         description: "Cores to build, comma separated"
-        default: "melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux"
+        default: "melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu"
 
 permissions:
   contents: write
@@ -29,7 +29,7 @@ jobs:
 
       - id: cores
         env:
-          ALL: melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux
+          ALL: melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu
           REQUESTED: ${{ inputs.cores }}
           BEFORE: ${{ github.event.before }}
         run: |
@@ -48,7 +48,7 @@ jobs:
   build:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
@@ -59,10 +59,20 @@ jobs:
             abi: x86_64
           - core: hakux
             abi: x86_64
+          - core: cemu
+            abi: x86_64
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
+
+      - name: Restore vcpkg packages
+        if: ${{ matrix.core == 'cemu' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/omega-vcpkg
+          key: vcpkg-${{ matrix.core }}-${{ matrix.abi }}-${{ hashFiles(format('cores/{0}/build.sh', matrix.core)) }}
+          restore-keys: vcpkg-${{ matrix.core }}-${{ matrix.abi }}-
 
       - name: Build
         run: bash cores/${{ matrix.core }}/build.sh ${{ matrix.abi }} out

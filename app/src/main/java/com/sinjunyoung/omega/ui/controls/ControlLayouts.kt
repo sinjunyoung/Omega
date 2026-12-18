@@ -107,6 +107,14 @@ object ControlLayouts {
         GameSystem.GC -> items(InputControl.L2 to "L", InputControl.R2 to "R", InputControl.R to "Z")
         GameSystem.SNES, GameSystem.GBA, GameSystem.NDS, GameSystem.PSP, GameSystem.RGSS -> items(InputControl.L to "L", InputControl.R to "R")
         GameSystem.N3DS -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "ZL", InputControl.R2 to "ZR")
+        GameSystem.WIIU -> items(
+            InputControl.L to "L",
+            InputControl.R to "R",
+            InputControl.L2 to "ZL",
+            InputControl.R2 to "ZR",
+            InputControl.L3 to "L3",
+            InputControl.R3 to "R3",
+        )
         GameSystem.N64 -> items(InputControl.L to "L", InputControl.R to "R", InputControl.L2 to "Z")
         GameSystem.XBOX -> items(
             InputControl.L to "WH",
@@ -140,6 +148,7 @@ object ControlLayouts {
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(InputControl.Start to "START", InputControl.Select to "COIN")
         GameSystem.SATURN, GameSystem.DC, GameSystem.GC -> items(InputControl.Start to "START")
         GameSystem.XBOX -> items(InputControl.Start to "START", InputControl.Select to "BACK")
+        GameSystem.WIIU -> items(InputControl.Start to "+", InputControl.Select to "−")
         else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
     }
 }
