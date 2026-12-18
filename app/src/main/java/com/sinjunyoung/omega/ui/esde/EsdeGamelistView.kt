@@ -84,6 +84,8 @@ private class GameView(
     val texts: Map<Int, TextNode>,
     val images: Map<Int, ImageNode>,
     val badges: Map<Int, List<BadgeImage>>,
+    /** The game's own video (a video folder beside it), else null: its video elements then play the theme's default. */
+    val video: String?,
 )
 
 @Composable
@@ -393,8 +395,9 @@ fun EsdeGamelistView(
     AnimationTicker(animations)
     AnimationRelease(data) { animations }
 
-    // Videos: static ones play while the view is shown; the game's (the default video) restarts for each game once the
-    // cursor stops, after the delay during which its image shows, as GamelistView::updateView does.
+    // Videos: static ones play while the view is shown; the game's restarts for each game once the cursor stops, after
+    // the delay during which its image shows, as GamelistView::updateView does. The game's video is its own from a video
+    // folder beside it, else the theme's default video; its players are made once the game's view has found it.
     val videoSlots = remember(data) { data.slots.withIndex().filter { it.value is GamelistSlot.Video }.map { it.index } }
     val staticPlayers = remember(data) {
         videoSlots.mapNotNull { index ->
@@ -403,13 +406,14 @@ fun EsdeGamelistView(
         }.toMap()
     }
     val gameKey = if (scrolling) null else selected?.key
-    val gamePlayers = remember(data, gameKey) {
-        if (gameKey == null) {
+    val shownView = gameView?.takeIf { it.key == gameKey }
+    val gamePlayers = remember(data, gameKey, shownView != null) {
+        if (gameKey == null || shownView == null) {
             emptyMap()
         } else {
             videoSlots.mapNotNull { index ->
                 val slot = data.slots[index] as GamelistSlot.Video
-                if (slot.static) null else slot.spec.defaultPath?.let { index to EsdeVideoPlayer(context, it, slot.spec, scope) }
+                if (slot.static) null else (shownView.video ?: slot.spec.defaultPath)?.let { index to EsdeVideoPlayer(context, it, slot.spec, scope) }
             }.toMap()
         }
     }
@@ -766,7 +770,8 @@ private fun buildGameView(
             else -> Unit
         }
     }
-    return GameView(entry.key, texts, images, badges)
+    val video = if (data.slots.any { it is GamelistSlot.Video && !it.static }) gameData.video(entry)?.path else null
+    return GameView(entry.key, texts, images, badges, video)
 }
 
 private fun gameImage(slot: GamelistSlot.GameImage, entry: RomEntry, gameData: EsdeGameData, assets: EsdeAssets, screen: EsdeScreen): ImageNode? {

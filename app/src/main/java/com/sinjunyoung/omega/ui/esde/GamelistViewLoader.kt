@@ -94,9 +94,9 @@ sealed class GamelistSlot {
     }
 
     /**
-     * A `<video>`: a static one ([VideoSpec.staticPath], playing for as long as the view is shown) or the game's video, which
-     * for Omega is the theme's default video, restarted for each game, with [image] (the game's imageType media) shown when
-     * there's no video and during the start delay.
+     * A `<video>`: a static one ([VideoSpec.staticPath], playing for as long as the view is shown) or the game's video (its
+     * own from a video folder beside it, else the theme's default video), restarted for each game, with [image] (the game's
+     * imageType media) shown when there's no video and during the start delay.
      */
     class Video(val spec: VideoSpec, val image: GameImage?) : GamelistSlot() {
         val static: Boolean get() = spec.staticPath != null
@@ -184,13 +184,10 @@ object GamelistViewLoader {
                             slots += GamelistSlot.Video(spec, null)
                         }
                     } else if (!element.has("gameselector")) {
-                        // Omega has no game videos yet, so this is what ES-DE shows for a game without one: the default
-                        // video if the theme has one, and the image.
+                        // The game's video (from a video folder beside it), else the default video, and the image.
                         val imageTypes = imageTypes(element.string("imageType"))
                         val image = if (imageTypes.isNotEmpty()) GamelistSlot.GameImage(videoImage(element), spec.zIndex, imageTypes) else null
-                        if (image != null || spec.defaultPath != null) {
-                            slots += GamelistSlot.Video(spec, image)
-                        }
+                        slots += GamelistSlot.Video(spec, image)
                     }
                 }
                 // Faded out while scrolling fast only when it's a metadataElement.

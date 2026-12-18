@@ -40,7 +40,7 @@ object RomScanner {
             val referenced = referencedNames(files)
             val romsetDisc = isRomsetDiscFolder(directory)
             files.filterTo(result) { it.name.lowercase() !in referenced && !(romsetDisc && it.extension.equals("chd", ignoreCase = true)) }
-            children.filterTo(pending) { it.isDirectory && !it.name.startsWith(".") }
+            children.filterTo(pending) { it.isDirectory && !it.name.startsWith(".") && !LocalMediaKind.isMediaFolder(it.name) }
         }
         return result
     }

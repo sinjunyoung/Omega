@@ -269,13 +269,15 @@ fun EsdeSystemView(
             }
         }
 
-        // Static videos, and videos whose gameselector found a game (its default video, as Omega has no game videos).
+        // Static videos, and videos whose gameselector found a game (its own video, else the default one).
         val content = shownContents[cursor]
         val videos = remember(data, cursor, content) {
             pages.getOrNull(cursor)?.nodes?.filterIsInstance<VideoNode>().orEmpty()
                 .filter { it.spec.staticPath != null || content?.videoGames?.contains(it) == true }
         }
-        val players = remember(videos) { videos.map { EsdeVideoPlayer(context, it.spec.staticPath ?: it.spec.defaultPath!!, it.spec, scope) } }
+        val players = remember(videos) {
+            videos.map { EsdeVideoPlayer(context, it.spec.staticPath ?: content?.videoPaths?.get(it) ?: it.spec.defaultPath!!, it.spec, scope) }
+        }
         players.forEach { player -> composeKey(player) { VideoLifecycle(player) } }
         val playersByNode = remember(players) { videos.zip(players).toMap() }
         val selectorDraw = SelectorDraw(shownContents, contentBoxes, videos.toSet()) { node ->

@@ -34,6 +34,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
     suspend fun scan(reidentify: (String) -> Boolean = { false }, onProgress: (ScanProgress) -> Unit): List<RomEntry> = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         LocalBoxart.clear()
+        LocalVideos.clear()
         ScanLog.reset()
         // A share that cannot be reached (server off, away from home) keeps its games as last scanned.
         val (shares, offline) = netShares.all().map { SmbFile.of(it, "") }.partition { it.isDirectory }
@@ -66,7 +67,10 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
                 }
             }.awaitAll().filterNotNull()
         } + kept.filter { it.file.path !in hidden }
-        LocalBoxart.prepare(roms - kept.toSet())
+        val scanned = roms - kept.toSet()
+        LocalBoxart.prepare(scanned, copy = true)
+        // Videos are copied from a share only when a theme plays one.
+        LocalVideos.prepare(scanned, copy = false)
         store.retainOnly(roms.map { it.file.path }.toSet())
         store.save()
         Log.i(TAG, "scan done: ${roms.size} roms from ${files.size} files in ${roots.size} roots (${System.currentTimeMillis() - started} ms), ${ScanLog.summary()}")

@@ -234,9 +234,8 @@ object SystemViewLoader {
                         val spec = VideoSpec.from(element, screen.width, screen.height)
                         if (spec.staticPath != null) {
                             nodes += VideoNode(spec, stationaryOf(spec.stationary))
-                        } else if (selectors.isNotEmpty() && element.string("gameselector") != ":none:" &&
-                            (spec.defaultPath != null || spec.imageTypes.isNotEmpty() || spec.defaultImage != null)
-                        ) {
+                        } else if (selectors.isNotEmpty() && element.string("gameselector") != ":none:") {
+                            // The selected game's own video, else the default video, and the image.
                             val image = if (spec.imageTypes.isNotEmpty() || spec.defaultImage != null) GamelistViewLoader.videoImage(element) else null
                             nodes += VideoNode(spec, stationaryOf(spec.stationary), bindingOf(element), image)
                         }

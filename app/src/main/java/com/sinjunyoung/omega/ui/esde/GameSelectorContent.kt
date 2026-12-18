@@ -41,9 +41,14 @@ fun bindingOf(element: ThemeElement): GameSelectorBinding =
 class SelectorContent(
     /** A [SelectedNode], or a [VideoNode] (its image), to the image or text node drawn in its place. */
     val nodes: Map<EsdeNode, EsdeNode>,
-    /** Videos whose gameselector found a game: their default video plays (Omega has no game videos). */
-    val videoGames: Set<VideoNode>,
-)
+    /**
+     * Videos whose gameselector found a game with a video to play: the game's own (a video folder beside it), else the
+     * element's default video.
+     */
+    val videoPaths: Map<VideoNode, String>,
+) {
+    val videoGames: Set<VideoNode> get() = videoPaths.keys
+}
 
 object SelectorContents {
     /**
@@ -76,7 +81,7 @@ object SelectorContents {
         labels: MetadataLabels,
     ): SelectorContent {
         val nodes = HashMap<EsdeNode, EsdeNode>()
-        val videoGames = HashSet<VideoNode>()
+        val videoPaths = HashMap<VideoNode, String>()
         fun gameFor(binding: GameSelectorBinding): RomEntry? {
             val spec: GameSelectorSpec = GameSelector.choose(page.selectors, binding) ?: return null
             return GameSelector.game(spec, selected[spec.name].orEmpty(), binding)
@@ -111,8 +116,8 @@ object SelectorContents {
                 is VideoNode -> {
                     val binding = node.binding ?: continue
                     val entry = gameFor(binding)
-                    if (entry != null && node.spec.defaultPath != null) {
-                        videoGames += node
+                    if (entry != null) {
+                        (gameData.video(entry)?.path ?: node.spec.defaultPath)?.let { videoPaths[node] = it }
                     }
                     val element = node.imageElement ?: continue
                     image(element, node.spec.imageTypes, node.zIndex, entry, gameData, assets, screen)?.let { nodes[node] = it }
@@ -120,7 +125,7 @@ object SelectorContents {
                 else -> Unit
             }
         }
-        return SelectorContent(nodes, videoGames)
+        return SelectorContent(nodes, videoPaths)
     }
 
     private fun image(element: ThemeElement, imageTypes: List<String>, zIndex: Float, entry: RomEntry?, gameData: EsdeGameData, assets: EsdeAssets, screen: EsdeScreen): ImageNode? {

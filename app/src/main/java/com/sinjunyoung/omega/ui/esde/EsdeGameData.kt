@@ -14,6 +14,7 @@ import com.sinjunyoung.omega.esde.TimeAgo
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gamedb.GameDetails
 import com.sinjunyoung.omega.home.HomeController
+import com.sinjunyoung.omega.library.LocalVideos
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.scope.SettingScope
 import java.io.File
@@ -31,6 +32,9 @@ class EsdeGameData(private val context: Context, private val controller: HomeCon
         val icon = controller.iconFor(entry)?.takeIf { it.isFile }
         return if (entry.prefersIcon) icon ?: thumbnail else thumbnail ?: icon
     }
+
+    /** The game's own video, from a video folder beside it (copied from a share first); off the main thread. */
+    fun video(entry: RomEntry): File? = LocalVideos.find(entry)?.takeIf { it.isFile }
 
     /** The first of [types] Omega has media for, as ES-DE's setGameImage walks them; null when none. */
     fun media(types: List<String>, entry: RomEntry): String? {
