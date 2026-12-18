@@ -1498,18 +1498,50 @@ bool map_by_first_sector(Mount &m, const std::vector<const Source::Entry *> &can
 // is not there in full is decrypted. False, with the folder untouched, when it
 // cannot be: the caller then lays the content out anew.
 bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, const std::string &id, bool has_pfs, bool unicv_image) {
+    // why the folder is laid out anew, in the log: a start that stays slow says why (sco)
+    const auto not_kept = [&](const std::string &why) {
+        lr_log(RETRO_LOG_INFO, "%s: %s is laid out anew: %s\n", m.source->kind(), app_dir.generic_string().c_str(), why.c_str());
+        return false;
+    };
     if (has_pfs && !unicv_image)
-        return false; // an icv.db PFS's page mapper reads the first sectors off the disk
+        return not_kept("an icv.db PFS, whose page mapper reads the first sectors off the disk");
     // (over: files an update or rePatch was laid over last time, which it is
     // again after this: not decrypted at start, only read out of the content if
     // nothing lies over them any more)
     std::set<std::string> real, over;
     std::map<std::uint32_t, std::string> salts;
     boost::system::error_code ec;
-    if (!fs::is_directory(app_dir, ec) || !read_keep(keep_file, id, real, over, salts))
-        return false;
+    if (!fs::is_directory(app_dir, ec))
+        return not_kept("not laid out before");
+    if (!read_keep(keep_file, id, real, over, salts))
+        return not_kept(fs::exists(keep_file, ec) ? "its note is for another content (" + keep_file.generic_string() + ")"
+                                                  : "no note of it (" + keep_file.generic_string() + ")");
     m.app_host = app_dir.lexically_normal();
     m.app_dir = psvpfs::path(m.app_host.native());
+
+    // What an update or rePatch laid over the folder that the content itself
+    // does not have (an update's sce_sys/changeinfo, say) goes before files.db
+    // is read, which fails on a file it does not list ("Mismatch in number of
+    // files + directories"); laying them over again after puts it back
+    {
+        std::set<std::string> own;
+        for (const auto &e : m.source->entries()) {
+            for (fs::path at(e.name); !at.empty(); at = at.parent_path())
+                own.insert(string_utils::tolower(at.lexically_normal().generic_string()));
+        }
+        std::vector<fs::path> extra;
+        for (fs::recursive_directory_iterator it(app_dir, ec), end; !ec && it != end; it.increment(ec)) {
+            const std::string rel = string_utils::tolower(it->path().lexically_relative(app_dir).lexically_normal().generic_string());
+            if (!own.contains(rel)) {
+                extra.push_back(it->path());
+                if (fs::is_directory(it->path(), ec))
+                    it.disable_recursion_pending();
+            }
+        }
+        ec.clear();
+        for (const fs::path &path : extra)
+            fs::remove_all(path, ec);
+    }
 
     std::vector<const Source::Entry *> rest, at_start;
     unsigned kept = 0;
@@ -1526,19 +1558,19 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
         }
         // the PFS metadata is needed whole to mount the rest
         if (name.starts_with("sce_pfs/"))
-            return false;
+            return not_kept(e.name + " not there in full");
         fs::create_directories(host.parent_path(), ec);
         const bool start = at_start_entry(name, e.size) && !over.contains(e.name);
         // unencrypted, what the game starts with is written as it is (as build_from does)
         if (!has_pfs && start) {
             if (!m.source->write_entry(e, host, e.size))
-                return false;
+                return not_kept("cannot write " + e.name);
             kept++;
             continue;
         }
         // a placeholder is an empty file: one there already is left as it is
         if (!(fs::is_regular_file(host, ec) && fs::file_size(host, ec) == 0 && !ec) && !m.source->write_entry(e, host, 0))
-            return false;
+            return not_kept("cannot write " + e.name);
         rest.push_back(&e);
         if (start)
             at_start.push_back(&e);
@@ -1549,10 +1581,13 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
         m.f00d = F00DKeyEncryptorFactory::create(F00DEncryptorTypes::native, m.cryptops);
         m.unicv_db = std::make_unique<UnicvDbParser>(m.app_dir, m.log);
         if (m.unicv_db->parse() < 0)
-            return false;
+            return not_kept("cannot read its unicv.db");
         m.files_db = std::make_unique<FilesDbParser>(m.cryptops, m.f00d, m.log, m.klicensee, m.app_dir);
-        if (m.files_db->parse() < 0)
-            return false;
+        if (m.files_db->parse() < 0) {
+            // psvpfstools says why in its log: the last lines of it
+            const std::string said = m.log.str();
+            return not_kept("cannot read its files.db: " + said.substr(said.size() > 600 ? said.size() - 600 : 0));
+        }
         std::map<std::string, const sce_ng_pfs_file_t *> files;
         for (const auto &f : m.files_db->get_files())
             files[upper(f.path().get_value().lexically_normal().generic_string())] = &f;
@@ -1564,9 +1599,10 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
         for (const auto &t : m.unicv_db->get_idatabase()->m_tables) {
             if (t->get_header()->get_numSectors() == 0)
                 continue;
+            // a table build_from found no file for has no map line either: skipped as there
             const auto salt = salts.find(t->get_icv_salt());
             if (salt == salts.end())
-                return false;
+                continue;
             const std::string key = key_of(app_dir, salt->second);
             const auto file = files.find(key);
             const auto entry = entries.find(key);
@@ -1595,7 +1631,7 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
         Mount::Pending p = m.pending[key];
         m.pending.erase(key);
         if (!(m.streamable(p) ? m.stream_to_place(p) : m.materialize(p)))
-            return false;
+            return not_kept("cannot decrypt " + e->name);
     }
     lr_log(RETRO_LOG_INFO, "%s: kept from the last run in %s: %u files used as they are, %zu decrypted at start\n",
         m.source->kind(), app_dir.generic_string().c_str(), kept, at_start.size());
@@ -1896,9 +1932,12 @@ unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
             continue;
         const fs::path to = match_case(game.app_host, rel);
         fs::create_directories(to.parent_path(), ec);
-        {
+        // an empty placeholder there already (laid over by the last run, kept)
+        // is left as it is: opening hundreds of files again cost seconds (sco)
+        if (!(fs::is_regular_file(to, ec) && fs::file_size(to, ec) == 0 && !ec)) {
             fs::ofstream create(to, std::ios::binary | std::ios::trunc);
         }
+        ec.clear();
         const std::string key = upper(to.lexically_normal().generic_string());
         game.pending.erase(key);
         game.redirects[key] = it->path();
