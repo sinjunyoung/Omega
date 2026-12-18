@@ -42,7 +42,12 @@ import com.sinjunyoung.omega.esde.Affine
 import com.sinjunyoung.omega.esde.VideoLayout
 import com.sinjunyoung.omega.esde.VideoSizing
 import com.sinjunyoung.omega.esde.VideoSpec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -115,16 +120,22 @@ class EsdeVideoPlayer(
             if (delayMs > 0) {
                 delay(delayMs.toLong())
             }
-            if (released) {
-                return@launch
+            // One player at a time makes or frees its decoders: making two at once while others were freed aborted the
+            // process inside Android's MediaCodec (decStrong() called too many times, in CreateByComponentName).
+            VideoCodecGate.mutex.withLock {
+                if (released) {
+                    return@withLock
+                }
+                val ready = CompletableDeferred<Unit>()
+                createPlayer(ready)
+                started = true
+                withTimeoutOrNull(CODEC_SETTLE_MS) { ready.await() }
             }
-            createPlayer()
-            started = true
         }
     }
 
     @OptIn(UnstableApi::class)
-    private fun createPlayer() {
+    private fun createPlayer(ready: CompletableDeferred<Unit>) {
         val exo = ExoPlayer.Builder(context).build()
         exo.volume = if (spec.audio) 1f else 0f
         // ExoPlayer loops the file itself instead of ending it and seeking back: going through the end of stream and a
@@ -156,9 +167,16 @@ class EsdeVideoPlayer(
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) {
+                    ready.complete(Unit)
+                }
                 if (playbackState == Player.STATE_ENDED) {
                     done = true
                 }
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                ready.complete(Unit)
             }
         })
         exo.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(File(path))))
@@ -214,13 +232,22 @@ class EsdeVideoPlayer(
         released = true
         startJob?.cancel()
         fadeJob?.cancel()
-        player?.release()
+        player?.let { exo ->
+            // Silent and still at once; its decoders are freed when no other player is making its own.
+            exo.playWhenReady = false
+            exo.volume = 0f
+            view?.let(exo::clearVideoTextureView)
+            VideoCodecGate.release(exo)
+        }
         player = null
         view = null
     }
 
     companion object {
         private const val TAG = "OmegaTheme"
+
+        /** How long a new player holds the gate at most while its decoders start. */
+        private const val CODEC_SETTLE_MS = 1500L
         private val sizes = HashMap<String, Pair<Int, Int>>()
 
         /** The display size, with the rotation of phone recordings applied. */
@@ -241,6 +268,16 @@ class EsdeVideoPlayer(
                 retriever.release()
             }
         }
+    }
+}
+
+/** Lets one ES-DE video player at a time make or free its MediaCodec decoders. */
+private object VideoCodecGate {
+    val mutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    fun release(player: ExoPlayer) {
+        scope.launch { mutex.withLock { player.release() } }
     }
 }
 
