@@ -258,6 +258,10 @@ for preset in crt/crt-easymode-halation.glslp handheld/gameboy.glslp; do
     done
     adb logcat -d > "$OUT/logcat-shader.txt"
     grep -E "Shader|OmegaGame: Game state" "$OUT/logcat-shader.txt" | tail -10
+    if [ "$shader_ready" != 1 ] && grep -q "Shader pack download failed" "$OUT/logcat-shader.txt"; then
+        warn "shader pack download failed (network), shaders not checked"
+        break
+    fi
     [ "$shader_ready" = 1 ] || fail "shader $preset did not compile"
     sleep 4
     shot="$OUT/shader-$(basename "$preset" .glslp).png"
