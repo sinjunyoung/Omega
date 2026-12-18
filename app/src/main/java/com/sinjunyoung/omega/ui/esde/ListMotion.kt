@@ -94,7 +94,7 @@ class ListMotion(
         }
         release()
         flingJob?.cancel()
-        setCursor(target.coerceIn(0, count - 1))
+        moveCursor(target.coerceIn(0, count - 1))
     }
 
     /** Touch dragging: the list follows the finger [units] entries (textlist) or rows (grid) from where the drag began. */
@@ -105,7 +105,7 @@ class ListMotion(
         release()
         flingJob?.cancel()
         val step = if (grid != null) columns else 1
-        setCursor((startCursor + units.roundToInt() * step).coerceIn(0, count - 1))
+        moveCursor((startCursor + units.roundToInt() * step).coerceIn(0, count - 1))
     }
 
     /** Keeps moving after a fling at [velocity] units per second, slowing down; the details stay hidden until it stops. */
@@ -130,10 +130,10 @@ class ListMotion(
                     val step = if (grid != null) columns else 1
                     val target = (startCursor + position.roundToInt() * step).coerceIn(0, count - 1)
                     if (target == 0 || target == count - 1) {
-                        setCursor(target)
+                        moveCursor(target)
                         break
                     }
-                    setCursor(target)
+                    moveCursor(target)
                 }
             } finally {
                 scrolling = false
@@ -143,11 +143,11 @@ class ListMotion(
 
     private fun move(amount: Int, tier: Int): Boolean {
         val step = ListScroll.step(cursor, amount, count, tier, columns, rows)
-        setCursor(step.cursor)
+        moveCursor(step.cursor)
         return !step.stop
     }
 
-    private fun setCursor(target: Int) {
+    private fun moveCursor(target: Int) {
         if (target == cursor) {
             return
         }
