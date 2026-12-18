@@ -686,7 +686,10 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv* env, jo
     }
 
     std::string path = toString(env, corePath);
-    g_host->api.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    // RTLD_NODELETE: a core is never really unloaded, so its static destructors never run.
+    // EasyRPG aborted on exit when FluidSynth's static atomic_lock was destroyed before
+    // EasyRPG's global fluid settings, whose destructor still locks it.
+    g_host->api.handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
     if (g_host->api.handle == nullptr) {
         LOGE("dlopen failed: %s", dlerror());
         releaseCore();
