@@ -249,6 +249,8 @@ class GameHolder : GamepadInput.Sink {
 
     fun framesRun(): Long = session?.framesRun ?: 0L
 
+    fun gameFrames(): Long = core?.gameFrames() ?: 0L
+
     fun slots(): List<StateSlot> = store?.slots().orEmpty()
 
     suspend fun saveState(slot: StateSlot): Boolean {

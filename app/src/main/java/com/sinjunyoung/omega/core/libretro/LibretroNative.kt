@@ -101,6 +101,8 @@ internal object LibretroNative {
 
     external fun audioSeconds(): Double
 
+    external fun gameFrames(): Long
+
     external fun captureFrame(): IntArray?
 
     external fun unload()

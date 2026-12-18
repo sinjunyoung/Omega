@@ -487,7 +487,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                     RunningLayout(holder, holder.aspectRatio, showTouch, holder.customLayout && !holder.dualScreen, if (dualCapable) ScreenFit.Original else fit, singleRect)
                 }
                 if (showFps) {
-                    FpsCounter(belowShoulders = shoulderOverlap, frames = holder::framesRun)
+                    FpsCounter(belowShoulders = shoulderOverlap, frames = holder::gameFrames)
                 }
                 GameKeyboard(
                     visible = keyboardVisible && !menuOpen,

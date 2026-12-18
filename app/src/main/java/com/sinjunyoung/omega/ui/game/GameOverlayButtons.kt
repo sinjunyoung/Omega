@@ -103,7 +103,7 @@ fun FpsCounter(belowShoulders: Boolean, frames: () -> Long) {
             val nowTime = System.nanoTime()
             val elapsed = nowTime - lastTime
             if (elapsed > 0) {
-                fps = ((nowFrames - lastFrames) * 1_000_000_000.0 / elapsed).toFloat()
+                fps = ((nowFrames - lastFrames).coerceAtLeast(0L) * 1_000_000_000.0 / elapsed).toFloat()
             }
             lastFrames = nowFrames
             lastTime = nowTime

@@ -73,6 +73,8 @@ interface EmulatorCore {
 
     fun audioSeconds(): Double
 
+    fun gameFrames(): Long
+
     fun redraw()
 
     fun releaseRenderer()

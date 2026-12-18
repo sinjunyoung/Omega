@@ -1,0 +1,72 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+index 1193679..d5e33d9 100644
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -2554,3 +2554,8 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
+ {
+ 	return 0;
+ }
++
++extern "C" RETRO_API uint64_t omega_game_frames()
++{
++	return PerformanceMetrics::GetGameFrameCount();
++}
+diff --git a/pcsx2-libretro/link.T b/pcsx2-libretro/link.T
+index 8fc8c89..526adec 100644
+--- a/pcsx2-libretro/link.T
++++ b/pcsx2-libretro/link.T
+@@ -1,4 +1,4 @@
+ {
+-	global: retro_*;
++	global: retro_*; omega_*;
+ 	local: *;
+ };
+diff --git a/pcsx2/PerformanceMetrics.cpp b/pcsx2/PerformanceMetrics.cpp
+index d88ad95..098a315 100644
+--- a/pcsx2/PerformanceMetrics.cpp
++++ b/pcsx2/PerformanceMetrics.cpp
+@@ -35,6 +35,8 @@ static const float UPDATE_INTERVAL = 0.5f;
+ static float s_fps = 0.0f;
+ static PerformanceMetrics::AverageFPS s_avg_vps;
+ static float s_internal_fps = 0.0f;
++static std::atomic<u64> s_register_frames{0};
++static std::atomic<u64> s_blit_frames{0};
+ static float s_minimum_frame_time = 0.0f;
+ static float s_minimum_frame_time_accumulator = 0.0f;
+ static float s_average_frame_time = 0.0f;
+@@ -356,6 +358,10 @@ void PerformanceMetrics::Update(bool gs_register_write, bool fb_blit, bool is_sk
+ 	}
+ 
+ 	s_frames_since_last_update++;
++	if (gs_register_write)
++		s_register_frames.fetch_add(1, std::memory_order_relaxed);
++	if (fb_blit)
++		s_blit_frames.fetch_add(1, std::memory_order_relaxed);
+ 	s_gs_privileged_register_writes_since_last_update += static_cast<u32>(gs_register_write);
+ 	s_gs_framebuffer_blits_since_last_update += static_cast<u32>(fb_blit);
+ 	s_frame_number++;
+@@ -762,6 +768,12 @@ float PerformanceMetrics::GetAvgVPS()
+ 	return s_avg_vps.GetAvgFPS();
+ }
+ 
++u64 PerformanceMetrics::GetGameFrameCount()
++{
++	const u64 registers = s_register_frames.load(std::memory_order_relaxed);
++	return (registers > 0 && !EmuConfig.Gamefixes.BlitInternalFPSHack) ? registers : s_blit_frames.load(std::memory_order_relaxed);
++}
++
+ float PerformanceMetrics::GetInternalFPS()
+ {
+ 	return s_internal_fps;
+diff --git a/pcsx2/PerformanceMetrics.h b/pcsx2/PerformanceMetrics.h
+index 4069876..8f6c186 100644
+--- a/pcsx2/PerformanceMetrics.h
++++ b/pcsx2/PerformanceMetrics.h
+@@ -134,6 +134,7 @@ namespace PerformanceMetrics
+ 	float GetFPS();
+ 	float GetAvgVPS();
+ 	float GetInternalFPS();
++	u64 GetGameFrameCount();
+ 	float GetSpeed();
+ 	float GetAverageFrameTime();
+ 	float GetMinimumFrameTime();

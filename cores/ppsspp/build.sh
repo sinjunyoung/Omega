@@ -12,6 +12,12 @@ git -C "$source_dir" submodule update --init --recursive --depth 1 -- \
     ext/cpu_features ext/rcheevos ext/libchdr ext/libadrenotools ext/OpenXR-SDK \
     ext/lua ext/freetype ext/nanosvg ext/aemu_postoffice
 
+for patch in "$here"/*.patch; do
+    if ! git -C "$source_dir" apply --reverse --check "$patch" 2>/dev/null; then
+        git -C "$source_dir" apply "$patch"
+    fi
+done
+
 "$ANDROID_NDK_LATEST_HOME/ndk-build" -C "$source_dir/libretro/jni" \
     APP_ABI="$abi" APP_PLATFORM=android-26 APP_CFLAGS="-DPNG_ARM_NEON_OPT=0" APP_CPPFLAGS="-frtti -fexceptions -DPNG_ARM_NEON_OPT=0" -j"$(nproc)"
 

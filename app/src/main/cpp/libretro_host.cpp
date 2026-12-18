@@ -47,6 +47,7 @@ struct CoreApi {
     void (*unloadGame)() = nullptr;
     void* (*getMemoryData)(unsigned) = nullptr;
     size_t (*getMemorySize)(unsigned) = nullptr;
+    uint64_t (*gameFrames)() = nullptr;
 };
 
 constexpr int kMaxPorts = 4;
@@ -88,6 +89,8 @@ struct HostState {
     retro_keyboard_event_t keyboardEvent = nullptr;
     std::atomic<bool> textInputRequested{false};
     uint64_t audioFramesWritten = 0;
+    std::atomic<uint64_t> shownFrames{0};
+    std::atomic<uint64_t> gameFrames{0};
     double audioFramesOwed = 0.0;
     std::map<std::string, std::string> options;
     std::map<std::string, std::string> overrides;
@@ -329,6 +332,9 @@ bool environment(unsigned cmd, void* data) {
 }
 
 void videoRefresh(const void* data, unsigned width, unsigned height, size_t pitch) {
+    if (data != nullptr) {
+        g_host->shownFrames.fetch_add(1, std::memory_order_relaxed);
+    }
     static int logged = 0;
     if (data == RETRO_HW_FRAME_BUFFER_VALID && logged++ < 3) {
         LOGI("Hardware frame %ux%u on %s thread", width, height, std::this_thread::get_id() == g_host->runThread ? "run" : "other");
@@ -607,6 +613,8 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_loadCore(JNIEnv* env, jo
         releaseCore();
         return JNI_FALSE;
     }
+    g_host->api.gameFrames = reinterpret_cast<uint64_t (*)()>(dlsym(g_host->api.handle, "omega_game_frames"));
+    LOGI("Game frame counter: %s", g_host->api.gameFrames != nullptr ? "core" : "presented frames");
 
     g_host->api.setEnvironment(environment);
     g_host->api.init();
@@ -778,6 +786,8 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobjec
                 pullCallbackAudio();
             }
             presentPendingFrame();
+            g_host->gameFrames.store(g_host->api.gameFrames != nullptr ? g_host->api.gameFrames() : g_host->shownFrames.load(std::memory_order_relaxed),
+                std::memory_order_relaxed);
         }
     }
 }
@@ -1036,6 +1046,14 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_audioSeconds(JNIEnv*, jo
         return -1.0;
     }
     return static_cast<double>(g_host->audioFramesWritten) / g_host->avInfo.timing.sample_rate;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_gameFrames(JNIEnv*, jobject) {
+    if (g_host == nullptr) {
+        return 0;
+    }
+    return static_cast<jlong>(g_host->gameFrames.load(std::memory_order_relaxed));
 }
 
 JNIEXPORT void JNICALL

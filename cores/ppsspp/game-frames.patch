@@ -1,0 +1,12 @@
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index 3cab2da..2521dd3 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -2197,3 +2197,7 @@ bool NativeSaveSecret(std::string_view nameOfSecret, std::string_view data) { re
+ std::string NativeLoadSecret(std::string_view nameOfSecret) {
+    return "";
+ }
++
++extern "C" RETRO_API uint64_t omega_game_frames() {
++   return static_cast<uint64_t>(gpuStats.totals.numFlips);
++}

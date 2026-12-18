@@ -226,6 +226,8 @@ class LibretroCore(
 
     override fun audioSeconds(): Double = if (loaded) LibretroNative.audioSeconds() else -1.0
 
+    override fun gameFrames(): Long = if (loaded) LibretroNative.gameFrames() else 0L
+
     override fun redraw() {
         if (loaded) {
             LibretroNative.redraw()
