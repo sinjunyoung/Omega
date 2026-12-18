@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -35,9 +36,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.esde.CarouselType
 import com.sinjunyoung.omega.esde.EsdeTheme
 import com.sinjunyoung.omega.esde.SystemKind
 import com.sinjunyoung.omega.esde.ThemeCatalog
+import com.sinjunyoung.omega.esde.TransitionAnimation
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
@@ -81,6 +84,9 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
     var systemCursor by rememberSaveable { mutableIntStateOf(0) }
     var openSystem by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedGame by rememberSaveable { mutableStateOf<String?>(null) }
+    // The column the stage's views are at (moved by quick system selects) and whether the startup transition has played.
+    var stageColumn by rememberSaveable { mutableIntStateOf(0) }
+    var startupDone by rememberSaveable { mutableStateOf(false) }
     val lastGames = remember { HashMap<String, String>() }
     val gamesFormat = stringResource(R.string.esde_game_count)
     val favoritesFormat = stringResource(R.string.esde_favorite_count)
@@ -172,65 +178,94 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
         }
 
         val shownGamelist = gamelist?.takeIf { it.system.id == openSystem }
+        // ViewController's stage: the gamelist being opened once it's loaded (the view shown so far stays meanwhile), else
+        // the system view.
+        val stageKey = when {
+            openSystem != null -> shownGamelist?.let { "gamelist:${it.system.id}" }
+            systemView != null -> "system"
+            else -> null
+        }
+        val stageGamelist = if (openSystem != null) shownGamelist else null
+        val stageTarget = remember(stageKey, stageColumn, stageGamelist) {
+            stageKey?.let { StageView(it, stageColumn, if (stageGamelist != null) StageView.GAMELIST_ROW else StageView.SYSTEM_ROW, stageGamelist) }
+        }
         when {
             lookup == ThemeLookup.Loading -> Busy()
             lookup == ThemeLookup.Missing -> EsdeMessage(stringResource(R.string.esde_theme_missing)) { menu = true }
             controller.loaded && systems.isEmpty() -> EsdeMessage(stringResource(R.string.esde_no_games)) { menu = true }
-            openSystem != null && shownGamelist != null -> EsdeGamelistView(
-                data = shownGamelist,
+            else -> EsdeStage(
+                target = stageTarget,
                 screen = screen,
-                assets = assets,
-                gameData = gameData,
-                favorites = controller.marks.favorites.toSet(),
-                initialGame = selectedGame,
-                onCursor = { entry ->
-                    selectedGame = entry.key
-                    lastGames[shownGamelist.system.id] = entry.key
+                animationFor = { kind ->
+                    systemView?.let { SystemViewLoader.transition(it.cache.theme.capabilities, it.transitionName, kind) } ?: TransitionAnimation.INSTANT
                 },
-                onLaunch = ::launch,
-                onBack = {
-                    NavigationSounds.play(NavSound.BACK)
-                    systemCursor = systems.indexOfFirst { it.id == openSystem }.coerceAtLeast(0)
-                    openSystem = null
-                },
-                onFavorite = { entry ->
-                    NavigationSounds.play(NavSound.FAVORITE)
-                    controller.toggleFavorite(entry.key)
-                },
-                onGameMenu = { entry -> gameMenu = shownGamelist.system to entry },
-                onMenu = { menu = true },
-                onSystem = { direction ->
-                    val index = systems.indexOfFirst { it.id == openSystem }
-                    if (index >= 0 && systems.size > 1) {
-                        NavigationSounds.play(NavSound.QUICKSYSSELECT)
-                        openGamelist(systems[Math.floorMod(index + direction, systems.size)])
+                startupOffset = { view ->
+                    when {
+                        !view.isSystem -> Offset(0f, 1f)
+                        // A horizontal carousel comes up from below, a vertical one in from the left.
+                        systemView?.carousel?.type.let { it == CarouselType.HORIZONTAL || it == CarouselType.HORIZONTAL_WHEEL } -> Offset(0f, -1f)
+                        else -> Offset(1f, 0f)
                     }
                 },
-                builtins = builtins,
-            )
-            openSystem != null -> Busy()
-            else -> {
-                val data = systemView
-                if (data == null) {
-                    Busy()
-                } else {
-                    EsdeSystemView(
-                        data = data,
+                startup = !startupDone,
+                onShown = { startupDone = true },
+                placeholder = { Busy() },
+            ) { view ->
+                val shown = view.gamelist
+                if (shown != null) {
+                    EsdeGamelistView(
+                        data = shown,
                         screen = screen,
                         assets = assets,
                         gameData = gameData,
                         favorites = controller.marks.favorites.toSet(),
-                        plays = controller.plays,
-                        initialCursor = systemCursor,
-                        onCursor = { systemCursor = it },
-                        onOpen = { page ->
-                            NavigationSounds.play(NavSound.SELECT)
-                            openGamelist(page.system)
+                        initialGame = selectedGame,
+                        onCursor = { entry ->
+                            selectedGame = entry.key
+                            lastGames[shown.system.id] = entry.key
                         },
-                        onSystemMenu = { page -> if (page.system.kind != SystemKind.AUTO_COLLECTION) systemMenu = page.system },
+                        onLaunch = ::launch,
+                        onBack = {
+                            NavigationSounds.play(NavSound.BACK)
+                            systemCursor = systems.indexOfFirst { it.id == openSystem }.coerceAtLeast(0)
+                            openSystem = null
+                        },
+                        onFavorite = { entry ->
+                            NavigationSounds.play(NavSound.FAVORITE)
+                            controller.toggleFavorite(entry.key)
+                        },
+                        onGameMenu = { entry -> gameMenu = shown.system to entry },
                         onMenu = { menu = true },
+                        onSystem = { direction ->
+                            val index = systems.indexOfFirst { it.id == openSystem }
+                            if (index >= 0 && systems.size > 1) {
+                                NavigationSounds.play(NavSound.QUICKSYSSELECT)
+                                stageColumn += direction
+                                openGamelist(systems[Math.floorMod(index + direction, systems.size)])
+                            }
+                        },
                         builtins = builtins,
                     )
+                } else {
+                    systemView?.let { data ->
+                        EsdeSystemView(
+                            data = data,
+                            screen = screen,
+                            assets = assets,
+                            gameData = gameData,
+                            favorites = controller.marks.favorites.toSet(),
+                            plays = controller.plays,
+                            initialCursor = systemCursor,
+                            onCursor = { systemCursor = it },
+                            onOpen = { page ->
+                                NavigationSounds.play(NavSound.SELECT)
+                                openGamelist(page.system)
+                            },
+                            onSystemMenu = { page -> if (page.system.kind != SystemKind.AUTO_COLLECTION) systemMenu = page.system },
+                            onMenu = { menu = true },
+                            builtins = builtins,
+                        )
+                    }
                 }
             }
         }
