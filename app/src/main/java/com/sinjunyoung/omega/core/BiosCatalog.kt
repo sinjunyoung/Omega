@@ -64,7 +64,15 @@ object BiosCatalog {
         BiosFile("DISK.ROM", R.string.bios_note_fmsx_disk),
     )
 
-    private val NAMED = PS1 + PS2 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2 + MSX
+    // Cemu reads the Wii U disc keys from Cemu/keys.txt in the system folder; only .wud and .wux images need them.
+    private val WIIU_KEYS = BiosFile("Cemu/keys.txt", R.string.bios_note_wiiu_keys)
+
+    private val NAMED = PS1 + PS2 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2 + MSX + WIIU_KEYS
+
+    /** Platforms whose needed files are keys rather than a BIOS, so the menus call them key files. */
+    fun usesKeys(system: GameSystem): Boolean = system == GameSystem.WIIU
+
+    fun isKeys(fileName: String): Boolean = fileName == WIIU_KEYS.fileName
 
     private const val ARCADE_FOLDER = "fbneo"
 
@@ -83,6 +91,7 @@ object BiosCatalog {
         GameSystem.NAOMI -> NAOMI
         GameSystem.NAOMI2 -> NAOMI2
         GameSystem.MSX -> MSX
+        GameSystem.WIIU -> listOf(WIIU_KEYS)
         GameSystem.ARCADE -> boards.filter { it in ARCADE_BOARDS }.distinct().sorted().map(::arcade)
         else -> emptyList()
     }
@@ -92,6 +101,10 @@ object BiosCatalog {
         val name = fileName.lowercase()
         PS2_NAME.matchEntire(name)?.let { return BiosFile("$PS2_FOLDER/scph${it.groupValues[1]}.${it.groupValues[2]}") }
         NAMED.firstOrNull { it.fileName.lowercase() == name }?.let { return it }
+        // Key lists come as "keys.txt", "Wii U keys.txt", "wiiu_keys.txt" and the like.
+        if (name.endsWith(".txt") && "key" in name) {
+            return WIIU_KEYS
+        }
         if (name.endsWith(".zip")) {
             val board = name.removeSuffix(".zip")
             if (board in ARCADE_BOARDS) {

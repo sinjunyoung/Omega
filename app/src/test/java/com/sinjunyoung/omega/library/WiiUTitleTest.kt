@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.library
 
+import com.sinjunyoung.omega.core.BiosCatalog
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.probe.WiiUMeta
 import org.junit.After
@@ -132,5 +133,14 @@ class WiiUTitleTest {
         val rleHeader = byteArrayOf(0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 24, 0x20)
         val rle = byteArrayOf(0x83.toByte(), 0, 0, -1)
         assertArrayEquals(IntArray(4) { 0xFFFF0000.toInt() }, WiiUMeta.decodeTga(rleHeader + rle)!!.third)
+    }
+
+    @Test
+    fun keyListsAreTheWiiUKeyFile() {
+        for (name in listOf("keys.txt", "Wii U Keys.txt", "wiiu_keys.txt")) {
+            assertEquals("Cemu/keys.txt", BiosCatalog.match(name, "")?.path)
+        }
+        assertNull(BiosCatalog.match("readme.txt", ""))
+        assertEquals(listOf("Cemu/keys.txt"), BiosCatalog.filesFor(GameSystem.WIIU).map { it.path })
     }
 }

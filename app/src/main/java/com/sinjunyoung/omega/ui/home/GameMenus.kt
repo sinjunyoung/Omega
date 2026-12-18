@@ -174,7 +174,7 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
     /** A platform's entries: BIOS (when it needs any), controls, graphics, sound and system settings. */
     fun platformActions(system: GameSystem, games: List<String>, labels: GameMenuLabels, back: (() -> Unit)?): List<MenuAction> = buildList {
         if (PlatformProfiles.of(system).needsBios(controller.arcadeBoards(games))) {
-            add(MenuAction(labels.bios) { dialog = GameDialog.PlatformBios(system, games) })
+            add(MenuAction(if (BiosCatalog.usesKeys(system)) labels.keys else labels.bios) { dialog = GameDialog.PlatformBios(system, games) })
         }
         add(MenuAction(labels.controls) { controls = ScopeRequest(SettingScope.chainFor(system), null) })
         add(MenuAction(labels.graphics) { dialog = GameDialog.Video(SettingScope.Platform(system), system, null, back) })
@@ -191,7 +191,7 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
     }
 }
 
-class GameMenuLabels(val controls: String, val graphics: String, val sound: String, val system: String, val save: String, val bios: String)
+class GameMenuLabels(val controls: String, val graphics: String, val sound: String, val system: String, val save: String, val bios: String, val keys: String)
 
 @Composable
 fun gameMenuLabels(): GameMenuLabels = GameMenuLabels(
@@ -201,6 +201,7 @@ fun gameMenuLabels(): GameMenuLabels = GameMenuLabels(
     system = stringResource(R.string.game_menu_system),
     save = stringResource(R.string.home_submenu, stringResource(R.string.backup_menu)),
     bios = stringResource(R.string.home_bios_settings),
+    keys = stringResource(R.string.home_keys_settings),
 )
 
 @Composable
@@ -219,6 +220,7 @@ fun GameMenuDialogs(host: GameMenuHost) {
     val importFailed = stringResource(R.string.library_import_failed)
     val biosDone = stringResource(R.string.home_bios_done)
     val biosNone = stringResource(R.string.home_bios_none)
+    val keysDone = stringResource(R.string.home_keys_done)
     val romPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) {
             return@rememberLauncherForActivityResult
@@ -235,7 +237,11 @@ fun GameMenuDialogs(host: GameMenuHost) {
         }
         scope.launch {
             val names = BiosImporter.import(context.contentResolver, uris, host.paths.system)
-            val message = if (names.isEmpty()) biosNone else biosDone.format(names.joinToString(", "))
+            val message = when {
+                names.isEmpty() -> biosNone
+                names.all(BiosCatalog::isKeys) -> keysDone
+                else -> biosDone.format(names.joinToString(", "))
+            }
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }

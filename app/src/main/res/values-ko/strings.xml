@@ -358,6 +358,12 @@
     <string name="bios_settings_hint">파일이나 BIOS 파일 추가를 누르면 저장소에서 BIOS 파일을 고를 수 있어요.</string>
     <string name="bios_none_needed">이 플랫폼의 게임에는 아직 필요한 BIOS가 없어요.</string>
     <string name="bios_add_files">BIOS 파일 추가</string>
+    <string name="home_keys_settings">키 파일 설정</string>
+    <string name="home_keys_done">키 파일을 추가했어요</string>
+    <string name="keys_settings_title">%1$s 키 파일</string>
+    <string name="keys_settings_hint">.wud·.wux 디스크 이미지만 키가 필요해요. 키 파일 추가를 눌러 keys.txt를 골라 주세요.</string>
+    <string name="keys_add_file">키 파일 추가</string>
+    <string name="bios_note_wiiu_keys">.wud / .wux용</string>
     <string name="bios_present">✓</string>
     <string name="bios_missing">✗</string>
     <string name="bios_region_japan">일본</string>

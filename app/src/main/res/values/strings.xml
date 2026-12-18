@@ -358,6 +358,12 @@
     <string name="bios_settings_hint">Tap a file or Add BIOS files to pick BIOS files from your storage.</string>
     <string name="bios_none_needed">No BIOS needed for the games in this platform yet.</string>
     <string name="bios_add_files">Add BIOS files</string>
+    <string name="home_keys_settings">Key file</string>
+    <string name="home_keys_done">Key file added</string>
+    <string name="keys_settings_title">%1$s key file</string>
+    <string name="keys_settings_hint">Only .wud and .wux disc images need keys. Tap Add key file and pick your keys.txt.</string>
+    <string name="keys_add_file">Add key file</string>
+    <string name="bios_note_wiiu_keys">for .wud / .wux</string>
     <string name="bios_present">✓</string>
     <string name="bios_missing">✗</string>
     <string name="bios_region_japan">Japan</string>
