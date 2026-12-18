@@ -46,6 +46,7 @@ import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.ui.common.BusyCircle
+import com.sinjunyoung.omega.ui.game.ImmersiveMode
 import com.sinjunyoung.omega.ui.home.ActionMenuDialog
 import com.sinjunyoung.omega.ui.home.GameDialog
 import com.sinjunyoung.omega.ui.home.GameMenuDialogs
@@ -69,6 +70,9 @@ private sealed interface ThemeLookup {
 
 @Composable
 fun EsdeHome(onPlay: (RomEntry) -> Unit) {
+    // ES-DE themes cover the whole screen and draw their own status and help (systemstatus, clock, helpsystem), so the
+    // system bars are hidden as in a game; a swipe shows them for a moment.
+    ImmersiveMode()
     val context = LocalContext.current
     val paths = remember { AppPaths(context) }
     val controller = remember { HomeController(context) }
