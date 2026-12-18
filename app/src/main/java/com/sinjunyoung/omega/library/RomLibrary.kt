@@ -46,6 +46,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         val hidden = sources.hidden()
         val excluded = (UserStorage.MOVED + CustomBoxart.FOLDER + ThemeCatalog.FOLDER + ScrapedMedia.FOLDER).map { File(paths.userRoot, it) }
         val files = RomScanner.collect(roots, excluded).filter { it.path !in hidden }
+        val listed = System.currentTimeMillis()
         val database = GameDatabase.get(context)
         val identifier = RomIdentifier(database, icons)
         val done = AtomicInteger()
@@ -54,12 +55,17 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         val roms = coroutineScope {
             files.map { file ->
                 async(worker) {
+                    val fileStarted = System.currentTimeMillis()
                     val cached = if (reidentify(file.path)) null else store.get(file, database.version)
                     val entry = cached ?: RomResolver.resolve(file)?.let { rom ->
                         rom.copy(identification = identifier.identify(rom)).also { store.put(it, database.version) }
                     } ?: run {
                         ScanLog.skipped(file)
                         null
+                    }
+                    val took = System.currentTimeMillis() - fileStarted
+                    if (took > SLOW_FILE_MS && RomFiles.isNetwork(file)) {
+                        Log.i(TAG, "network file ${file.name}: $took ms (${if (cached != null) "cached" else "read"})")
                     }
                     val count = done.incrementAndGet()
                     if (count % 25 == 0 || count == files.size) {
@@ -69,10 +75,12 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
                 }
             }.awaitAll().filterNotNull()
         } + kept.filter { it.file.path !in hidden }
+        val filesDone = System.currentTimeMillis()
         val scanned = roms - kept.toSet()
         LocalBoxart.prepare(scanned, copy = true)
         // Videos are copied from a share only when a theme plays one.
         LocalVideos.prepare(scanned, copy = false)
+        Log.i(TAG, "scan phases: folders ${listed - started} ms, files ${filesDone - listed} ms, media ${System.currentTimeMillis() - filesDone} ms")
         store.retainOnly(roms.map { it.file.path }.toSet())
         store.save()
         Log.i(TAG, "scan done: ${roms.size} roms from ${files.size} files in ${roots.size} roots (${System.currentTimeMillis() - started} ms), ${ScanLog.summary()}")
@@ -105,6 +113,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
 
     private companion object {
         const val TAG = "OmegaLibrary"
+        const val SLOW_FILE_MS = 300L
         val ORDER = compareBy<RomEntry>({ it.system.ordinal }, { it.displayTitle.lowercase() })
     }
 }

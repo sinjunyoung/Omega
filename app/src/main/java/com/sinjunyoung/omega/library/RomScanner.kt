@@ -8,6 +8,9 @@ object RomScanner {
         val visited = excluded.mapNotNullTo(HashSet()) { runCatching { it.canonicalPath }.getOrNull() }
         val result = ArrayList<File>()
         val pending = ArrayDeque(roots.filter { it.isDirectory })
+        // The file names beside each folder still to walk, from its parent's listing: whether a romset
+        // archive sits beside it is looked up here and not asked of the disk (on a share, four requests a folder).
+        val siblings = HashMap<String, Set<String>>()
         while (pending.isNotEmpty()) {
             val directory = pending.removeFirst()
             val canonical = try {
@@ -38,14 +41,23 @@ object RomScanner {
             result += FolderGames.pc98Games(directory, pc98)
             val files = (visible - pc98.toSet()).filter(RomClassifier::isCandidate)
             val referenced = referencedNames(files)
-            val romsetDisc = isRomsetDiscFolder(directory)
+            val romsetDisc = isRomsetDiscFolder(directory, siblings.remove(directory.path))
             files.filterTo(result) { it.name.lowercase() !in referenced && !(romsetDisc && it.extension.equals("chd", ignoreCase = true)) }
-            children.filterTo(pending) { it.isDirectory && !it.name.startsWith(".") && !LocalMediaKind.isMediaFolder(it.name) }
+            val folders = children.filter { it.isDirectory && !it.name.startsWith(".") && !LocalMediaKind.isMediaFolder(it.name) }
+            if (folders.isNotEmpty()) {
+                val names = children.filter { !it.isDirectory }.mapTo(HashSet()) { it.name.lowercase() }
+                folders.forEach { siblings[it.path] = names }
+            }
+            pending.addAll(folders)
         }
         return result
     }
 
-    private fun isRomsetDiscFolder(directory: File): Boolean {
+    private fun isRomsetDiscFolder(directory: File, beside: Set<String>?): Boolean {
+        if (beside != null) {
+            return ROMSET_ARCHIVES.any { "${directory.name}.$it".lowercase() in beside }
+        }
+        // A root folder: its parent was not listed.
         val parent = directory.parentFile ?: return false
         return ROMSET_ARCHIVES.any { RomFiles.child(parent, "${directory.name}.$it").isFile }
     }
