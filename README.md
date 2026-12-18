@@ -104,7 +104,7 @@ Roms/
 | 플레이스테이션 | `cue` `chd` `iso` `pbp` `m3u` | 디스크의 SYSTEM.CNF로 판별. `bin`만 단독으로 두면 인식하지 않으므로 `cue`와 함께 두십시오 |
 | 플레이스테이션 2 | `iso` `chd` `cso` `cue` `m3u` | 디스크의 SYSTEM.CNF(BOOT2)로 PS1과 구분 |
 | PSP | `iso` `cso` `pbp` `chd` | 디스크(UMD) 정보로 판별. PS1 eboot(`pbp`)은 PS1으로 분류됩니다 |
-| PS Vita | `vpk`, 게임 폴더를 묶은 `zip`, `eboot.bin`이 있는 게임 폴더, `pkg` | `eboot.bin`과 `sce_sys/param.sfo`가 함께 있어야 합니다(zip은 맨 위나 한 단계 아래 폴더). zip 안에 `app/` `patch/` `addcont/` `license/`로 같이 넣은 업데이트·DLC도 함께 실행합니다. `pkg`는 게임 본편만 목록에 나오며, 라이선스(`<pkg 이름>.zrif`, `.rif`, `work.bin`)를 옆에 두어야 합니다. 설치하지 않고 그대로 실행합니다(압축을 풀지 않고 필요한 파일만 그때그때 읽음). 한글패치 등은 실기처럼 `system/vita3k/ux0/rePatch/<TITLE ID>/`에 넣으면 게임·업데이트 파일 대신 읽습니다 |
+| PS Vita | `vpk`, 게임 폴더를 묶은 `zip`, `eboot.bin`이 있는 게임 폴더, `pkg` | `eboot.bin`과 `sce_sys/param.sfo`가 함께 있어야 합니다(zip은 맨 위나 한 단계 아래 폴더). zip 안에 `app/` `patch/` `addcont/` `license/`로 같이 넣은 업데이트·DLC도 함께 실행합니다. `pkg`는 게임 본편만 목록에 나오며, 라이선스(`<pkg 이름>.zrif`, `.rif`, `work.bin`)를 옆에 두어야 합니다. 설치하지 않고 그대로 실행합니다(압축을 풀지 않고 필요한 파일만 그때그때 읽음). 실기처럼 `app` 위에 `patch`, 그 위에 `rePatch`를 덮어 읽고, `addcont` 위에는 `reAddcont`를 덮어 읽습니다. `system/vita3k/ux0/rePatch/<TITLE ID>/`, `ux0/reAddcont/<TITLE ID>/<DLC>/`에 넣거나 zip 안에 `rePatch/` `reAddcont/` 폴더로 같이 넣으면 됩니다 |
 | 게임큐브 | `iso` `gcm` `rvz` `wia` `gcz` `ciso` | 디스크 헤더로 Wii와 구분 |
 | Wii | `iso` `rvz` `wia` `gcz` `ciso` `wbfs` `wad` | 디스크 헤더로 게임큐브와 구분 (`wbfs` `wad`는 항상 Wii) |
 | 아케이드 (FBNeo) | `zip` `7z` | **롬셋 이름**(예: `kof98.zip`)을 게임 DB와 대조해 판별합니다. 파일 이름을 바꾸면 안 됩니다 |

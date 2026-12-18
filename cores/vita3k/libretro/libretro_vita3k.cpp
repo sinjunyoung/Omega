@@ -1983,62 +1983,89 @@ static GameInstallResult open_content() {
         record_started_title(pref_path, result.title_id, result.category.find("gd") != std::string::npos ? result.title : std::string(),
             lazy_pkg::mounted() ? (lazy_pkg::has_cache_root() ? "cache" : "run") : "install");
 
-    // An installed game's update stays in ux0/patch/<title>, never merged into
-    // the game's folder, and rePatch, as on the console, is ux0/rePatch/<title>
-    // over both: their files are read in place of the game's here, the first
-    // folder that has one. A game run out of its PKG or VPK/ZIP has them laid
-    // over it by lazy_pkg instead.
+    // Laid over as on the console, the first folder that has a file being read:
+    // app, then patch, then rePatch over both (ux0/patch/<title>, never merged
+    // into the game's folder, and ux0/rePatch/<title>); addcont, then reAddcont
+    // (ux0/reAddcont/<title>, and the one a VPK/ZIP bundles, laid out in
+    // ux0/libretro_pkg/reAddcont/<title>). A game run out of its PKG or
+    // VPK/ZIP has its update and rePatch laid over it by lazy_pkg instead.
     vfs::host_path_hook = nullptr;
     vfs::host_dir_hook = nullptr;
-    const fs::path app = (pref_path / "ux0" / "app" / result.title_id).lexically_normal();
-    std::vector<fs::path> overlays;
-    for (const char *kind : { "rePatch", "patch" }) {
-        const fs::path dir = (pref_path / "ux0" / kind / result.title_id).lexically_normal();
-        if (fs::is_directory(dir))
-            overlays.push_back(dir);
+    struct Overlay {
+        fs::path base;
+        std::vector<fs::path> over; // the first over the rest
+    };
+    std::vector<Overlay> overlays;
+    if (result.success) {
+        const fs::path ux0 = pref_path / "ux0";
+        const auto existing = [](std::initializer_list<fs::path> dirs) {
+            std::vector<fs::path> found;
+            boost::system::error_code ec;
+            for (const fs::path &dir : dirs)
+                if (fs::is_directory(dir, ec))
+                    found.push_back(dir.lexically_normal());
+            return found;
+        };
+        if (!lazy_pkg::mounted()) {
+            std::vector<fs::path> over = existing({ ux0 / "rePatch" / result.title_id, ux0 / "patch" / result.title_id });
+            if (!over.empty())
+                overlays.push_back({ (ux0 / "app" / result.title_id).lexically_normal(), std::move(over) });
+        }
+        std::vector<fs::path> over = existing({ ux0 / "reAddcont" / result.title_id, ux0 / "libretro_pkg" / "reAddcont" / result.title_id });
+        if (!over.empty())
+            overlays.push_back({ (ux0 / "addcont" / result.title_id).lexically_normal(), std::move(over) });
     }
-    if (result.success && !lazy_pkg::mounted() && !overlays.empty()) {
-        // The path below the game's folder, or empty for one outside it
-        const auto inside_game = [app](const fs::path &host) {
-            fs::path relative = host.lexically_normal().lexically_relative(app);
-            if (!relative.empty() && relative.filename() == ".")
-                relative = relative.parent_path();
-            return (relative.empty() || *relative.begin() == "..") ? fs::path() : relative;
+    if (!overlays.empty()) {
+        // The overlay a host path is under, and the path below its base; none
+        // for a path outside them all
+        const auto inside = [overlays](const fs::path &host) -> std::pair<const Overlay *, fs::path> {
+            const fs::path normal = host.lexically_normal();
+            for (const Overlay &o : overlays) {
+                fs::path relative = normal.lexically_relative(o.base);
+                if (!relative.empty() && relative.filename() == ".")
+                    relative = relative.parent_path();
+                if (normal == o.base || normal == o.base / ".")
+                    return { &o, fs::path() };
+                if (!relative.empty() && *relative.begin() != "..")
+                    return { &o, relative };
+            }
+            return { nullptr, fs::path() };
         };
         // A file an overlay has is read from it; so is a folder only it has
-        vfs::host_path_hook = [inside_game, overlays](const fs::path &host) -> fs::path {
-            const fs::path relative = inside_game(host);
-            if (relative.empty())
+        vfs::host_path_hook = [inside](const fs::path &host) -> fs::path {
+            const auto [o, relative] = inside(host);
+            if (!o)
                 return host;
             boost::system::error_code ec;
-            const bool in_game = fs::exists(host, ec);
-            for (const fs::path &overlay : overlays) {
-                const fs::path over = overlay / relative;
-                if (fs::is_regular_file(over, ec) || (fs::is_directory(over, ec) && !in_game))
+            const bool in_base = fs::exists(host, ec);
+            for (const fs::path &dir : o->over) {
+                const fs::path over = relative.empty() ? dir : dir / relative;
+                if ((!relative.empty() && fs::is_regular_file(over, ec)) || (fs::is_directory(over, ec) && !in_base))
                     return over;
             }
             return host;
         };
-        // A folder of the game lists what only an overlay has after its own
-        vfs::host_dir_hook = [inside_game, app, overlays](const fs::path &dir) {
+        // A folder of the base lists what only an overlay has after its own
+        vfs::host_dir_hook = [inside](const fs::path &dir) {
             std::vector<std::string> names;
-            const fs::path relative = inside_game(dir);
-            if (relative.empty() && dir.lexically_normal() != app && dir.lexically_normal() != app / ".")
+            const auto [o, relative] = inside(dir);
+            if (!o)
                 return names;
             boost::system::error_code ec;
             std::set<std::string> listed;
-            for (const fs::path &overlay : overlays) {
-                for (fs::directory_iterator it(overlay / relative, ec), end; !ec && it != end; it.increment(ec)) {
+            for (const fs::path &over : o->over) {
+                for (fs::directory_iterator it(over / relative, ec), end; !ec && it != end; it.increment(ec)) {
                     const std::string name = it->path().filename().string();
-                    if (!fs::exists(app / relative / name, ec) && listed.insert(string_utils::tolower(name)).second)
+                    if (!fs::exists(o->base / relative / name, ec) && listed.insert(string_utils::tolower(name)).second)
                         names.push_back(name);
                 }
                 ec.clear();
             }
             return names;
         };
-        for (const fs::path &overlay : overlays)
-            lr_log(RETRO_LOG_INFO, "%s is laid over the installed game\n", overlay.generic_string().c_str());
+        for (const Overlay &o : overlays)
+            for (const fs::path &over : o.over)
+                lr_log(RETRO_LOG_INFO, "%s is laid over %s\n", over.generic_string().c_str(), o.base.generic_string().c_str());
     }
     // what was to install is installed: the rest of the start is preparing
     // again (sco8487)

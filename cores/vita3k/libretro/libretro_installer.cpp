@@ -429,6 +429,9 @@ static std::vector<std::string> find_archive_content_paths(const ZipPtr &zip) {
 
         if (filename.find(sfo_marker) != std::string::npos) {
             std::string path = filename.substr(0, filename.find(sfo_marker));
+            // rePatch's and reAddcont's are laid over a content, not one of their own
+            if (lazy_pkg::is_override_folder(path))
+                continue;
             // Avoid duplicates
             bool found = false;
             for (const auto &p : content_paths) {
@@ -446,6 +449,44 @@ static std::vector<std::string> find_archive_content_paths(const ZipPtr &zip) {
 
     lr_log(RETRO_LOG_DEBUG, "Found %zu content path(s) in archive\n", content_paths.size());
     return content_paths;
+}
+
+// The folders of an archive laid over a title as on the console: rePatch/<title id>/
+// over the game and its update, reAddcont/<title id>/<DLC>/ over its DLC in
+// ux0/addcont (each "" or ending in '/', at the top or under one folder of it)
+struct ArchiveOverrides {
+    std::string repatch;
+    std::vector<std::pair<std::string, std::string>> readdcont; // DLC folder, its prefix
+};
+static ArchiveOverrides find_archive_overrides(const ZipPtr &zip, const std::string &title_id) {
+    ArchiveOverrides found;
+    const std::string title = string_utils::tolower(title_id);
+    const auto folder_at = [](const std::string &lower, const std::string &marker) {
+        const std::size_t at = lower.find(marker);
+        return (at == std::string::npos || (at != 0 && lower[at - 1] != '/')) ? std::string::npos : at;
+    };
+    const mz_uint count = mz_zip_reader_get_num_files(zip.get());
+    for (mz_uint i = 0; i < count; i++) {
+        mz_zip_archive_file_stat st;
+        if (!mz_zip_reader_file_stat(zip.get(), i, &st))
+            continue;
+        const std::string name = st.m_filename;
+        const std::string lower = string_utils::tolower(name);
+        const std::string repatch = "repatch/" + title + "/";
+        if (const std::size_t at = folder_at(lower, repatch); at != std::string::npos && found.repatch.empty())
+            found.repatch = name.substr(0, at + repatch.size());
+        const std::string readdcont = "readdcont/" + title + "/";
+        if (const std::size_t at = folder_at(lower, readdcont); at != std::string::npos) {
+            const std::size_t dlc_start = at + readdcont.size();
+            const std::size_t dlc_end = name.find('/', dlc_start);
+            if (dlc_end == std::string::npos || dlc_end == dlc_start)
+                continue;
+            const std::string dlc = name.substr(dlc_start, dlc_end - dlc_start);
+            if (std::none_of(found.readdcont.begin(), found.readdcont.end(), [&](const auto &d) { return d.first == dlc; }))
+                found.readdcont.emplace_back(dlc, name.substr(0, dlc_end + 1));
+        }
+    }
+    return found;
 }
 
 /// Extract a single content entry from the archive to the output directory.
@@ -3357,6 +3398,19 @@ static GameInstallResult install_or_open(const fs::path &game_path, const fs::pa
                         lr_log(RETRO_LOG_WARN, "Archive: bundled DLC %s not laid out: %s\n", cpath.c_str(), extra_error.c_str());
                 }
             }
+            // rePatch and reAddcont bundled with it, laid over the rest as on the
+            // console: app, then patch, then rePatch; addcont, then reAddcont
+            const ArchiveOverrides overrides = find_archive_overrides(zip, result.title_id);
+            if (!overrides.repatch.empty()) {
+                std::string extra_error;
+                if (!lazy_pkg::mount_archive_repatch(game_path, overrides.repatch, extra_error))
+                    lr_log(RETRO_LOG_WARN, "Archive: bundled rePatch %s not laid over the game: %s\n", overrides.repatch.c_str(), extra_error.c_str());
+            }
+            for (const auto &[dlc, prefix] : overrides.readdcont) {
+                std::string extra_error;
+                if (!lazy_pkg::mount_archive_readdcont(game_path, prefix, dlc, extra_error))
+                    lr_log(RETRO_LOG_WARN, "Archive: bundled reAddcont %s not laid out: %s\n", prefix.c_str(), extra_error.c_str());
+            }
             fclose(fp);
             if (!apply_content(plan, result.title_id, zrif, pref_path, sys_lang, true)) {
                 lazy_pkg::unmount();
@@ -3479,6 +3533,18 @@ static GameInstallResult install_or_open(const fs::path &game_path, const fs::pa
         }
 
         extract_archive_content(zip, cpath, extra_output);
+    }
+    // rePatch and reAddcont bundled with it go where the console has them
+    if (is_game) {
+        const ArchiveOverrides overrides = find_archive_overrides(zip, result.title_id);
+        if (!overrides.repatch.empty()) {
+            lr_log(RETRO_LOG_INFO, "Installing bundled rePatch: %s\n", result.title_id.c_str());
+            extract_archive_content(zip, overrides.repatch, pref_path / "ux0" / "rePatch" / result.title_id);
+        }
+        for (const auto &[dlc, prefix] : overrides.readdcont) {
+            lr_log(RETRO_LOG_INFO, "Installing bundled reAddcont: %s/%s\n", result.title_id.c_str(), dlc.c_str());
+            extract_archive_content(zip, prefix, pref_path / "ux0" / "reAddcont" / result.title_id / fs_utils::utf8_to_path(dlc));
+        }
     }
 
     fclose(fp);

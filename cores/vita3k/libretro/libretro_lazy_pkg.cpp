@@ -553,6 +553,13 @@ bool is_archive_path(const fs::path &path) {
     return ext == ".vpk" || ext == ".zip";
 }
 
+// A folder of an archive under rePatch/ or reAddcont/: files laid over a
+// content, never a content of its own, even with a param.sfo of its own
+bool override_folder(const std::string &prefix) {
+    const std::string lower = "/" + string_utils::tolower(prefix);
+    return lower.find("/repatch/") != std::string::npos || lower.find("/readdcont/") != std::string::npos;
+}
+
 // The folder of an archive that holds the content ("" or ending in '/'): the one
 // with sce_sys/param.sfo nearest the top. Empty optional when it has none.
 std::optional<std::string> archive_prefix(const fs::path &path) {
@@ -573,6 +580,8 @@ std::optional<std::string> archive_prefix(const fs::path &path) {
                 continue;
             const std::string prefix = name.substr(0, name.size() - marker.size());
             if (!prefix.empty() && prefix.back() != '/')
+                continue;
+            if (override_folder(prefix))
                 continue;
             if (!best || prefix.size() < best->size())
                 best = prefix;
@@ -1967,7 +1976,13 @@ bool mount_update(const fs::path &pkg_path, const std::string &zrif, std::string
 // An update or DLC bundled in the game's own VPK/ZIP (patch/<title id>/,
 // addcont/<title id>/<DLC>/ beside app/<title id>/): laid out as mount_update
 // and mount_dlc do, read out of the archive's folder (prefix) where they lie
-bool mount_archive_update(const fs::path &archive_path, const std::string &prefix, const std::string &zrif, std::string &error) {
+namespace {
+
+// A folder of the game's VPK/ZIP laid over the game as a layer of its own
+// (ux0/libretro_pkg/<name>_<title id>), read out of the archive where it lies;
+// rePatch's on disk laid over it again after, as it stays on top
+bool mount_archive_layer(const fs::path &archive_path, const std::string &prefix, const std::string &zrif,
+    const std::string &name, const char *what, std::string &error) {
     if (!s_mount) {
         error = "no game mounted";
         return false;
@@ -1976,10 +1991,10 @@ bool mount_archive_update(const fs::path &archive_path, const std::string &prefi
     if (!reader->open(archive_path, prefix, error))
         return false;
     const std::string title = s_mount->app_host.filename().string();
-    const fs::path dir = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / ("update_" + title);
+    const fs::path dir = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / (name + "_" + title);
     boost::system::error_code ec;
     const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
-    std::shared_ptr<Mount> layer = build_from(std::move(reader), id, dir, zrif, title + "_update", error, false);
+    std::shared_ptr<Mount> layer = build_from(std::move(reader), id, dir, zrif, title + "_" + name, error, false);
     if (!layer)
         return false;
     unsigned replaced;
@@ -1987,14 +2002,51 @@ bool mount_archive_update(const fs::path &archive_path, const std::string &prefi
         std::lock_guard lock(s_mount->mutex);
         replaced = overlay_dir(*s_mount, layer->app_host, true);
     }
-    lr_log(RETRO_LOG_INFO, "VPK/ZIP: update %s in %s laid over the game, %u files read out of it\n",
+    lr_log(RETRO_LOG_INFO, "VPK/ZIP: %s %s in %s laid over the game, %u files read out of it\n", what,
         prefix.c_str(), archive_path.generic_string().c_str(), replaced);
     s_layers.push_back(std::move(layer));
-    // rePatch stays over the update, as on the console
+    // rePatch on disk stays over it all, as on the console
     {
         std::lock_guard lock(s_mount->mutex);
         overlay_repatch(*s_mount);
     }
+    return true;
+}
+
+} // namespace
+
+bool is_override_folder(const std::string &prefix) {
+    return override_folder(prefix);
+}
+
+bool mount_archive_update(const fs::path &archive_path, const std::string &prefix, const std::string &zrif, std::string &error) {
+    return mount_archive_layer(archive_path, prefix, zrif, "update", "update", error);
+}
+
+bool mount_archive_repatch(const fs::path &archive_path, const std::string &prefix, std::string &error) {
+    return mount_archive_layer(archive_path, prefix, std::string(), "rePatch", "rePatch", error);
+}
+
+bool mount_archive_readdcont(const fs::path &archive_path, const std::string &prefix, const std::string &dlc_id, std::string &error) {
+    if (!s_mount) {
+        error = "no game mounted";
+        return false;
+    }
+    const std::string title = s_mount->app_host.filename().string();
+    const fs::path dir = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / "reAddcont" / title / dlc_id;
+    auto reader = std::make_unique<ArchiveReader>();
+    if (!reader->open(archive_path, prefix, error))
+        return false;
+    boost::system::error_code ec;
+    const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
+    std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, std::string(), title + "_reAddcont_" + dlc_id, error, false);
+    if (!dlc) {
+        fs::remove_all(dir, ec);
+        return false;
+    }
+    lr_log(RETRO_LOG_INFO, "VPK/ZIP: reAddcont %s in %s laid out in %s, over ux0/addcont\n", prefix.c_str(),
+        archive_path.generic_string().c_str(), dir.generic_string().c_str());
+    s_dlcs.push_back(std::move(dlc));
     return true;
 }
 

@@ -15,6 +15,7 @@ object VitaContent {
     private const val EBOOT = "eboot.bin"
     private const val PARAM = "sce_sys/param.sfo"
     private const val ICON = "sce_sys/icon0.png"
+    private val OVERLAY_FOLDERS = listOf("patch", "addcont", "repatch", "readdcont")
     private const val PARAM_LIMIT = 64 * 1024
     private const val ICON_LIMIT = 1024 * 1024
     private const val PKG_MAGIC = 0x7F504B47
@@ -74,6 +75,12 @@ object VitaContent {
         }
     }.getOrNull()
 
+    /** The game's own file in a zip, not one of the update, DLC, rePatch or reAddcont folders bundled beside it. */
+    private fun isGameEntry(name: String, suffix: String): Boolean {
+        val path = "/" + name.replace('\\', '/').lowercase()
+        return path.endsWith(suffix) && OVERLAY_FOLDERS.none { path.contains("/$it/") }
+    }
+
     fun read(file: File): Info? {
         if (file.extension.equals("pkg", ignoreCase = true)) {
             val sfo = pkgSfo(file)?.let(ParamSfo::parse)?.takeIf { it.isNotEmpty() } ?: return null
@@ -83,7 +90,8 @@ object VitaContent {
         val data = if (folder) {
             sceSys(file, "param.sfo")?.takeIf { it.length() <= PARAM_LIMIT }?.readBytes()
         } else {
-            ZipNames.readEntry(file, PARAM_LIMIT) { it.replace('\\', '/').lowercase().endsWith(PARAM) }
+            ZipNames.readEntry(file, PARAM_LIMIT) { isGameEntry(it, PARAM) }
+                ?: ZipNames.readEntry(file, PARAM_LIMIT) { it.replace('\\', '/').lowercase().endsWith(PARAM) }
         } ?: return null
         val sfo = ParamSfo.parse(data)
         if (sfo.isEmpty()) {
@@ -93,7 +101,8 @@ object VitaContent {
             if (folder) {
                 sceSys(file, "icon0.png")?.takeIf { it.length() <= ICON_LIMIT }?.readBytes()
             } else {
-                ZipNames.readEntry(file, ICON_LIMIT) { it.replace('\\', '/').lowercase().endsWith(ICON) }
+                ZipNames.readEntry(file, ICON_LIMIT) { isGameEntry(it, ICON) }
+                    ?: ZipNames.readEntry(file, ICON_LIMIT) { it.replace('\\', '/').lowercase().endsWith(ICON) }
             }
         }.getOrNull()
         return Info(sfo["TITLE_ID"]?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }, sfo["TITLE"]?.trim()?.takeIf { it.isNotEmpty() }, icon)

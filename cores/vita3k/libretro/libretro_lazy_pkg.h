@@ -92,6 +92,16 @@ bool mount_dlc(const fs::path &pkg_path, const std::string &content_id, const st
 // An update or DLC bundled in the game's own VPK/ZIP, in the folder prefix of it
 bool mount_archive_update(const fs::path &archive_path, const std::string &prefix, const std::string &zrif, std::string &error);
 bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, const std::string &content_id, const std::string &zrif, std::string &error);
+// rePatch bundled in the game's VPK/ZIP (rePatch/<title id>/ beside app/): laid
+// over the game and its update, under rePatch on disk (ux0/rePatch/<title id>)
+bool mount_archive_repatch(const fs::path &archive_path, const std::string &prefix, std::string &error);
+// reAddcont bundled in it (reAddcont/<title id>/<DLC>/): laid out in
+// ux0/libretro_pkg/reAddcont/<title id>/<DLC>, which the core lays over
+// ux0/addcont/<title id> as it does ux0/reAddcont/<title id>
+bool mount_archive_readdcont(const fs::path &archive_path, const std::string &prefix, const std::string &dlc_id, std::string &error);
+// Whether a folder of an archive is under rePatch/ or reAddcont/: laid over a
+// content, never one of its own
+bool is_override_folder(const std::string &prefix);
 
 // Removes what mount() laid out, and stops decrypting on open
 void unmount();
