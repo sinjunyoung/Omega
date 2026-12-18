@@ -318,6 +318,7 @@ fun GameMenuDialogs(host: GameMenuHost) {
             onDismiss = { if (host.dialog === current) host.dialog = null },
         )
         GameDialog.AddNetwork -> NetworkShareDialog(
+            saved = controller.networks,
             onAdd = { scope.launch { controller.addNetwork(it) } },
             onDismiss = { if (host.dialog === current) host.dialog = null },
         )

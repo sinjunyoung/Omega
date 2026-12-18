@@ -62,7 +62,7 @@ private sealed interface NetStep {
  * server the scan does not reach.
  */
 @Composable
-fun NetworkShareDialog(onAdd: (NetShare) -> Unit, onDismiss: () -> Unit) {
+fun NetworkShareDialog(saved: List<NetShare>, onAdd: (NetShare) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf<NetStep>(NetStep.Servers) }
@@ -83,6 +83,10 @@ fun NetworkShareDialog(onAdd: (NetShare) -> Unit, onDismiss: () -> Unit) {
         }
         scanning = false
     }
+
+    // The account last used for a server already added, so it is not typed again for its other folders.
+    fun accountFor(host: String): Pair<String, String>? =
+        saved.lastOrNull { it.host.equals(host, ignoreCase = true) && it.user.isNotEmpty() }?.let { it.user to it.password }
 
     fun failureOf(e: Exception): Int = when ((e as? NetException)?.reason) {
         NetException.Reason.HOST -> R.string.network_error_host
@@ -171,9 +175,10 @@ fun NetworkShareDialog(onAdd: (NetShare) -> Unit, onDismiss: () -> Unit) {
                         )
                         for (server in servers) {
                             PickRow(server.name ?: server.address, server.address.takeIf { server.name != null }, enabled = !busy) {
-                                user = ""
-                                password = ""
-                                openServer(server.address, "", "")
+                                val account = accountFor(server.address)
+                                user = account?.first.orEmpty()
+                                password = account?.second.orEmpty()
+                                openServer(server.address, user, password)
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -187,12 +192,14 @@ fun NetworkShareDialog(onAdd: (NetShare) -> Unit, onDismiss: () -> Unit) {
                             )
                             TextButton(enabled = !busy && manual.isNotBlank(), onClick = {
                                 val address = SmbAddress.parse(manual)
-                                user = ""
-                                password = ""
+                                val host = address?.host ?: manual.trim()
+                                val account = accountFor(host)
+                                user = account?.first.orEmpty()
+                                password = account?.second.orEmpty()
                                 if (address != null) {
-                                    openServer(address.host, "", "", address.share.ifEmpty { null }, NetPaths.normalizeFolder(address.folder))
+                                    openServer(host, user, password, address.share.ifEmpty { null }, NetPaths.normalizeFolder(address.folder))
                                 } else {
-                                    openServer(manual.trim(), "", "")
+                                    openServer(host, user, password)
                                 }
                             }) { Text(stringResource(R.string.network_connect)) }
                         }

@@ -39,6 +39,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         // A share that cannot be reached (server off, away from home) keeps its games as last scanned.
         val (shares, offline) = netShares.all().map { SmbFile.of(it, "") }.partition { it.isDirectory }
         offline.forEach { Log.w(TAG, "network folder unreachable, keeping its games: ${it.share.label}") }
+        shares.forEach { Log.i(TAG, "scanning network folder ${it.share.label}") }
         val kept = offline.flatMap { store.under(it.path) }
         val roots = listOf(paths.roms, paths.legacyRoms).distinctBy { it.path }.filter { it.isDirectory } + sources.folders().map(::File) + shares
         val hidden = sources.hidden()

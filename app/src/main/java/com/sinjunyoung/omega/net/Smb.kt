@@ -45,6 +45,7 @@ object Smb {
     private val failed = HashMap<String, Pair<Long, Exception>>()
 
     private const val RETRY_MS = 30_000L
+    private const val SLOW_MS = 2_000L
 
     @Volatile
     private var appContext: Context? = null
@@ -125,7 +126,12 @@ object Smb {
 
     /** Runs [action] on the share's session, signing in again once when the old session is gone. */
     private fun <T> withShare(share: NetShare, action: (DiskShare) -> T): T {
+        val started = System.currentTimeMillis()
         val first = session(share)
+        val waited = System.currentTimeMillis() - started
+        if (waited > SLOW_MS) {
+            Log.w(TAG, "${share.label}: waited $waited ms for the session")
+        }
         return try {
             action(first.disk)
         } catch (e: Exception) {
