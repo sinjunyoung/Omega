@@ -46,6 +46,7 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -168,6 +169,8 @@ public:
     };
 
     virtual ~Source() = default;
+    // How long opening it took, for the log (a VPK/ZIP's central directory read through)
+    double open_ms = 0;
     virtual bool read(std::uint64_t offset, void *out, std::size_t size) = 0;
     // What it is, for the log: "PKG", "VPK/ZIP" or "folder"
     virtual const char *kind() const = 0;
@@ -349,6 +352,7 @@ public:
 
     // prefix: the game's folder in the archive, "" or ending in '/'
     bool open(const fs::path &path, const std::string &prefix, std::string &error) {
+        const auto started = std::chrono::steady_clock::now();
         m_file = FOPEN(path.c_str(), "rb");
         if (!m_file) {
             error = "cannot open the archive";
@@ -391,6 +395,7 @@ public:
             error = "nothing of the game in the archive";
             return false;
         }
+        open_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         return true;
     }
 
@@ -1498,6 +1503,7 @@ bool map_by_first_sector(Mount &m, const std::vector<const Source::Entry *> &can
 // is not there in full is decrypted. False, with the folder untouched, when it
 // cannot be: the caller then lays the content out anew.
 bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, const std::string &id, bool has_pfs, bool unicv_image) {
+    const auto started = std::chrono::steady_clock::now();
     // why the folder is laid out anew, in the log: a start that stays slow says why (sco)
     const auto not_kept = [&](const std::string &why) {
         lr_log(RETRO_LOG_INFO, "%s: %s is laid out anew: %s\n", m.source->kind(), app_dir.generic_string().c_str(), why.c_str());
@@ -1633,8 +1639,10 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
         if (!(m.streamable(p) ? m.stream_to_place(p) : m.materialize(p)))
             return not_kept("cannot decrypt " + e->name);
     }
-    lr_log(RETRO_LOG_INFO, "%s: kept from the last run in %s: %u files used as they are, %zu decrypted at start\n",
-        m.source->kind(), app_dir.generic_string().c_str(), kept, at_start.size());
+    // the time of each part of a start, for the log: opening the source, and checking what was kept
+    lr_log(RETRO_LOG_INFO, "%s: kept from the last run in %s: %u files used as they are, %zu decrypted at start (opened in %.0f ms, checked in %.0f ms)\n",
+        m.source->kind(), app_dir.generic_string().c_str(), kept, at_start.size(), m.source->open_ms,
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
     return true;
 }
 

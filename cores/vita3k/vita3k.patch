@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 97c8d3a02..a80a29995 100644
+index 97c8d3a..a80a299 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -46,12 +46,21 @@ if(ANDROID)
@@ -26,7 +26,7 @@ index 97c8d3a02..a80a29995 100644
  if("${CMAKE_CXX_COMPILER_LAUNCHER}" STREQUAL "")
  	find_program(CCACHE_PROGRAM ccache)
 diff --git a/external/CMakeLists.txt b/external/CMakeLists.txt
-index f9b99b68d..6a20aa510 100644
+index f9b99b6..6a20aa5 100644
 --- a/external/CMakeLists.txt
 +++ b/external/CMakeLists.txt
 @@ -57,6 +57,11 @@ set(SPDLOG_FMT_EXTERNAL ON CACHE BOOL "")
@@ -185,7 +185,7 @@ index f9b99b68d..6a20aa510 100644
  find_package(CURL QUIET)
  if(NOT CURL_FOUND)
 diff --git a/vita3k/CMakeLists.txt b/vita3k/CMakeLists.txt
-index eb490f58e..6ac4e30ad 100644
+index eb490f5..6ac4e30 100644
 --- a/vita3k/CMakeLists.txt
 +++ b/vita3k/CMakeLists.txt
 @@ -1,13 +1,12 @@
@@ -580,7 +580,7 @@ index eb490f58e..6ac4e30ad 100644
 +# are not part of this repository (.upstream-excluded)
 +add_subdirectory(libretro)
 diff --git a/vita3k/app/CMakeLists.txt b/vita3k/app/CMakeLists.txt
-index 3d9cca4e8..1bfc82231 100644
+index 3d9cca4..1bfc822 100644
 --- a/vita3k/app/CMakeLists.txt
 +++ b/vita3k/app/CMakeLists.txt
 @@ -24,7 +24,7 @@ if(WIN32)
@@ -593,7 +593,7 @@ index 3d9cca4e8..1bfc82231 100644
      target_link_libraries(app PRIVATE ${X11_LIBRARIES})
  endif()
 diff --git a/vita3k/app/src/app_init.cpp b/vita3k/app/src/app_init.cpp
-index 3d6592eb7..27570cb54 100644
+index 3d6592e..27570cb 100644
 --- a/vita3k/app/src/app_init.cpp
 +++ b/vita3k/app/src/app_init.cpp
 @@ -63,6 +63,10 @@
@@ -735,7 +735,7 @@ index 3d6592eb7..27570cb54 100644
          r.set_turbo_mode(emuenv.cfg.turbo_mode);
  #endif
 diff --git a/vita3k/app/src/apps_list.cpp b/vita3k/app/src/apps_list.cpp
-index ece9c66ad..6e50274b0 100644
+index ece9c66..6e50274 100644
 --- a/vita3k/app/src/apps_list.cpp
 +++ b/vita3k/app/src/apps_list.cpp
 @@ -20,6 +20,7 @@
@@ -774,7 +774,7 @@ index ece9c66ad..6e50274b0 100644
              fs::remove_all(savedata);
  
 diff --git a/vita3k/app/src/user.cpp b/vita3k/app/src/user.cpp
-index ed514418c..84b2c45ed 100644
+index ed51441..84b2c45 100644
 --- a/vita3k/app/src/user.cpp
 +++ b/vita3k/app/src/user.cpp
 @@ -21,6 +21,7 @@
@@ -813,7 +813,7 @@ index ed514418c..84b2c45ed 100644
          fs::remove_all(user_path);
  
 diff --git a/vita3k/audio/CMakeLists.txt b/vita3k/audio/CMakeLists.txt
-index 87e909cda..13493cc59 100644
+index 87e909c..13493cc 100644
 --- a/vita3k/audio/CMakeLists.txt
 +++ b/vita3k/audio/CMakeLists.txt
 @@ -1,9 +1,22 @@
@@ -849,7 +849,7 @@ index 87e909cda..13493cc59 100644
 +endif()
 diff --git a/vita3k/audio/include/audio/impl/libretro_audio.h b/vita3k/audio/include/audio/impl/libretro_audio.h
 new file mode 100644
-index 000000000..0b1c07ffb
+index 0000000..0b1c07f
 --- /dev/null
 +++ b/vita3k/audio/include/audio/impl/libretro_audio.h
 @@ -0,0 +1,76 @@
@@ -930,7 +930,7 @@ index 000000000..0b1c07ffb
 +// Returns the number of stereo frames (each frame = 2 int16_t samples).
 +int libretro_audio_drain(AudioState &audio, std::vector<int16_t> &out_buffer);
 diff --git a/vita3k/audio/src/audio.cpp b/vita3k/audio/src/audio.cpp
-index 47a95da82..49ed26700 100644
+index 47a95da..49ed267 100644
 --- a/vita3k/audio/src/audio.cpp
 +++ b/vita3k/audio/src/audio.cpp
 @@ -18,6 +18,9 @@
@@ -970,7 +970,7 @@ index 47a95da82..49ed26700 100644
      // lock the mutex to make sure nothing happens until the initialisation is done
 diff --git a/vita3k/audio/src/impl/libretro_audio.cpp b/vita3k/audio/src/impl/libretro_audio.cpp
 new file mode 100644
-index 000000000..4022afb61
+index 0000000..4022afb
 --- /dev/null
 +++ b/vita3k/audio/src/impl/libretro_audio.cpp
 @@ -0,0 +1,225 @@
@@ -1200,7 +1200,7 @@ index 000000000..4022afb61
 +    return static_cast<int>(out_buffer.size() / 2);
 +}
 diff --git a/vita3k/camera/include/camera/camera.h b/vita3k/camera/include/camera/camera.h
-index 469f75b8e..0faaa8c2c 100644
+index 469f75b..0faaa8c 100644
 --- a/vita3k/camera/include/camera/camera.h
 +++ b/vita3k/camera/include/camera/camera.h
 @@ -17,6 +17,7 @@
@@ -1224,7 +1224,7 @@ index 469f75b8e..0faaa8c2c 100644
 +void push_host_camera_frame(const uint32_t *pixels, unsigned width, unsigned height, size_t pitch_bytes);
 +#endif
 diff --git a/vita3k/camera/src/camera.cpp b/vita3k/camera/src/camera.cpp
-index 21087f305..50ea1d2fd 100644
+index 21087f3..50ea1d2 100644
 --- a/vita3k/camera/src/camera.cpp
 +++ b/vita3k/camera/src/camera.cpp
 @@ -28,6 +28,394 @@
@@ -1628,7 +1628,7 @@ index 21087f305..50ea1d2fd 100644
  }
 +#endif // !BUILD_LIBRETRO
 diff --git a/vita3k/codec/src/atrac9.cpp b/vita3k/codec/src/atrac9.cpp
-index ed4659585..1bffd8247 100644
+index ed46595..1bffd82 100644
 --- a/vita3k/codec/src/atrac9.cpp
 +++ b/vita3k/codec/src/atrac9.cpp
 @@ -30,6 +30,8 @@ extern "C" {
@@ -1663,7 +1663,7 @@ index ed4659585..1bffd8247 100644
      Atrac9CodecInfo *info = static_cast<Atrac9CodecInfo *>(atrac9_info);
  
 diff --git a/vita3k/config/src/config.cpp b/vita3k/config/src/config.cpp
-index b5c666b11..25c1ac93e 100644
+index b5c666b..25c1ac9 100644
 --- a/vita3k/config/src/config.cpp
 +++ b/vita3k/config/src/config.cpp
 @@ -295,6 +295,14 @@ static ExitCode parse(Config &cfg, const fs::path &load_path, const fs::path &ro
@@ -1682,7 +1682,7 @@ index b5c666b11..25c1ac93e 100644
      if (output.empty())
          return InvalidApplicationPath;
 diff --git a/vita3k/ctrl/CMakeLists.txt b/vita3k/ctrl/CMakeLists.txt
-index fd1f5f0aa..423a7c1d9 100644
+index fd1f5f0..423a7c1 100644
 --- a/vita3k/ctrl/CMakeLists.txt
 +++ b/vita3k/ctrl/CMakeLists.txt
 @@ -9,7 +9,11 @@ add_library(
@@ -1699,7 +1699,7 @@ index fd1f5f0aa..423a7c1d9 100644
  	target_link_libraries(ctrl PRIVATE android)
  endif()
 diff --git a/vita3k/ctrl/src/ctrl.cpp b/vita3k/ctrl/src/ctrl.cpp
-index 13c8da956..0b96e3626 100644
+index 13c8da9..0b96e36 100644
 --- a/vita3k/ctrl/src/ctrl.cpp
 +++ b/vita3k/ctrl/src/ctrl.cpp
 @@ -28,6 +28,141 @@
@@ -1859,7 +1859,7 @@ index 13c8da956..0b96e3626 100644
  }
 +#endif // !BUILD_LIBRETRO
 diff --git a/vita3k/display/include/display/functions.h b/vita3k/display/include/display/functions.h
-index fa03bf668..ad9e815fd 100644
+index fa03bf6..ad9e815 100644
 --- a/vita3k/display/include/display/functions.h
 +++ b/vita3k/display/include/display/functions.h
 @@ -27,6 +27,9 @@ struct EmuEnvState;
@@ -1873,7 +1873,7 @@ index fa03bf668..ad9e815fd 100644
  // if the result is not nullptr, contain the predicted frame (pointer needs to be freed later)
  DisplayFrameInfo *predict_next_image(EmuEnvState &emuenv, Address sync_object);
 diff --git a/vita3k/display/src/display.cpp b/vita3k/display/src/display.cpp
-index ca1065eb0..7a7eb6c57 100644
+index ca1065e..7a7eb6c 100644
 --- a/vita3k/display/src/display.cpp
 +++ b/vita3k/display/src/display.cpp
 @@ -18,6 +18,9 @@
@@ -2673,7 +2673,7 @@ index ca1065eb0..7a7eb6c57 100644
      if (!wait_thread) {
          return;
 diff --git a/vita3k/io/include/io/filesystem.h b/vita3k/io/include/io/filesystem.h
-index 59be8abf3..5136fa961 100644
+index 59be8ab..5136fa9 100644
 --- a/vita3k/io/include/io/filesystem.h
 +++ b/vita3k/io/include/io/filesystem.h
 @@ -25,10 +25,24 @@
@@ -2702,7 +2702,7 @@ index 59be8abf3..5136fa961 100644
  // Dirent and FILE only accept and return wide char strings for Windows, and normal for other OS
  #ifdef _WIN32
 diff --git a/vita3k/io/include/io/state.h b/vita3k/io/include/io/state.h
-index c46ecf94d..164dbe0b3 100644
+index c46ecf9..164dbe0 100644
 --- a/vita3k/io/include/io/state.h
 +++ b/vita3k/io/include/io/state.h
 @@ -22,6 +22,8 @@
@@ -2757,7 +2757,7 @@ index c46ecf94d..164dbe0b3 100644
          dir_ptr = std::move(ptr);
  
 diff --git a/vita3k/io/include/io/vfs.h b/vita3k/io/include/io/vfs.h
-index 1222b690f..13a69c36b 100644
+index 1222b69..13a69c3 100644
 --- a/vita3k/io/include/io/vfs.h
 +++ b/vita3k/io/include/io/vfs.h
 @@ -20,12 +20,52 @@
@@ -2814,7 +2814,7 @@ index 1222b690f..13a69c36b 100644
  bool read_app_file(FileBuffer &buf, const fs::path &vita_fs_path, const std::string &app_path, const fs::path &vfs_file_path);
  SceSize get_directory_used_size(const VitaIoDevice device, const std::string &vfs_path, const fs::path &vita_fs_path);
 diff --git a/vita3k/io/src/device.cpp b/vita3k/io/src/device.cpp
-index a24d0ba04..49cbc6732 100644
+index a24d0ba..49cbc67 100644
 --- a/vita3k/io/src/device.cpp
 +++ b/vita3k/io/src/device.cpp
 @@ -18,6 +18,7 @@
@@ -2836,7 +2836,7 @@ index a24d0ba04..49cbc6732 100644
  
  } // namespace device
 diff --git a/vita3k/io/src/io.cpp b/vita3k/io/src/io.cpp
-index b6d23e751..20f7a5297 100644
+index b6d23e7..20f7a52 100644
 --- a/vita3k/io/src/io.cpp
 +++ b/vita3k/io/src/io.cpp
 @@ -77,10 +77,47 @@ constexpr bool log_file_read = false;
@@ -2959,7 +2959,7 @@ index b6d23e751..20f7a5297 100644
          const auto d_name_utf8 = get_file_in_dir(d);
          strncpy(dent->d_name, d_name_utf8.c_str(), sizeof(dent->d_name) - 1);
 diff --git a/vita3k/io/src/state_functions.cpp b/vita3k/io/src/state_functions.cpp
-index 4d390b4da..cc98a2b92 100644
+index 4d390b4..cc98a2b 100644
 --- a/vita3k/io/src/state_functions.cpp
 +++ b/vita3k/io/src/state_functions.cpp
 @@ -39,6 +39,12 @@ static const uint32_t page_size = []() -> uint32_t {
@@ -3003,7 +3003,7 @@ index 4d390b4da..cc98a2b92 100644
          return -1;
  
 diff --git a/vita3k/kernel/include/kernel/state.h b/vita3k/kernel/include/kernel/state.h
-index 997504949..949e76146 100644
+index 9975049..12b8417 100644
 --- a/vita3k/kernel/include/kernel/state.h
 +++ b/vita3k/kernel/include/kernel/state.h
 @@ -108,6 +108,7 @@ struct KernelState {
@@ -3014,7 +3014,18 @@ index 997504949..949e76146 100644
      CodecEngineBlocks codec_blocks;
  
      bool accurate_thread_scheduling = true;
-@@ -194,6 +195,11 @@ struct KernelState {
+@@ -179,6 +180,10 @@ struct KernelState {
+     static constexpr int EXCEPTION_HANDLER_MAX = 3;
+     std::atomic<Address> exception_handlers[EXCEPTION_HANDLER_MAX]{};
+     std::condition_variable thread_deleted_cond;
++    // Host threads of guest threads not yet ended (under mutex): one leaves
++    // threads before its ThreadState is freed, and that frees its stack and
++    // TLS through MemState, so the kernel and memory are freed after this is 0
++    uint32_t host_threads = 0;
+ 
+     SceUID get_next_uid() {
+         return next_uid++;
+@@ -194,6 +199,11 @@ struct KernelState {
      Ptr<Ptr<void>> get_thread_tls_addr(MemState &mem, SceUID thread_id, int key);
  
      bool is_threads_paused() { return !paused_threads_status.empty(); }
@@ -3027,10 +3038,84 @@ index 997504949..949e76146 100644
      void resume_threads();
  
 diff --git a/vita3k/kernel/src/kernel.cpp b/vita3k/kernel/src/kernel.cpp
-index 7dcb3ec46..bf9cb8868 100644
+index 7dcb3ec..2336370 100644
 --- a/vita3k/kernel/src/kernel.cpp
 +++ b/vita3k/kernel/src/kernel.cpp
-@@ -248,6 +248,26 @@ void KernelState::process_exit() {
+@@ -72,28 +72,41 @@ static int SDLCALL thread_function(void *data) {
+     assert(data != nullptr);
+     const ThreadParams params = *static_cast<const ThreadParams *>(data);
+     delete static_cast<ThreadParams *>(data);
+-    const ThreadStatePtr thread = params.kernel->get_thread(params.thid);
+-    set_current_thread_state(params.thid, thread);
++    KernelState *const kernel = params.kernel;
++    uint32_t r0;
++    {
++        ThreadStatePtr thread = kernel->get_thread(params.thid);
++        set_current_thread_state(params.thid, thread);
+ #ifdef TRACY_ENABLE
+-    if (!thread->name.empty()) {
+-        tracy::SetThreadName(thread->name.c_str());
+-    } else {
+-        std::string th_name = "TID:" + std::to_string(thread->id);
+-        tracy::SetThreadName(th_name.c_str());
+-    }
++        if (!thread->name.empty()) {
++            tracy::SetThreadName(thread->name.c_str());
++        } else {
++            std::string th_name = "TID:" + std::to_string(thread->id);
++            tracy::SetThreadName(th_name.c_str());
++        }
+ #endif
+ 
+-    thread->run_loop();
+-    const uint32_t r0 = read_reg(*thread->cpu, 0);
+-    clear_current_thread_state();
++        thread->run_loop();
++        r0 = read_reg(*thread->cpu, 0);
++        clear_current_thread_state();
+ 
+-    {
+-        std::lock_guard<std::mutex> lock(params.kernel->mutex);
+-        params.kernel->threads.erase(thread->id);
+-        params.kernel->corenum_allocator.free_corenum(get_processor_id(*thread->cpu));
+-        params.kernel->thread_deleted_cond.notify_all();
++        {
++            std::lock_guard<std::mutex> lock(kernel->mutex);
++            kernel->threads.erase(thread->id);
++            kernel->corenum_allocator.free_corenum(get_processor_id(*thread->cpu));
++            kernel->thread_deleted_cond.notify_all();
++        }
++        // the last reference, as a rule: ~ThreadState frees the stack and TLS
++        // through MemState here, which the core's unload must not have freed yet
++        thread.reset();
+     }
+ 
++    // and only then is this host thread no more, the last thing it touches
++    {
++        std::lock_guard<std::mutex> lock(kernel->mutex);
++        --kernel->host_threads;
++        kernel->thread_deleted_cond.notify_all();
++    }
+     return r0;
+ }
+ 
+@@ -186,6 +199,7 @@ ThreadStatePtr KernelState::create_thread(MemState &mem, const char *name, Ptr<c
+     {
+         const std::lock_guard<std::mutex> lock(mutex);
+         threads.emplace(thread->id, thread);
++        ++host_threads;
+     }
+     thread_create_counter.fetch_add(1, std::memory_order_relaxed);
+ 
+@@ -199,6 +213,7 @@ ThreadStatePtr KernelState::create_thread(MemState &mem, const char *name, Ptr<c
+         {
+             const std::lock_guard<std::mutex> lock(mutex);
+             threads.erase(thread->id);
++            --host_threads;
+             corenum_allocator.free_corenum(get_processor_id(*thread->cpu));
+             thread_deleted_cond.notify_all();
+         }
+@@ -248,6 +263,27 @@ void KernelState::process_exit() {
      }
  }
  
@@ -3046,8 +3131,9 @@ index 7dcb3ec46..bf9cb8868 100644
 +
 +bool KernelState::wait_for_all_threads_exit(uint32_t timeout_ms) {
 +    std::unique_lock<std::mutex> lock(mutex);
-+    if (!thread_deleted_cond.wait_for(lock, std::chrono::milliseconds(timeout_ms), [this] { return threads.empty(); })) {
-+        LOG_WARN("Kernel wait_for_all_threads_exit: timed out with {} guest threads still active", threads.size());
++    // their host threads ended too: each frees its ThreadState after leaving threads
++    if (!thread_deleted_cond.wait_for(lock, std::chrono::milliseconds(timeout_ms), [this] { return threads.empty() && host_threads == 0; })) {
++        LOG_WARN("Kernel wait_for_all_threads_exit: timed out with {} guest threads still active, {} host threads not ended", threads.size(), host_threads);
 +        return false;
 +    }
 +    return true;
@@ -3058,7 +3144,7 @@ index 7dcb3ec46..bf9cb8868 100644
      const std::lock_guard<std::mutex> lock(mutex);
      for (auto &[_, thread] : threads) {
 diff --git a/vita3k/mem/include/mem/functions.h b/vita3k/mem/include/mem/functions.h
-index 740b6ed53..07592eeff 100644
+index 740b6ed..07592ee 100644
 --- a/vita3k/mem/include/mem/functions.h
 +++ b/vita3k/mem/include/mem/functions.h
 @@ -50,6 +50,8 @@ constexpr MemPerm most_restrictive_perm(MemPerm a, MemPerm b) {
@@ -3071,7 +3157,7 @@ index 740b6ed53..07592eeff 100644
  Address alloc_aligned(MemState &state, uint32_t size, const char *name, unsigned int alignment, Address start_addr = user_main_memory_start);
  void protect_inner(MemState &state, Address addr, uint32_t size, const MemPerm perm);
 diff --git a/vita3k/mem/src/mem.cpp b/vita3k/mem/src/mem.cpp
-index f084408ee..2eb050231 100644
+index f084408..2eb0502 100644
 --- a/vita3k/mem/src/mem.cpp
 +++ b/vita3k/mem/src/mem.cpp
 @@ -1177,6 +1177,7 @@ void unprotect_external_mappings(MemState &mem) {
@@ -3197,7 +3283,7 @@ index f084408ee..2eb050231 100644
 +
  #endif
 diff --git a/vita3k/modules/SceAppUtil/SceAppUtil.cpp b/vita3k/modules/SceAppUtil/SceAppUtil.cpp
-index 3bdfd5314..20aa22e40 100644
+index 3bdfd53..20aa22e 100644
 --- a/vita3k/modules/SceAppUtil/SceAppUtil.cpp
 +++ b/vita3k/modules/SceAppUtil/SceAppUtil.cpp
 @@ -168,7 +168,10 @@ static bool is_addcont_exist(EmuEnvState &emuenv, const SceChar8 *path) {
@@ -3213,7 +3299,7 @@ index 3bdfd5314..20aa22e40 100644
      return fs::exists(drm_content_id_path, ec) && !fs::is_empty(drm_content_id_path, ec) && !ec;
  }
 diff --git a/vita3k/modules/SceAudioIn/SceAudioIn.cpp b/vita3k/modules/SceAudioIn/SceAudioIn.cpp
-index 0410ef393..e40447f9a 100644
+index 0410ef3..e40447f 100644
 --- a/vita3k/modules/SceAudioIn/SceAudioIn.cpp
 +++ b/vita3k/modules/SceAudioIn/SceAudioIn.cpp
 @@ -17,7 +17,9 @@
@@ -3276,7 +3362,7 @@ index 0410ef393..e40447f9a 100644
  }
  
 diff --git a/vita3k/modules/SceAvPlayer/SceAvPlayer.cpp b/vita3k/modules/SceAvPlayer/SceAvPlayer.cpp
-index b8bf2f36e..3800fe98e 100644
+index b8bf2f3..3800fe9 100644
 --- a/vita3k/modules/SceAvPlayer/SceAvPlayer.cpp
 +++ b/vita3k/modules/SceAvPlayer/SceAvPlayer.cpp
 @@ -19,6 +19,7 @@
@@ -3299,7 +3385,7 @@ index b8bf2f36e..3800fe98e 100644
          fs::create_directories(emuenv.cache_path);
  
 diff --git a/vita3k/modules/SceCtrl/SceCtrl.cpp b/vita3k/modules/SceCtrl/SceCtrl.cpp
-index 5d38f29c1..38128f9b4 100644
+index 5d38f29..38128f9 100644
 --- a/vita3k/modules/SceCtrl/SceCtrl.cpp
 +++ b/vita3k/modules/SceCtrl/SceCtrl.cpp
 @@ -193,6 +193,10 @@ EXPORT(int, sceCtrlSetActuator, int port, const SceCtrlActuator *pState) {
@@ -3322,7 +3408,7 @@ index 5d38f29c1..38128f9b4 100644
  
  EXPORT(int, sceCtrlSetAnalogStickCheckMode) {
 diff --git a/vita3k/modules/ScePower/ScePower.cpp b/vita3k/modules/ScePower/ScePower.cpp
-index 443f50903..1ac10618e 100644
+index 443f509..1ac1061 100644
 --- a/vita3k/modules/ScePower/ScePower.cpp
 +++ b/vita3k/modules/ScePower/ScePower.cpp
 @@ -20,7 +20,9 @@
@@ -3438,7 +3524,7 @@ index 443f50903..1ac10618e 100644
  
  EXPORT(int, scePowerIsRequest) {
 diff --git a/vita3k/motion/CMakeLists.txt b/vita3k/motion/CMakeLists.txt
-index ee9b5280e..ee8579dee 100644
+index ee9b528..ee8579d 100644
 --- a/vita3k/motion/CMakeLists.txt
 +++ b/vita3k/motion/CMakeLists.txt
 @@ -7,6 +7,9 @@ add_library(
@@ -3452,7 +3538,7 @@ index ee9b5280e..ee8579dee 100644
  if(ANDROID)
      target_link_libraries(motion PRIVATE android)
 diff --git a/vita3k/motion/src/motion.cpp b/vita3k/motion/src/motion.cpp
-index 9c68f8633..c88a2c65d 100644
+index 9c68f86..c88a2c6 100644
 --- a/vita3k/motion/src/motion.cpp
 +++ b/vita3k/motion/src/motion.cpp
 @@ -28,6 +28,9 @@
@@ -3535,7 +3621,7 @@ index 9c68f8633..c88a2c65d 100644
          state.motion_data.UpdateBasicOrientation();
          state.last_accel_timestamp = state.last_updated_accel_timestamp;
 diff --git a/vita3k/np/src/trophy/collection.cpp b/vita3k/np/src/trophy/collection.cpp
-index 4cb6c9ccd..918f3d151 100644
+index 4cb6c9c..918f3d1 100644
 --- a/vita3k/np/src/trophy/collection.cpp
 +++ b/vita3k/np/src/trophy/collection.cpp
 @@ -18,6 +18,7 @@
@@ -3556,7 +3642,7 @@ index 4cb6c9ccd..918f3d151 100644
  
  void initialize_locked_progress(Context &context) {
 diff --git a/vita3k/packages/include/packages/pkg.h b/vita3k/packages/include/packages/pkg.h
-index 11a12235d..aa994bf8f 100644
+index 11a1223..aa994bf 100644
 --- a/vita3k/packages/include/packages/pkg.h
 +++ b/vita3k/packages/include/packages/pkg.h
 @@ -83,4 +83,8 @@ struct PkgEntry {
@@ -3570,7 +3656,7 @@ index 11a12235d..aa994bf8f 100644
 +fs::path install_decrypt_folder(const fs::path &vita_fs_path, const fs::path &target);
 +bool decrypt_install_nonpdrm(EmuEnvState &emuenv, const fs::path &drmlicpath, const fs::path &title_path, const std::function<void(float)> &progress_callback = nullptr);
 diff --git a/vita3k/packages/src/pkg.cpp b/vita3k/packages/src/pkg.cpp
-index 3fae2ac99..884cee8dd 100644
+index 3fae2ac..884cee8 100644
 --- a/vita3k/packages/src/pkg.cpp
 +++ b/vita3k/packages/src/pkg.cpp
 @@ -20,6 +20,8 @@
@@ -3613,7 +3699,7 @@ index 3fae2ac99..884cee8dd 100644
      F00DEncryptorTypes f00d_enc_type = F00DEncryptorTypes::native;
      std::string f00d_arg = std::string();
 diff --git a/vita3k/regmgr/CMakeLists.txt b/vita3k/regmgr/CMakeLists.txt
-index 1b902523d..123298532 100644
+index 1b90252..1232985 100644
 --- a/vita3k/regmgr/CMakeLists.txt
 +++ b/vita3k/regmgr/CMakeLists.txt
 @@ -10,3 +10,4 @@ add_library(
@@ -3622,7 +3708,7 @@ index 1b902523d..123298532 100644
  target_link_libraries(regmgr PUBLIC util)
 +target_link_libraries(regmgr PRIVATE io)
 diff --git a/vita3k/regmgr/src/regmgr.cpp b/vita3k/regmgr/src/regmgr.cpp
-index c7f91d987..6e1cede21 100644
+index c7f91d9..6e1cede 100644
 --- a/vita3k/regmgr/src/regmgr.cpp
 +++ b/vita3k/regmgr/src/regmgr.cpp
 @@ -17,6 +17,7 @@
@@ -3644,7 +3730,7 @@ index c7f91d987..6e1cede21 100644
      if (!load_system_dreg(regmgr)) {
          LOG_WARN("Failed to load system.dreg, attempting to create it");
 diff --git a/vita3k/renderer/include/renderer/functions.h b/vita3k/renderer/include/renderer/functions.h
-index a77a3bc99..b239937de 100644
+index a77a3bc..b239937 100644
 --- a/vita3k/renderer/include/renderer/functions.h
 +++ b/vita3k/renderer/include/renderer/functions.h
 @@ -23,6 +23,11 @@
@@ -3702,7 +3788,7 @@ index a77a3bc99..b239937de 100644
  struct Context;
  class FrameHost;
 diff --git a/vita3k/renderer/include/renderer/state.h b/vita3k/renderer/include/renderer/state.h
-index 6424291e6..1647a3e18 100644
+index 6424291..1647a3e 100644
 --- a/vita3k/renderer/include/renderer/state.h
 +++ b/vita3k/renderer/include/renderer/state.h
 @@ -223,7 +223,7 @@ struct State {
@@ -3715,7 +3801,7 @@ index 6424291e6..1647a3e18 100644
          return false;
      }
 diff --git a/vita3k/renderer/include/renderer/vulkan/screen_renderer.h b/vita3k/renderer/include/renderer/vulkan/screen_renderer.h
-index 39550c59c..6844709ad 100644
+index 39550c5..6844709 100644
 --- a/vita3k/renderer/include/renderer/vulkan/screen_renderer.h
 +++ b/vita3k/renderer/include/renderer/vulkan/screen_renderer.h
 @@ -30,7 +30,7 @@ namespace renderer::vulkan {
@@ -3728,7 +3814,7 @@ index 39550c59c..6844709ad 100644
  #endif
  
 diff --git a/vita3k/renderer/include/renderer/vulkan/state.h b/vita3k/renderer/include/renderer/vulkan/state.h
-index fb517e071..58e7618f8 100644
+index fb517e0..58e7618 100644
 --- a/vita3k/renderer/include/renderer/vulkan/state.h
 +++ b/vita3k/renderer/include/renderer/vulkan/state.h
 @@ -106,7 +106,7 @@ struct VKState : public renderer::State {
@@ -3779,7 +3865,7 @@ index fb517e071..58e7618f8 100644
      void set_turbo_mode(bool set) override;
      void cleanup_failed_create();
 diff --git a/vita3k/renderer/include/renderer/vulkan/surface_cache.h b/vita3k/renderer/include/renderer/vulkan/surface_cache.h
-index 8e2dcf8bd..2a9d50f14 100644
+index 8e2dcf8..2a9d50f 100644
 --- a/vita3k/renderer/include/renderer/vulkan/surface_cache.h
 +++ b/vita3k/renderer/include/renderer/vulkan/surface_cache.h
 @@ -486,7 +486,8 @@ public:
@@ -3793,7 +3879,7 @@ index 8e2dcf8bd..2a9d50f14 100644
      // Dump an rgba8 frame with the given properties to the returned vector
      // if this function fails, the vector will be empty
 diff --git a/vita3k/renderer/src/creation.cpp b/vita3k/renderer/src/creation.cpp
-index b379faf06..b775c50b7 100644
+index b379faf..b775c50 100644
 --- a/vita3k/renderer/src/creation.cpp
 +++ b/vita3k/renderer/src/creation.cpp
 @@ -458,7 +458,7 @@ bool init(FrameHost &frame, std::unique_ptr<State> &state, Backend backend, cons
@@ -3806,7 +3892,7 @@ index b379faf06..b775c50b7 100644
                  return false;
              LOG_WARN("Custom driver {} could not create the swapchain on this device. This session runs on the system driver (the driver setting is unchanged)", config.current_config.custom_driver_name);
 diff --git a/vita3k/renderer/src/gl/renderer.cpp b/vita3k/renderer/src/gl/renderer.cpp
-index 6a0134428..2e8c6e7d9 100644
+index 6a01344..2e8c6e7 100644
 --- a/vita3k/renderer/src/gl/renderer.cpp
 +++ b/vita3k/renderer/src/gl/renderer.cpp
 @@ -174,7 +174,7 @@ bool create(std::unique_ptr<State> &state, const Config &config) {
@@ -3837,7 +3923,7 @@ index 6a0134428..2e8c6e7d9 100644
                  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R + i, standard_swizzle[i]);
              }
 diff --git a/vita3k/renderer/src/texture/replacement.cpp b/vita3k/renderer/src/texture/replacement.cpp
-index 52cb2a7b2..eb7092336 100644
+index 52cb2a7..eb70923 100644
 --- a/vita3k/renderer/src/texture/replacement.cpp
 +++ b/vita3k/renderer/src/texture/replacement.cpp
 @@ -29,7 +29,7 @@
@@ -3859,7 +3945,7 @@ index 52cb2a7b2..eb7092336 100644
              SDL_ShowAndroidToast("BCn textures are not supported by this device!", 1, -1, 0, 0);
  #endif
 diff --git a/vita3k/renderer/src/vulkan/context.cpp b/vita3k/renderer/src/vulkan/context.cpp
-index a5566fd48..32a500195 100644
+index a5566fd..32a5001 100644
 --- a/vita3k/renderer/src/vulkan/context.cpp
 +++ b/vita3k/renderer/src/vulkan/context.cpp
 @@ -816,7 +816,11 @@ void VKContext::stop_recording(const SceGxmNotification &notif1, const SceGxmNot
@@ -3875,7 +3961,7 @@ index a5566fd48..32a500195 100644
      state.frame().rendered_fences.push_back(fence);
      state.submit_serial++; // seq-248
 diff --git a/vita3k/renderer/src/vulkan/creation.cpp b/vita3k/renderer/src/vulkan/creation.cpp
-index 7b5cf4255..b3e22b1b4 100644
+index 7b5cf42..b3e22b1 100644
 --- a/vita3k/renderer/src/vulkan/creation.cpp
 +++ b/vita3k/renderer/src/vulkan/creation.cpp
 @@ -203,7 +203,13 @@ VKRenderTarget::VKRenderTarget(VKState &state, const SceGxmRenderTargetParams &p
@@ -3893,7 +3979,7 @@ index 7b5cf4255..b3e22b1b4 100644
      constexpr uint16_t SCE_GXM_MAX_SCENES_PER_RENDERTARGET = 8;
      // hopefully this will always be enough
 diff --git a/vita3k/renderer/src/vulkan/overlay_renderer.cpp b/vita3k/renderer/src/vulkan/overlay_renderer.cpp
-index bcec687de..202045d86 100644
+index bcec687..202045d 100644
 --- a/vita3k/renderer/src/vulkan/overlay_renderer.cpp
 +++ b/vita3k/renderer/src/vulkan/overlay_renderer.cpp
 @@ -127,7 +127,13 @@ bool OverlayRenderer::init(VKState &state) {
@@ -3925,7 +4011,7 @@ index bcec687de..202045d86 100644
      }
  
 diff --git a/vita3k/renderer/src/vulkan/pipeline_cache.cpp b/vita3k/renderer/src/vulkan/pipeline_cache.cpp
-index fae02c4e5..b5c2bf032 100644
+index fae02c4..b5c2bf0 100644
 --- a/vita3k/renderer/src/vulkan/pipeline_cache.cpp
 +++ b/vita3k/renderer/src/vulkan/pipeline_cache.cpp
 @@ -44,7 +44,11 @@
@@ -3953,7 +4039,7 @@ index fae02c4e5..b5c2bf032 100644
      if (nb_logical_threads > 12)
          nb_worker_threads = 6;
 diff --git a/vita3k/renderer/src/vulkan/renderer.cpp b/vita3k/renderer/src/vulkan/renderer.cpp
-index 3f175569f..5f0766e02 100644
+index 3f17556..5f0766e 100644
 --- a/vita3k/renderer/src/vulkan/renderer.cpp
 +++ b/vita3k/renderer/src/vulkan/renderer.cpp
 @@ -15,7 +15,7 @@
@@ -4631,7 +4717,7 @@ index 3f175569f..5f0766e02 100644
      screen_renderer.cleanup();
  
 diff --git a/vita3k/renderer/src/vulkan/screen_renderer.cpp b/vita3k/renderer/src/vulkan/screen_renderer.cpp
-index 40baaade6..4aae5011a 100644
+index 40baaad..4aae501 100644
 --- a/vita3k/renderer/src/vulkan/screen_renderer.cpp
 +++ b/vita3k/renderer/src/vulkan/screen_renderer.cpp
 @@ -41,7 +41,7 @@
@@ -4757,7 +4843,7 @@ index 40baaade6..4aae5011a 100644
      if (--surface_check_countdown > 0)
          return false;
 diff --git a/vita3k/renderer/src/vulkan/surface_cache.cpp b/vita3k/renderer/src/vulkan/surface_cache.cpp
-index 7c4eb5408..01b61255e 100644
+index 7c4eb54..01b6125 100644
 --- a/vita3k/renderer/src/vulkan/surface_cache.cpp
 +++ b/vita3k/renderer/src/vulkan/surface_cache.cpp
 @@ -1925,7 +1925,11 @@ bool VKSurfaceCache::try_transfer_depth_gpu(Address src_address, Address dst_add
@@ -4845,7 +4931,7 @@ index 7c4eb5408..01b61255e 100644
      // on non-coherent staging memory the CPU would read stale data without an explicit invalidate
      const vk::MemoryPropertyFlags dump_mem_props = state.allocator.getAllocationMemoryProperties(temp_buff.allocation);
 diff --git a/vita3k/renderer/src/vulkan/texture.cpp b/vita3k/renderer/src/vulkan/texture.cpp
-index 2f4c50086..db64146ed 100644
+index 2f4c500..db64146 100644
 --- a/vita3k/renderer/src/vulkan/texture.cpp
 +++ b/vita3k/renderer/src/vulkan/texture.cpp
 @@ -375,7 +375,11 @@ void VKTextureCache::prepare_staging_buffer(bool is_configure) {
@@ -4861,7 +4947,7 @@ index 2f4c50086..db64146ed 100644
  
              auto result = state.device.waitForFences(current_fence, VK_TRUE, std::numeric_limits<uint64_t>::max());
 diff --git a/vita3k/touch/CMakeLists.txt b/vita3k/touch/CMakeLists.txt
-index 0e5257229..f85f499d3 100644
+index 0e52572..f85f499 100644
 --- a/vita3k/touch/CMakeLists.txt
 +++ b/vita3k/touch/CMakeLists.txt
 @@ -10,6 +10,9 @@ add_library(
@@ -4875,7 +4961,7 @@ index 0e5257229..f85f499d3 100644
  	target_link_libraries(touch PRIVATE android)
  endif()
 diff --git a/vita3k/touch/src/touch.cpp b/vita3k/touch/src/touch.cpp
-index 5a8cf4c97..012762eac 100644
+index 5a8cf4c..012762e 100644
 --- a/vita3k/touch/src/touch.cpp
 +++ b/vita3k/touch/src/touch.cpp
 @@ -29,6 +29,10 @@
@@ -4942,7 +5028,7 @@ index 5a8cf4c97..012762eac 100644
      constexpr bool on_android = true;
 diff --git a/vita3k/util/include/util/fork_build.h b/vita3k/util/include/util/fork_build.h
 new file mode 100644
-index 000000000..23cefdb31
+index 0000000..23cefdb
 --- /dev/null
 +++ b/vita3k/util/include/util/fork_build.h
 @@ -0,0 +1,6 @@
@@ -4953,7 +5039,7 @@ index 000000000..23cefdb31
 +#define FORK_BUILD_SEQ 0
 +#define FORK_BUILD_CHANGES "Omega libretro build"
 diff --git a/vita3k/util/include/util/fs.h b/vita3k/util/include/util/fs.h
-index 9f0bff75b..2f51f60e3 100644
+index 9f0bff7..2f51f60 100644
 --- a/vita3k/util/include/util/fs.h
 +++ b/vita3k/util/include/util/fs.h
 @@ -31,6 +31,11 @@ namespace fs = boost::filesystem;
@@ -4969,7 +5055,7 @@ index 9f0bff75b..2f51f60e3 100644
  #define FOPEN(filename, params) fopen(filename, params)
  #endif
 diff --git a/vita3k/util/include/util/vector_utils.h b/vita3k/util/include/util/vector_utils.h
-index e9ca88cb9..8721757cd 100644
+index e9ca88c..8721757 100644
 --- a/vita3k/util/include/util/vector_utils.h
 +++ b/vita3k/util/include/util/vector_utils.h
 @@ -32,14 +32,17 @@ namespace vector_utils {
@@ -4995,7 +5081,7 @@ index e9ca88cb9..8721757cd 100644
  }
  
 diff --git a/vita3k/util/src/fs_utils.cpp b/vita3k/util/src/fs_utils.cpp
-index b2f8196db..0c0ae1b1c 100644
+index b2f8196..0c0ae1b 100644
 --- a/vita3k/util/src/fs_utils.cpp
 +++ b/vita3k/util/src/fs_utils.cpp
 @@ -15,11 +15,19 @@
@@ -5072,7 +5158,7 @@ index b2f8196db..0c0ae1b1c 100644
 +}
 +#endif
 diff --git a/vita3k/util/src/string_utils.cpp b/vita3k/util/src/string_utils.cpp
-index eb14d9009..50097f7fe 100644
+index eb14d90..50097f7 100644
 --- a/vita3k/util/src/string_utils.cpp
 +++ b/vita3k/util/src/string_utils.cpp
 @@ -38,12 +38,13 @@ std::string wide_to_utf(const std::wstring &str) {
@@ -5096,7 +5182,7 @@ index eb14d9009..50097f7fe 100644
  
  std::string remove_special_chars(std::string str) {
 diff --git a/vita3k/vkutil/include/vkutil/vkutil.h b/vita3k/vkutil/include/vkutil/vkutil.h
-index e3cfc46f6..21ee36742 100644
+index e3cfc46..21ee367 100644
 --- a/vita3k/vkutil/include/vkutil/vkutil.h
 +++ b/vita3k/vkutil/include/vkutil/vkutil.h
 @@ -17,7 +17,11 @@
@@ -5113,7 +5199,7 @@ index e3cfc46f6..21ee36742 100644
  #elif defined(__APPLE__)
  #define VK_ENABLE_BETA_EXTENSIONS
 diff --git a/vita3k/vkutil/src/vkutil.cpp b/vita3k/vkutil/src/vkutil.cpp
-index d5558ad17..d497493c4 100644
+index d5558ad..d497493 100644
 --- a/vita3k/vkutil/src/vkutil.cpp
 +++ b/vita3k/vkutil/src/vkutil.cpp
 @@ -21,6 +21,7 @@
