@@ -1,0 +1,88 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+index 1bf54c8..e2a05c3 100644
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -89,6 +89,8 @@
+ #include "pcsx2/PerformanceMetrics.h"
+ #include "pcsx2/SaveState.h"
+ #include "pcsx2/Memory.h"
++#include "pcsx2/SIO/Memcard/MemoryCardFile.h"
++#include "pcsx2/SIO/Memcard/MemoryCardFolder.h"
+ #include "pcsx2/SIO/Pad/Pad.h"
+ #include "pcsx2/SIO/Pad/PadBase.h"
+ #include "pcsx2/SIO/Pad/PadDualshock2.h"
+@@ -199,6 +201,54 @@ static void FallbackLog(enum retro_log_level level, const char* fmt, ...)
+ // Settings + lifecycle
+ //////////////////////////////////////////////////////////////////////////
+ 
++// Moves the old shared file card (Mcd001.ps2) into the folder card the first
++// time, the way pcsx2-qt's MemoryCardConvertWorker does: a simulated pass to
++// catch a broken card before anything is written, then the real one. The file
++// is kept as Mcd001.ps2.bak.
++static void PrepareFolderMemoryCard()
++{
++	const std::string folder = Path::Combine(EmuFolders::MemoryCards, "Mcd001");
++	if (FileSystem::DirectoryExists(folder.c_str()))
++		return;
++
++	const std::string file = Path::Combine(EmuFolders::MemoryCards, "Mcd001.ps2");
++	if (FileSystem::FileExists(file.c_str()))
++	{
++		std::optional<std::vector<u8>> data = FileSystem::ReadBinaryFile(file.c_str());
++		if (data.has_value() && !data->empty() && data->size() % FolderMemoryCard::PageSizeRaw == 0)
++		{
++			Pcsx2Config::McdOptions config;
++			config.Enabled = true;
++			config.Type = MemoryCardType::Folder;
++			FolderMemoryCard card;
++			for (int pass = 0; pass < 2; pass++)
++			{
++				const bool simulate = pass == 0;
++				card.Open(folder, config, 0, false, "", simulate);
++				for (size_t address = 0; address < data->size(); address += FolderMemoryCard::PageSizeRaw)
++					card.Save(data->data() + address, static_cast<u32>(address), FolderMemoryCard::PageSizeRaw);
++				card.Close();
++			}
++			if (data->size() != FolderMemoryCard::TotalSizeRaw)
++			{
++				card.Open(folder, config, 0, false, "", false);
++				card.SetSizeInMB(8);
++				card.Close();
++			}
++			const std::string backup = file + ".bak";
++			if (FileSystem::RenamePath(file.c_str(), backup.c_str()))
++				Console.WriteLnFmt("Memory card {} moved into folder card {}", file, folder);
++		}
++		else
++		{
++			Console.ErrorFmt("Memory card {} could not be read, starting an empty folder card", file);
++		}
++	}
++
++	if (!FileSystem::DirectoryExists(folder.c_str()))
++		FileMcd_CreateNewCard("Mcd001", MemoryCardType::Folder, MemoryCardFileType::Unknown);
++}
++
+ bool LibretroCore::InitializeConfig()
+ {
+ 	// Everything (resources, bios, memcards, cache, ini) lives under
+@@ -278,6 +328,11 @@ bool LibretroCore::InitializeConfig()
+ 		// Pad::LoadConfig keeps tap slots disconnected while the tap is off.
+ 		for (u32 i = 0; i < Pad::NUM_CONTROLLER_PORTS; i++)
+ 			s_base_settings->SetStringValue(Pad::GetConfigSection(i).c_str(), "Type", "DualShock2");
++		// One folder memory card: saves are filtered to the running game's serial
++		// and the card only takes the space of the saves on it.
++		s_base_settings->SetBoolValue("MemoryCards", "Slot1_Enable", true);
++		s_base_settings->SetStringValue("MemoryCards", "Slot1_Filename", "Mcd001");
++		s_base_settings->SetBoolValue("MemoryCards", "Slot2_Enable", false);
+ 	}
+ 
+ 	Error save_error;
+@@ -285,6 +340,7 @@ bool LibretroCore::InitializeConfig()
+ 		Console.ErrorFmt("Failed to save config: {}", save_error.GetDescription());
+ 
+ 	VMManager::Internal::LoadStartupSettings();
++	PrepareFolderMemoryCard();
+ 	return true;
+ }
+ 

@@ -100,7 +100,10 @@ import com.sinjunyoung.omega.ui.shader.ShaderScreen
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.sinjunyoung.omega.ui.common.BusyCircle
@@ -694,10 +697,18 @@ private suspend fun startGame(
     var attached = false
     try {
         onState(GameUiState.Loading)
-        val loaded = withContext(Dispatchers.IO) {
-            val playable = RomPreparer(paths).prepare(rom)
-            core.load(playable, systemDir, paths.saves, options)
+        val playable = withContext(Dispatchers.IO) { RomPreparer(paths).prepare(rom) }
+        val job = currentCoroutineContext()[Job]
+        val loaded = CoreLifecycle.call {
+            val ok = core.load(playable, systemDir, paths.saves, options)
+            if (ok && job?.isActive == false) {
+                core.unload()
+                false
+            } else {
+                ok
+            }
         }
+        currentCoroutineContext().ensureActive()
         val info = core.videoInfo
         if (!loaded || info == null) {
             return GameUiState.Failed(GameFailure.LoadFailed, rom.file.name)
@@ -707,7 +718,7 @@ private suspend fun startGame(
         return GameUiState.Running(info)
     } finally {
         if (!attached) {
-            core.unload()
+            CoreLifecycle.run { core.unload() }
         }
     }
 }

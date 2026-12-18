@@ -31,10 +31,14 @@ class LibretroCore(
         if (!LibretroNative.loadCore(coreFile.path, systemDirectory.absolutePath, saveDirectory.absolutePath)) {
             return false
         }
+        owner = this
         options.forEach { (key, value) -> LibretroNative.setOption(key, value) }
         val sram = File(saveDirectory, "${rom.nameWithoutExtension}.srm")
         if (!LibretroNative.loadGame(rom.absolutePath, sram.absolutePath)) {
-            LibretroNative.unload()
+            if (owner === this) {
+                owner = null
+                LibretroNative.unload()
+            }
             return false
         }
         val info = LibretroNative.getAvInfo()
@@ -250,8 +254,16 @@ class LibretroCore(
     override fun unload() {
         if (loaded) {
             loaded = false
-            LibretroNative.unload()
+            if (owner === this) {
+                owner = null
+                LibretroNative.unload()
+            }
         }
         pendingSurface = null
+    }
+
+    companion object {
+        @Volatile
+        private var owner: LibretroCore? = null
     }
 }

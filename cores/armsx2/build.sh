@@ -24,6 +24,7 @@ git -C "$source_dir" checkout -q --force FETCH_HEAD
 git -C "$source_dir" apply "$here/microvu-shutdown-once.patch"
 git -C "$source_dir" apply "$here/vm-shutdown-on-unload.patch"
 git -C "$source_dir" apply "$here/fast-forward-limiter.patch"
+git -C "$source_dir" apply "$here/folder-memory-card.patch"
 
 ndk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/$ndk_version"
 if [ ! -d "$ndk" ]; then
