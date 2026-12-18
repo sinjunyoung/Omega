@@ -20,6 +20,14 @@ object VitaContent {
     private val OVERLAY_FOLDERS = listOf("patch", "addcont", "repatch", "readdcont")
     private const val PARAM_LIMIT = 64 * 1024
     private const val ICON_LIMIT = 1024 * 1024
+    private const val PFS_LIMIT = 64 * 1024 * 1024
+    private const val FILES_DB = "sce_pfs/files.db"
+    private const val UNICV_DB = "sce_pfs/unicv.db"
+    private const val WORK_BIN = "sce_sys/package/work.bin"
+    private val PNG = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 0x0D, 0x0A, 0x1A, 0x0A)
+
+    /** Folders laid over the game, the top one first: rePatch over the update (patch) over the game itself. */
+    private val OVERLAY_ICON_ORDER = listOf("repatch", "patch")
     private const val PKG_MAGIC = 0x7F504B47
     private const val PKG_HEADER = 0xC0L
     private const val PKG_VITA_GAME = 0x15
@@ -102,20 +110,61 @@ object VitaContent {
         if (sfo.isEmpty()) {
             return null
         }
-        val icon = runCatching {
-            if (folder) {
-                sceSys(file, "icon0.png")?.takeIf { it.length() <= ICON_LIMIT }?.let(RomFiles::readBytes)
-            } else {
-                ZipNames.readEntry(file, ICON_LIMIT) { isGameEntry(it, ICON) }
-                    ?: ZipNames.readEntry(file, ICON_LIMIT) { it.replace('\\', '/').lowercase().endsWith(ICON) }
-            }
-        }.onFailure { Log.w(TAG, "${file.name}: cannot read icon0.png", it) }
+        val titleId = sfo["TITLE_ID"]?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        val icon = runCatching { if (folder) folderIcon(file, titleId) else archiveIcon(file, titleId) }
+            .onFailure { Log.w(TAG, "${file.name}: cannot read icon0.png", it) }
             .getOrNull()
         if (icon == null) {
-            Log.w(TAG, "${file.name}: no icon0.png read (missing, over ${ICON_LIMIT / 1024} KiB or stored in a way that cannot be read)")
+            Log.w(TAG, "${file.name}: no icon0.png read (missing, over ${ICON_LIMIT / 1024} KiB, or encrypted with no license or PFS to decrypt it)")
         }
-        return Info(sfo["TITLE_ID"]?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }, sfo["TITLE"]?.trim()?.takeIf { it.isNotEmpty() }, icon)
+        return Info(titleId, sfo["TITLE"]?.trim()?.takeIf { it.isNotEmpty() }, icon)
     }
+
+    /**
+     * The icon the console shows: rePatch's over the update's over the game's, as Vita3K lays them over each other.
+     * A folder's icon0.png is used only when it is a PNG; the game's (and an update's) is usually encrypted in its
+     * PFS and is then decrypted with that folder's sce_pfs and work.bin.
+     */
+    private fun archiveIcon(file: File, titleId: String?): ByteArray? {
+        val lower = ZipNames.read(file).map { it.replace('\\', '/').lowercase() }
+        val game = lower.firstOrNull { isGameEntry(it, PARAM) } ?: lower.firstOrNull { it.endsWith(PARAM) } ?: return null
+        val folders = OVERLAY_ICON_ORDER.mapNotNull { overlay ->
+            val found = lower.filter { "/$it".contains("/$overlay/") && it.endsWith(ICON) }
+            (found.firstOrNull { titleId != null && it.contains("/${titleId.lowercase()}/") } ?: found.firstOrNull())?.removeSuffix(ICON)
+        } + game.removeSuffix(PARAM)
+        fun entry(path: String, limit: Int): ByteArray? = ZipNames.readEntry(file, limit) { it.replace('\\', '/').lowercase() == path }
+        return folders.firstNotNullOfOrNull { prefix ->
+            pfsIcon(entry(prefix + ICON, ICON_LIMIT)) { entry(prefix + it, PFS_LIMIT) }
+        }
+    }
+
+    private fun folderIcon(eboot: File, titleId: String?): ByteArray? {
+        val game = eboot.parentFile ?: return null
+        val root = game.parentFile?.parentFile
+        val folders = OVERLAY_ICON_ORDER.mapNotNull { overlay -> root?.let { child(it, overlay) }?.let { child(it, titleId ?: game.name) } } + game
+        return folders.firstNotNullOfOrNull { dir ->
+            pfsIcon(path(dir, ICON)?.takeIf { it.length() <= ICON_LIMIT }?.let(RomFiles::readBytes)) { name ->
+                path(dir, name)?.takeIf { it.length() <= PFS_LIMIT }?.let(RomFiles::readBytes)
+            }
+        }
+    }
+
+    /** icon0.png as it is when it is a PNG, else decrypted out of the PFS whose files `read` gives (VitaPfs). */
+    private fun pfsIcon(icon: ByteArray?, read: (String) -> ByteArray?): ByteArray? {
+        if (icon == null || isPng(icon)) {
+            return icon
+        }
+        val filesDb = read(FILES_DB) ?: return null
+        val unicvDb = read(UNICV_DB) ?: return null
+        val workBin = read(WORK_BIN) ?: return null
+        return VitaPfs.decrypt(icon, filesDb, unicvDb, workBin)?.takeIf(::isPng)
+    }
+
+    private fun isPng(data: ByteArray): Boolean = data.size >= PNG.size && PNG.indices.all { data[it] == PNG[it] }
+
+    private fun child(dir: File, name: String): File? = dir.listFiles()?.firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    private fun path(dir: File, relative: String): File? = relative.split('/').fold(dir as File?) { at, name -> at?.let { child(it, name) } }?.takeIf { it.isFile }
 
     private fun paramOf(eboot: File): File? = sceSys(eboot, "param.sfo")
 
