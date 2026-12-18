@@ -37,6 +37,7 @@ SYSTEMS = {
     "DC": ("Sega - Dreamcast", "Sega_-_Dreamcast"),
     "GC": ("Nintendo - GameCube", "Nintendo_-_GameCube"),
     "WII": ("Nintendo - Wii", "Nintendo_-_Wii"),
+    "XBOX": ("Microsoft - Xbox", "Microsoft_-_Xbox"),
 }
 REDUMP_FILES = {"PS2": "redump_ps2.csv", "SEGACD": "redump_mcd.csv", "SATURN": "redump_ss.csv", "DC": "redump_dc.csv", "GC": "redump_gc.csv", "WII": "redump_wii.csv"}
 NINTENDO_DISC = {"GC", "WII"}
@@ -303,7 +304,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "XBOX": "ko_titles_xbox.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
 
 
 def load_title_file(path):

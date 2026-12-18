@@ -23,6 +23,7 @@ PLATFORMS = {
     "Nintendo Wii": "WII",
     "Sega Naomi": "NAOMI",
     "Sega Naomi 2": "NAOMI2",
+    "Microsoft Xbox": "XBOX",
     "Arcade": "ARCADE",
 }
 SKIP = {"GameImage", "Emulator", "EmulatorPlatform", "GameController", "PlatformAlternateName"}
