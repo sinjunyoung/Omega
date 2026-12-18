@@ -40,6 +40,7 @@ object ThemeSettings {
     private const val KEY_ASPECT_RATIO = "esde_aspect_ratio"
     private const val KEY_LANGUAGE = "esde_language"
     private const val KEY_TRANSITIONS = "esde_transitions"
+    private const val KEY_NAVIGATION_SOUNDS = "esde_navigation_sounds"
 
     var mode by mutableStateOf(ThemeMode.Dark)
         private set
@@ -48,6 +49,10 @@ object ThemeSettings {
         private set
 
     var esdeChoices by mutableStateOf(ThemeChoices())
+        private set
+
+    /** ES-DE's NavigationSounds setting, on by default as there. */
+    var navigationSounds by mutableStateOf(true)
         private set
 
     val dark: Boolean get() = esde != null || mode == ThemeMode.Dark
@@ -65,6 +70,12 @@ object ThemeSettings {
             language = preferences.getString(KEY_LANGUAGE, null) ?: "automatic",
             transitions = preferences.getString(KEY_TRANSITIONS, null) ?: "automatic",
         )
+        navigationSounds = preferences.getBoolean(KEY_NAVIGATION_SOUNDS, true)
+    }
+
+    fun updateNavigationSounds(context: Context, on: Boolean) {
+        navigationSounds = on
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(KEY_NAVIGATION_SOUNDS, on).apply()
     }
 
     fun update(context: Context, value: ThemeMode) {

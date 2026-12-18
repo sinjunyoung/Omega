@@ -124,18 +124,29 @@ fun EsdeGamelistView(
     val grid = remember(data) { (primary as? GamelistPrimary.Grid)?.let { GridLayout(it.config, games.size) } }
     val list = remember(data) {
         when (primary) {
-            is GamelistPrimary.TextList -> ListMotion(scope, games.size, initialIndex, ScrollRepeater.Quick, null) { games.getOrNull(it)?.let(currentOnCursor) }
-            is GamelistPrimary.Grid -> ListMotion(scope, games.size, initialIndex, ScrollRepeater.Slow, grid) { games.getOrNull(it)?.let(currentOnCursor) }
+            // TextListComponent::onScroll leaves a scroll sound that's still playing alone while scrolling; the others restart it.
+            is GamelistPrimary.TextList -> ListMotion(
+                scope, games.size, initialIndex, ScrollRepeater.Quick, null,
+                onCursor = { games.getOrNull(it)?.let(currentOnCursor) },
+                onScroll = { scrolling -> NavigationSounds.play(NavSound.SCROLL, skipIfPlaying = scrolling) },
+            )
+            is GamelistPrimary.Grid -> ListMotion(
+                scope, games.size, initialIndex, ScrollRepeater.Slow, grid,
+                onCursor = { games.getOrNull(it)?.let(currentOnCursor) },
+                onScroll = { NavigationSounds.play(NavSound.SCROLL) },
+            )
             is GamelistPrimary.Carousel -> null
         }
     }
     val carousel = remember(data) {
         (primary as? GamelistPrimary.Carousel)?.let { config ->
-            CarouselMotion(scope, games.size, config.config.instantItemTransitions, TransitionAnimation.INSTANT, config.config.fastScrolling) { index ->
-                games.getOrNull(index)?.let(currentOnCursor)
-            }.also { motion ->
+            CarouselMotion(
+                scope, games.size, config.config.instantItemTransitions, TransitionAnimation.INSTANT, config.config.fastScrolling,
+                onCursor = { index -> games.getOrNull(index)?.let(currentOnCursor) },
+                onScroll = { NavigationSounds.play(NavSound.SCROLL) },
+            ).also { motion ->
                 if (initialIndex != 0) {
-                    motion.drag(initialIndex.toFloat())
+                    motion.drag(initialIndex.toFloat(), sound = false)
                 }
             }
         }

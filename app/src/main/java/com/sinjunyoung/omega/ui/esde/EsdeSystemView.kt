@@ -56,9 +56,13 @@ fun EsdeSystemView(
     val pages = data.pages
     val currentOnCursor by rememberUpdatedState(onCursor)
     val motion = remember(data) {
-        CarouselMotion(scope, pages.size, config.instantItemTransitions, data.transition, config.fastScrolling) { currentOnCursor(it) }.also { motion ->
+        CarouselMotion(
+            scope, pages.size, config.instantItemTransitions, data.transition, config.fastScrolling,
+            onCursor = { currentOnCursor(it) },
+            onScroll = { NavigationSounds.play(NavSound.SYSTEMBROWSE) },
+        ).also { motion ->
             if (initialCursor in pages.indices && initialCursor != 0) {
-                motion.drag(initialCursor.toFloat())
+                motion.drag(initialCursor.toFloat(), sound = false)
             }
         }
     }

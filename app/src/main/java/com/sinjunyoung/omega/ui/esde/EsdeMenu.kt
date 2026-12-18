@@ -52,6 +52,7 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
     val dark = stringResource(R.string.theme_dark)
     val light = stringResource(R.string.theme_light)
     val themeLabel = stringResource(R.string.esde_menu_theme)
+    val soundsLabel = stringResource(R.string.esde_menu_navigation_sounds)
     val variantLabel = variant?.let { stringResource(R.string.esde_menu_variant, label(it.labels, it.name, language)) }
     val schemeLabel = scheme?.let { stringResource(R.string.esde_menu_color_scheme, label(it.labels, it.name, language)) }
     val checkFormat = stringResource(R.string.esde_selected)
@@ -133,6 +134,12 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
                 add(MenuAction(themeLabel) { open(EsdeMenuPage.Themes) })
                 if (variantLabel != null && variants.size > 1) add(MenuAction(variantLabel) { open(EsdeMenuPage.Variants) })
                 if (schemeLabel != null && schemes.size > 1) add(MenuAction(schemeLabel) { open(EsdeMenuPage.ColorSchemes) })
+                add(
+                    MenuAction(selected(soundsLabel, ThemeSettings.navigationSounds)) {
+                        ThemeSettings.updateNavigationSounds(context, !ThemeSettings.navigationSounds)
+                        open(EsdeMenuPage.Theme)
+                    },
+                )
             },
             onBack = back,
             onDismiss = close,

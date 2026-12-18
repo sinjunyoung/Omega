@@ -1,0 +1,150 @@
+package com.sinjunyoung.omega.ui.esde
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.SystemClock
+import android.util.Log
+import com.sinjunyoung.omega.esde.ThemeData
+import com.sinjunyoung.omega.esde.WavInfo
+import com.sinjunyoung.omega.ui.theme.ThemeSettings
+import java.io.File
+import java.io.FileNotFoundException
+
+/** ES-DE's navigation sounds, in the order of NavigationSoundsID; the name is the theme's `<sound name>` and the fallback file. */
+enum class NavSound(val file: String) {
+    SYSTEMBROWSE("systembrowse"),
+    QUICKSYSSELECT("quicksysselect"),
+    SELECT("select"),
+    BACK("back"),
+    SCROLL("scroll"),
+    FAVORITE("favorite"),
+    LAUNCH("launch"),
+}
+
+/**
+ * ES-DE's NavigationSounds: one set for the whole app, taken from the `all` view of the first system theme that has one
+ * (ViewController::preload), each missing sound or file falling back to ES-DE's own wav. Kept for the app's life so the
+ * launch sound plays on into the game. Playing a sound that's still playing starts it over, as Sound::play does.
+ */
+object NavigationSounds {
+    private const val TAG = "OmegaTheme"
+    private const val ASSETS = "esde/sounds"
+
+    private var pool: SoundPool? = null
+    private var sources: List<String>? = null
+    private val samples = IntArray(NavSound.entries.size)
+    private val ready = BooleanArray(NavSound.entries.size)
+    private val lengths = LongArray(NavSound.entries.size)
+    private val streams = IntArray(NavSound.entries.size)
+    private val started = LongArray(NavSound.entries.size)
+
+    /** The theme file for each sound, or null for ES-DE's own; null [theme] means the theme has no `all` view anywhere. */
+    fun themePaths(theme: ThemeData?): List<String?> = NavSound.entries.map { sound ->
+        theme?.element("all", "sound_${sound.file}", "sound")?.path("path")?.takeIf { !it.startsWith(":") && File(it).isFile }
+    }
+
+    /** Loads the set unless it's the one already loaded; reads files, so call it off the main thread. */
+    @Synchronized
+    fun load(context: Context, paths: List<String?>) {
+        val app = context.applicationContext
+        val keys = NavSound.entries.mapIndexed { index, sound -> paths.getOrNull(index) ?: ":${sound.file}" }
+        if (keys == sources) {
+            return
+        }
+        pool?.release()
+        ready.fill(false)
+        streams.fill(0)
+        val created = SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .build()
+        created.setOnLoadCompleteListener { soundPool, sampleId, status ->
+            synchronized(this) {
+                if (soundPool !== pool) {
+                    return@synchronized
+                }
+                val index = samples.indexOf(sampleId)
+                if (index >= 0) {
+                    ready[index] = status == 0
+                    if (status != 0) {
+                        Log.w(TAG, "Navigation sound ${keys[index]} failed to load")
+                    }
+                }
+            }
+        }
+        pool = created
+        sources = keys
+        NavSound.entries.forEachIndexed { index, sound ->
+            val path = paths.getOrNull(index)
+            val loaded = path?.let { loadFile(created, it) } ?: loadBundled(app, created, sound)
+            samples[index] = loaded?.first ?: 0
+            lengths[index] = loaded?.second ?: 0L
+        }
+    }
+
+    /** Sound::play; [skipIfPlaying] is the textlist's held-key case, where a sound still playing isn't started over. */
+    fun play(sound: NavSound, skipIfPlaying: Boolean = false) {
+        if (!ThemeSettings.navigationSounds) {
+            return
+        }
+        synchronized(this) {
+            val soundPool = pool ?: return
+            val index = sound.ordinal
+            if (!ready[index]) {
+                return
+            }
+            val now = SystemClock.uptimeMillis()
+            if (streams[index] != 0) {
+                if (now - started[index] < lengths[index]) {
+                    if (skipIfPlaying) {
+                        return
+                    }
+                    soundPool.stop(streams[index])
+                }
+            }
+            streams[index] = soundPool.play(samples[index], 1f, 1f, 1, 0, 1f)
+            started[index] = now
+        }
+    }
+
+    private fun loadFile(soundPool: SoundPool, path: String): Pair<Int, Long>? = try {
+        val length = File(path).inputStream().use { WavInfo.durationMs(it) }
+        if (length == null) {
+            Log.w(TAG, "Navigation sound $path isn't a WAV file, using the default")
+            null
+        } else {
+            soundPool.load(path, 1) to length
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Navigation sound $path couldn't be read: ${e.message}")
+        null
+    }
+
+    private fun loadBundled(context: Context, soundPool: SoundPool, sound: NavSound): Pair<Int, Long>? {
+        val name = "$ASSETS/${sound.file}.wav"
+        return try {
+            val length = context.assets.open(name).use { WavInfo.durationMs(it) } ?: 0L
+            val sample = try {
+                context.assets.openFd(name).use { soundPool.load(it, 1) }
+            } catch (e: FileNotFoundException) {
+                // A compressed asset has no file descriptor; play it from a copy.
+                val copy = File(context.cacheDir, name)
+                if (!copy.isFile) {
+                    copy.parentFile?.mkdirs()
+                    context.assets.open(name).use { input -> copy.outputStream().use { input.copyTo(it) } }
+                }
+                soundPool.load(copy.path, 1)
+            }
+            sample to length
+        } catch (e: Exception) {
+            Log.w(TAG, "Default navigation sound $name couldn't be read: ${e.message}")
+            null
+        }
+    }
+}

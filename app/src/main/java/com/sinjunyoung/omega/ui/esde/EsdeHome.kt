@@ -103,6 +103,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             Toast.makeText(context, biosRequired.format(context.getString(entry.system.shortNameRes)), Toast.LENGTH_LONG).show()
             return
         }
+        NavigationSounds.play(NavSound.LAUNCH)
         controller.played(entry.key)
         onPlay(entry)
     }
@@ -117,6 +118,17 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
         val screen = EsdeScreen(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val locale = Locale.getDefault().let { "${it.language}_${it.country}" }
         val cache = remember(theme, choices, screen) { theme?.let { EsdeThemeCache(it, choices, screen, locale, paths.userRoot) } }
+        LaunchedEffect(cache, systems) {
+            val current = cache ?: return@LaunchedEffect
+            if (systems.isEmpty()) {
+                return@LaunchedEffect
+            }
+            withContext(Dispatchers.IO) {
+                // ViewController::preload: the first system theme with an `all` view gives the sounds for every view.
+                val soundTheme = systems.firstNotNullOfOrNull { system -> current.data(system).takeIf { it.hasView("all") } }
+                NavigationSounds.load(context, NavigationSounds.themePaths(soundTheme))
+            }
+        }
         val systemView by produceState<SystemViewData?>(null, cache, systems) {
             while (!controller.loaded) {
                 delay(100)
@@ -161,15 +173,20 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                 },
                 onLaunch = ::launch,
                 onBack = {
+                    NavigationSounds.play(NavSound.BACK)
                     systemCursor = systems.indexOfFirst { it.id == openSystem }.coerceAtLeast(0)
                     openSystem = null
                 },
-                onFavorite = { entry -> controller.toggleFavorite(entry.key) },
+                onFavorite = { entry ->
+                    NavigationSounds.play(NavSound.FAVORITE)
+                    controller.toggleFavorite(entry.key)
+                },
                 onGameMenu = { entry -> gameMenu = shownGamelist.system to entry },
                 onMenu = { menu = true },
                 onSystem = { direction ->
                     val index = systems.indexOfFirst { it.id == openSystem }
                     if (index >= 0 && systems.size > 1) {
+                        NavigationSounds.play(NavSound.QUICKSYSSELECT)
                         openGamelist(systems[Math.floorMod(index + direction, systems.size)])
                     }
                 },
@@ -186,7 +203,10 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                         assets = assets,
                         initialCursor = systemCursor,
                         onCursor = { systemCursor = it },
-                        onOpen = { page -> openGamelist(page.system) },
+                        onOpen = { page ->
+                            NavigationSounds.play(NavSound.SELECT)
+                            openGamelist(page.system)
+                        },
                         onSystemMenu = { page -> if (page.system.kind != SystemKind.AUTO_COLLECTION) systemMenu = page.system },
                         onMenu = { menu = true },
                     )

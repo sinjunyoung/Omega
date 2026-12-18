@@ -1,4 +1,4 @@
-badge_favorite.svg and badge_altemulator.svg come from ES-DE (resources/graphics), https://gitlab.com/es-de/emulationstation-de
+badge_favorite.svg and badge_altemulator.svg (resources/graphics) and sounds/*.wav (resources/sounds) come from ES-DE, https://gitlab.com/es-de/emulationstation-de
 
 Copyright (c) 2024-2026 Northwestern Software AB
 Copyright (c) 2020-2024 Leon Styhre

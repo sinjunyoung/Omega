@@ -28,6 +28,8 @@ class ListMotion(
     private val tiers: List<ScrollRepeater.Tier>,
     private val grid: GridLayout?,
     private val onCursor: (Int) -> Unit,
+    /** IList::onScroll — every cursor move the user makes; true while a held key is past the first tier or a drag or fling runs. */
+    private val onScroll: (scrolling: Boolean) -> Unit = {},
 ) {
     private val columns = grid?.columns ?: 0
     private val rows = grid?.rows ?: 0
@@ -94,7 +96,7 @@ class ListMotion(
         }
         release()
         flingJob?.cancel()
-        moveCursor(target.coerceIn(0, count - 1))
+        moveCursor(target.coerceIn(0, count - 1), scrolling = false)
     }
 
     /** Touch dragging: the list follows the finger [units] entries (textlist) or rows (grid) from where the drag began. */
@@ -105,7 +107,7 @@ class ListMotion(
         release()
         flingJob?.cancel()
         val step = if (grid != null) columns else 1
-        moveCursor((startCursor + units.roundToInt() * step).coerceIn(0, count - 1))
+        moveCursor((startCursor + units.roundToInt() * step).coerceIn(0, count - 1), scrolling = true)
     }
 
     /** Keeps moving after a fling at [velocity] units per second, slowing down; the details stay hidden until it stops. */
@@ -130,10 +132,10 @@ class ListMotion(
                     val step = if (grid != null) columns else 1
                     val target = (startCursor + position.roundToInt() * step).coerceIn(0, count - 1)
                     if (target == 0 || target == count - 1) {
-                        moveCursor(target)
+                        moveCursor(target, scrolling = true)
                         break
                     }
-                    moveCursor(target)
+                    moveCursor(target, scrolling = true)
                 }
             } finally {
                 scrolling = false
@@ -143,16 +145,17 @@ class ListMotion(
 
     private fun move(amount: Int, tier: Int): Boolean {
         val step = ListScroll.step(cursor, amount, count, tier, columns, rows)
-        moveCursor(step.cursor)
+        moveCursor(step.cursor, scrolling = tier > 0)
         return !step.stop
     }
 
-    private fun moveCursor(target: Int) {
+    private fun moveCursor(target: Int, scrolling: Boolean) {
         if (target == cursor) {
             return
         }
         lastCursor = cursor
         cursor = target
+        onScroll(scrolling)
         onCursor(target)
         val layout = grid ?: return
         val startRow = scrollPos

@@ -22,6 +22,8 @@ class CarouselMotion(
     private val transition: TransitionAnimation,
     fastScrolling: Boolean,
     private val onCursor: (Int) -> Unit = {},
+    /** IList::onScroll — every cursor move the user makes; true while a held key is past the first tier or a drag runs. */
+    private val onScroll: (scrolling: Boolean) -> Unit = {},
 ) {
     var cursor by mutableIntStateOf(0)
         private set
@@ -87,7 +89,8 @@ class CarouselMotion(
         goTo(target, 0)
     }
 
-    fun drag(cam: Float) {
+    /** Follows a touch drag; [sound] is false for placing the cursor when the view opens, which ES-DE's setCursor keeps quiet. */
+    fun drag(cam: Float, sound: Boolean = true) {
         animation?.cancel()
         release()
         val wrapped = CarouselLayout.wrap(cam, count)
@@ -98,6 +101,9 @@ class CarouselMotion(
         val nearest = Math.floorMod(cam.roundToInt(), count)
         if (nearest != cursor) {
             cursor = nearest
+            if (sound) {
+                onScroll(true)
+            }
             onCursor(nearest)
         }
         previousVelocity = 0
@@ -114,6 +120,7 @@ class CarouselMotion(
         }
         if (target != cursor) {
             cursor = target
+            onScroll(repeater.isScrolling)
             onCursor(target)
         }
         val entryStart = entryCam
