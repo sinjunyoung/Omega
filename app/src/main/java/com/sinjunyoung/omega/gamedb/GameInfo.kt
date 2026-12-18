@@ -21,6 +21,10 @@ object Hangul {
 
 object Titles {
     private val article = Regex("^(.*?), (The|A|An)( - .*)?$")
+    private val tags = Regex("""\s*[(\[{][^)\]}]*[)\]}]""")
+    private val hackSuffix = Regex("""\s+(Trainer Menu|Trainer Intro|Intro|Trainer|Cracktro)\s+by\s+.*$""")
+
+    fun base(name: String): String = name.replace(tags, "").replace(hackSuffix, "").trim()
 
     fun pretty(title: String): String {
         val match = article.matchEntire(title) ?: return title

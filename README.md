@@ -66,7 +66,7 @@ Every settings screen has tabs for the levels it applies to, so the same screen 
 
 ## Game database
 
-`data/gamedb.sqlite` is generated from the sources in `data/gamedb/` by `tools/gamedb/build_gamedb.py`. It is not bundled in the APK: CI publishes it to the [`gamedb`](https://github.com/sinjunyoung/Omega/releases/tag/gamedb) release when it changes, and Omega downloads it on first launch and keeps it updated.
+`data/gamedb.sqlite` is generated from the sources in `data/gamedb/` by `tools/gamedb/build_gamedb.py` and is not committed. It is not bundled in the APK: CI builds it on every run and publishes it to the [`gamedb`](https://github.com/sinjunyoung/Omega/releases/tag/gamedb) release when it changes, and Omega downloads it on first launch and keeps it updated.
 
 ROMs are identified by the game code in their header or disc serial, so translated ROMs still match the original game. CRC32 is used only when a ROM has no game code. The database also holds Korean titles, developer, publisher, release year and genres.
 

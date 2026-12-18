@@ -28,6 +28,12 @@ jobs:
           base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo v0.1.0)
           echo "OMEGA_VERSION_ARGS=-Pomega.version=${base#v}-nightly.$count -Pomega.versionCode=$count" >> "$GITHUB_ENV"
 
+      - name: Build game DB
+        run: |
+          pip install openpyxl
+          python3 tools/gamedb/build_gamedb.py
+          git diff --exit-code -- app/src/main/assets/gamedb.schema.sql
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -54,18 +60,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          schema=$(python3 -c "import sqlite3; print(sqlite3.connect('data/gamedb.sqlite').execute(\"SELECT value FROM meta WHERE key = 'schema'\").fetchone()[0])")
           local_version=$(tr -d '[:space:]' < data/gamedb.version)
-          remote_version=$(gh release download gamedb -p gamedb.version -O - 2>/dev/null | tr -d '[:space:]' || true)
+          remote_version=$(gh release download gamedb -p "gamedb${schema}.version" -O - 2>/dev/null | tr -d '[:space:]' || true)
           if [ "$local_version" = "$remote_version" ]; then
             echo "Game DB $local_version already published"
             exit 0
           fi
-          (cd data && zip -9 -q ../gamedb.sqlite.zip gamedb.sqlite)
-          cp data/gamedb.version gamedb.version
+          (cd data && zip -9 -q "../gamedb${schema}.sqlite.zip" gamedb.sqlite)
+          cp data/gamedb.version "gamedb${schema}.version"
           if ! gh release view gamedb >/dev/null 2>&1; then
             gh release create gamedb --prerelease --title "Game DB" --notes "Game database downloaded by Omega." --target "$GITHUB_SHA"
           fi
-          gh release upload gamedb gamedb.sqlite.zip gamedb.version --clobber
+          gh release upload gamedb "gamedb${schema}.sqlite.zip" "gamedb${schema}.version" --clobber
 
       - name: Install Pillow
         run: pip install pillow

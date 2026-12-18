@@ -96,7 +96,7 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         orderArgs: Array<String> = emptyArray(),
     ): GameInfo? {
         val systems = familyOf(system)
-        val sql = "SELECT g.id, g.name, g.title, g.title_ko, g.region, g.thumb FROM $table i JOIN games g ON g.id = i.game_id " +
+        val sql = "SELECT g.id, g.name, g.title_ko, g.region, CASE WHEN g.thumb = '' THEN g.name ELSE g.thumb END FROM $table i JOIN games g ON g.id = i.game_id " +
             "WHERE i.system IN (${systems.joinToString(",") { "?" }}) AND $condition " +
             "ORDER BY $extraOrder (g.region = ?) DESC, g.priority DESC, g.id ASC LIMIT 1"
         val allArgs = systems + args + orderArgs + arrayOf(regionHint ?: "")
@@ -107,13 +107,14 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         if (!cursor.moveToFirst()) {
             return null
         }
+        val name = cursor.getString(1)
         return GameInfo(
             id = cursor.getLong(0),
-            name = cursor.getString(1),
-            title = cursor.getString(2),
-            titleKo = cursor.getString(3),
-            region = cursor.getString(4),
-            thumb = cursor.getString(5),
+            name = name,
+            title = Titles.base(name),
+            titleKo = cursor.getString(2),
+            region = cursor.getString(3),
+            thumb = cursor.getString(4),
         )
     }
 
@@ -182,7 +183,8 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
 
         private fun versionOf(file: File): String = file.name.removePrefix(PREFIX).removeSuffix(SUFFIX)
 
-        private const val PREFIX = "gamedb-"
+        const val SCHEMA = 4
+        private const val PREFIX = "gamedb$SCHEMA-"
         private const val SUFFIX = ".sqlite"
     }
 }

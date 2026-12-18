@@ -15,6 +15,8 @@ TAGS = re.compile(r"\s*[\(\[\{][^\)\]\}]*[\)\]\}]")
 THUMB_INVALID = re.compile(r"[&*/:`<>?\\|\"]")
 HACK_SUFFIX = re.compile(r"\s+(Trainer Menu|Trainer Intro|Intro|Trainer|Cracktro)\s+by\s+.*$")
 BAD_TAGS = re.compile(r"\((Proto|Beta|Demo|Sample|Kiosk|Pirate|Unl|Hack|Aftermarket|Program|Debug|Test|Promo)[^)]*\)", re.I)
+SCHEMA = "4"
+COMPANY_ROLES = ("developer", "publisher")
 REGION_RANK = ["Korea", "Japan", "USA", "World", "Europe", "Asia", "Taiwan", "China"]
 
 SYSTEMS = {
@@ -694,6 +696,36 @@ def build(source, output):
         if game["title_ko"]:
             builder.add_name(game["system"], game["title_ko"], game["id"])
 
+    write_database(builder, meta, output)
+    digest = hashlib.sha1(output.read_bytes()).hexdigest()[:16]
+    output.with_name(output.stem + ".version").write_text(digest + "\n", encoding="utf-8")
+    return builder
+
+
+def merge_duplicates(builder):
+    canonical = {}
+    remap = {}
+    games = []
+    for game in builder.games:
+        key = (
+            game["system"], game["name"], game["title_ko"], game["region"], game["thumb"], game["priority"], game["year"],
+            tuple(game["genres"]), tuple(game["developer"]), tuple(game["publisher"]),
+        )
+        if key not in canonical:
+            canonical[key] = len(games) + 1
+            games.append(game)
+        remap[game["id"]] = canonical[key]
+    ids = {(system, kind, value, extra, remap[game_id]) for system, kind, value, extra, game_id in builder.ids}
+    names = {(system, key, remap[game_id]) for system, key, game_id in builder.names}
+    return games, ids, names
+
+
+def write_database(builder, meta, output):
+    games, ids, names = merge_duplicates(builder)
+    genre_ids = {row["code"]: index for index, row in enumerate(meta.genres, start=1)}
+    companies = sorted({meta.display(key) for game in games for role in COMPANY_ROLES for key in game[role]})
+    company_ids = {name: index for index, name in enumerate(companies, start=1)}
+
     output.unlink(missing_ok=True)
     db = sqlite3.connect(output)
     db.executescript(
@@ -702,57 +734,70 @@ def build(source, output):
             id INTEGER PRIMARY KEY,
             system TEXT NOT NULL,
             name TEXT NOT NULL,
-            title TEXT NOT NULL,
             title_ko TEXT,
             region TEXT,
             thumb TEXT,
             priority INTEGER NOT NULL,
             year INTEGER
         );
-        CREATE TABLE genres (code TEXT PRIMARY KEY, parent TEXT, name_ko TEXT NOT NULL, sort INTEGER NOT NULL);
-        CREATE TABLE game_genres (game_id INTEGER NOT NULL, genre TEXT NOT NULL);
-        CREATE TABLE game_companies (game_id INTEGER NOT NULL, role TEXT NOT NULL, company TEXT NOT NULL);
-        CREATE TABLE game_ids (system TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, extra TEXT NOT NULL, game_id INTEGER NOT NULL);
-        CREATE TABLE game_names (system TEXT NOT NULL, key TEXT NOT NULL, game_id INTEGER NOT NULL);
+        CREATE TABLE game_ids (
+            system TEXT NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL, extra TEXT NOT NULL, game_id INTEGER NOT NULL,
+            PRIMARY KEY (system, kind, value, extra, game_id)
+        ) WITHOUT ROWID;
+        CREATE TABLE game_names (
+            system TEXT NOT NULL, key TEXT NOT NULL, game_id INTEGER NOT NULL,
+            PRIMARY KEY (system, key, game_id)
+        ) WITHOUT ROWID;
+        CREATE TABLE genres (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, parent_id INTEGER, name_ko TEXT NOT NULL, sort INTEGER NOT NULL);
+        CREATE TABLE game_genres (game_id INTEGER NOT NULL, genre_id INTEGER NOT NULL, PRIMARY KEY (game_id, genre_id)) WITHOUT ROWID;
+        CREATE TABLE company_roles (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE);
+        CREATE TABLE companies (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+        CREATE TABLE game_companies (
+            game_id INTEGER NOT NULL, role_id INTEGER NOT NULL, company_id INTEGER NOT NULL,
+            PRIMARY KEY (game_id, role_id, company_id)
+        ) WITHOUT ROWID;
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
         """
     )
     db.executemany(
-        "INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [(g["id"], g["system"], g["name"], g["title"], g["title_ko"], g["region"], g["thumb"], g["priority"], g["year"]) for g in builder.games],
+        "INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (index, g["system"], g["name"], g["title_ko"], g["region"], "" if g["thumb"] == g["name"] else g["thumb"], g["priority"], g["year"])
+            for index, g in enumerate(games, start=1)
+        ],
     )
+    db.executemany("INSERT INTO game_ids VALUES (?, ?, ?, ?, ?)", sorted(ids))
+    db.executemany("INSERT INTO game_names VALUES (?, ?, ?)", sorted(names))
     db.executemany(
-        "INSERT INTO genres VALUES (?, ?, ?, ?)",
-        [(row["code"], row["parent"] or None, row["name_ko"], int(row["sort"])) for row in meta.genres],
+        "INSERT INTO genres VALUES (?, ?, ?, ?, ?)",
+        [(genre_ids[row["code"]], row["code"], genre_ids.get(row["parent"]), row["name_ko"], int(row["sort"])) for row in meta.genres],
     )
     db.executemany(
         "INSERT INTO game_genres VALUES (?, ?)",
-        [(g["id"], code) for g in builder.games for code in g["genres"]],
+        sorted({(index, genre_ids[code]) for index, g in enumerate(games, start=1) for code in g["genres"]}),
     )
+    db.executemany("INSERT INTO company_roles VALUES (?, ?)", [(index, role) for index, role in enumerate(COMPANY_ROLES, start=1)])
+    db.executemany("INSERT INTO companies VALUES (?, ?)", [(index, name) for name, index in company_ids.items()])
     db.executemany(
         "INSERT INTO game_companies VALUES (?, ?, ?)",
-        [(g["id"], role, meta.display(key)) for g in builder.games for role in ("developer", "publisher") for key in g[role]],
+        sorted({
+            (index, role_id, company_ids[meta.display(key)])
+            for index, g in enumerate(games, start=1)
+            for role_id, role in enumerate(COMPANY_ROLES, start=1)
+            for key in g[role]
+        }),
     )
-    db.executemany("INSERT INTO game_ids VALUES (?, ?, ?, ?, ?)", sorted(builder.ids))
-    db.executemany("INSERT INTO game_names VALUES (?, ?, ?)", sorted(builder.names))
     db.executescript(
         """
-        CREATE INDEX game_ids_lookup ON game_ids (system, kind, value);
-        CREATE INDEX game_names_lookup ON game_names (system, key);
-        CREATE INDEX game_genres_genre ON game_genres (genre, game_id);
-        CREATE INDEX game_genres_game ON game_genres (game_id);
-        CREATE INDEX game_companies_company ON game_companies (role, company, game_id);
-        CREATE INDEX game_companies_game ON game_companies (game_id, role, company);
+        CREATE INDEX game_genres_genre ON game_genres (genre_id);
+        CREATE INDEX game_companies_company ON game_companies (company_id, role_id);
         """
     )
-    db.execute("INSERT INTO meta VALUES ('schema', '3')")
-    db.execute("INSERT INTO meta VALUES ('games', ?)", (str(len(builder.games)),))
+    db.execute("INSERT INTO meta VALUES ('schema', ?)", (SCHEMA,))
+    db.execute("INSERT INTO meta VALUES ('games', ?)", (str(len(games)),))
     db.commit()
     db.execute("VACUUM")
     db.close()
-    digest = hashlib.sha1(output.read_bytes()).hexdigest()[:16]
-    output.with_name(output.stem + ".version").write_text(digest + "\n", encoding="utf-8")
-    return builder
 
 
 def write_schema(database: Path, schema: Path) -> None:
@@ -771,4 +816,4 @@ if __name__ == "__main__":
     output = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "data" / "gamedb.sqlite"
     result = build(source, output)
     write_schema(output, root / "app" / "src" / "main" / "assets" / "gamedb.schema.sql")
-    print(f"{output}: {len(result.games)} games, {len(result.ids)} ids, {len(result.names)} names")
+    print(f"{output}: {len(result.games)} source games, {len(result.ids)} ids, {len(result.names)} names")

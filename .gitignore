@@ -9,3 +9,5 @@ captures/
 .cxx/
 *.apk
 *.aab
+data/gamedb.sqlite
+data/gamedb.version

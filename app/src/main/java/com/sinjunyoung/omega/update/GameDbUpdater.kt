@@ -63,7 +63,7 @@ class GameDbUpdater(private val context: Context) {
     private companion object {
         const val ENTRY = "gamedb.sqlite"
         const val BASE_URL = "https://github.com/sinjunyoung/Omega/releases/download/gamedb/"
-        const val VERSION_URL = "${BASE_URL}gamedb.version"
-        const val ARCHIVE_URL = "${BASE_URL}gamedb.sqlite.zip"
+        const val VERSION_URL = "${BASE_URL}gamedb${GameDatabase.SCHEMA}.version"
+        const val ARCHIVE_URL = "${BASE_URL}gamedb${GameDatabase.SCHEMA}.sqlite.zip"
     }
 }
