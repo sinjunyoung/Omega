@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.ui.common.BusyBar
 import com.sinjunyoung.omega.ui.common.BusyCircle
 import com.sinjunyoung.omega.ui.common.pressable
 import com.sinjunyoung.omega.ui.home.ConfirmDialog
@@ -85,8 +86,8 @@ private sealed interface ListPhase {
     class Ready(val themes: List<ThemeListEntry>) : ListPhase
 }
 
-/** A download or update running: [name] is the theme's, null for the themes list. */
-private class Busy(val name: String?, val progress: Float?)
+/** A download or update running: [name] is the theme's, null for the themes list; [progress] null until it starts. */
+private class Busy(val name: String?, val progress: ThemeProgress? = null)
 
 private sealed interface PendingConfirm {
     class Manual(val entry: ThemeListEntry, val folder: String) : PendingConfirm
@@ -127,8 +128,8 @@ fun ThemeDownloaderScreen(themesRoot: File, onClose: () -> Unit) {
 
     // GuiThemeDownloader::updateThemesList on every open: only a newer list is downloaded.
     LaunchedEffect(downloader) {
-        busy = Busy(null, null)
-        val updated = runCatching { downloader.updateList { progress -> busy = Busy(null, progress); phase = ListPhase.Loading(progress) } }
+        busy = Busy(null)
+        val updated = runCatching { downloader.updateList { progress -> busy = Busy(null, progress); phase = ListPhase.Loading(progress.fraction) } }
         busy = null
         if (updated.isFailure && !downloader.hasList) {
             phase = ListPhase.Failed
@@ -157,7 +158,7 @@ fun ThemeDownloaderScreen(themesRoot: File, onClose: () -> Unit) {
             return
         }
         scope.launch {
-            busy = Busy(entry.name, null)
+            busy = Busy(entry.name)
             message = null
             val result = runCatching { downloader.install(entry) { progress -> busy = Busy(entry.name, progress) } }
             busy = null
@@ -224,14 +225,14 @@ fun ThemeDownloaderScreen(themesRoot: File, onClose: () -> Unit) {
             )
             val running = busy
             if (running != null) {
-                val label = running.name?.let { stringResource(R.string.theme_dl_downloading, it) } ?: stringResource(R.string.theme_dl_loading_list)
-                val percent = running.progress?.let { " ${(it * 100).toInt()}%" }.orEmpty()
-                Text(label + percent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp))
-                val progress = running.progress
-                if (progress != null) {
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
+                Text(busyText(running), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp))
+                val fraction = running.progress?.fraction
+                val barModifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
+                if (fraction != null) {
+                    LinearProgressIndicator(progress = { fraction }, modifier = barModifier)
                 } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp))
+                    // Frame-clock bar: Material's indeterminate one stands still with the animator duration scale off.
+                    BusyBar(barModifier)
                 }
             }
             message?.let {
@@ -525,3 +526,32 @@ private fun rememberScreenshot(file: File?, maxWidth: Int): ImageBitmap? {
     }
     return bitmap
 }
+
+/**
+ * "Theme (1/2) downloading 45% · 12.3 / 27.0 MB": the step, and how far it is — only the megabytes received when the
+ * server gave no size, and the files written when unpacking.
+ */
+@Composable
+private fun busyText(busy: Busy): String {
+    val progress = busy.progress
+    val step = progress?.step ?: ThemeStep.DOWNLOAD
+    val what = when (step) {
+        ThemeStep.DOWNLOAD -> busy.name?.let { stringResource(R.string.theme_dl_downloading, it) } ?: stringResource(R.string.theme_dl_loading_list)
+        ThemeStep.EXTRACT -> busy.name?.let { stringResource(R.string.theme_dl_extracting, it) } ?: stringResource(R.string.theme_dl_extracting_list)
+    }
+    val label = stringResource(R.string.theme_dl_step, step.ordinal + 1, ThemeStep.entries.size, what)
+    if (progress == null) {
+        return label
+    }
+    val percent = progress.fraction?.let { " ${(it * 100).toInt()}%" }.orEmpty()
+    val detail = when {
+        step == ThemeStep.EXTRACT && progress.fileCount > 0 ->
+            stringResource(R.string.theme_dl_files, progress.files, progress.fileCount)
+        progress.total > 0 -> stringResource(R.string.theme_dl_size_of, megabytes(progress.done), megabytes(progress.total))
+        progress.done > 0 -> stringResource(R.string.theme_dl_size, megabytes(progress.done))
+        else -> null
+    }
+    return label + percent + detail?.let { " · $it" }.orEmpty()
+}
+
+private fun megabytes(bytes: Long): String = String.format(java.util.Locale.ROOT, "%.1f", bytes / 1_048_576.0)

@@ -1,15 +1,19 @@
 package com.sinjunyoung.omega.ui.esde
 
+import android.util.Log
 import com.sinjunyoung.omega.esde.ThemeInstall
+import com.sinjunyoung.omega.library.ZipNames
 import com.sinjunyoung.omega.esde.ThemeSource
 import com.sinjunyoung.omega.update.Http
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipInputStream
+import kotlin.coroutines.coroutineContext
 
 /** A screenshot of a themes.json entry: [image] is a path in the themes list folder. */
 class ThemeScreenshot(val image: String, val caption: String)
@@ -44,6 +48,22 @@ sealed interface ThemeState {
 
 enum class ThemeInstallResult { DOWNLOADED, UPDATED, UP_TO_DATE }
 
+/** The two steps of a download: the archive coming in, then its files written out. */
+enum class ThemeStep { DOWNLOAD, EXTRACT }
+
+/**
+ * Where a download is: [done] of [total] bytes ([total] 0 when the server didn't give the size, and in [ThemeStep.EXTRACT]
+ * when the archive gave no sizes; then [files] of [fileCount] counts instead).
+ */
+class ThemeProgress(val step: ThemeStep, val done: Long, val total: Long, val files: Int = 0, val fileCount: Int = 0) {
+    val fraction: Float?
+        get() = when {
+            total > 0 -> (done.toFloat() / total).coerceIn(0f, 1f)
+            step == ThemeStep.EXTRACT && fileCount > 0 -> (files.toFloat() / fileCount).coerceIn(0f, 1f)
+            else -> null
+        }
+}
+
 /**
  * GuiThemeDownloader without git: the themes list (ES-DE's themes-list repository, kept in `themes/themes-list` as there)
  * and each theme come as a zip archive of their default branch's newest commit, and a theme's folder keeps the commit it
@@ -53,7 +73,7 @@ class ThemeDownloader(private val root: File) {
     val listDirectory = File(root, LIST_FOLDER)
 
     /** Downloads the themes list when its repository has a newer commit than the one kept; true when it was downloaded. */
-    suspend fun updateList(onProgress: (Float) -> Unit): Boolean = withContext(Dispatchers.IO) {
+    suspend fun updateList(onProgress: (ThemeProgress) -> Unit): Boolean = withContext(Dispatchers.IO) {
         val source = ThemeSource.ThemesList
         val commit = latestCommit(source)
         val kept = ThemeInstall.read(listDirectory)
@@ -121,7 +141,7 @@ class ThemeDownloader(private val root: File) {
      * Downloads [entry], or updates it when its repository has a newer commit. A folder put there by hand is renamed
      * `<folder>_DISABLED` first, as GuiThemeDownloader does before a fresh download.
      */
-    suspend fun install(entry: ThemeListEntry, onProgress: (Float) -> Unit): ThemeInstallResult = withContext(Dispatchers.IO) {
+    suspend fun install(entry: ThemeListEntry, onProgress: (ThemeProgress) -> Unit): ThemeInstallResult = withContext(Dispatchers.IO) {
         val source = entry.source ?: throw IOException("Unsupported repository ${entry.url}")
         val state = state(entry)
         val commit = latestCommit(source)
@@ -141,21 +161,50 @@ class ThemeDownloader(private val root: File) {
     }
 
     private fun latestCommit(source: ThemeSource): String {
+        val started = System.nanoTime()
         val commits = JSONArray(Http.getText(source.latestCommitUrl))
+        Log.i(TAG, "newest commit of ${source.latestCommitUrl} took ${ms(started, System.nanoTime())} ms")
         return commits.optJSONObject(0)?.optString(source.commitIdKey)?.takeIf { it.isNotEmpty() }
             ?: throw IOException("No commit for ${source.latestCommitUrl}")
     }
 
-    /** Downloads [commit] of [source] into [destination]: unpacked next to it first, so a failed download leaves the old one. */
-    private suspend fun replace(source: ThemeSource, commit: String, url: String, destination: File, onProgress: (Float) -> Unit) {
+    /**
+     * Downloads [commit] of [source] into [destination]: unpacked next to it first, so a failed download leaves the old one.
+     * How long each step took goes to the log (OmegaTheme), to tell a slow server from slow writing.
+     */
+    private suspend fun replace(source: ThemeSource, commit: String, url: String, destination: File, onProgress: (ThemeProgress) -> Unit) {
         root.mkdirs()
         val archive = File(root, ".${destination.name}.zip.part")
         val staging = File(root, ".${destination.name}.new")
         val old = File(root, ".${destination.name}.old")
+        val report = Throttled(onProgress)
         try {
             staging.deleteRecursively()
-            Http.download(source.archiveUrl(commit), archive, onProgress)
-            extract(archive, staging)
+            val started = System.nanoTime()
+            var firstByte = 0L
+            var size = 0L
+            report.send(ThemeProgress(ThemeStep.DOWNLOAD, 0, 0), force = true)
+            Http.downloadBytes(source.archiveUrl(commit), archive) { received, total ->
+                if (received > 0 && firstByte == 0L) {
+                    firstByte = System.nanoTime()
+                }
+                size = received
+                report.send(ThemeProgress(ThemeStep.DOWNLOAD, received, total))
+            }
+            val downloaded = System.nanoTime()
+            Log.i(
+                TAG,
+                "${destination.name}: downloaded ${mb(size)} MB in ${ms(started, downloaded)} ms " +
+                    "(first byte after ${if (firstByte == 0L) "-" else ms(started, firstByte).toString()} ms, " +
+                    "${speed(size, started, downloaded)} MB/s)",
+            )
+            val written = extract(archive, staging, report)
+            val extracted = System.nanoTime()
+            Log.i(
+                TAG,
+                "${destination.name}: unpacked ${written.first} files, ${mb(written.second)} MB in ${ms(downloaded, extracted)} ms " +
+                    "(${speed(written.second, downloaded, extracted)} MB/s)",
+            )
             ThemeInstall(url, commit).write(staging)
             old.deleteRecursively()
             if (destination.exists() && !destination.renameTo(old)) {
@@ -165,6 +214,7 @@ class ThemeDownloader(private val root: File) {
                 old.renameTo(destination)
                 throw IOException("Cannot install ${destination.name}")
             }
+            Log.i(TAG, "${destination.name}: installed in ${ms(extracted, System.nanoTime())} ms more")
         } finally {
             archive.delete()
             staging.deleteRecursively()
@@ -187,12 +237,23 @@ class ThemeDownloader(private val root: File) {
         }
     }
 
-    /** The archive's files without its top folder (`repo-<commit>/`). */
-    private fun extract(archive: File, destination: File) {
+    /**
+     * The archive's files without its top folder (`repo-<commit>/`). The total comes from the central directory first
+     * ([ZipNames]), so the progress is of the bytes written; files and bytes written are returned.
+     */
+    private suspend fun extract(archive: File, destination: File, report: Throttled): Pair<Int, Long> {
+        val listed = runCatching { ZipNames.items(archive).filterNot { it.isDirectory } }.getOrDefault(emptyList())
+        val totalBytes = listed.sumOf { it.size.coerceAtLeast(0L) }
+        val fileCount = listed.size
         destination.mkdirs()
         val canonical = destination.canonicalFile
-        ZipInputStream(archive.inputStream().buffered()).use { zip ->
+        var files = 0
+        var written = 0L
+        report.send(ThemeProgress(ThemeStep.EXTRACT, 0, totalBytes, 0, fileCount), force = true)
+        val buffer = ByteArray(COPY_BUFFER)
+        ZipInputStream(archive.inputStream().buffered(COPY_BUFFER)).use { zip ->
             while (true) {
+                coroutineContext.ensureActive()
                 val entry = zip.nextEntry ?: break
                 val path = entry.name.replace('\\', '/').substringAfter('/', "")
                 if (path.isEmpty()) {
@@ -204,11 +265,42 @@ class ThemeDownloader(private val root: File) {
                 }
                 if (entry.isDirectory) {
                     target.mkdirs()
-                } else {
-                    target.parentFile?.mkdirs()
-                    target.outputStream().use { zip.copyTo(it) }
+                    continue
                 }
+                target.parentFile?.mkdirs()
+                target.outputStream().use { output ->
+                    while (true) {
+                        val read = zip.read(buffer)
+                        if (read < 0) {
+                            break
+                        }
+                        output.write(buffer, 0, read)
+                        written += read
+                        report.send(ThemeProgress(ThemeStep.EXTRACT, written, totalBytes, files, fileCount))
+                    }
+                }
+                files++
+                report.send(ThemeProgress(ThemeStep.EXTRACT, written, totalBytes, files, fileCount))
             }
+        }
+        report.send(ThemeProgress(ThemeStep.EXTRACT, written, maxOf(totalBytes, written), files, maxOf(fileCount, files)), force = true)
+        return files to written
+    }
+
+    /** Passes progress on at most every [INTERVAL_MS], so a fast stream doesn't redraw the screen for every block. */
+    private class Throttled(private val onProgress: (ThemeProgress) -> Unit) {
+        private var last = 0L
+
+        fun send(progress: ThemeProgress, force: Boolean = false) {
+            val now = System.nanoTime()
+            if (force || now - last >= INTERVAL_MS * 1_000_000L) {
+                last = now
+                onProgress(progress)
+            }
+        }
+
+        private companion object {
+            const val INTERVAL_MS = 100L
         }
     }
 
@@ -216,6 +308,15 @@ class ThemeDownloader(private val root: File) {
         const val LIST_FOLDER = "themes-list"
         const val LIST_FILE = "themes.json"
         const val LIST_URL = "https://gitlab.com/es-de/themes/themes-list.git"
+        const val TAG = "OmegaTheme"
+        const val COPY_BUFFER = 256 * 1024
+
+        fun ms(from: Long, to: Long): Long = (to - from) / 1_000_000L
+
+        fun mb(bytes: Long): String = String.format(java.util.Locale.ROOT, "%.1f", bytes / 1_048_576.0)
+
+        fun speed(bytes: Long, from: Long, to: Long): String =
+            String.format(java.util.Locale.ROOT, "%.2f", bytes / 1_048_576.0 / ((to - from).coerceAtLeast(1L) / 1e9))
 
         fun JSONArray?.strings(): List<String> =
             if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { value -> value.isNotEmpty() } }

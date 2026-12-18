@@ -26,11 +26,22 @@ object Http {
         }
     }
 
-    suspend fun download(url: String, destination: File, onProgress: (Float) -> Unit) {
+    suspend fun download(url: String, destination: File, onProgress: (Float) -> Unit) =
+        downloadBytes(url, destination) { received, total ->
+            if (total > 0) {
+                onProgress(received.toFloat() / total)
+            }
+        }
+
+    /**
+     * [download] reporting bytes: [onBytes] gets what has arrived and the size, or 0 when the server doesn't say it
+     * (a chunked response, as GitHub's and GitLab's archives on the fly). A retry starts again from 0.
+     */
+    suspend fun downloadBytes(url: String, destination: File, onBytes: (received: Long, total: Long) -> Unit) {
         var lastError: IOException? = null
         repeat(MAX_ATTEMPTS) { attempt ->
             try {
-                fetch(url, destination, onProgress)
+                fetch(url, destination, onBytes)
                 return
             } catch (e: IOException) {
                 lastError = e
@@ -40,14 +51,15 @@ object Http {
         throw lastError ?: IOException("Download failed: $url")
     }
 
-    private suspend fun fetch(url: String, destination: File, onProgress: (Float) -> Unit) {
+    private suspend fun fetch(url: String, destination: File, onBytes: (Long, Long) -> Unit) {
         val connection = open(url, CONNECT_TIMEOUT_MS)
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("HTTP ${connection.responseCode} for $url")
             }
-            val total = connection.contentLengthLong
+            val total = connection.contentLengthLong.coerceAtLeast(0L)
             var received = 0L
+            onBytes(0L, total)
             destination.parentFile?.mkdirs()
             connection.inputStream.use { input ->
                 destination.outputStream().use { output ->
@@ -60,9 +72,7 @@ object Http {
                         }
                         output.write(buffer, 0, read)
                         received += read
-                        if (total > 0) {
-                            onProgress(received.toFloat() / total)
-                        }
+                        onBytes(received, total)
                     }
                 }
             }

@@ -598,6 +598,12 @@
     <string name="theme_dl_loading_list">테마 목록 받는 중</string>
     <string name="theme_dl_list_failed">테마 목록을 받지 못했어요. 연결을 확인하고 다시 열어 주세요.</string>
     <string name="theme_dl_downloading">%1$s 받는 중</string>
+    <string name="theme_dl_extracting">%1$s 압축 푸는 중</string>
+    <string name="theme_dl_extracting_list">테마 목록 압축 푸는 중</string>
+    <string name="theme_dl_step">(%1$d/%2$d) %3$s</string>
+    <string name="theme_dl_size">%1$s MB</string>
+    <string name="theme_dl_size_of">%1$s / %2$s MB</string>
+    <string name="theme_dl_files">파일 %1$d / %2$d개</string>
     <string name="theme_dl_installed">✓ 설치됨</string>
     <string name="theme_dl_manual">⊘ 직접 넣은 테마</string>
     <string name="theme_dl_not_installed">설치 안 됨</string>
