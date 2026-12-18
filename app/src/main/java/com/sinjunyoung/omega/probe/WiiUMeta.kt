@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.probe
 
+import com.sinjunyoung.omega.library.RomFiles
 import java.io.File
 
 /**
@@ -8,6 +9,27 @@ import java.io.File
  */
 object WiiUMeta {
     data class Info(val titleId: String?, val productCode: String?, val title: String?, val iconFile: File?)
+
+    /** meta.xml and iconTex.tga as read out of a .wua or a NUS title. */
+    class Raw(val xml: String, val icon: ByteArray?)
+
+    data class Parsed(val titleId: String?, val productCode: String?, val title: String?)
+
+    fun parse(raw: Raw): Parsed = parse(raw.xml).let { (titleId, title) -> Parsed(titleId, productCode(element(raw.xml, "product_code")), title) }
+
+    /**
+     * The title type is the upper half of the title ID: 00050000 a game, 00050002 a demo; 0005000E is an update
+     * and 0005000C DLC, which Cemu installs into a game and which are no game of their own.
+     */
+    fun isGameTitleId(titleId: String): Boolean {
+        val type = titleId.uppercase().take(8)
+        return type != "0005000E" && type != "0005000C"
+    }
+
+    /** The title ID in an extracted title's meta/meta.xml, read without the rest. */
+    fun titleId(meta: File): String? = runCatching {
+        meta.listFiles()?.firstOrNull { it.name.equals("meta.xml", ignoreCase = true) }?.let { parse(RomFiles.readText(it)).first }
+    }.getOrNull()
 
     /** The four characters after WUP-P- (ALZP in WUP-P-ALZP), the game code GameTDB and the game DB use. */
     fun productCode(text: String?): String? =
@@ -32,7 +54,7 @@ object WiiUMeta {
         if (xml == null) {
             return Info(null, null, null, icon)
         }
-        val text = xml.readText(Charsets.UTF_8)
+        val text = RomFiles.readText(xml)
         val parsed = parse(text)
         return Info(parsed.first, productCode(element(text, "product_code")), parsed.second, icon)
     }

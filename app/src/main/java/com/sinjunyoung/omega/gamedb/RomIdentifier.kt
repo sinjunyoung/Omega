@@ -15,10 +15,11 @@ import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.NdsBanner
 import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.VitaContent
+import com.sinjunyoung.omega.probe.WiiUArchive
 import com.sinjunyoung.omega.probe.WiiUDisc
 import com.sinjunyoung.omega.probe.WiiUMeta
+import com.sinjunyoung.omega.probe.WiiUNus
 import java.io.ByteArrayOutputStream
-import java.io.File
 
 class RomIdentifier(private val database: GameDatabase, private val icons: IconStore) {
     fun identify(rom: RomEntry): Identification {
@@ -51,13 +52,25 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                 }
             } else if (rom.system == GameSystem.WIIU) {
                 val extension = rom.file.extension.lowercase()
-                if (extension == "wud" || extension == "wux") {
+                if (extension == "wud" || extension == "wux" || extension == "iso") {
                     header = CartridgeHeader(code = WiiUDisc.productCode(rom.file))
                 } else if (extension == "rpx") {
                     WiiUMeta.read(rom.file)?.let { meta ->
                         header = CartridgeHeader(code = meta.productCode)
                         embeddedTitle = meta.title
-                        meta.iconFile?.let(::wiiUIcon)?.let {
+                        meta.iconFile?.takeIf { it.length() <= ICON_LIMIT }?.let(RomFiles::readBytes)?.let(::wiiUIcon)?.let {
+                            icons.save(rom.key, it)
+                            hasIcon = true
+                        }
+                    }
+                } else {
+                    // A .wua or a NUS title (title.tmd): meta.xml and the icon read out of the archive or the contents.
+                    val raw = if (extension == "wua") WiiUArchive.readMeta(rom.file) else if (WiiUNus.isTitleTmd(rom.file)) WiiUNus.readMeta(rom.file) else null
+                    raw?.let { meta ->
+                        val parsed = WiiUMeta.parse(meta)
+                        header = CartridgeHeader(code = parsed.productCode)
+                        embeddedTitle = parsed.title
+                        meta.icon?.takeIf { it.size <= ICON_LIMIT }?.let(::wiiUIcon)?.let {
                             icons.save(rom.key, it)
                             hasIcon = true
                         }
@@ -133,11 +146,8 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
         return Identification(code, info, match, embeddedTitle, hasIcon)
     }
 
-    private fun wiiUIcon(file: File): ByteArray? {
-        if (file.length() > ICON_LIMIT) {
-            return null
-        }
-        val (width, height, pixels) = WiiUMeta.decodeTga(RomFiles.readBytes(file)) ?: return null
+    private fun wiiUIcon(tga: ByteArray): ByteArray? {
+        val (width, height, pixels) = WiiUMeta.decodeTga(tga) ?: return null
         val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
         return ByteArrayOutputStream().use { output ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)

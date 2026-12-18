@@ -1,6 +1,8 @@
 package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.probe.WiiUMeta
+import com.sinjunyoung.omega.probe.WiiUNus
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
@@ -26,6 +28,7 @@ object FolderGames {
 
     fun folderGame(children: Array<File>): File? {
         wiiUTitle(children)?.let { return it }
+        wiiUNus(children)?.let { return it }
         val files = children.filter { it.isFile }
         files.firstOrNull(::isEasyRpgDatabase)?.let { return it }
         val ini = files.firstOrNull { it.name.lowercase() == RGSS_INI } ?: return null
@@ -35,15 +38,40 @@ object FolderGames {
     /** An extracted Wii U title (code/ with the .rpx, meta/ beside it): the .rpx, and its content/ is not walked. */
     private fun wiiUTitle(children: Array<File>): File? {
         val code = children.firstOrNull { it.isDirectory && it.name.equals("code", ignoreCase = true) } ?: return null
-        if (children.none { it.isDirectory && it.name.equals("meta", ignoreCase = true) }) {
+        val meta = children.firstOrNull { it.isDirectory && it.name.equals("meta", ignoreCase = true) } ?: return null
+        if (WiiUMeta.titleId(meta)?.let(WiiUMeta::isGameTitleId) == false) {
             return null
         }
         return code.listFiles()?.filter { it.isFile && it.extension.equals("rpx", ignoreCase = true) }?.minByOrNull { it.name.lowercase() }
     }
 
+    /** A NUS title (title.tmd, title.tik and the .app contents): its title.tmd, which Cemu loads. */
+    private fun wiiUNus(children: Array<File>): File? {
+        val tmd = children.firstOrNull { it.isFile && it.name.equals(WiiUNus.TMD_NAME, ignoreCase = true) } ?: return null
+        if (!WiiUNus.isTitleTmd(tmd) || WiiUNus.titleId(tmd)?.let(WiiUMeta::isGameTitleId) == false) {
+            return null
+        }
+        return tmd
+    }
+
+    /**
+     * A Wii U update or DLC, extracted (code/ or content/ beside meta/) or in NUS form: no game of its own, so the
+     * scanner neither lists it nor walks into it (its code/ holds an .rpx that would show up as a game).
+     */
+    fun isWiiUAddOn(children: Array<File>): Boolean {
+        val meta = children.firstOrNull { it.isDirectory && it.name.equals("meta", ignoreCase = true) }
+        if (meta != null && children.any { it.isDirectory && (it.name.equals("code", ignoreCase = true) || it.name.equals("content", ignoreCase = true)) }) {
+            return WiiUMeta.titleId(meta)?.let(WiiUMeta::isGameTitleId) == false
+        }
+        val tmd = children.firstOrNull { it.isFile && it.name.equals(WiiUNus.TMD_NAME, ignoreCase = true) } ?: return false
+        return WiiUNus.isTitleTmd(tmd) && WiiUNus.titleId(tmd)?.let(WiiUMeta::isGameTitleId) == false
+    }
+
     // Path shape only (no file access, titles are asked for often): the scanner takes an .rpx from code/ only beside meta/.
     private fun isWiiUTitle(rom: RomEntry): Boolean =
         rom.file.extension.equals("rpx", ignoreCase = true) && rom.file.parentFile?.name.equals("code", ignoreCase = true)
+
+    private fun isWiiUNus(rom: RomEntry): Boolean = rom.file.name.equals(WiiUNus.TMD_NAME, ignoreCase = true)
 
     private fun isRgssFolder(directory: File?): Boolean {
         val children = directory?.listFiles() ?: return false
@@ -201,7 +229,7 @@ object FolderGames {
     fun isFolderGame(rom: RomEntry): Boolean = when (rom.system) {
         GameSystem.EASYRPG, GameSystem.RGSS -> !rom.file.extension.equals("zip", ignoreCase = true)
         GameSystem.PC98 -> !isSystemFolder(rom.file.parentFile)
-        GameSystem.WIIU -> isWiiUTitle(rom)
+        GameSystem.WIIU -> isWiiUTitle(rom) || isWiiUNus(rom)
         else -> false
     }
 
@@ -216,6 +244,7 @@ object FolderGames {
 
     fun gameRoot(rom: RomEntry): File = when {
         !isFolderGame(rom) -> rom.file
+        rom.system == GameSystem.WIIU && isWiiUNus(rom) -> rom.file.parentFile ?: rom.file
         rom.system == GameSystem.WIIU -> rom.file.parentFile?.parentFile ?: rom.file
         else -> rom.file.parentFile ?: rom.file
     }

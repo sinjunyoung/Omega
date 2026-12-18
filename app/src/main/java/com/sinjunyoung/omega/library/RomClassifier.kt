@@ -9,6 +9,8 @@ import com.sinjunyoung.omega.probe.MsxRom
 import com.sinjunyoung.omega.probe.NeoGeoPocketRom
 import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.VitaContent
+import com.sinjunyoung.omega.probe.WiiUDisc
+import com.sinjunyoung.omega.probe.WiiUNus
 import com.sinjunyoung.omega.probe.ZipEntrySource
 import java.io.File
 import java.util.zip.ZipFile
@@ -38,6 +40,7 @@ object RomClassifier {
         FolderGames.isRgssIni(file) -> Result(GameSystem.RGSS, null)
         FolderGames.isPc98(file) -> Result(GameSystem.PC98, null)
         VitaContent.isEboot(file) -> Result(GameSystem.VITA, null)
+        WiiUNus.isTitleTmd(file) -> Result(GameSystem.WIIU, null)
         else -> null
     }
 
@@ -93,6 +96,7 @@ object RomClassifier {
             extension == "pkg" -> if (VitaContent.isGamePkg(file)) Result(GameSystem.VITA, null) else null
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
+                ?: Result(GameSystem.WIIU, null).takeIf { WiiUDisc.productCode(file) != null }
             extension == "cso" -> Result(DiscProbe.probe(file)?.system ?: GameSystem.PSP, null)
             extension == "m3u" && isMsxPlaylist(file) -> Result(GameSystem.MSX, null)
             extension in MsxRom.cartridgeExtensions -> if (FileSource(file).use(MsxRom::isCartridge)) Result(GameSystem.MSX, null) else null

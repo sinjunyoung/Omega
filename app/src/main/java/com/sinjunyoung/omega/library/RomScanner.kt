@@ -25,6 +25,9 @@ object RomScanner {
                 ScanLog.unreadable(directory, "listFiles returned null")
                 continue
             }
+            if (FolderGames.isWiiUAddOn(children)) {
+                continue
+            }
             val folderGame = FolderGames.folderGame(children)
             if (folderGame != null) {
                 result += folderGame
