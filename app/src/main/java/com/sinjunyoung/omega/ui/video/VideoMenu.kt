@@ -134,16 +134,16 @@ private fun <T : Any> choiceActions(
     }
 }
 
-private fun mark(selected: Boolean): String = if (selected) "✓ " else "    "
+internal fun mark(selected: Boolean): String = if (selected) "✓ " else "    "
 
 @Composable
 private fun onOff(value: Boolean): String = stringResource(if (value) R.string.video_on else R.string.video_off)
 
 @Composable
-private fun owner(resolved: ResolvedVideo<*>): String {
+internal fun owner(resolved: ResolvedVideo<*>): String {
     val owner = resolved.owner
     return if (owner != null) scopeLabel(owner) else stringResource(R.string.video_default)
 }
 
 @Composable
-private fun source(resolved: ResolvedVideo<*>): String = " · " + owner(resolved)
+internal fun source(resolved: ResolvedVideo<*>): String = " · " + owner(resolved)

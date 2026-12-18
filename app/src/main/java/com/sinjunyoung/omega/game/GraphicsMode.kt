@@ -9,10 +9,24 @@ import com.sinjunyoung.omega.core.GameSystem
 enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val scale: Int, val potato: Boolean = false) {
     Auto(R.string.game_graphics_auto, null, 0),
     Potato(R.string.game_graphics_potato, "opengl", 1, potato = true),
-    Gpu1x(R.string.game_graphics_gpu_1x, "opengl", 1),
-    Gpu2x(R.string.game_graphics_gpu_2x, "opengl", 2),
-    Gpu3x(R.string.game_graphics_gpu_3x, "opengl", 3),
-    Gpu4x(R.string.game_graphics_gpu_4x, "opengl", 4),
+    Gpu1x(R.string.game_graphics_gpu_n, "opengl", 1),
+    Gpu2x(R.string.game_graphics_gpu_n, "opengl", 2),
+    Gpu3x(R.string.game_graphics_gpu_n, "opengl", 3),
+    Gpu4x(R.string.game_graphics_gpu_n, "opengl", 4),
+    Gpu5x(R.string.game_graphics_gpu_n, "opengl", 5),
+    Gpu6x(R.string.game_graphics_gpu_n, "opengl", 6),
+    Gpu7x(R.string.game_graphics_gpu_n, "opengl", 7),
+    Gpu8x(R.string.game_graphics_gpu_n, "opengl", 8),
+    Gpu9x(R.string.game_graphics_gpu_n, "opengl", 9),
+    Gpu10x(R.string.game_graphics_gpu_n, "opengl", 10),
+    Gpu11x(R.string.game_graphics_gpu_n, "opengl", 11),
+    Gpu12x(R.string.game_graphics_gpu_n, "opengl", 12),
+    Gpu13x(R.string.game_graphics_gpu_n, "opengl", 13),
+    Gpu14x(R.string.game_graphics_gpu_n, "opengl", 14),
+    Gpu15x(R.string.game_graphics_gpu_n, "opengl", 15),
+    Gpu16x(R.string.game_graphics_gpu_n, "opengl", 16),
+    Gpu17x(R.string.game_graphics_gpu_n, "opengl", 17),
+    Gpu18x(R.string.game_graphics_gpu_n, "opengl", 18),
     Software(R.string.game_graphics_software, "software", 1),
     ;
 
@@ -59,16 +73,16 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         }
     }
 
-    // Beetle PSX HW only offers 1x, 2x, 4x, 8x and 16x.
-    private fun beetleResolution(scale: Int): String = when (scale) {
-        1 -> "1x(native)"
-        2 -> "2x"
-        3, 4 -> "4x"
-        else -> "${scale}x"
+    private fun beetleResolution(scale: Int): String = when {
+        scale <= 1 -> "1x(native)"
+        scale == 2 -> "2x"
+        scale <= 4 -> "4x"
+        scale <= 8 -> "8x"
+        else -> "16x"
     }
 
     fun label(context: Context, system: GameSystem): String {
-        val name = context.getString(labelRes)
+        val name = if (labelRes == R.string.game_graphics_gpu_n) context.getString(labelRes, scale) else context.getString(labelRes)
         if (this == Potato || this == Software) {
             return name
         }
@@ -115,11 +129,16 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         private const val PCSX = "pcsx-rearmed"
 
         fun choicesFor(system: GameSystem, coreId: String?): List<GraphicsMode> = if (coreId == PANDA || coreId == MELONDS_DS || coreId == PCSX) emptyList() else when (system) {
-            GameSystem.NDS -> entries
-            GameSystem.PS1 -> if (coreId == BEETLE_PSX) listOf(Auto, Gpu1x, Gpu2x, Gpu4x) else listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
-            GameSystem.PS2, GameSystem.PSP, GameSystem.N3DS, GameSystem.GC, GameSystem.WII, GameSystem.N64 -> listOf(Auto, Gpu1x, Gpu2x, Gpu3x, Gpu4x)
+            GameSystem.NDS -> listOf(Auto, Potato) + upTo(4) + Software
+            GameSystem.PS1 -> if (coreId == BEETLE_PSX) listOf(Auto, Gpu1x, Gpu2x, Gpu4x, Gpu8x, Gpu16x) else listOf(Auto) + upTo(16)
+            GameSystem.PS2 -> listOf(Auto) + upTo(4)
+            GameSystem.PSP -> listOf(Auto) + upTo(10)
+            GameSystem.N3DS -> listOf(Auto) + upTo(if (coreId == CITRA) 4 else 18)
+            GameSystem.GC, GameSystem.WII, GameSystem.N64 -> listOf(Auto) + upTo(12)
             else -> emptyList()
         }
+
+        private fun upTo(max: Int): List<GraphicsMode> = entries.filter { it.renderer == "opengl" && !it.potato && it.scale in 1..max }
 
         private fun nativeSize(system: GameSystem): Pair<Int, Int>? = when (system) {
             GameSystem.NDS -> NDS_WIDTH to NDS_HEIGHT

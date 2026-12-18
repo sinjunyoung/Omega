@@ -55,6 +55,7 @@
     <string name="controls_title">Input</string>
     <string name="controls_unbind">Unbind</string>
     <string name="controls_unbound">None</string>
+    <string name="core_setting_gb_screen_color">Screen color</string>
     <string name="game_disc_changed">Switched to %1$s</string>
     <string name="game_disc_failed">Could not change the disc</string>
     <string name="game_disc_number">Disc %1$d / %2$d</string>
@@ -70,12 +71,9 @@
     <string name="game_filter_nearest">None</string>
     <string name="game_filter_sharp">Sharp pixel</string>
     <string name="game_graphics_auto">Automatic</string>
-    <string name="game_graphics_gpu_1x">GPU 1x</string>
-    <string name="game_graphics_gpu_2x">GPU 2x</string>
-    <string name="game_graphics_gpu_3x">GPU 3x</string>
-    <string name="game_graphics_gpu_4x">GPU 4x</string>
+    <string name="game_graphics_gpu_n">GPU %1$dx</string>
     <string name="game_graphics_potato">Potato (3D every other frame, lightest)</string>
-    <string name="game_graphics_restart">Applies after a reset</string>
+    <string name="game_graphics_restart">Applies when you choose Restart in the menu</string>
     <string name="game_graphics_software">Software (most accurate)</string>
     <string name="game_hotkey_loaded">Loaded slot %1$d.</string>
     <string name="game_hotkey_saved">Saved to slot %1$d.</string>
@@ -133,6 +131,10 @@
     <string name="game_state_slot">Slot %1$d</string>
     <string name="game_thumbnail_failed">Could not set the thumbnail.</string>
     <string name="game_thumbnail_saved">Set as the thumbnail.</string>
+    <string name="gb_screen_color_dmg">Game Boy</string>
+    <string name="gb_screen_color_greyscale">Greyscale</string>
+    <string name="gb_screen_color_light">Game Boy Light</string>
+    <string name="gb_screen_color_pocket">Game Boy Pocket</string>
     <string name="gpu_add">Add a driver</string>
     <string name="gpu_add_file">Add from a file</string>
     <string name="gpu_add_file_hint">AdrenoTools driver .zip (with meta.json)</string>

@@ -50,6 +50,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.coresetting.CoreSetting
+import com.sinjunyoung.omega.coresetting.CoreSettingsStore
+import com.sinjunyoung.omega.coresetting.SettingGroup
+import com.sinjunyoung.omega.ui.video.coreSettingChoiceActions
+import com.sinjunyoung.omega.ui.video.coreSettingMenuLabel
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.platform.PlatformProfiles
 import com.sinjunyoung.omega.core.BiosCatalog
@@ -154,6 +159,8 @@ private sealed interface HomeDialog {
     data class Video(val scope: SettingScope, val system: GameSystem?, val title: String?, val parent: HomeDialog?) : HomeDialog
 
     data class VideoChoice(val video: Video, val item: VideoItem) : HomeDialog
+
+    data class CoreSettingChoice(val video: Video, val setting: CoreSetting) : HomeDialog
 }
 
 
@@ -168,6 +175,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     val images = remember { TileImages(controller::thumbnailFor, controller::iconFor, controller::boxartFor) }
     val paths = remember { AppPaths(context) }
     val coreChoices = remember { CoreChoices(context, paths) }
+    val coreSettingStore = remember { CoreSettingsStore(context) }
     val neoGeoChoices = remember { NeoGeoBiosChoices(context) }
     val ps1Choices = remember { Ps1BiosChoices(context, paths.system) }
     val gameSettings = remember { GameSettings(context) }
@@ -259,6 +267,17 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         if (granted) {
             folderPicker.launch(null)
         }
+    }
+
+    fun coreSettingsFor(scope: SettingScope, system: GameSystem?, group: SettingGroup): List<CoreSetting> {
+        if (system == null) {
+            return emptyList()
+        }
+        val coreId = when (scope) {
+            is SettingScope.Game -> controller.roms[scope.romKey]?.let { coreChoices.resolve(it) }?.id
+            else -> coreChoices.systemDefault(system)?.id
+        }
+        return CoreSetting.available(system, coreId, group)
     }
 
     fun addFolder() {
@@ -916,12 +935,23 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                             else -> dialog = HomeDialog.VideoChoice(current, item)
                         }
                     }
+                } + coreSettingsFor(current.scope, current.system, SettingGroup.Graphics).map { setting ->
+                    MenuAction(coreSettingMenuLabel(coreSettingStore, current.scope, setting)) {
+                        dialog = HomeDialog.CoreSettingChoice(current, setting)
+                    }
                 },
                 subtitle = stringResource(R.string.game_menu_graphics),
                 onBack = current.parent?.let { parent -> { dialog = parent } },
                 onDismiss = { if (dialog === current) dialog = null },
             )
         }
+        is HomeDialog.CoreSettingChoice -> ActionMenuDialog(
+            title = stringResource(current.setting.titleRes),
+            actions = coreSettingChoiceActions(coreSettingStore, current.video.scope, current.setting) { dialog = current.video },
+            subtitle = stringResource(R.string.game_menu_graphics),
+            onBack = { dialog = current.video },
+            onDismiss = { if (dialog === current) dialog = null },
+        )
         is HomeDialog.VideoChoice -> {
             val videoStore = remember { VideoSettingsStore(context) }
             ActionMenuDialog(

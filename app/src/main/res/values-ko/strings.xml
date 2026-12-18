@@ -55,6 +55,7 @@
     <string name="controls_title">입력</string>
     <string name="controls_unbind">사용 안 함</string>
     <string name="controls_unbound">없음</string>
+    <string name="core_setting_gb_screen_color">화면 색</string>
     <string name="game_disc_changed">%1$s(으)로 교체했어요</string>
     <string name="game_disc_failed">디스크를 교체하지 못했어요</string>
     <string name="game_disc_number">디스크 %1$d / %2$d</string>
@@ -70,12 +71,9 @@
     <string name="game_filter_nearest">없음</string>
     <string name="game_filter_sharp">선명한 픽셀</string>
     <string name="game_graphics_auto">자동</string>
-    <string name="game_graphics_gpu_1x">GPU 1배</string>
-    <string name="game_graphics_gpu_2x">GPU 2배</string>
-    <string name="game_graphics_gpu_3x">GPU 3배</string>
-    <string name="game_graphics_gpu_4x">GPU 4배</string>
+    <string name="game_graphics_gpu_n">GPU %1$d배</string>
     <string name="game_graphics_potato">포테이토 (3D 격프레임, 가장 가벼움)</string>
-    <string name="game_graphics_restart">리셋하면 적용돼요</string>
+    <string name="game_graphics_restart">메뉴의 재시작을 누르면 적용돼요</string>
     <string name="game_graphics_software">소프트웨어 (가장 정확)</string>
     <string name="game_hotkey_loaded">슬롯 %1$d을 불러왔습니다.</string>
     <string name="game_hotkey_saved">슬롯 %1$d에 저장했습니다.</string>
@@ -133,6 +131,10 @@
     <string name="game_state_slot">슬롯 %1$d</string>
     <string name="game_thumbnail_failed">썸네일을 저장하지 못했습니다.</string>
     <string name="game_thumbnail_saved">썸네일로 지정했습니다.</string>
+    <string name="gb_screen_color_dmg">게임보이</string>
+    <string name="gb_screen_color_greyscale">흑백</string>
+    <string name="gb_screen_color_light">게임보이 라이트</string>
+    <string name="gb_screen_color_pocket">게임보이 포켓</string>
     <string name="gpu_add">드라이버 추가</string>
     <string name="gpu_add_file">파일에서 추가</string>
     <string name="gpu_add_file_hint">AdrenoTools 드라이버 .zip (meta.json 포함)</string>

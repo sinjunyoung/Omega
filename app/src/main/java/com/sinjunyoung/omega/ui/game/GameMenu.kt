@@ -76,6 +76,10 @@ import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.ui.common.MenuSwitch
 import com.sinjunyoung.omega.ui.common.SidePanel
+import com.sinjunyoung.omega.coresetting.CoreSetting
+import com.sinjunyoung.omega.coresetting.CoreSettingValue
+import com.sinjunyoung.omega.coresetting.SettingGroup
+import com.sinjunyoung.omega.ui.video.coreSettingValueLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,11 +97,12 @@ enum class MenuPage {
     Graphics,
     Renderer,
     Display,
+    CoreOption,
     ;
 
     val parent: MenuPage
         get() = when (this) {
-            Filter, Graphics, Renderer, Layout, Fit -> Display
+            Filter, Graphics, Renderer, Layout, Fit, CoreOption -> Display
             else -> Main
         }
 
@@ -125,6 +130,7 @@ class GameMenuActions(
     val onControls: () -> Unit,
     val onShaders: () -> Unit,
     val onGpuDriver: () -> Unit,
+    val onCoreSetting: (CoreSetting, String) -> Unit,
     val onExit: () -> Unit,
     val slots: () -> List<StateSlot>,
     val onMessage: (String) -> Unit,
@@ -146,6 +152,7 @@ fun GameMenu(
     dualScreen: Boolean?,
     showFps: Boolean,
     shaderName: String?,
+    coreSettings: List<CoreSettingValue>,
     page: MenuPage,
     onPage: (MenuPage) -> Unit,
     actions: GameMenuActions,
@@ -154,6 +161,7 @@ fun GameMenu(
     val discChanged = stringResource(R.string.game_disc_changed)
     val discFailed = stringResource(R.string.game_disc_failed)
     val discNumber = stringResource(R.string.game_disc_number)
+    var editing by remember { mutableStateOf<CoreSetting?>(null) }
     val back: () -> Unit = { if (page == MenuPage.Main) actions.onResume() else onPage(page.parent) }
     BackHandler { back() }
 
@@ -183,6 +191,7 @@ fun GameMenu(
                     MenuPage.Graphics -> stringResource(R.string.game_menu_scale)
                     MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
                     MenuPage.Display -> stringResource(R.string.game_menu_graphics)
+                    MenuPage.CoreOption -> editing?.let { stringResource(it.titleRes) }.orEmpty()
                 },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
@@ -194,7 +203,20 @@ fun GameMenu(
         Spacer(modifier = Modifier.height(10.dp))
         when (page) {
             MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
-            MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, actions, onPage)
+            MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, coreSettings, actions, onPage) {
+                editing = it
+                onPage(MenuPage.CoreOption)
+            }
+            MenuPage.CoreOption -> editing?.let { setting ->
+                ChoicePage(
+                    options = setting.choices.map { it.value },
+                    selected = coreSettings.firstOrNull { it.setting == setting }?.value ?: setting.default,
+                    label = { coreSettingValueLabel(setting, it) },
+                ) {
+                    actions.onCoreSetting(setting, it)
+                    onPage(MenuPage.Display)
+                }
+            }
             MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
             MenuPage.Load -> SlotPage(saving = false, actions = actions) { onPage(MenuPage.Main) }
             MenuPage.Speed -> ChoicePage(
@@ -354,9 +376,14 @@ private fun DisplayPage(
     dualScreen: Boolean?,
     showFps: Boolean,
     shaderName: String?,
+    coreSettings: List<CoreSettingValue>,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
+    onCoreSetting: (CoreSetting) -> Unit,
 ) {
+    val extra = coreSettings.filter { it.setting.group == SettingGroup.Graphics }.map { item ->
+        MenuItem("◑", stringResource(item.setting.titleRes), coreSettingValueLabel(item.setting, item.value)) { onCoreSetting(item.setting) }
+    }
     val items = listOfNotNull(
         graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_scale), graphicsLabel(it)) { onPage(MenuPage.Graphics) } },
         renderer?.let { MenuItem("▣", stringResource(R.string.game_menu_renderer), stringResource(it.labelRes)) { onPage(MenuPage.Renderer) } },
@@ -370,10 +397,9 @@ private fun DisplayPage(
                 actions.onDualScreen()
             }
         },
-        MenuItem("#", stringResource(R.string.game_menu_show_fps), null, toggle = showFps) {
-            actions.onShowFps()
-        },
-    )
+    ) + extra + MenuItem("#", stringResource(R.string.game_menu_show_fps), null, toggle = showFps) {
+        actions.onShowFps()
+    }
     MenuGrid(items)
 }
 
