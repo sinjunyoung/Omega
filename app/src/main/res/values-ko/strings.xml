@@ -56,6 +56,9 @@
     <string name="controls_unbind">사용 안 함</string>
     <string name="controls_unbound">없음</string>
     <string name="core_setting_gb_screen_color">화면 색</string>
+    <string name="core_setting_accurate_mul">정확한 셰이더 곱셈</string>
+    <string name="core_setting_cpu_clock">CPU 클럭</string>
+    <string name="core_setting_n3ds_model">3DS 모델</string>
     <string name="game_disc_changed">%1$s(으)로 교체했어요</string>
     <string name="game_disc_failed">디스크를 교체하지 못했어요</string>
     <string name="game_disc_number">디스크 %1$d / %2$d</string>
@@ -116,6 +119,7 @@
     <string name="game_menu_scale">화면 배율</string>
     <string name="game_menu_screenshot">화면 캡처</string>
     <string name="game_menu_shader">셰이더</string>
+    <string name="game_menu_system">시스템</string>
     <string name="game_renderer_opengl">OpenGL (호환성)</string>
     <string name="game_renderer_vulkan">Vulkan (빠름)</string>
     <string name="game_rgss_compressed">압축된 zip이라 성능 저하가 있습니다. 무압축(저장)으로 다시 묶으면 빨라집니다.</string>
@@ -312,13 +316,10 @@
     <string name="system_rgss">RPG 만들기 XP/VX/VX Ace</string>
     <string name="system_rgss_badge">XP</string>
     <string name="system_rgss_short">XP</string>
-    <string name="home_cores">코어 설정</string>
     <string name="home_core_pick">코어 선택</string>
     <string name="core_automatic">자동 (%1$s)</string>
-    <string name="core_system_default">기종 기본값 (%1$s)</string>
     <string name="core_recommended">%1$s (추천)</string>
     <string name="core_needs_bios">%1$s · BIOS 필요</string>
-    <string name="core_bios_missing">BIOS가 없어서 %1$s로 실행해요.</string>
     <string name="home_add_bios">BIOS 추가</string>
     <string name="home_bios_done">BIOS를 추가했어요: %1$s</string>
     <string name="home_bios_none">고른 파일 중에 아는 BIOS가 없어요</string>
@@ -341,11 +342,10 @@
     <string name="bios_region_america">미국</string>
     <string name="bios_region_europe">유럽</string>
     <string name="bios_ps1">PS1 BIOS</string>
-    <string name="bios_ps1_value">PS1 BIOS: %1$s</string>
     <string name="bios_auto">자동 (게임 지역에 따름)</string>
     <string name="bios_neogeo">네오지오 BIOS</string>
-    <string name="bios_neogeo_value">네오지오 BIOS: %1$s</string>
-    <string name="bios_neogeo_platform_default">플랫폼 설정 따름 (%1$s)</string>
+    <string name="n3ds_model_new">New 3DS</string>
+    <string name="n3ds_model_old">구형 3DS</string>
     <string name="neogeo_bios_unibios">유니바이오스</string>
     <string name="neogeo_bios_mvs_eur">MVS 유럽/아시아</string>
     <string name="neogeo_bios_mvs_usa">MVS 미국</string>

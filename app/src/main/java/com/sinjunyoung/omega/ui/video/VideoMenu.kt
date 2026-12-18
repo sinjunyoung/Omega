@@ -7,9 +7,8 @@ import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.game.DsLayout
-import com.sinjunyoung.omega.game.GraphicsMode
-import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.ScreenFit
+import com.sinjunyoung.omega.platform.CoreProfiles
 import com.sinjunyoung.omega.platform.PlatformProfiles
 import com.sinjunyoung.omega.platform.VideoItem
 import com.sinjunyoung.omega.scope.SettingScope
@@ -26,8 +25,8 @@ import com.sinjunyoung.omega.video.VideoSettingsStore
 
 private val GLOBAL_ITEMS = listOf(VideoItem.Filter, VideoItem.Shader, VideoItem.Fit, VideoItem.ShowFps)
 
-fun videoItemsFor(scope: SettingScope, system: GameSystem?): List<VideoItem> =
-    if (scope == SettingScope.Global || system == null) GLOBAL_ITEMS else PlatformProfiles.of(system).videoItems(null)
+fun videoItemsFor(scope: SettingScope, system: GameSystem?, coreId: String?): List<VideoItem> =
+    if (scope == SettingScope.Global || system == null) GLOBAL_ITEMS else PlatformProfiles.of(system).videoItems(coreId)
 
 /** The scopes the shader and GPU driver screens show as tabs, the most specific first. */
 fun scopeChain(scope: SettingScope): List<SettingScope> = when (scope) {
@@ -78,6 +77,7 @@ fun videoChoiceActions(
     store: VideoSettingsStore,
     scope: SettingScope,
     system: GameSystem?,
+    coreId: String?,
     item: VideoItem,
     onDone: () -> Unit,
 ): List<MenuAction> {
@@ -85,12 +85,12 @@ fun videoChoiceActions(
     return when (item) {
         VideoItem.Filter -> choiceActions(store, scope, system, VideoSetting.Filter, VideoFilter.entries.toList(), onDone) { filterLabel(it) }
         VideoItem.Scale -> if (system != null) {
-            choiceActions(store, scope, system, VideoSetting.Scale, GraphicsMode.choicesFor(system, null), onDone) { it.label(context, system) }
+            choiceActions(store, scope, system, VideoSetting.Scale, CoreProfiles.scales(system, coreId), onDone) { it.label(context, system) }
         } else {
             emptyList()
         }
         VideoItem.Renderer -> if (system != null) {
-            choiceActions(store, scope, system, VideoSetting.Renderer, RendererMode.choicesFor(system, null), onDone) { stringResource(it.labelRes) }
+            choiceActions(store, scope, system, VideoSetting.Renderer, CoreProfiles.renderers(system, coreId), onDone) { stringResource(it.labelRes) }
         } else {
             emptyList()
         }

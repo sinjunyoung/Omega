@@ -4,6 +4,7 @@ import android.content.Context
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
+import com.sinjunyoung.omega.platform.CoreProfiles
 
 class GameSettings(context: Context) {
     private val preferences = context.getSharedPreferences("omega_game", Context.MODE_PRIVATE)
@@ -26,7 +27,7 @@ class GameSettings(context: Context) {
     fun graphicsFor(system: GameSystem): GraphicsMode {
         val stored = preferences.getString(graphicsKey(system), null)
             ?: if (system == GameSystem.NDS) preferences.getString(KEY_DS_GRAPHICS, null) else null
-        return GraphicsMode.entries.firstOrNull { it.name == stored && it in GraphicsMode.choicesFor(system, null) } ?: GraphicsMode.Auto
+        return GraphicsMode.entries.firstOrNull { it.name == stored && it in CoreProfiles.scales(system, null) } ?: GraphicsMode.Auto
     }
 
     fun rendererFor(system: GameSystem): RendererMode {
@@ -41,12 +42,6 @@ class GameSettings(context: Context) {
     fun setGraphics(system: GameSystem, mode: GraphicsMode) {
         preferences.edit().putString(graphicsKey(system), mode.name).apply()
     }
-
-    var autoLoadState: Boolean
-        get() = preferences.getBoolean(KEY_AUTO_LOAD_STATE, false)
-        set(value) {
-            preferences.edit().putBoolean(KEY_AUTO_LOAD_STATE, value).apply()
-        }
 
     var showFps: Boolean
         get() = preferences.getBoolean(KEY_SHOW_FPS, false)
@@ -75,7 +70,6 @@ class GameSettings(context: Context) {
     private fun defaultFilter(system: GameSystem): VideoFilter = VideoFilter.Nearest
 
     private companion object {
-        const val KEY_AUTO_LOAD_STATE = "auto_load_state"
         const val KEY_FAST_FORWARD = "fast_forward_speed"
         const val KEY_DS_LAYOUT = "ds_layout"
         const val KEY_DS_GRAPHICS = "ds_graphics"

@@ -56,6 +56,9 @@
     <string name="controls_unbind">Unbind</string>
     <string name="controls_unbound">None</string>
     <string name="core_setting_gb_screen_color">Screen color</string>
+    <string name="core_setting_accurate_mul">Accurate shader multiplication</string>
+    <string name="core_setting_cpu_clock">CPU clock</string>
+    <string name="core_setting_n3ds_model">3DS model</string>
     <string name="game_disc_changed">Switched to %1$s</string>
     <string name="game_disc_failed">Could not change the disc</string>
     <string name="game_disc_number">Disc %1$d / %2$d</string>
@@ -116,6 +119,7 @@
     <string name="game_menu_scale">Resolution scale</string>
     <string name="game_menu_screenshot">Capture screen</string>
     <string name="game_menu_shader">Shaders</string>
+    <string name="game_menu_system">System</string>
     <string name="game_renderer_opengl">OpenGL</string>
     <string name="game_renderer_vulkan">Vulkan</string>
     <string name="game_rgss_compressed">This zip is compressed, so the game may run slowly. Repack it uncompressed (store) for full speed.</string>
@@ -312,13 +316,10 @@
     <string name="system_rgss">RPG Maker XP/VX/VX Ace</string>
     <string name="system_rgss_badge">XP</string>
     <string name="system_rgss_short">XP</string>
-    <string name="home_cores">Cores</string>
     <string name="home_core_pick">Core</string>
     <string name="core_automatic">Automatic (%1$s)</string>
-    <string name="core_system_default">System default (%1$s)</string>
     <string name="core_recommended">%1$s (recommended)</string>
     <string name="core_needs_bios">%1$s · BIOS needed</string>
-    <string name="core_bios_missing">No BIOS found, so %1$s is used.</string>
     <string name="home_add_bios">Add BIOS</string>
     <string name="home_bios_done">BIOS added: %1$s</string>
     <string name="home_bios_none">No known BIOS found in the selected files</string>
@@ -341,11 +342,10 @@
     <string name="bios_region_america">America</string>
     <string name="bios_region_europe">Europe</string>
     <string name="bios_ps1">PS1 BIOS</string>
-    <string name="bios_ps1_value">PS1 BIOS: %1$s</string>
     <string name="bios_auto">Auto (by game region)</string>
     <string name="bios_neogeo">Neo Geo BIOS</string>
-    <string name="bios_neogeo_value">Neo Geo BIOS: %1$s</string>
-    <string name="bios_neogeo_platform_default">Platform setting (%1$s)</string>
+    <string name="n3ds_model_new">New 3DS</string>
+    <string name="n3ds_model_old">Old 3DS</string>
     <string name="neogeo_bios_unibios">UniBIOS</string>
     <string name="neogeo_bios_mvs_eur">MVS Europe/Asia</string>
     <string name="neogeo_bios_mvs_usa">MVS USA</string>

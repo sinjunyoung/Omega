@@ -68,7 +68,8 @@ import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.WiiController
-import com.sinjunyoung.omega.core.WiiControllerChoices
+import com.sinjunyoung.omega.coresetting.CoreSetting
+import com.sinjunyoung.omega.coresetting.CoreSettingsStore
 import com.sinjunyoung.omega.scope.ScopeLevel
 import com.sinjunyoung.omega.input.ControlProfiles
 import com.sinjunyoung.omega.scope.SettingScope
@@ -104,8 +105,11 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
     var revision by remember { mutableIntStateOf(0) }
     val resolved = remember(scope, revision) { profiles.resolve(scope) }
     val overrides = remember(scope, revision) { profiles.overrides(scope) }
-    val wiiChoices = remember { WiiControllerChoices(context) }
-    val wii = remember(scope, revision) { if (scope.system == GameSystem.WII) wiiChoices.resolve(scope) else WiiController.DEFAULT }
+    val settingStore = remember { CoreSettingsStore(context) }
+    val wiiSetting = CoreSetting.WiiControllerSetting
+    val wii = remember(scope, revision) {
+        if (scope.system == GameSystem.WII) WiiController.of(settingStore.resolve(scope, wiiSetting).value) ?: WiiController.DEFAULT else WiiController.DEFAULT
+    }
     val groups = remember(scope, wii) { ControlLayouts.groupsFor(scope.system, wii) }
     val availableControls = remember(groups) { groups.flatMap { group -> group.items.map { it.control } }.toSet() }
     var pickWii by remember { mutableStateOf(false) }
@@ -189,7 +193,7 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
                             title = stringResource(R.string.wii_controller_title),
                             value = stringResource(wii.labelRes),
                             hint = stringResource(wii.hintRes),
-                            own = wiiChoices.own(scope) != null,
+                            own = settingStore.own(scope, wiiSetting) != null,
                             onClick = { pickWii = true },
                         )
                     }
@@ -247,19 +251,20 @@ fun ControlsScreen(scopes: List<SettingScope>, gameTitle: String?, onClose: () -
     }
 
     if (pickWii) {
-        val own = wiiChoices.own(scope)
+        val own = WiiController.of(settingStore.own(scope, wiiSetting))
+        val inherited = WiiController.of(settingStore.inherited(scope, wiiSetting).value) ?: WiiController.DEFAULT
         val actions = mutableListOf<MenuAction>()
         if (scope is SettingScope.Game) {
-            val label = stringResource(R.string.wii_controller_platform_default, stringResource(wiiChoices.inherited(scope).labelRes))
+            val label = stringResource(R.string.wii_controller_platform_default, stringResource(inherited.labelRes))
             actions += MenuAction(checked(own == null, label)) {
-                wiiChoices.set(scope, null)
+                settingStore.set(scope, wiiSetting, null)
                 revision++
             }
         }
         for (controller in WiiController.entries) {
             val selected = if (scope is SettingScope.Game) own == controller else wii == controller
             actions += MenuAction(checked(selected, stringResource(controller.labelRes))) {
-                wiiChoices.set(scope, if (scope !is SettingScope.Game && controller == WiiController.DEFAULT) null else controller)
+                settingStore.set(scope, wiiSetting, if (scope !is SettingScope.Game && controller == WiiController.DEFAULT) null else controller.value)
                 revision++
             }
         }

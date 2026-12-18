@@ -7,6 +7,7 @@ import com.sinjunyoung.omega.game.DsLayout
 import com.sinjunyoung.omega.game.GraphicsMode
 import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.ScreenFit
+import com.sinjunyoung.omega.platform.CoreProfiles
 import com.sinjunyoung.omega.scope.ScopeLevel
 import com.sinjunyoung.omega.scope.SettingScope
 
@@ -43,7 +44,7 @@ sealed class VideoSetting<T : Any>(val id: String) {
         override fun default(system: GameSystem?) = GraphicsMode.Auto
 
         override fun isValid(system: GameSystem?, value: GraphicsMode): Boolean =
-            system != null && value in GraphicsMode.choicesFor(system, null)
+            system != null && value in CoreProfiles.scales(system, null)
 
         override val allowedInGlobal: Boolean get() = false
     }
@@ -57,7 +58,7 @@ sealed class VideoSetting<T : Any>(val id: String) {
             if (system != null) RendererMode.defaultFor(system) else RendererMode.entries.first()
 
         override fun isValid(system: GameSystem?, value: RendererMode): Boolean =
-            system != null && value in RendererMode.choicesFor(system, null)
+            system != null && value in CoreProfiles.renderers(system, null)
 
         override val allowedInGlobal: Boolean get() = false
     }

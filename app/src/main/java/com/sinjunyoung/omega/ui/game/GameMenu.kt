@@ -98,11 +98,14 @@ enum class MenuPage {
     Renderer,
     Display,
     CoreOption,
+    System,
+    SystemOption,
     ;
 
     val parent: MenuPage
         get() = when (this) {
             Filter, Graphics, Renderer, Layout, Fit, CoreOption -> Display
+            SystemOption -> System
             else -> Main
         }
 
@@ -191,7 +194,8 @@ fun GameMenu(
                     MenuPage.Graphics -> stringResource(R.string.game_menu_scale)
                     MenuPage.Renderer -> stringResource(R.string.game_menu_renderer)
                     MenuPage.Display -> stringResource(R.string.game_menu_graphics)
-                    MenuPage.CoreOption -> editing?.let { stringResource(it.titleRes) }.orEmpty()
+                    MenuPage.CoreOption, MenuPage.SystemOption -> editing?.let { stringResource(it.titleRes) }.orEmpty()
+                    MenuPage.System -> stringResource(R.string.game_menu_system)
                 },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
@@ -202,19 +206,23 @@ fun GameMenu(
         }
         Spacer(modifier = Modifier.height(10.dp))
         when (page) {
-            MenuPage.Main -> MainPage(speed, filter, discs, shaderName, actions, onPage)
+            MenuPage.Main -> MainPage(speed, filter, discs, shaderName, coreSettings.any { it.setting.group == SettingGroup.System }, actions, onPage)
             MenuPage.Display -> DisplayPage(filter, layout, fit, graphics, graphicsLabel, renderer, dualScreen, showFps, shaderName, coreSettings, actions, onPage) {
                 editing = it
                 onPage(MenuPage.CoreOption)
             }
-            MenuPage.CoreOption -> editing?.let { setting ->
+            MenuPage.System -> SystemPage(coreSettings) {
+                editing = it
+                onPage(MenuPage.SystemOption)
+            }
+            MenuPage.CoreOption, MenuPage.SystemOption -> coreSettings.firstOrNull { it.setting == editing }?.let { item ->
                 ChoicePage(
-                    options = setting.choices.map { it.value },
-                    selected = coreSettings.firstOrNull { it.setting == setting }?.value ?: setting.default,
-                    label = { coreSettingValueLabel(setting, it) },
+                    options = item.choices.map { it.value },
+                    selected = item.value,
+                    label = { coreSettingValueLabel(item.choices, it) },
                 ) {
-                    actions.onCoreSetting(setting, it)
-                    onPage(MenuPage.Display)
+                    actions.onCoreSetting(item.setting, it)
+                    onPage(page.parent)
                 }
             }
             MenuPage.Save -> SlotPage(saving = true, actions = actions) { onPage(MenuPage.Main) }
@@ -329,6 +337,7 @@ private fun MainPage(
     filter: VideoFilter,
     discs: DiscState?,
     shaderName: String?,
+    hasSystem: Boolean,
     actions: GameMenuActions,
     onPage: (MenuPage) -> Unit,
 ) {
@@ -346,6 +355,7 @@ private fun MainPage(
         MenuItem("⌨", stringResource(R.string.game_menu_controls), null) { actions.onControls() },
         actions.onKeyboard?.let { MenuItem("Aa", stringResource(R.string.game_menu_keyboard), null) { it() } },
         MenuItem("▣", stringResource(R.string.game_menu_graphics), null) { onPage(MenuPage.Display) },
+        if (hasSystem) MenuItem("☰", stringResource(R.string.game_menu_system), null) { onPage(MenuPage.System) } else null,
         MenuItem("◎", stringResource(R.string.game_menu_screenshot), null) {
             scope.launch {
                 actions.onMessage(if (actions.onScreenshot()) screenshotSaved else screenshotFailed)
@@ -382,7 +392,7 @@ private fun DisplayPage(
     onCoreSetting: (CoreSetting) -> Unit,
 ) {
     val extra = coreSettings.filter { it.setting.group == SettingGroup.Graphics }.map { item ->
-        MenuItem("◑", stringResource(item.setting.titleRes), coreSettingValueLabel(item.setting, item.value)) { onCoreSetting(item.setting) }
+        MenuItem("◑", stringResource(item.setting.titleRes), coreSettingValueLabel(item.choices, item.value)) { onCoreSetting(item.setting) }
     }
     val items = listOfNotNull(
         graphics?.let { MenuItem("◇", stringResource(R.string.game_menu_scale), graphicsLabel(it)) { onPage(MenuPage.Graphics) } },
@@ -399,6 +409,14 @@ private fun DisplayPage(
         },
     ) + extra + MenuItem("#", stringResource(R.string.game_menu_show_fps), null, toggle = showFps) {
         actions.onShowFps()
+    }
+    MenuGrid(items)
+}
+
+@Composable
+private fun SystemPage(coreSettings: List<CoreSettingValue>, onCoreSetting: (CoreSetting) -> Unit) {
+    val items = coreSettings.filter { it.setting.group == SettingGroup.System }.map { item ->
+        MenuItem("☰", stringResource(item.setting.titleRes), coreSettingValueLabel(item.choices, item.value)) { onCoreSetting(item.setting) }
     }
     MenuGrid(items)
 }

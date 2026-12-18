@@ -29,9 +29,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.coresetting.CoreSettingMappings
 import com.sinjunyoung.omega.coresetting.CoreSettingValue
 import com.sinjunyoung.omega.coresetting.CoreSettingsStore
+import com.sinjunyoung.omega.coresetting.SettingEnv
+import com.sinjunyoung.omega.coresetting.SettingTarget
+import com.sinjunyoung.omega.gamedb.GameDatabase
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,20 +61,17 @@ import com.sinjunyoung.omega.core.CoreFactory
 import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.GameSystem
-import com.sinjunyoung.omega.core.NeoGeoBiosChoices
-import com.sinjunyoung.omega.core.Ps1BiosChoices
-import com.sinjunyoung.omega.core.WiiControllerChoices
+import com.sinjunyoung.omega.core.Ps1SystemFolder
 import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
 import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
+import com.sinjunyoung.omega.platform.CoreProfiles
 import com.sinjunyoung.omega.game.ScreenPlacementStore
 import com.sinjunyoung.omega.game.ScreenFit
 import com.sinjunyoung.omega.game.ScreenRect
 import com.sinjunyoung.omega.game.SingleScreenPlacementStore
-import com.sinjunyoung.omega.game.GraphicsMode
-import com.sinjunyoung.omega.game.RendererMode
 import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.input.ControlProfiles
 import com.sinjunyoung.omega.scope.SettingScope
@@ -166,18 +167,21 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     var fitEditing by remember { mutableStateOf(false) }
     LaunchedEffect(landscape) { singleRect = singleStore.resolve(gameScope, landscape) }
     var coreId by remember { mutableStateOf<String?>(null) }
-    val graphicsChoices = GraphicsMode.choicesFor(rom.system, coreId)
+    val profile = CoreProfiles.of(coreId)
+    val graphicsChoices = CoreProfiles.scales(rom.system, coreId)
     var graphics by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Scale).value) }
-    val rendererChoices = RendererMode.choicesFor(rom.system, coreId)
+    val rendererChoices = CoreProfiles.renderers(rom.system, coreId)
     var renderer by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Renderer).value) }
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
     val coreSettingStore = remember { CoreSettingsStore(context) }
     var coreSettings by remember { mutableStateOf<List<CoreSettingValue>>(emptyList()) }
+    var settingTarget by remember { mutableStateOf<SettingTarget?>(null) }
+    val settingEnv = remember(rom) { SettingEnv(context, rom.system, rom, CoreChoices(context, paths), paths.system) }
 
     var screensSwapped by remember { mutableStateOf(false) }
     DisposableEffect(holder) {
         holder.onSwapRequested = {
-            if (state is GameUiState.Running && dualCapable && DsLayout.supported(coreId)) {
+            if (state is GameUiState.Running && dualCapable && CoreProfiles.of(coreId).layoutSupported) {
                 screensSwapped = !screensSwapped
             }
         }
@@ -190,7 +194,8 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     val dualScreenShown = stringResource(R.string.game_dual_screen_shown)
     DualScreenEffect(enabled = dualCapable && dualScreenEnabled, holder = holder) { display ->
         secondaryName = display?.name
-        holder.setOptions(if (display != null) DsLayout.TopBottom.options(rom.system, coreId) else dsLayout.options(rom.system, coreId, screensSwapped))
+        val current = CoreProfiles.of(coreId)
+        holder.setOptions(if (display != null) current.layoutOptions(DsLayout.TopBottom) else current.layoutOptions(dsLayout, screensSwapped))
         if (display != null) {
             Toast.makeText(context, dualScreenShown.format(display.name), Toast.LENGTH_SHORT).show()
         }
@@ -221,16 +226,20 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             return@LaunchedEffect
         }
         coreId = descriptor.id
-        coreSettings = coreSettingStore.values(gameScope, rom.system, descriptor.id)
+        val board = if (rom.system == GameSystem.ARCADE) withContext(Dispatchers.IO) { runCatching { GameDatabase.get(context).arcadeBoard(rom.title) }.getOrNull() } else null
+        val target = SettingTarget(rom.system, descriptor.id, game = true, board = board)
+        settingTarget = target
+        coreSettings = coreSettingStore.values(gameScope, target, settingEnv)
         val store = StateStore(paths.states, rom, descriptor.id)
         val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
-        val layoutOptions = if (dualCapable) layout.options(rom.system, descriptor.id) else emptyMap()
+        val launchProfile = CoreProfiles.of(descriptor.id)
+        val layoutOptions = if (dualCapable) launchProfile.layoutOptions(layout) else emptyMap()
         val graphicsOptions = graphics.options(context, rom.system, descriptor.id).also {
             Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
         }
         holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
-        val options = layoutOptions + graphicsOptions + renderer.options(rom.system, descriptor.id) + NeoGeoBiosChoices(context).options(rom) + WiiControllerChoices(context).options(rom) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
-        val systemDir = withContext(Dispatchers.IO) { Ps1BiosChoices(context, paths.system).systemDirFor(rom) }
+        val options = layoutOptions + graphicsOptions + launchProfile.rendererOptions(renderer) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
+        val systemDir = withContext(Dispatchers.IO) { Ps1SystemFolder(context, paths.system).systemDirFor(rom) }
         state = startGame(rom, descriptor, paths, systemDir, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {
@@ -256,7 +265,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             }
         }
         val auto = store.slot(StateSlot.AUTO_SLOT)
-        if (state is GameUiState.Running && mode == LaunchMode.First && settings.autoLoadState && auto.exists) {
+        if (state is GameUiState.Running && mode == LaunchMode.First && coreSettingStore.isOn(gameScope, CoreSetting.AutoLoadState) && auto.exists) {
             repeat(AUTO_LOAD_ATTEMPTS) {
                 if (holder.loadState(auto)) {
                     Log.i(GAME_TAG, "Auto state loaded")
@@ -269,14 +278,14 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     }
 
     LaunchedEffect(dsLayout, landscape, coreId) {
-        val custom = dualCapable && dsLayout == DsLayout.Custom && coreId != null && DsLayout.supported(coreId)
+        val custom = dualCapable && dsLayout == DsLayout.Custom && coreId != null && CoreProfiles.of(coreId).layoutSupported
         holder.useCustomLayout(custom, if (custom) placementStore.load(rom.system, landscape) else null)
     }
 
     LaunchedEffect(screensSwapped) {
         holder.applySwap(screensSwapped)
         if (dualCapable && !holder.dualScreen) {
-            holder.setOptions(dsLayout.options(rom.system, coreId, screensSwapped))
+            holder.setOptions(CoreProfiles.of(coreId).layoutOptions(dsLayout, screensSwapped))
         }
     }
 
@@ -342,7 +351,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         onGraphics = {
             graphics = it
             videoStore.set(gameScope, VideoSetting.Scale, it)
-            if (GraphicsMode.appliesLive(rom.system)) {
+            if (profile.scaleAppliesLive) {
                 holder.setOptions(it.options(context, rom.system, coreId))
                 holder.setSourceScale(it.sourceScale(context, rom.system, coreId))
             } else {
@@ -372,7 +381,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         onLayout = {
             dsLayout = it
             videoStore.set(gameScope, VideoSetting.Layout, it)
-            holder.setOptions(it.options(rom.system, coreId, screensSwapped))
+            holder.setOptions(profile.layoutOptions(it, screensSwapped))
             if (it == DsLayout.Custom) {
                 layoutEditing = true
             }
@@ -397,9 +406,9 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         onControls = { controlsOpen = true },
         onCoreSetting = { setting, value ->
             coreSettingStore.set(gameScope, setting, value)
-            coreSettings = coreSettingStore.values(gameScope, rom.system, coreId)
+            settingTarget?.let { coreSettings = coreSettingStore.values(gameScope, it, settingEnv) }
             if (setting.appliesLive) {
-                holder.setOptions(CoreSettingMappings.options(coreId, setting, value))
+                CoreSettingMappings.options(coreId, setting, value).takeIf { it.isNotEmpty() }?.let(holder::setOptions)
             } else {
                 Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
             }
@@ -500,7 +509,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                         speed = speed,
                         filter = filter,
                         discs = discs,
-                        layout = if (dualCapable && !holder.dualScreen && DsLayout.supported(coreId)) dsLayout else null,
+                        layout = if (dualCapable && !holder.dualScreen && profile.layoutSupported) dsLayout else null,
                         fit = if (dualCapable) null else fit,
                         graphics = graphics.takeIf { graphicsChoices.isNotEmpty() },
                         graphicsChoices = graphicsChoices,
@@ -584,7 +593,8 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                         onClose = {
                             controlsOpen = false
                             GamepadInput.bindings = controlProfiles.bindings(rom)
-                            holder.setOptions(WiiControllerChoices(context).options(rom))
+                            val wii = coreSettingStore.resolve(gameScope, CoreSetting.WiiControllerSetting).value
+                            holder.setOptions(CoreSettingMappings.options(coreId, CoreSetting.WiiControllerSetting, wii))
                         },
                     )
                 }

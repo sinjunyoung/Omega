@@ -1,0 +1,178 @@
+package com.sinjunyoung.omega.platform
+
+import com.sinjunyoung.omega.game.DsLayout
+import com.sinjunyoung.omega.game.GraphicsMode
+import com.sinjunyoung.omega.game.RendererMode
+
+object MelonDsProfile : CoreProfile() {
+    override val scales: List<GraphicsMode>
+        get() = listOf(GraphicsMode.Auto, GraphicsMode.Potato) + upTo(4).drop(1) + GraphicsMode.Software
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf(
+        "omega_melonds_renderer" to (mode.renderer ?: "opengl"),
+        "omega_melonds_scale" to scaleOf(mode).toString(),
+        "omega_melonds_potato" to if (mode.potato) "enabled" else "disabled",
+    )
+
+    override fun layoutValues(layout: DsLayout, swapped: Boolean): Map<String, String> = melonDsLayout(layout, swapped)
+}
+
+object MelonDsLibretroProfile : CoreProfile() {
+    override fun layoutValues(layout: DsLayout, swapped: Boolean): Map<String, String> = melonDsLayout(layout, swapped)
+}
+
+private fun melonDsLayout(layout: DsLayout, swapped: Boolean): Map<String, String> {
+    val value = when (layout) {
+        DsLayout.TopBottom, DsLayout.Custom -> if (swapped) "bottom-top" else "top-bottom"
+        DsLayout.LeftRight -> if (swapped) "right-left" else "left-right"
+        DsLayout.Hybrid -> if (swapped) "hybrid-bottom" else "hybrid-top"
+        DsLayout.TopOnly -> if (swapped) "bottom" else "top"
+        DsLayout.BottomOnly -> if (swapped) "top" else "bottom"
+    }
+    return mapOf(DsLayout.MELONDS_KEY to value)
+}
+
+private const val CITRA_LAYOUT_KEY = "citra_layout_option"
+private const val CITRA_SWAP_KEY = "citra_swap_screen"
+private const val CITRA_RESOLUTION_KEY = "citra_resolution_factor"
+
+private fun citraSwap(layout: DsLayout, swapped: Boolean): String =
+    if ((layout == DsLayout.BottomOnly) != swapped) "Bottom" else "Top"
+
+object AzaharProfile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(18)
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf(CITRA_RESOLUTION_KEY to scaleOf(mode).toString())
+
+    override val renderers: List<RendererMode> get() = CoreProfile.BOTH_RENDERERS
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> =
+        hostRenderer(mode) + ("citra_graphics_api" to if (mode == RendererMode.Vulkan) "Vulkan" else "OpenGL")
+
+    override fun layoutValues(layout: DsLayout, swapped: Boolean): Map<String, String> {
+        val value = when (layout) {
+            DsLayout.TopBottom, DsLayout.Custom -> "default"
+            DsLayout.LeftRight -> "side_by_side"
+            DsLayout.Hybrid -> "large_screen"
+            DsLayout.TopOnly, DsLayout.BottomOnly -> "single_screen"
+        }
+        return mapOf(CITRA_LAYOUT_KEY to value, CITRA_SWAP_KEY to citraSwap(layout, swapped))
+    }
+}
+
+object CitraProfile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(4)
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> {
+        val scale = scaleOf(mode)
+        return mapOf(CITRA_RESOLUTION_KEY to if (scale == 1) "1x (Native)" else "${scale}x")
+    }
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.OpenGL)
+
+    override fun layoutValues(layout: DsLayout, swapped: Boolean): Map<String, String> {
+        val value = when (layout) {
+            DsLayout.TopBottom, DsLayout.Custom -> "Default Top-Bottom Screen"
+            DsLayout.LeftRight -> "Side by Side"
+            DsLayout.Hybrid -> "Large Screen, Small Screen"
+            DsLayout.TopOnly, DsLayout.BottomOnly -> "Single Screen Only"
+        }
+        return mapOf(CITRA_LAYOUT_KEY to value, CITRA_SWAP_KEY to citraSwap(layout, swapped))
+    }
+}
+
+object PandaProfile : CoreProfile() {
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.OpenGL)
+
+    override val layoutSupported: Boolean get() = false
+}
+
+object BeetlePsxProfile : CoreProfile() {
+    override val scales: List<GraphicsMode>
+        get() = listOf(GraphicsMode.Auto, GraphicsMode.Gpu1x, GraphicsMode.Gpu2x, GraphicsMode.Gpu4x, GraphicsMode.Gpu8x, GraphicsMode.Gpu16x)
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> {
+        val scale = scaleOf(mode)
+        val value = when {
+            scale <= 1 -> "1x(native)"
+            scale == 2 -> "2x"
+            scale <= 4 -> "4x"
+            scale <= 8 -> "8x"
+            else -> "16x"
+        }
+        return mapOf("beetle_psx_hw_internal_resolution" to value)
+    }
+
+    override val renderers: List<RendererMode> get() = CoreProfile.BOTH_RENDERERS
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> =
+        hostRenderer(mode) + ("beetle_psx_hw_renderer" to if (mode == RendererMode.Vulkan) "hardware_vk" else "hardware_gl")
+}
+
+object SwanStationProfile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(16)
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf("swanstation_GPU_ResolutionScale" to scaleOf(mode).toString())
+
+    override val renderers: List<RendererMode> get() = CoreProfile.BOTH_RENDERERS
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> =
+        hostRenderer(mode) + ("swanstation_GPU_Renderer" to if (mode == RendererMode.Vulkan) "Vulkan" else "OpenGL")
+}
+
+object PpssppProfile : CoreProfile() {
+    private const val WIDTH = 480
+    private const val HEIGHT = 272
+
+    override val scales: List<GraphicsMode> get() = upTo(10)
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> {
+        val scale = scaleOf(mode)
+        return mapOf("ppsspp_internal_resolution" to "${WIDTH * scale}x${HEIGHT * scale}")
+    }
+
+    override val renderers: List<RendererMode> get() = CoreProfile.BOTH_RENDERERS
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(mode) + ("ppsspp_backend" to mode.hostValue)
+}
+
+object Armsx2Profile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(4)
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf("armsx2_upscale" to "${scaleOf(mode)}x")
+
+    override val renderers: List<RendererMode> get() = CoreProfile.BOTH_RENDERERS
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> =
+        hostRenderer(mode) + ("armsx2_renderer" to if (mode == RendererMode.Vulkan) "Vulkan" else "OpenGL")
+}
+
+object DolphinProfile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(12)
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf("dolphin_efb_scale" to scaleOf(mode).toString())
+
+    override val renderers: List<RendererMode> get() = CoreProfile.BOTH_RENDERERS
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(mode)
+}
+
+object MupenProfile : CoreProfile() {
+    private const val WIDTH = 320
+    private const val HEIGHT = 240
+
+    override val scales: List<GraphicsMode> get() = upTo(12)
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> {
+        val scale = scaleOf(mode)
+        return mapOf("mupen64plus-43screensize" to "${WIDTH * scale}x${HEIGHT * scale}")
+    }
+}

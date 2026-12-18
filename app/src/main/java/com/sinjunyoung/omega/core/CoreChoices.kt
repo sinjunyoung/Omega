@@ -2,28 +2,19 @@ package com.sinjunyoung.omega.core
 
 import android.content.Context
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.coresetting.CoreSetting
+import com.sinjunyoung.omega.coresetting.CoreSettingsStore
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.scope.SettingScope
 import java.io.File
 
 class CoreChoices(context: Context, private val paths: AppPaths) {
-    private val preferences = context.getSharedPreferences("omega_cores", Context.MODE_PRIVATE)
+    private val store = CoreSettingsStore(context)
 
-    fun systemChoice(system: GameSystem): CoreDescriptor? =
-        CoreRegistry.byId(system, preferences.getString(systemKey(system), null))
-
-    fun setSystemChoice(system: GameSystem, core: CoreDescriptor?) {
-        preferences.edit().apply {
-            if (core == null) remove(systemKey(system)) else putString(systemKey(system), core.id)
-        }.apply()
-    }
-
-    fun gameChoice(rom: RomEntry): CoreDescriptor? =
-        CoreRegistry.byId(rom.system, preferences.getString(gameKey(rom.key), null))
-
-    fun setGameChoice(rom: RomEntry, core: CoreDescriptor?) {
-        preferences.edit().apply {
-            if (core == null) remove(gameKey(rom.key)) else putString(gameKey(rom.key), core.id)
-        }.apply()
+    /** The core chosen for [scope] or inherited from above it; null when it is left automatic. */
+    fun chosen(scope: SettingScope): CoreDescriptor? {
+        val system = scope.system ?: return null
+        return CoreRegistry.byId(system, store.resolve(scope, CoreSetting.Core).value)
     }
 
     fun automatic(system: GameSystem, rom: RomEntry? = null): CoreDescriptor? {
@@ -31,10 +22,11 @@ class CoreChoices(context: Context, private val paths: AppPaths) {
         return cores.firstOrNull { isUsable(it, rom) } ?: cores.firstOrNull()
     }
 
-    fun systemDefault(system: GameSystem, rom: RomEntry? = null): CoreDescriptor? = systemChoice(system) ?: automatic(system, rom)
+    fun systemDefault(system: GameSystem, rom: RomEntry? = null): CoreDescriptor? =
+        chosen(SettingScope.Platform(system)) ?: automatic(system, rom)
 
     fun resolve(rom: RomEntry): CoreDescriptor? {
-        val chosen = gameChoice(rom) ?: systemDefault(rom.system, rom)
+        val chosen = chosen(SettingScope.Game(rom.system, rom.key)) ?: automatic(rom.system, rom)
         val extension = extensionOf(rom)
         if (chosen == null || chosen.supports(extension)) {
             return chosen
@@ -63,10 +55,6 @@ class CoreChoices(context: Context, private val paths: AppPaths) {
             else -> null
         }
     }
-
-    private fun systemKey(system: GameSystem): String = "system_${system.name}"
-
-    private fun gameKey(rom: String): String = "game_$rom"
 
     private companion object {
         val JAPAN = setOf("SLPS", "SLPM", "SCPS", "SCPM", "SIPS", "PAPX", "SLKA", "SCAJ", "SLAJ")
