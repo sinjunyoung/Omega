@@ -891,7 +891,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShader(
     }
     auto config = std::make_shared<ShaderConfig>();
     jsize passes = env->GetArrayLength(sources);
-    std::vector<jint> ints(static_cast<size_t>(passes) * 8);
+    std::vector<jint> ints(static_cast<size_t>(passes) * 9);
     std::vector<jfloat> floats(static_cast<size_t>(passes) * 2);
     if (passes > 0) {
         env->GetIntArrayRegion(passInts, 0, static_cast<jsize>(ints.size()), ints.data());
@@ -900,7 +900,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShader(
     for (jsize i = 0; i < passes; ++i) {
         ShaderPassConfig pass;
         pass.source = javaStringAt(env, sources, i);
-        const jint* values = ints.data() + static_cast<size_t>(i) * 8;
+        const jint* values = ints.data() + static_cast<size_t>(i) * 9;
         pass.filter = values[0];
         pass.scaleTypeX = values[1];
         pass.scaleTypeY = values[2];
@@ -909,6 +909,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setShader(
         pass.srgbFramebuffer = values[5] != 0;
         pass.mipmapInput = values[6] != 0;
         pass.frameCountMod = static_cast<unsigned>(std::max<jint>(values[7], 0));
+        pass.group = static_cast<size_t>(std::clamp<jint>(values[8], 0, i));
         pass.scaleX = floats[static_cast<size_t>(i) * 2];
         pass.scaleY = floats[static_cast<size_t>(i) * 2 + 1];
         pass.alias = javaStringAt(env, aliases, i);

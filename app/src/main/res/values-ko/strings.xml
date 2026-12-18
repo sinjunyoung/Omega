@@ -235,6 +235,8 @@
     <string name="shader_parameters">파라미터 %1$d개 · 눌러서 조정</string>
     <string name="shader_parameters_reset">모두 기본값으로</string>
     <string name="shader_pick">셰이더 고르기</string>
+    <string name="shader_slot_main">화면 효과</string>
+    <string name="shader_slot_pre">전처리</string>
     <string name="shader_title">셰이더</string>
     <string name="shader_up">상위 폴더</string>
     <string name="storage_migrating">데이터를 옮기는 중…</string>

@@ -235,6 +235,8 @@
     <string name="shader_parameters">%1$d parameters · tap to adjust</string>
     <string name="shader_parameters_reset">Reset all to defaults</string>
     <string name="shader_pick">Choose a shader</string>
+    <string name="shader_slot_main">Screen effect</string>
+    <string name="shader_slot_pre">Pre-process</string>
     <string name="shader_title">Shaders</string>
     <string name="shader_up">Parent folder</string>
     <string name="storage_migrating">Moving your data…</string>

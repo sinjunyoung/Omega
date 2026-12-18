@@ -85,6 +85,7 @@ import com.sinjunyoung.omega.shader.LoadedShader
 import com.sinjunyoung.omega.shader.ShaderChoices
 import com.sinjunyoung.omega.shader.ShaderLoader
 import com.sinjunyoung.omega.shader.ShaderPack
+import com.sinjunyoung.omega.shader.ShaderSelection
 import com.sinjunyoung.omega.core.libretro.LibretroGpu
 import com.sinjunyoung.omega.gpu.GpuDriverSelection
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
@@ -206,21 +207,21 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
         state = startGame(rom, descriptor, paths, systemDir, holder, store, filter, options) { state = it }
         Log.i(GAME_TAG, "Game state: $state")
         if (state is GameUiState.Running) {
-            val resolved = shaderChoices.resolve(rom)
-            val shaderPath = debugShader ?: resolved.preset
-            if (shaderPath != null) {
+            val selections = debugShader?.let { listOf(ShaderSelection(it, emptyMap())) } ?: shaderChoices.selections(rom)
+            if (selections.isNotEmpty()) {
+                val paths = selections.joinToString(" + ") { it.path }
                 val loaded = withContext(Dispatchers.IO) {
                     if (debugShader != null && !shaderPack.installed) {
                         runCatching { shaderPack.install(shaderPack.remoteVersion()) {} }
                             .onFailure { Log.w(GAME_TAG, "Shader pack download failed: ${it.message}") }
                     }
-                    runCatching { ShaderLoader.load(shaderPack, shaderPath, resolved.parameters) }
-                        .onFailure { Log.w(GAME_TAG, "Shader $shaderPath: ${it.message}") }
+                    runCatching { ShaderLoader.load(shaderPack, selections) }
+                        .onFailure { Log.w(GAME_TAG, "Shader $paths: ${it.message}") }
                         .getOrNull()
                 }
                 holder.setShader(loaded)
-                shaderName = loaded?.preset?.name
-                Log.i(GAME_TAG, "Shader: $shaderPath loaded=${loaded != null}")
+                shaderName = loaded?.name
+                Log.i(GAME_TAG, "Shader: $paths loaded=${loaded != null}")
             }
         }
         val auto = store.slot(StateSlot.AUTO_SLOT)
@@ -534,7 +535,7 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
                         live = object : ShaderLive {
                             override fun apply(shader: LoadedShader?) {
                                 holder.setShader(shader)
-                                shaderName = shader?.preset?.name
+                                shaderName = shader?.name
                             }
 
                             override fun setParameter(name: String, value: Float) {

@@ -22,6 +22,7 @@ struct ShaderPassConfig {
     bool srgbFramebuffer = false;
     bool mipmapInput = false;
     unsigned frameCountMod = 0;
+    size_t group = 0;
     std::string alias;
 };
 

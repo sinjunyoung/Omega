@@ -310,14 +310,18 @@ void ShaderChain::inspect(size_t pass, Program& program) {
             }
         }
     };
-    const unsigned number = static_cast<unsigned>(pass) + 1;
+    const size_t group = std::min(config_->passes[pass].group, pass);
+    const unsigned number = static_cast<unsigned>(pass - group) + 1;
     add("Orig", SourceKind::Original, 0);
     if (number > 1) {
         add("PassPrev" + std::to_string(number), SourceKind::Original, 0);
     }
-    for (unsigned i = 0; i + 1 < number; ++i) {
-        add("Pass" + std::to_string(i + 1), SourceKind::Pass, static_cast<int>(i));
-        add("PassPrev" + std::to_string(number - (i + 1)), SourceKind::Pass, static_cast<int>(i));
+    for (size_t i = 0; i < pass; ++i) {
+        if (i >= group) {
+            const unsigned local = static_cast<unsigned>(i - group) + 1;
+            add("Pass" + std::to_string(local), SourceKind::Pass, static_cast<int>(i));
+            add("PassPrev" + std::to_string(number - local), SourceKind::Pass, static_cast<int>(i));
+        }
         const std::string& alias = config_->passes[i].alias;
         if (!alias.empty()) {
             add(alias, SourceKind::Pass, static_cast<int>(i));

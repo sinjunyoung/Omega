@@ -12,67 +12,75 @@ sealed interface ShaderChoice {
     data class Preset(val path: String) : ShaderChoice
 }
 
+enum class ShaderSlot(val keyPrefix: String) {
+    Pre("pre_"),
+    Main(""),
+}
+
 data class ResolvedShader(val choice: ShaderChoice?, val level: ScopeLevel, val owner: SettingScope?, val parameters: Map<String, Float>) {
     val preset: String? get() = (choice as? ShaderChoice.Preset)?.path
 }
 
+data class ShaderSelection(val path: String, val parameters: Map<String, Float>)
+
 class ShaderChoices(context: Context) {
     private val preferences = context.getSharedPreferences("omega_shaders", Context.MODE_PRIVATE)
 
-    fun choice(scope: SettingScope): ShaderChoice? = when (val value = preferences.getString(scope.storageKey, null)) {
+    fun choice(scope: SettingScope, slot: ShaderSlot): ShaderChoice? = when (val value = preferences.getString(choiceKey(scope, slot), null)) {
         null -> null
         OFF -> ShaderChoice.Off
         else -> ShaderChoice.Preset(value)
     }
 
-    fun setChoice(scope: SettingScope, choice: ShaderChoice?) {
+    fun setChoice(scope: SettingScope, slot: ShaderSlot, choice: ShaderChoice?) {
         preferences.edit().apply {
+            val key = choiceKey(scope, slot)
             when (choice) {
-                null -> remove(scope.storageKey)
-                ShaderChoice.Off -> putString(scope.storageKey, OFF)
-                is ShaderChoice.Preset -> putString(scope.storageKey, choice.path)
+                null -> remove(key)
+                ShaderChoice.Off -> putString(key, OFF)
+                is ShaderChoice.Preset -> putString(key, choice.path)
             }
-            remove(parametersKey(scope))
+            remove(parametersKey(scope, slot))
         }.apply()
     }
 
-    fun parameters(scope: SettingScope): Map<String, Float> {
-        val stored = preferences.getString(parametersKey(scope), null) ?: return emptyMap()
+    fun parameters(scope: SettingScope, slot: ShaderSlot): Map<String, Float> {
+        val stored = preferences.getString(parametersKey(scope, slot), null) ?: return emptyMap()
         val json = runCatching { JSONObject(stored) }.getOrNull() ?: return emptyMap()
         return json.keys().asSequence().associateWith { json.optDouble(it).toFloat() }.filterValues { !it.isNaN() }
     }
 
-    fun setParameter(scope: SettingScope, name: String, value: Float?) {
-        val updated = parameters(scope).toMutableMap()
+    fun setParameter(scope: SettingScope, slot: ShaderSlot, name: String, value: Float?) {
+        val updated = parameters(scope, slot).toMutableMap()
         if (value == null) updated.remove(name) else updated[name] = value
         val editor = preferences.edit()
         if (updated.isEmpty()) {
-            editor.remove(parametersKey(scope))
+            editor.remove(parametersKey(scope, slot))
         } else {
-            editor.putString(parametersKey(scope), JSONObject(updated.mapValues { it.value.toDouble() }).toString())
+            editor.putString(parametersKey(scope, slot), JSONObject(updated.mapValues { it.value.toDouble() }).toString())
         }
         editor.apply()
     }
 
-    fun resetParameters(scope: SettingScope) {
-        preferences.edit().remove(parametersKey(scope)).apply()
+    fun resetParameters(scope: SettingScope, slot: ShaderSlot) {
+        preferences.edit().remove(parametersKey(scope, slot)).apply()
     }
 
-    fun resolve(scope: SettingScope): ResolvedShader {
-        for (layer in chainOf(scope)) {
-            val choice = choice(layer) ?: continue
-            return ResolvedShader(choice, layer.origin, layer, parameters(layer))
-        }
-        return ResolvedShader(null, ScopeLevel.Auto, null, emptyMap())
+    fun resolve(scope: SettingScope, slot: ShaderSlot): ResolvedShader = firstChoice(chainOf(scope), slot)
+
+    fun inherited(scope: SettingScope, slot: ShaderSlot): ResolvedShader = firstChoice(chainOf(scope).drop(1), slot)
+
+    fun selections(scope: SettingScope): List<ShaderSelection> = ShaderSlot.entries.mapNotNull { slot ->
+        val resolved = resolve(scope, slot)
+        resolved.preset?.let { ShaderSelection(it, resolved.parameters) }
     }
 
-    fun resolve(rom: RomEntry): ResolvedShader = resolve(SettingScope.Game(rom.system, rom.key))
+    fun selections(rom: RomEntry): List<ShaderSelection> = selections(SettingScope.Game(rom.system, rom.key))
 
-    fun inherited(scope: SettingScope): ResolvedShader {
-        val lower = chainOf(scope).drop(1)
-        for (layer in lower) {
-            val choice = choice(layer) ?: continue
-            return ResolvedShader(choice, layer.origin, layer, parameters(layer))
+    private fun firstChoice(layers: List<SettingScope>, slot: ShaderSlot): ResolvedShader {
+        for (layer in layers) {
+            val choice = choice(layer, slot) ?: continue
+            return ResolvedShader(choice, layer.origin, layer, parameters(layer, slot))
         }
         return ResolvedShader(null, ScopeLevel.Auto, null, emptyMap())
     }
@@ -83,7 +91,9 @@ class ShaderChoices(context: Context) {
         is SettingScope.Game -> listOf(scope, SettingScope.Platform(scope.system), SettingScope.Global)
     }
 
-    private fun parametersKey(scope: SettingScope): String = "params_${scope.storageKey}"
+    private fun choiceKey(scope: SettingScope, slot: ShaderSlot): String = slot.keyPrefix + scope.storageKey
+
+    private fun parametersKey(scope: SettingScope, slot: ShaderSlot): String = "params_${slot.keyPrefix}${scope.storageKey}"
 
     private companion object {
         const val OFF = "-"

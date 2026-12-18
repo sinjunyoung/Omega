@@ -5,7 +5,7 @@ import android.graphics.BitmapFactory
 import java.io.IOException
 
 class LoadedShader(
-    val path: String,
+    val name: String,
     val preset: ShaderPreset,
     val sources: Array<String>,
     val passInts: IntArray,
@@ -19,19 +19,26 @@ class LoadedShader(
 )
 
 object ShaderLoader {
-    fun load(pack: ShaderPack, path: String, overrides: Map<String, Float>): LoadedShader {
-        val file = pack.fileOf(path)
-        if (!file.isFile) {
-            throw IOException("Shader preset not found: $path")
+    fun load(pack: ShaderPack, selections: List<ShaderSelection>): LoadedShader {
+        if (selections.isEmpty()) {
+            throw IOException("No shader preset")
         }
-        val preset = ShaderPresetParser.parse(file)
+        val presets = selections.map { selection ->
+            val file = pack.fileOf(selection.path)
+            if (!file.isFile) {
+                throw IOException("Shader preset not found: ${selection.path}")
+            }
+            ShaderPresetParser.parse(file)
+        }
+        val preset = presets.drop(1).fold(presets.first()) { combined, next -> next.appendedTo(combined) }
+        val overrides = selections.asReversed().fold(emptyMap<String, Float>()) { merged, selection -> merged + selection.parameters }
         val sources = preset.passes.map { pass ->
             if (!pass.file.isFile) {
                 throw IOException("Shader not found: ${pass.file.name}")
             }
             pass.file.readText()
         }
-        val passInts = IntArray(preset.passes.size * 8)
+        val passInts = IntArray(preset.passes.size * PASS_INTS)
         val passFloats = FloatArray(preset.passes.size * 2)
         preset.passes.forEachIndexed { index, pass ->
             val ints = intArrayOf(
@@ -43,8 +50,9 @@ object ShaderLoader {
                 if (pass.srgbFramebuffer) 1 else 0,
                 if (pass.mipmapInput) 1 else 0,
                 pass.frameCountMod,
+                pass.group,
             )
-            ints.copyInto(passInts, index * 8)
+            ints.copyInto(passInts, index * PASS_INTS)
             passFloats[index * 2] = pass.scaleX
             passFloats[index * 2 + 1] = pass.scaleY
         }
@@ -58,7 +66,7 @@ object ShaderLoader {
         }
         luts.forEach { it.second.recycle() }
         return LoadedShader(
-            path = path,
+            name = presets.joinToString(" + ") { it.name },
             preset = preset,
             sources = sources.toTypedArray(),
             passInts = passInts,
@@ -71,6 +79,8 @@ object ShaderLoader {
             parameterValues = preset.parameters.map { overrides[it.name] ?: preset.valueOf(it) }.toFloatArray(),
         )
     }
+
+    private const val PASS_INTS = 9
 
     private fun decode(lut: ShaderLut): Bitmap? {
         if (!lut.file.isFile) {

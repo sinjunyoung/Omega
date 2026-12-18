@@ -16,6 +16,7 @@ data class ShaderPass(
     val mipmapInput: Boolean,
     val frameCountMod: Int,
     val alias: String,
+    val group: Int = 0,
 )
 
 data class ShaderLut(val name: String, val file: File, val linear: Boolean, val mipmap: Boolean, val wrap: Int)
@@ -32,6 +33,23 @@ data class ShaderPreset(
     val feedbackPass: Int,
 ) {
     val name: String get() = file.nameWithoutExtension
+
+    fun appendedTo(previous: ShaderPreset): ShaderPreset {
+        val offset = previous.passes.size
+        val own = passes.mapIndexed { index, pass ->
+            val filter = if (index == 0 && pass.filter < 0) previous.finalFilter else pass.filter
+            pass.copy(filter = filter, group = pass.group + offset)
+        }
+        return ShaderPreset(
+            file = file,
+            passes = previous.passes + own,
+            luts = previous.luts + luts.filter { lut -> previous.luts.none { it.name == lut.name } },
+            parameters = previous.parameters + parameters.filter { parameter -> previous.parameters.none { it.name == parameter.name } },
+            values = values + previous.values,
+            finalFilter = finalFilter,
+            feedbackPass = if (feedbackPass >= 0) feedbackPass + offset else previous.feedbackPass,
+        )
+    }
 
     fun valueOf(parameter: ShaderParameter): Float = values[parameter.name] ?: parameter.default
 }

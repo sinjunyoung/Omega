@@ -73,6 +73,7 @@ import com.sinjunyoung.omega.shader.ShaderPack
 import com.sinjunyoung.omega.shader.ShaderParameter
 import com.sinjunyoung.omega.shader.ShaderPreset
 import com.sinjunyoung.omega.shader.ShaderPresetParser
+import com.sinjunyoung.omega.shader.ShaderSlot
 import com.sinjunyoung.omega.ui.common.ScopeHeader
 import com.sinjunyoung.omega.ui.common.ScopeTabs
 import com.sinjunyoung.omega.ui.common.pressable
@@ -104,15 +105,16 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
     val pack = remember { ShaderPack(context) }
     val coroutines = rememberCoroutineScope()
     var scope by remember { mutableStateOf(scopes.first()) }
+    var slot by remember { mutableStateOf(ShaderSlot.Main) }
     var revision by remember { mutableIntStateOf(0) }
     var folder by remember { mutableStateOf("") }
     var editingParameters by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val packRevision = UpdateCenter.shaderPackRevision
     val installed = remember(packRevision) { pack.installed }
-    val own = remember(scope, revision) { choices.choice(scope) }
-    val inherited = remember(scope, revision) { choices.inherited(scope) }
-    val values = remember(scope, revision) { choices.parameters(scope) }
+    val own = remember(scope, slot, revision) { choices.choice(scope, slot) }
+    val inherited = remember(scope, slot, revision) { choices.inherited(scope, slot) }
+    val values = remember(scope, slot, revision) { choices.parameters(scope, slot) }
     val ownPreset = (own as? ShaderChoice.Preset)?.path
     val firstFocus = remember { FocusRequester() }
 
@@ -129,9 +131,9 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
     fun applyLive() {
         val target = live ?: return
         coroutines.launch {
-            val resolved = choices.resolve(scopes.first())
-            val loaded = resolved.preset?.let { path ->
-                withContext(Dispatchers.IO) { runCatching { ShaderLoader.load(pack, path, resolved.parameters) }.getOrNull() }
+            val selections = choices.selections(scopes.first())
+            val loaded = selections.takeIf { it.isNotEmpty() }?.let {
+                withContext(Dispatchers.IO) { runCatching { ShaderLoader.load(pack, it) }.getOrNull() }
             }
             target.apply(loaded)
             error = null
@@ -143,15 +145,15 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
     }
 
     fun choose(choice: ShaderChoice?) {
-        choices.setChoice(scope, choice)
+        choices.setChoice(scope, slot, choice)
         revision++
         applyLive()
     }
 
     fun setParameter(parameter: ShaderParameter, value: Float, default: Float) {
-        choices.setParameter(scope, parameter.name, if (abs(value - default) < parameter.step / 2f) null else value)
+        choices.setParameter(scope, slot, parameter.name, if (abs(value - default) < parameter.step / 2f) null else value)
         revision++
-        if (live != null && choices.resolve(scopes.first()).owner == scope) {
+        if (live != null && choices.resolve(scopes.first(), slot).owner == scope) {
             live.setParameter(parameter.name, value)
         }
     }
@@ -164,11 +166,11 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
         }
     }
     BackHandler { goBack() }
-    LaunchedEffect(scope, editingParameters) {
+    LaunchedEffect(scope, slot, editingParameters) {
         runCatching { firstFocus.requestFocus() }
     }
     LaunchedEffect(Unit) {
-        if (live != null && choices.resolve(scopes.first()).preset != null) {
+        if (live != null && choices.selections(scopes.first()).isNotEmpty()) {
             delay(ERROR_CHECK_DELAY_MS)
             error = live.error()
         }
@@ -201,6 +203,12 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
                         folder = ""
                     })
                 }
+                if (!editingParameters) {
+                    SlotTabs(selected = slot, onSelect = {
+                        slot = it
+                        folder = ""
+                    })
+                }
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -215,7 +223,7 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
                                 subtitle = parsed.name,
                                 modifier = Modifier.focusRequester(firstFocus),
                             ) {
-                                choices.resetParameters(scope)
+                                choices.resetParameters(scope, slot)
                                 revision++
                                 applyLive()
                             }
@@ -315,6 +323,48 @@ fun ShaderScreen(scopes: List<SettingScope>, gameTitle: String?, live: ShaderLiv
 }
 
 private const val ERROR_CHECK_DELAY_MS = 800L
+
+@Composable
+private fun SlotTabs(selected: ShaderSlot, onSelect: (ShaderSlot) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        for (slot in ShaderSlot.entries) {
+            val interaction = remember(slot) { MutableInteractionSource() }
+            val focused by interaction.collectIsFocusedAsState()
+            val active = slot == selected
+            val colors = MaterialTheme.colorScheme
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .focusBorder(focused, corner = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) colors.secondaryContainer else colors.surfaceVariant.copy(alpha = 0.45f))
+                    .pressable(interaction) { onSelect(slot) }
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    stringResource(slotLabel(slot)),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    color = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private fun slotLabel(slot: ShaderSlot): Int = when (slot) {
+    ShaderSlot.Pre -> R.string.shader_slot_pre
+    ShaderSlot.Main -> R.string.shader_slot_main
+}
 
 private fun presetName(path: String): String = path.substringAfterLast('/').substringBeforeLast('.')
 
