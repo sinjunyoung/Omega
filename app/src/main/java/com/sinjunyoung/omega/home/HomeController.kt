@@ -26,6 +26,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.sinjunyoung.omega.library.RomMetadataStore
+import com.sinjunyoung.omega.scraper.ScrapedCache
+import com.sinjunyoung.omega.scraper.ScrapedGame
+import com.sinjunyoung.omega.scraper.ScrapedMedia
+import com.sinjunyoung.omega.scraper.ScrapedMediaKind
+import com.sinjunyoung.omega.scraper.ScraperSettings
+import com.sinjunyoung.omega.scraper.ScraperWorker
 import java.io.File
 import java.util.UUID
 
@@ -38,6 +45,8 @@ class HomeController(private val context: Context) {
     private val settings = HomeSettings(context)
     private val marksStore = GameMarksStore(paths.root)
     private val playStats = PlayStatsStore.get(paths.data)
+    private val scraperSettings = ScraperSettings(context)
+    private val scrapedCache = ScrapedCache { RomMetadataStore.get(paths) }
     private var scanned: List<RomEntry> = emptyList()
     private var pendingRefresh = false
     private val boards = mutableMapOf<String, String>()
@@ -81,6 +90,14 @@ class HomeController(private val context: Context) {
         private set
 
     var thumbnailsOnMobile by mutableStateOf(settings.thumbnailsOnMobile)
+        private set
+
+    /** Scrape new games after each scan. */
+    var scraperEnabled by mutableStateOf(scraperSettings.enabled)
+        private set
+
+    /** The user's ScreenScraper account name; empty when none is set. */
+    var scraperUser by mutableStateOf(scraperSettings.user)
         private set
 
     init {
@@ -146,6 +163,7 @@ class HomeController(private val context: Context) {
             ThumbnailManager.active = true
         }
         ThumbnailManager.enqueue(roms.values.toList())
+        ScraperWorker.schedule(context, settings.thumbnailsOnMobile)
         if (pendingRefresh) {
             pendingRefresh = false
             refresh { false }
@@ -240,7 +258,41 @@ class HomeController(private val context: Context) {
 
     fun thumbnailFor(rom: RomEntry): File? = ThumbnailManager.store()?.fileFor(rom)
 
-    fun boxartFor(rom: RomEntry): File? = CustomBoxart.find(paths.userRoot, rom) ?: LocalBoxart.find(rom)
+    /** The user's own box art (set in Omega, or beside the game), then the scraped cover. */
+    fun boxartFor(rom: RomEntry): File? =
+        CustomBoxart.find(paths.userRoot, rom) ?: LocalBoxart.find(rom) ?: ScrapedMedia.find(paths.userRoot, rom, ScrapedMediaKind.COVER)
+
+    /** A scraped media file of [rom]. */
+    fun scrapedMedia(rom: RomEntry, kind: ScrapedMediaKind): File? = ScrapedMedia.find(paths.userRoot, rom, kind)
+
+    /** What ScreenScraper said about [rom], when it found it. */
+    fun scraped(rom: RomEntry): ScrapedGame? = scrapedCache[rom.key]
+
+    fun updateScraperEnabled(enabled: Boolean) {
+        scraperSettings.enabled = enabled
+        scraperEnabled = enabled
+        if (enabled) ScraperWorker.schedule(context, settings.thumbnailsOnMobile) else ScraperWorker.cancel(context)
+    }
+
+    /** Saves the account (empty to remove it) and scrapes again with it: it may lift the day's limit that stopped the last run. */
+    fun updateScraperAccount(user: String, password: String) {
+        scraperSettings.user = user
+        scraperSettings.password = if (user.isBlank()) "" else password
+        scraperUser = scraperSettings.user
+        scrapeNow()
+    }
+
+    /** Runs the scraper now, even when it doesn't run after scans or was paused by the day's limit. */
+    fun scrapeNow() {
+        scraperSettings.pausedUntil = 0L
+        ScraperWorker.schedule(context, settings.thumbnailsOnMobile, manual = true)
+    }
+
+    /** Forgets the games ScreenScraper didn't find, and asks for them again. */
+    fun retryScrapeMisses() {
+        RomMetadataStore.get(paths).forgetNotFound()
+        scrapeNow()
+    }
 
     fun updateAutoSystemFolders(enabled: Boolean) {
         settings.autoSystemFolders = enabled

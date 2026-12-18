@@ -106,7 +106,7 @@ object SelectorContents {
                             entry ?: continue
                             val meta = gameData.meta(page.system, entry, entry.key in favorites)
                             val value = when (kind.metadata) {
-                                "releasedate" -> meta.year?.let { DateText.format(kind.format, it, null, null) }
+                                "releasedate" -> meta.year?.let { DateText.format(kind.format, it, meta.month, meta.day) }
                                 else -> DateText.lastPlayed(meta.lastPlayed, kind.relative, kind.format, labels, kind.defaultValue)
                             } ?: kind.defaultValue ?: continue
                             nodes[node] = kind.template.withText(value)

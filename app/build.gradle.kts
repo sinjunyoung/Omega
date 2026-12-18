@@ -25,6 +25,10 @@ val omegaVersionCode = (findProperty("omega.versionCode") as String?)?.toIntOrNu
         .map { it.toInt() }
         .let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
 
+// ScreenScraper developer account: a CI secret when set, else the one UltimateEnd ships with.
+val omegaScreenScraperDevId = (findProperty("omega.screenScraperDevId") as String?) ?: System.getenv("SCREENSCRAPER_DEV_U")?.trim()?.takeIf { it.isNotEmpty() } ?: "cdh5"
+val omegaScreenScraperDevPassword = (findProperty("omega.screenScraperDevPassword") as String?) ?: System.getenv("SCREENSCRAPER_DEV_P")?.trim()?.takeIf { it.isNotEmpty() } ?: "4uYSPOGJlWP"
+
 android {
     namespace = "com.sinjunyoung.omega"
     compileSdk = 35
@@ -41,6 +45,8 @@ android {
         }
 
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$omegaGoogleClientId\"")
+        buildConfigField("String", "SCREENSCRAPER_DEV_ID", "\"$omegaScreenScraperDevId\"")
+        buildConfigField("String", "SCREENSCRAPER_DEV_PASSWORD", "\"$omegaScreenScraperDevPassword\"")
     }
 
     signingConfigs {

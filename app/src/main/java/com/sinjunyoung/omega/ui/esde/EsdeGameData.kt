@@ -17,6 +17,7 @@ import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.library.LocalVideos
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.scope.SettingScope
+import com.sinjunyoung.omega.scraper.ScrapedMediaKind
 import java.io.File
 
 /** What ES-DE reads from gamelist.xml and the media folders, taken from Omega's own data instead. */
@@ -25,7 +26,7 @@ class EsdeGameData(private val context: Context, private val controller: HomeCon
     private val coreSettings = CoreSettingsStore(context)
     private val details = LruCache<Long, GameDetails>(256)
 
-    /** The box art the home screen shows; ES-DE's cover and 3dbox image types use it. */
+    /** The box art the home screen shows (the user's own, then the scraped cover); ES-DE's cover image type uses it. */
     fun boxart(entry: RomEntry): File? {
         controller.boxartFor(entry)?.takeIf { it.isFile }?.let { return it }
         val thumbnail = controller.thumbnailFor(entry)?.takeIf { it.isFile }
@@ -33,15 +34,21 @@ class EsdeGameData(private val context: Context, private val controller: HomeCon
         return if (entry.prefersIcon) icon ?: thumbnail else thumbnail ?: icon
     }
 
-    /** The game's own video, from a video folder beside it (copied from a share first); off the main thread. */
-    fun video(entry: RomEntry): File? = LocalVideos.find(entry)?.takeIf { it.isFile }
+    /** The game's own video, from a video folder beside it (copied from a share first), else the scraped one; off the main thread. */
+    fun video(entry: RomEntry): File? = LocalVideos.find(entry)?.takeIf { it.isFile } ?: controller.scrapedMedia(entry, ScrapedMediaKind.VIDEO)
 
-    /** The first of [types] Omega has media for, as ES-DE's setGameImage walks them; null when none. */
+    /**
+     * The first of [types] Omega has media for, as ES-DE's setGameImage walks them; null when none. The scraped media are
+     * ES-DE's own folders (covers, 3dboxes, screenshots, titlescreens, marquees); a 3D box falls back to the box art, as
+     * Omega gave it before there were scraped ones.
+     */
     fun media(types: List<String>, entry: RomEntry): String? {
         for (type in types) {
             when (type) {
-                "cover", "3dbox" -> boxart(entry)?.let { return it.path }
+                "cover" -> boxart(entry)?.let { return it.path }
+                "3dbox" -> (controller.scrapedMedia(entry, ScrapedMediaKind.BOX3D) ?: boxart(entry))?.let { return it.path }
                 "none" -> return null
+                else -> ScrapedMediaKind.ofImageType(type)?.let { kind -> controller.scrapedMedia(entry, kind) }?.let { return it.path }
             }
         }
         return null
@@ -63,6 +70,10 @@ class EsdeGameData(private val context: Context, private val controller: HomeCon
             }
         }
         val play = controller.plays[entry.key]
+        val scraped = controller.scraped(entry)
+        val year = info?.year ?: scraped?.year
+        // The month and day only from a scraped date of the same year: the game database has the year alone.
+        val dated = scraped?.takeIf { it.year == year }
         return GameMeta(
             name = entry.displayTitle,
             fileName = entry.file.name,
@@ -72,10 +83,15 @@ class EsdeGameData(private val context: Context, private val controller: HomeCon
             sourceSystemName = EsdeSystemNames.folder(entry.system),
             sourceSystemFullName = context.getString(entry.system.nameRes),
             favorite = favorite,
-            developer = info?.developers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
-            publisher = info?.publishers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
-            genre = info?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
-            year = info?.year,
+            description = scraped?.description,
+            developer = info?.developers?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: scraped?.developer,
+            publisher = info?.publishers?.takeIf { it.isNotEmpty() }?.joinToString(", ") ?: scraped?.publisher,
+            // ScreenScraper's genres come in Korean where it has them.
+            genre = scraped?.genre ?: info?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            players = scraped?.players,
+            year = year,
+            month = dated?.month,
+            day = dated?.day,
             emulator = coreChoices.resolve(entry)?.displayName,
             altEmulator = altEmulator(entry),
             customCollectionName = system.customCollectionName,

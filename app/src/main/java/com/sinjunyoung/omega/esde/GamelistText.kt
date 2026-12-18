@@ -15,6 +15,9 @@ data class GameMeta(
     val genre: String? = null,
     val players: String? = null,
     val year: Int? = null,
+    /** The release month and day, when known (a scraped date). */
+    val month: Int? = null,
+    val day: Int? = null,
     val emulator: String? = null,
     val altEmulator: String? = null,
     val customCollectionName: String? = null,

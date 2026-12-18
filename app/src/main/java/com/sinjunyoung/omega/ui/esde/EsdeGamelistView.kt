@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key as composeKey
 import androidx.compose.runtime.mutableFloatStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.scraper.ScraperState
 import com.sinjunyoung.omega.esde.Affine
 import com.sinjunyoung.omega.esde.CarouselLayout
 import com.sinjunyoung.omega.esde.CarouselType
@@ -182,7 +184,9 @@ fun EsdeGamelistView(
     }
 
     var gameView by remember(data) { mutableStateOf<GameView?>(null) }
-    LaunchedEffect(data, selected?.key, scrolling, favorites) {
+    // Scraped media and text arriving for the selected game show without moving off it.
+    val scraped by ScraperState.revision.collectAsState()
+    LaunchedEffect(data, selected?.key, scrolling, favorites, scraped) {
         val entry = selected ?: return@LaunchedEffect
         if (scrolling) {
             return@LaunchedEffect
@@ -745,7 +749,7 @@ private fun buildGameView(
             }
             is GamelistSlot.Date -> {
                 val value = when (slot.metadata) {
-                    "releasedate" -> meta.year?.let { DateText.format(slot.format, it, null, null) }
+                    "releasedate" -> meta.year?.let { DateText.format(slot.format, it, meta.month, meta.day) }
                     else -> DateText.lastPlayed(meta.lastPlayed, slot.relative, slot.format, labels, slot.defaultValue)
                 } ?: slot.defaultValue ?: continue
                 texts[index] = slot.template.withText(value)

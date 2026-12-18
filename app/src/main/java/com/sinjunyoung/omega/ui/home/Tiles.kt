@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.sinjunyoung.omega.home.CollectionKind
 import com.sinjunyoung.omega.home.HomeItem
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.scraper.ScraperState
 import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.ui.theme.WallpaperTextStyle
 import com.sinjunyoung.omega.ui.theme.wallpaperInk
@@ -74,7 +75,8 @@ private const val MAX_DECODE_SIZE = 512
 @Composable
 private fun rememberRomImage(entry: RomEntry?, images: TileImages): LoadedImage? {
     val revision by ThumbnailManager.revision.collectAsState()
-    val result by produceState<LoadedImage?>(null, entry?.key, entry?.info?.thumb, revision) {
+    val scraped by ScraperState.revision.collectAsState()
+    val result by produceState<LoadedImage?>(null, entry?.key, entry?.info?.thumb, revision, scraped) {
         if (entry == null) {
             value = null
             return@produceState

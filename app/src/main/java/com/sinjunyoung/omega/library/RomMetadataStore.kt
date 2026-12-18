@@ -10,6 +10,7 @@ import com.sinjunyoung.omega.gamedb.GameInfo
 import com.sinjunyoung.omega.gamedb.Identification
 import com.sinjunyoung.omega.gamedb.MatchKind
 import com.sinjunyoung.omega.net.NetPaths
+import com.sinjunyoung.omega.scraper.ScrapedGame
 import org.json.JSONObject
 import java.io.File
 
@@ -17,6 +18,8 @@ import java.io.File
  * What the scan found out about each game file (its system, what it was identified as), so a file not changed since is not
  * read again: /Omega/data/library.db, with the user's saves (in the app's own storage until storage access is given, then
  * moved with the saves by StorageMigration, like plays.db).
+ *
+ * Also what ScreenScraper said about each game (the scraped table), deleted with the game.
  *
  * Writes are kept in memory until [save], which writes them all in one transaction: one write per game on shared storage
  * would make a scan of thousands of new games crawl. [get] sees them before they are saved.
@@ -28,7 +31,8 @@ class RomMetadataStore private constructor(val file: File) {
     private val pending = HashMap<String, Row?>()
 
     init {
-        if (db.version < SCHEMA) {
+        val version = db.version
+        if (version < 1) {
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS roms (" +
                     "path TEXT PRIMARY KEY NOT NULL, " +
@@ -50,6 +54,25 @@ class RomMetadataStore private constructor(val file: File) {
                     "region TEXT, " +
                     "thumb TEXT)",
             )
+        }
+        if (version < 2) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS scraped (" +
+                    "path TEXT PRIMARY KEY NOT NULL, " +
+                    "found INTEGER NOT NULL, " +
+                    "scraped_at INTEGER NOT NULL, " +
+                    "ss_id INTEGER, " +
+                    "title TEXT, " +
+                    "description TEXT, " +
+                    "genre TEXT, " +
+                    "developer TEXT, " +
+                    "publisher TEXT, " +
+                    "players TEXT, " +
+                    "rating REAL, " +
+                    "release_date TEXT)",
+            )
+        }
+        if (version < SCHEMA) {
             db.version = SCHEMA
         }
     }
@@ -111,6 +134,7 @@ class RomMetadataStore private constructor(val file: File) {
             for ((path, row) in pending) {
                 if (row == null) {
                     db.delete("roms", "path = ?", arrayOf(path))
+                    db.delete("scraped", "path = ?", arrayOf(path))
                 } else {
                     db.insertWithOnConflict("roms", null, row.values(), SQLiteDatabase.CONFLICT_REPLACE)
                 }
@@ -118,6 +142,86 @@ class RomMetadataStore private constructor(val file: File) {
         }
         pending.clear()
     }
+
+    /** What ScreenScraper said about [path], or null when it has not been asked. */
+    @Synchronized
+    fun scraped(path: String): ScrapedGame? =
+        db.query("scraped", SCRAPED_COLUMNS, "path = ?", arrayOf(path), null, null, null).use { if (it.moveToFirst()) scrapedOf(it) else null }
+
+    /** Every game ScreenScraper found, by path; the games it did not find are left out. */
+    @Synchronized
+    fun allScraped(): Map<String, ScrapedGame> {
+        val games = HashMap<String, ScrapedGame>()
+        db.query("scraped", SCRAPED_COLUMNS, "found = 1", null, null, null, null).use { cursor ->
+            while (cursor.moveToNext()) {
+                games[cursor.getString(0)] = scrapedOf(cursor)
+            }
+        }
+        return games
+    }
+
+    /** The paths ScreenScraper has been asked about, with when: a game not here, or not found long ago, is asked again. */
+    @Synchronized
+    fun scrapedTimes(): Map<String, Pair<Boolean, Long>> {
+        val times = HashMap<String, Pair<Boolean, Long>>()
+        db.rawQuery("SELECT path, found, scraped_at FROM scraped", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                times[cursor.getString(0)] = (cursor.getInt(1) != 0) to cursor.getLong(2)
+            }
+        }
+        return times
+    }
+
+    /** Written at once: a scrape takes seconds a game, so one row each costs nothing next to it, and a stop loses nothing. */
+    @Synchronized
+    fun putScraped(path: String, game: ScrapedGame) {
+        db.insertWithOnConflict(
+            "scraped", null,
+            ContentValues().apply {
+                put("path", path)
+                put("found", if (game.found) 1 else 0)
+                put("scraped_at", game.scrapedAt)
+                put("ss_id", game.ssId)
+                put("title", game.title)
+                put("description", game.description)
+                put("genre", game.genre)
+                put("developer", game.developer)
+                put("publisher", game.publisher)
+                put("players", game.players)
+                put("rating", game.rating)
+                put("release_date", game.releaseDate)
+            },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
+    }
+
+    /** Forgets the searches that found nothing, so the next scrape asks for those games again. */
+    @Synchronized
+    fun forgetNotFound() {
+        db.delete("scraped", "found = 0", null)
+    }
+
+    /** Forgets what was scraped for [path], so it is asked again. */
+    @Synchronized
+    fun forgetScraped(path: String) {
+        db.delete("scraped", "path = ?", arrayOf(path))
+    }
+
+    private fun scrapedOf(cursor: Cursor): ScrapedGame = ScrapedGame(
+        found = cursor.getInt(1) != 0,
+        scrapedAt = cursor.getLong(2),
+        ssId = if (cursor.isNull(3)) null else cursor.getLong(3),
+        title = cursor.getStringOrNull(4),
+        description = cursor.getStringOrNull(5),
+        genre = cursor.getStringOrNull(6),
+        developer = cursor.getStringOrNull(7),
+        publisher = cursor.getStringOrNull(8),
+        players = cursor.getStringOrNull(9),
+        rating = if (cursor.isNull(10)) null else cursor.getFloat(10),
+        releaseDate = cursor.getStringOrNull(11),
+    )
+
+    private fun Cursor.getStringOrNull(index: Int): String? = if (isNull(index)) null else getString(index).takeIf { it.isNotEmpty() }
 
     @Synchronized
     private fun close() {
@@ -317,8 +421,8 @@ class RomMetadataStore private constructor(val file: File) {
     companion object {
         private const val TAG = "OmegaLibrary"
 
-        /** The database's tables; bumped when a table is added or changed. */
-        private const val SCHEMA = 1
+        /** The database's tables; bumped when a table is added or changed (2: scraped). */
+        private const val SCHEMA = 2
 
         /** Bumped when what is read from a game changes, so every game is read again. */
         private const val VERSION = 8
@@ -328,6 +432,11 @@ class RomMetadataStore private constructor(val file: File) {
 
         const val FILE = "library.db"
         private const val LEGACY_FILE = "library.json"
+
+        private val SCRAPED_COLUMNS = arrayOf(
+            "path", "found", "scraped_at", "ss_id", "title", "description", "genre", "developer", "publisher", "players", "rating",
+            "release_date",
+        )
 
         private val COLUMNS = arrayOf(
             "path", "row_version", "gamedb", "size", "modified", "system", "entry", "code", "match_kind", "embedded",

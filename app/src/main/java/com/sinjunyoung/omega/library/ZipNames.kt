@@ -22,17 +22,17 @@ object ZipNames {
     private const val LOCAL_SIZE = 30
     private const val UTF8_FLAG = 0x0800
 
-    private class Entry(val name: String, val method: Int, val compressedSize: Long, val size: Long, val offset: Long, val utf8: Boolean, val raw: ByteArray)
+    private class Entry(val name: String, val method: Int, val compressedSize: Long, val size: Long, val offset: Long, val utf8: Boolean, val raw: ByteArray, val crc: Long)
 
     /** An entry under the name ZipFile would give it: UTF-8 when the zip says so (flag bit 11), else ISO-8859-1. */
-    class Item(val name: String, val size: Long) {
+    class Item(val name: String, val size: Long, val crc: Long = 0L) {
         val isDirectory: Boolean get() = name.endsWith('/')
     }
 
     fun read(file: File): List<String> = entries(file).map { it.name }
 
     /** Entries of a zip on a network share, which ZipFile cannot open (it needs a local path). */
-    fun items(file: File): List<Item> = entries(file).map { Item(decoded(it), it.size) }
+    fun items(file: File): List<Item> = entries(file).map { Item(decoded(it), it.size, it.crc) }
 
     /** A stream of the entry [name] (as [items] names it), read through [RomFiles] so it works on a share too. */
     fun open(file: File, name: String): InputStream {
@@ -177,6 +177,7 @@ object ZipNames {
         while (position + 46 <= directory.size && buffer.getInt(position) == CENTRAL) {
             val flags = buffer.getShort(position + 8).toInt() and 0xFFFF
             val method = buffer.getShort(position + 10).toInt() and 0xFFFF
+            val crc = buffer.getInt(position + 16).toLong() and 0xFFFFFFFFL
             var compressedSize = buffer.getInt(position + 20).toLong() and 0xFFFFFFFFL
             var uncompressedSize = buffer.getInt(position + 24).toLong() and 0xFFFFFFFFL
             var localOffset = buffer.getInt(position + 42).toLong() and 0xFFFFFFFFL
@@ -219,6 +220,7 @@ object ZipNames {
                 localOffset,
                 flags and UTF8_FLAG != 0,
                 directory.copyOfRange(position + 46, position + 46 + nameLength),
+                crc,
             )
             position += 46 + nameLength + extraLength + commentLength
         }

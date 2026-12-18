@@ -10,6 +10,7 @@ import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gamedb.RomIdentifier
 import com.sinjunyoung.omega.net.NetShares
 import com.sinjunyoung.omega.net.SmbFile
+import com.sinjunyoung.omega.scraper.ScrapedMedia
 import com.sinjunyoung.omega.storage.UserStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,7 +44,7 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
         val kept = offline.flatMap { store.under(it.path) }
         val roots = listOf(paths.roms, paths.legacyRoms).distinctBy { it.path }.filter { it.isDirectory } + sources.folders().map(::File) + shares
         val hidden = sources.hidden()
-        val excluded = (UserStorage.MOVED + CustomBoxart.FOLDER + ThemeCatalog.FOLDER).map { File(paths.userRoot, it) }
+        val excluded = (UserStorage.MOVED + CustomBoxart.FOLDER + ThemeCatalog.FOLDER + ScrapedMedia.FOLDER).map { File(paths.userRoot, it) }
         val files = RomScanner.collect(roots, excluded).filter { it.path !in hidden }
         val database = GameDatabase.get(context)
         val identifier = RomIdentifier(database, icons)

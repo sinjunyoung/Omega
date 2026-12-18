@@ -9,6 +9,8 @@ permissions:
 
 env:
   GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+  SCREENSCRAPER_DEV_U: ${{ secrets.SCREENSCRAPER_DEV_U }}
+  SCREENSCRAPER_DEV_P: ${{ secrets.SCREENSCRAPER_DEV_P }}
 
 jobs:
   release:

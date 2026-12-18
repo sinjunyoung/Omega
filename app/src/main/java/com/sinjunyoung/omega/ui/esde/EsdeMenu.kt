@@ -21,13 +21,14 @@ import com.sinjunyoung.omega.ui.home.GameDialog
 import com.sinjunyoung.omega.ui.home.GameMenuHost
 import com.sinjunyoung.omega.ui.home.MenuAction
 import com.sinjunyoung.omega.ui.home.ScopeRequest
+import com.sinjunyoung.omega.ui.home.scraperStatus
 import com.sinjunyoung.omega.ui.theme.ThemeMode
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private enum class EsdeMenuPage { Main, Add, Library, Boxart, Theme, Themes, Variants, ColorSchemes, FontSizes, AspectRatios, Languages, Transitions }
+private enum class EsdeMenuPage { Main, Add, Library, Boxart, Scraper, Theme, Themes, Variants, ColorSchemes, FontSizes, AspectRatios, Languages, Transitions }
 
 /**
  * The whole-app menu of the ES-DE home, opened with Start or a long press outside the list: what the light and dark home
@@ -102,6 +103,7 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onThemeDownloader: () ->
                 add(MenuAction(stringResource(R.string.controls_title)) { host.controls = ScopeRequest(listOf(SettingScope.Global), null) })
                 add(MenuAction(stringResource(R.string.game_menu_graphics)) { host.dialog = GameDialog.Video(SettingScope.Global, null, null, onReopen) })
                 add(MenuAction(submenu(R.string.home_menu_boxart)) { open(EsdeMenuPage.Boxart) })
+                add(MenuAction(submenu(R.string.scraper_menu)) { open(EsdeMenuPage.Scraper) })
                 add(MenuAction(submenu(R.string.esde_menu_title)) { open(EsdeMenuPage.Theme) })
                 add(MenuAction(stringResource(R.string.update_title), onUpdates))
                 if (host.backupUi.signedIn) {
@@ -147,6 +149,29 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onThemeDownloader: () ->
                     open(EsdeMenuPage.Boxart)
                 },
                 MenuAction(stringResource(R.string.home_thumbs_retry)) { controller.retryThumbnails() },
+            ),
+            onBack = back,
+            onDismiss = close,
+        )
+        EsdeMenuPage.Scraper -> ActionMenuDialog(
+            title = stringResource(R.string.scraper_menu),
+            subtitle = scraperStatus(),
+            actions = listOf(
+                MenuAction(selected(stringResource(R.string.scraper_auto), controller.scraperEnabled)) {
+                    controller.updateScraperEnabled(!controller.scraperEnabled)
+                    open(EsdeMenuPage.Scraper)
+                },
+                MenuAction(stringResource(R.string.scraper_now)) {
+                    controller.scrapeNow()
+                    open(EsdeMenuPage.Scraper)
+                },
+                MenuAction(stringResource(R.string.scraper_retry)) {
+                    controller.retryScrapeMisses()
+                    open(EsdeMenuPage.Scraper)
+                },
+                MenuAction("${stringResource(R.string.scraper_account)}: ${controller.scraperUser.ifEmpty { stringResource(R.string.scraper_account_none) }}") {
+                    host.dialog = GameDialog.ScraperAccount
+                },
             ),
             onBack = back,
             onDismiss = close,

@@ -98,6 +98,8 @@ sealed interface GameDialog {
     data object HiddenGames : GameDialog
 
     data object Permission : GameDialog
+
+    data object ScraperAccount : GameDialog
 }
 
 class GameMenuHost(private val context: Context, private val scope: CoroutineScope, val controller: HomeController) {
@@ -341,6 +343,11 @@ fun GameMenuDialogs(host: GameMenuHost) {
                 )
             }
         }
+        GameDialog.ScraperAccount -> ScraperAccountDialog(
+            user = controller.scraperUser,
+            onSave = { user, password -> controller.updateScraperAccount(user, password) },
+            onDismiss = { if (host.dialog === current) host.dialog = null },
+        )
         GameDialog.Permission -> PermissionDialog(
             onAllow = {
                 val intent = StorageAccess.settingsIntent(context)

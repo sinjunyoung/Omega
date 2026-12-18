@@ -398,6 +398,35 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                         controller.retryThumbnails()
                                                     },
                                                 )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.scraper_auto)) },
+                                                    trailingIcon = { MenuSwitch(controller.scraperEnabled) },
+                                                    onClick = { controller.updateScraperEnabled(!controller.scraperEnabled) },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.scraper_now)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        controller.scrapeNow()
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.scraper_retry)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        controller.retryScrapeMisses()
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.scraper_account)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        menus.dialog = GameDialog.ScraperAccount
+                                                    },
+                                                )
+                                                scraperStatus()?.let { status ->
+                                                    DropdownMenuItem(text = { Text(status, style = MaterialTheme.typography.bodySmall) }, onClick = {}, enabled = false)
+                                                }
                                             }
                                             HomeMenuSection.Theme -> {
                                                 ThemeMode.entries.forEach { mode ->

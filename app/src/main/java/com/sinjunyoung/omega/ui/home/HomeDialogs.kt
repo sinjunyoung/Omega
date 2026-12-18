@@ -169,3 +169,57 @@ fun FolderPickerDialog(
         },
     )
 }
+
+/** The user's own ScreenScraper account: a name and password, saved, or removed with an empty name. */
+@Composable
+fun ScraperAccountDialog(user: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(user) }
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.scraper_account)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.scraper_account_help), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.network_user_name)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.network_password)) },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && password.isNotEmpty(),
+                onClick = {
+                    onDismiss()
+                    onSave(name.trim(), password)
+                },
+            ) { Text(stringResource(R.string.scraper_account_save)) }
+        },
+        dismissButton = {
+            Row {
+                if (user.isNotEmpty()) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onSave("", "")
+                        },
+                    ) { Text(stringResource(R.string.scraper_account_clear)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+            }
+        },
+    )
+}
