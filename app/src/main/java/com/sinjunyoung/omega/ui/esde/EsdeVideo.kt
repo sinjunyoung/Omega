@@ -54,10 +54,15 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** A `<video>` element of the system view; drawn by its own [EsdeVideoLayer] between the Canvas layers, never by drawNode. */
+/**
+ * A `<video>` element of the system view; drawn by its own [EsdeVideoLayer] between the Canvas layers, never by drawNode.
+ * Without a static video it shows what a gameselector picked: [binding] says which, [imageElement] is its image part.
+ */
 class VideoNode(
     val spec: VideoSpec,
     override val stationary: Stationary,
+    val binding: com.sinjunyoung.omega.esde.GameSelectorBinding? = null,
+    val imageElement: com.sinjunyoung.omega.esde.ThemeElement? = null,
 ) : EsdeNode() {
     override val zIndex: Float get() = spec.zIndex
     override val renderDuringTransitions: Boolean get() = false

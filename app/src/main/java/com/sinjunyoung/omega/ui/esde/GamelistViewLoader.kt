@@ -237,7 +237,7 @@ object GamelistViewLoader {
     }
 
     /** The image part of a video element, as an image element: sized by the image properties, else by the video's. */
-    private fun videoImage(video: ThemeElement): ThemeElement {
+    fun videoImage(video: ThemeElement): ThemeElement {
         val image = ThemeElement("image")
         for (name in listOf("pos", "origin", "rotation", "rotationOrigin", "stationary", "interpolation", "color", "colorEnd", "gradientType", "brightness", "opacity", "saturation", "visible", "zIndex")) {
             video.properties[name]?.let { image.properties[name] = it }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.key as composeKey
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,13 +29,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.esde.Affine
 import com.sinjunyoung.omega.esde.CarouselConfig
 import com.sinjunyoung.omega.esde.CarouselLayout
 import com.sinjunyoung.omega.esde.CarouselType
 import com.sinjunyoung.omega.esde.LetterCase
+import com.sinjunyoung.omega.esde.MetadataLabels
 import com.sinjunyoung.omega.esde.applyLetterCase
+import com.sinjunyoung.omega.library.RomEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -47,6 +54,10 @@ fun EsdeSystemView(
     data: SystemViewData,
     screen: EsdeScreen,
     assets: EsdeAssets,
+    gameData: EsdeGameData,
+    favorites: Set<String>,
+    /** Omega's play history, most recent first: the gameselectors' lastplayed and mostplayed. */
+    history: List<String>,
     initialCursor: Int,
     onCursor: (Int) -> Unit,
     onOpen: (SystemPage) -> Unit,
@@ -57,6 +68,7 @@ fun EsdeSystemView(
     val context = LocalContext.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 64)
+    val labels = MetadataLabels(stringResource(R.string.esde_yes), stringResource(R.string.esde_no))
     val config = data.carousel
     val pages = data.pages
     val currentOnCursor by rememberUpdatedState(onCursor)
@@ -208,9 +220,48 @@ fun EsdeSystemView(
         // The selected system's videos (ES-DE stops the others); each sits between two Canvas layers at its place in the
         // drawing order, so what the theme puts above a video stays above it.
         val cursor = motion.cursor
-        val videos = remember(data, cursor) { pages.getOrNull(cursor)?.nodes?.filterIsInstance<VideoNode>().orEmpty() }
-        val players = remember(data, cursor) { videos.map { EsdeVideoPlayer(context, it.spec.staticPath!!, it.spec, scope) } }
+
+        // Gameselectors: selecting a system refreshes its selectors (random ones pick again; lastplayed follows the history)
+        // and sets the elements showing their games. The pages left keep what they showed.
+        val selections = remember(data) { HashMap<Int, Map<String, List<RomEntry>>>() }
+        val contents = remember(data) { mutableStateMapOf<Int, SelectorContent>() }
+        LaunchedEffect(data, cursor, history, favorites) {
+            val page = pages.getOrNull(cursor) ?: return@LaunchedEffect
+            if (page.selectors.isEmpty()) {
+                return@LaunchedEffect
+            }
+            val selected = SelectorContents.select(page, selections[cursor].orEmpty(), history)
+            selections[cursor] = selected
+            contents[cursor] = withContext(Dispatchers.IO) { SelectorContents.build(page, selected, favorites, gameData, assets, screen, labels) }
+        }
+        val shownContents = contents.toMap()
+        val contentBoxes = remember(shownContents, measurer) {
+            shownContents.mapValues { (_, content) ->
+                content.nodes.values.filterIsInstance<TextNode>().associateWith { node ->
+                    EsdeTextLayout.measure(measurer, density, node.displayText(), node.font, node.fontSize, node.lineSpacing, node.horizontalAlignment, node.sizeSpec)
+                }
+            }
+        }
+
+        // Static videos, and videos whose gameselector found a game (its default video, as Omega has no game videos).
+        val content = shownContents[cursor]
+        val videos = remember(data, cursor, content) {
+            pages.getOrNull(cursor)?.nodes?.filterIsInstance<VideoNode>().orEmpty()
+                .filter { it.spec.staticPath != null || content?.videoGames?.contains(it) == true }
+        }
+        val players = remember(videos) { videos.map { EsdeVideoPlayer(context, it.spec.staticPath ?: it.spec.defaultPath!!, it.spec, scope) } }
         players.forEach { player -> composeKey(player) { VideoLifecycle(player) } }
+        val playersByNode = remember(players) { videos.zip(players).toMap() }
+        val selectorDraw = SelectorDraw(shownContents, contentBoxes, videos.toSet()) { node ->
+            // VideoComponent::renderStaticImage: shown without a video, during the delay, and after the last pass if set so.
+            val player = playersByNode[node]
+            when {
+                player == null -> true
+                player.done -> node.spec.imageWhenDone
+                !player.started -> node.spec.showsImageDuringDelay
+                else -> false
+            }
+        }
         // The selected system's animations play from the start (onCursorChanged's resetComponent); the system left keeps
         // the frame it was at (onTransition's setPauseAnimation).
         val animations = remember(data, cursor) { pages.getOrNull(cursor)?.nodes?.filterIsInstance<AnimationNode>().orEmpty() }
@@ -220,7 +271,11 @@ fun EsdeSystemView(
         val scrolling = motion.scrolling
         LaunchedEffect(players, scrolling) {
             if (!scrolling) {
-                players.forEach { it.start(if (it.spec.imageTypeNone) it.spec.startDelay else 0) }
+                players.forEachIndexed { index, player ->
+                    // startVideoPlayer waits out the delay only when there's an image to show meanwhile (or imageType none).
+                    val hasImage = content?.nodes?.containsKey(videos[index]) == true
+                    player.start(if (hasImage || player.spec.imageTypeNone) player.spec.startDelay else 0)
+                }
             }
         }
         for (segment in 0..videos.size) {
@@ -231,13 +286,13 @@ fun EsdeSystemView(
                 val fade = motion.fade
                 val layers = DrawLayers(segment, cursorSlot(viewCam, pages.size, motion.cursor, animating))
                 val items = CarouselLayout.items(config, entryCam, pages.size, motion.positiveDirection)
-                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = false, layers)
+                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = false, layers, selectorDraw)
                 if (layers.drawing) {
                     clipRect(0f, 0f, size.width, size.height) {
                         with(CarouselRenderer) { drawCarousel(config, visuals, items, motion.cursor, Affine.Identity) }
                     }
                 }
-                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = true, layers)
+                drawPages(pages, pageTexts, config, screen, viewCam, motion.cursor, animating, fade, horizontal, above = true, layers, selectorDraw)
             }
             if (segment < videos.size) {
                 val node = videos[segment]
@@ -248,6 +303,14 @@ fun EsdeSystemView(
         }
     }
 }
+
+/** What the gameselectors gave each page, and the selected system's playing videos. */
+private class SelectorDraw(
+    val contents: Map<Int, SelectorContent>,
+    val boxes: Map<Int, Map<TextNode, TextBox>>,
+    val playing: Set<VideoNode>,
+    val videoImageShown: (VideoNode) -> Boolean,
+)
 
 /** Which Canvas layer is drawing: the drawing order is split at each video of the selected system. */
 private class DrawLayers(val target: Int, val cursorSlot: Int?) {
@@ -311,6 +374,7 @@ private fun DrawScope.drawPages(
     horizontal: Boolean,
     above: Boolean,
     layers: DrawLayers,
+    selector: SelectorDraw,
 ) {
     val count = pages.size
     if (count == 0) {
@@ -335,33 +399,66 @@ private fun DrawScope.drawPages(
         val pageTransform = Affine.Identity.translate(offsetX, offsetY)
         val page = pages[index]
         val boxes = texts[index]
+        val content = selector.contents[index]
         for (node in page.nodes) {
             val isAbove = node.zIndex > primaryZ
             if (isAbove != above) {
                 continue
             }
+            var shown: EsdeNode = node
             if (node is VideoNode) {
-                if (index == cursor && i == layers.cursorSlot) {
+                val cursorVideo = index == cursor && i == layers.cursorSlot
+                val image = content?.nodes?.get(node)
+                val drawImage = image != null && layers.drawing && (!cursorVideo || selector.videoImageShown(node))
+                if (cursorVideo && node in selector.playing) {
+                    // The image goes under its video, in the layer before it.
+                    if (drawImage) {
+                        drawPlaced(node, image!!, boxes, pageTransform, animating, index, nearest, screen, above, fade, config)
+                    }
                     layers.passVideo()
+                    continue
                 }
-                continue
+                if (!drawImage) {
+                    continue
+                }
+                shown = image!!
+            } else if (node is SelectedNode) {
+                shown = content?.nodes?.get(node) ?: continue
             }
             if (!layers.drawing) {
                 continue
             }
-            var transform = pageTransform
-            if (animating && (node.stationary == Stationary.ALWAYS || node.stationary == Stationary.WITHIN_VIEW)) {
-                if (index != nearest) {
-                    continue
-                }
-                transform = Affine.Identity
-            }
-            val dimming = if (!above) 1f - fade else 1f
-            val opacity = if (above && config.fadeAbovePrimary) 1f - fade else 1f
-            clipRect(transform.tx, transform.ty, transform.tx + screen.width, transform.ty + screen.height) {
-                drawNode(node, boxes, transform, dimming, opacity)
-            }
+            val shownBoxes = if (shown !== node) selector.boxes[index].orEmpty() else boxes
+            drawPlaced(node, shown, shownBoxes, pageTransform, animating, index, nearest, screen, above, fade, config)
         }
+    }
+}
+
+/** Draws [shown] where [node] goes: stationary nodes stay put while the systems slide. */
+private fun DrawScope.drawPlaced(
+    node: EsdeNode,
+    shown: EsdeNode,
+    boxes: Map<TextNode, TextBox>,
+    pageTransform: Affine,
+    animating: Boolean,
+    index: Int,
+    nearest: Int,
+    screen: EsdeScreen,
+    above: Boolean,
+    fade: Float,
+    config: CarouselConfig,
+) {
+    var transform = pageTransform
+    if (animating && (node.stationary == Stationary.ALWAYS || node.stationary == Stationary.WITHIN_VIEW)) {
+        if (index != nearest) {
+            return
+        }
+        transform = Affine.Identity
+    }
+    val dimming = if (!above) 1f - fade else 1f
+    val opacity = if (above && config.fadeAbovePrimary) 1f - fade else 1f
+    clipRect(transform.tx, transform.ty, transform.tx + screen.width, transform.ty + screen.height) {
+        drawNode(shown, boxes, transform, dimming, opacity)
     }
 }
 
@@ -389,7 +486,7 @@ internal fun DrawScope.drawNode(node: EsdeNode, boxes: Map<TextNode, TextBox>, p
                 node.tile,
             )
         }
-        is VideoNode -> Unit
+        is VideoNode, is SelectedNode -> Unit
         is AnimationNode -> {
             val bitmap = node.bitmap ?: return
             esdeImage(node.transform(parent), bitmap, node.frame, node.paint(opacity, dimming))

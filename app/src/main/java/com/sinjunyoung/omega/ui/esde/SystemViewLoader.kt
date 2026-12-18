@@ -3,9 +3,12 @@ package com.sinjunyoung.omega.ui.esde
 import android.util.Log
 import com.sinjunyoung.omega.esde.CarouselConfig
 import com.sinjunyoung.omega.esde.EsdeTheme
+import com.sinjunyoung.omega.esde.GameSelectorSpec
+import com.sinjunyoung.omega.esde.GamelistText
 import com.sinjunyoung.omega.esde.ImageFit
 import com.sinjunyoung.omega.esde.ImageFrame
 import com.sinjunyoung.omega.esde.ImageSizing
+import com.sinjunyoung.omega.esde.LetterCase
 import com.sinjunyoung.omega.esde.SizeMode
 import com.sinjunyoung.omega.esde.SystemVariables
 import com.sinjunyoung.omega.esde.ThemeCapabilities
@@ -31,6 +34,8 @@ class SystemPage(
     val nodes: List<EsdeNode>,
     val carouselImage: CarouselImage?,
     val carouselText: String,
+    /** The system's `<gameselector>` elements, in element order (the first is the fallback). */
+    val selectors: List<GameSelectorSpec> = emptyList(),
 ) {
     var system: EsdeSystem = system
         internal set
@@ -200,28 +205,75 @@ object SystemViewLoader {
             var staticImage: String? = null
             var defaultImage: String? = null
             var itemText: String? = null
-            for (element in data.elements("system").values) {
+            val elements = data.elements("system")
+            val selectors = elements.filter { it.value.type == "gameselector" }.map { (key, element) -> GameSelectorSpec.from(key.removePrefix("gameselector_"), element) }
+            for (element in elements.values) {
                 when (element.type) {
                     "carousel" -> {
                         staticImage = element.path("staticImage")
                         defaultImage = element.path("defaultImage")?.takeIf { File(it).isFile }
                         itemText = element.string("text")
                     }
-                    "image" -> EsdeNodeFactory.image(element, screen, assets, 30f, decode = decode)?.let(nodes::add)
+                    "image" -> {
+                        val imageTypes = GamelistViewLoader.imageTypes(element.string("imageType"))
+                        if (selectors.isNotEmpty() && imageTypes.isNotEmpty()) {
+                            // updateGameSelectors sets these images, whether or not the selector found a game.
+                            if (element.bool("visible") != false) {
+                                nodes += SelectedNode(element.float("zIndex") ?: 30f, stationaryOf(element.string("stationary")), bindingOf(element), SelectedNode.Kind.Image(element, imageTypes))
+                            }
+                        } else {
+                            EsdeNodeFactory.image(element, screen, assets, 30f, decode = decode)?.let(nodes::add)
+                        }
+                    }
                     "animation" -> AnimationNode.create(element, screen, decode)?.let(nodes::add)
                     // SystemView plays a system's `path` video; without gameselectors a video has nothing else to show.
                     "video" -> if (element.bool("visible") != false) {
                         val spec = VideoSpec.from(element, screen.width, screen.height)
                         if (spec.staticPath != null) {
                             nodes += VideoNode(spec, stationaryOf(spec.stationary))
+                        } else if (selectors.isNotEmpty() && element.string("gameselector") != ":none:" &&
+                            (spec.defaultPath != null || spec.imageTypes.isNotEmpty() || spec.defaultImage != null)
+                        ) {
+                            val image = if (spec.imageTypes.isNotEmpty() || spec.defaultImage != null) GamelistViewLoader.videoImage(element) else null
+                            nodes += VideoNode(spec, stationaryOf(spec.stationary), bindingOf(element), image)
                         }
                     }
                     "text" -> {
-                        if (element.has("metadata") || element.has("gameselector")) {
+                        val metadata = element.string("metadata")?.takeIf { !element.has("systemdata") }
+                        if (metadata != null) {
+                            // Without a gameselector nothing sets a metadata text.
+                            if (selectors.isNotEmpty() && metadata in GamelistText.textMetadata) {
+                                EsdeNodeFactory.text(element, screen, assets, 40f, "")?.let { template ->
+                                    nodes += SelectedNode(
+                                        template.zIndex, template.stationary, bindingOf(element),
+                                        SelectedNode.Kind.Text(
+                                            template, metadata, element.string("defaultValue")?.let { if (it == ":space:") " " else it },
+                                            systemNameSuffix = element.bool("systemNameSuffix") != false,
+                                            suffixCase = when (element.string("letterCaseSystemNameSuffix")) {
+                                                "lowercase" -> LetterCase.LOWERCASE
+                                                "capitalize" -> LetterCase.CAPITALIZE
+                                                else -> LetterCase.UPPERCASE
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
                             continue
                         }
                         val value = element.string("systemdata")?.let { systemdata(it, system, counts) }
                         EsdeNodeFactory.text(element, screen, assets, 40f, value)?.let(nodes::add)
+                    }
+                    // Hidden until a gameselector sets it.
+                    "datetime" -> {
+                        val metadata = element.string("metadata")?.takeIf { it == "releasedate" || it == "lastplayed" }
+                        if (selectors.isNotEmpty() && metadata != null) {
+                            EsdeNodeFactory.text(element, screen, assets, 40f, "")?.let { template ->
+                                nodes += SelectedNode(
+                                    template.zIndex, template.stationary, bindingOf(element),
+                                    SelectedNode.Kind.Date(template, metadata, element.string("format") ?: "%Y-%m-%d", element.string("defaultValue")?.let { if (it == ":space:") " " else it }),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -232,6 +284,7 @@ object SystemViewLoader {
                 nodes = sorted,
                 carouselImage = carouselImage(staticImage, defaultImage, carousel, screen, assets),
                 carouselText = itemText ?: system.fullName,
+                selectors = selectors,
             )
         }
 

@@ -217,6 +217,9 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                         data = data,
                         screen = screen,
                         assets = assets,
+                        gameData = gameData,
+                        favorites = controller.marks.favorites.toSet(),
+                        history = controller.marks.history,
                         initialCursor = systemCursor,
                         onCursor = { systemCursor = it },
                         onOpen = { page ->
