@@ -143,6 +143,7 @@
     <string name="game_renderer_opengl">OpenGL (호환성)</string>
     <string name="game_renderer_vulkan">Vulkan (빠름)</string>
     <string name="game_rgss_compressed">압축된 zip이라 성능 저하가 있습니다. 무압축(저장)으로 다시 묶으면 빨라집니다.</string>
+    <string name="game_vita_compressed">압축된 zip이라 로딩이 느립니다. 무압축(저장)으로 다시 묶으면 빨라집니다.</string>
     <string name="game_screenshot_failed">스크린샷을 저장하지 못했습니다.</string>
     <string name="game_screenshot_saved">스크린샷을 저장했습니다.</string>
     <string name="game_speed_max">최대</string>

@@ -246,6 +246,10 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             Log.i(GAME_TAG, "Compressed RGSS zip: ${rom.file.name}")
             Toast.makeText(context, context.getString(R.string.game_rgss_compressed), Toast.LENGTH_LONG).show()
         }
+        if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedVitaArchive(rom) }) {
+            Log.i(GAME_TAG, "Compressed Vita archive: ${rom.file.name}")
+            Toast.makeText(context, context.getString(R.string.game_vita_compressed), Toast.LENGTH_LONG).show()
+        }
         if (state is GameUiState.Running) {
             val selections = debugShader?.let { listOf(ShaderSelection(it, emptyMap())) } ?: shaderChoices.selections(rom)
             if (selections.isNotEmpty()) {

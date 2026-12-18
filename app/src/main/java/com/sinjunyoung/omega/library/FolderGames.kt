@@ -209,6 +209,11 @@ object FolderGames {
         rom.system == GameSystem.RGSS && rom.file.extension.equals("zip", ignoreCase = true) &&
             runCatching { ZipNames.hasCompressed(rom.file) }.getOrDefault(false)
 
+    /** A Vita zip or VPK with compressed files: the core reads them out of it as the game goes, and a compressed one is inflated from its start again for every earlier part read. */
+    fun isCompressedVitaArchive(rom: RomEntry): Boolean =
+        rom.system == GameSystem.VITA && (rom.file.extension.equals("zip", ignoreCase = true) || rom.file.extension.equals("vpk", ignoreCase = true)) &&
+            runCatching { ZipNames.hasCompressed(rom.file) }.getOrDefault(false)
+
     fun gameRoot(rom: RomEntry): File = when {
         !isFolderGame(rom) -> rom.file
         rom.system == GameSystem.WIIU -> rom.file.parentFile?.parentFile ?: rom.file
