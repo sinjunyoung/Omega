@@ -53,6 +53,12 @@ EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nint
 SERIAL_LENGTH = {"WIIU": 4}
 # GameTDB names the Wii U discs its own way (a colon, no language tags), so their box art is found by title and region.
 THUMB_BY_TITLE = {"WIIU", "NGP", "NGPC"}
+# Neo Geo Pocket games are found by the catalog number in the ROM header, which every revision of a game shares, but the
+# No-Intro dat leaves it off some revisions: those take it from a revision that has it.
+SERIAL_FROM_REVISIONS = {"NGP", "NGPC"}
+# Games the dat has no serial for in any revision. Fatal Fury First Contact is NEOP00111 in libretro-database's
+# metadat/serial, whose NEOP numbers are the header catalog number followed by a region digit.
+EXTRA_SERIALS = {"NGPC": {"Fatal Fury - First Contact - Pocket Fighting Series": ["0011"]}}
 # Titles No-Intro renamed after libretro-thumbnails named its images: dat title -> image title.
 THUMB_TITLE_ALIASES = {
     "NGPC": {
@@ -195,19 +201,30 @@ def load_dat(source, builder):
                 by_title.setdefault((name_key(base_title(thumb)), region_of(thumb, None)), thumb)
                 any_region.setdefault(name_key(base_title(thumb)), thumb)
         with open(source / "dat" / f"{dat}.tsv", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle, delimiter="\t"):
-                name = row["name"]
-                thumb = thumb_name(name)
-                if thumb not in thumbs and system in THUMB_BY_TITLE:
-                    title = base_title(name)
-                    key = name_key(aliases.get(title, title))
-                    thumb = by_title.get((key, region_of(name, row["region"]))) or any_region.get(key)
-                game_id = builder.add_game(system, name, row["region"], thumb=thumb if thumb in thumbs else None)
-                builder.add_name(system, base_title(name), game_id)
+            rows = list(csv.DictReader(handle, delimiter="\t"))
+        serials_by_title = defaultdict(list)
+        for title, serials in EXTRA_SERIALS.get(system, {}).items():
+            serials_by_title[title] += serials
+        if system in SERIAL_FROM_REVISIONS:
+            for row in rows:
                 for serial in row["serials"].split():
-                    builder.add_id(system, "id", system_id(system, serial), game_id)
-                for crc in row["crcs"].split():
-                    builder.by_crc[(system, crc)].append(game_id)
+                    if serial not in serials_by_title[base_title(row["name"])]:
+                        serials_by_title[base_title(row["name"])].append(serial)
+        for row in rows:
+            if not row["serials"].split():
+                row["serials"] = " ".join(serials_by_title.get(base_title(row["name"]), []))
+            name = row["name"]
+            thumb = thumb_name(name)
+            if thumb not in thumbs and system in THUMB_BY_TITLE:
+                title = base_title(name)
+                key = name_key(aliases.get(title, title))
+                thumb = by_title.get((key, region_of(name, row["region"]))) or any_region.get(key)
+            game_id = builder.add_game(system, name, row["region"], thumb=thumb if thumb in thumbs else None)
+            builder.add_name(system, base_title(name), game_id)
+            for serial in row["serials"].split():
+                builder.add_id(system, "id", system_id(system, serial), game_id)
+            for crc in row["crcs"].split():
+                builder.by_crc[(system, crc)].append(game_id)
 
 
 ARCADE_DAT = "FBNeo - Arcade Games.tsv"
