@@ -18,7 +18,7 @@ class AppPaths(context: Context) {
     val states: File = directory(userRoot, "states")
     val system: File = directory(userRoot, "system")
 
-    /** Omega's own records kept with the user's data: the play database ([com.sinjunyoung.omega.home.PlayStatsStore]). */
+    /** Omega's own records kept with the user's data: the play database ([com.sinjunyoung.omega.home.PlayStatsStore]) and the scanned games ([com.sinjunyoung.omega.library.RomMetadataStore]). */
     val data: File = directory(userRoot, "data")
     val themes: File = directory(userRoot, ThemeCatalog.FOLDER)
     val icons: File = directory(root, "icons")

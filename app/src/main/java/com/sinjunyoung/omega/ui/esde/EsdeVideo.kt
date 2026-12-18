@@ -179,6 +179,7 @@ class EsdeVideoPlayer(
                 ready.complete(Unit)
             }
         })
+        Log.i(TAG, "playing video $path")
         exo.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(File(path))))
         exo.prepare()
         view?.let(exo::setVideoTextureView)

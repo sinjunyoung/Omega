@@ -16,7 +16,7 @@ class ThumbnailWorker(context: Context, parameters: WorkerParameters) : Coroutin
     override suspend fun doWork(): Result {
         val paths = AppPaths(applicationContext)
         val store = ThumbnailStore(paths.thumbnails)
-        val pending = RomMetadataStore(paths.root).all().filter { !it.prefersIcon && !LocalBoxart.hasFolder(it) && store.needsDownload(it) }
+        val pending = RomMetadataStore.get(paths).all().filter { !it.prefersIcon && !LocalBoxart.hasFolder(it) && store.needsDownload(it) }
         var failures = 0
         for (rom in pending) {
             if (isStopped) {

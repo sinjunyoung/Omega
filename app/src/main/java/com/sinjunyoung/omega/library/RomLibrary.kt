@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger
 data class ScanProgress(val done: Int, val total: Int)
 
 class RomLibrary(private val context: Context, private val paths: AppPaths, private val sources: RomSources) {
-    private val store = RomMetadataStore(paths.root)
+    private val store: RomMetadataStore get() = RomMetadataStore.get(paths)
     private val icons = IconStore(paths.icons)
     private val netShares = NetShares(context)
 
