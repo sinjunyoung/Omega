@@ -62,6 +62,7 @@ import com.sinjunyoung.omega.ui.common.MenuSwitch
 import com.sinjunyoung.omega.ui.theme.ThemeMode
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import com.sinjunyoung.omega.ui.theme.wallpaperInk
+import com.sinjunyoung.omega.ui.esde.ThemeDownloaderScreen
 import com.sinjunyoung.omega.ui.updates.UpdatesScreen
 import com.sinjunyoung.omega.ui.updates.updateTaskLabel
 import com.sinjunyoung.omega.update.UpdateCenter
@@ -128,6 +129,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
     var menuSection by remember { mutableStateOf<HomeMenuSection?>(null) }
     var addExpanded by remember { mutableStateOf(false) }
     var showUpdates by remember { mutableStateOf(false) }
+    var showThemeDownloader by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (addSource != null) {
@@ -422,6 +424,13 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                                                         onClick = {},
                                                     )
                                                 }
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.esde_menu_downloader)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        showThemeDownloader = true
+                                                    },
+                                                )
                                             }
                                             null -> Unit
                                         }
@@ -537,7 +546,7 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
                         images = images,
                         onVisible = ::prioritize,
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        focusEnabled = !folderOpen && !menus.screenOpen && !showUpdates,
+                        focusEnabled = !folderOpen && !menus.screenOpen && !showUpdates && !showThemeDownloader,
                         focusKey = returnFocusKey ?: lastPlayed?.let { HomeItem.Game.keyOf(it) },
                     )
                 }
@@ -585,9 +594,12 @@ fun HomeScreen(onPlay: (RomEntry) -> Unit, addSource: String? = null) {
         if (showUpdates) {
             UpdatesScreen(onClose = { showUpdates = false })
         }
+        if (showThemeDownloader) {
+            ThemeDownloaderScreen(themesRoot = paths.themes, onClose = { showThemeDownloader = false })
+        }
     }
 
-    HomeServices(menus, blocked = showUpdates)
+    HomeServices(menus, blocked = showUpdates || showThemeDownloader)
 
     GameMenuDialogs(menus)
 

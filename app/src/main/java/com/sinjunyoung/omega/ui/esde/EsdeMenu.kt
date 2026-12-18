@@ -34,7 +34,7 @@ private enum class EsdeMenuPage { Main, Add, Library, Boxart, Theme, Themes, Var
  * screens keep in their + and ⋮ menus, with the theme's own choices under Theme.
  */
 @Composable
-fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, onDismiss: () -> Unit) {
+fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onThemeDownloader: () -> Unit, onReopen: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val controller = host.controller
     val paths = host.paths
@@ -156,6 +156,7 @@ fun EsdeMenu(host: GameMenuHost, onUpdates: () -> Unit, onReopen: () -> Unit, on
             subtitle = current?.displayName,
             actions = buildList {
                 add(MenuAction(themeLabel) { open(EsdeMenuPage.Themes) })
+                add(MenuAction(stringResource(R.string.esde_menu_downloader), onThemeDownloader))
                 if (variantLabel != null && variants.size > 1) add(MenuAction(variantLabel) { open(EsdeMenuPage.Variants) })
                 if (schemeLabel != null && schemes.size > 1) add(MenuAction(schemeLabel) { open(EsdeMenuPage.ColorSchemes) })
                 if (fontSizeMenuLabel != null && fontSizes.size > 1) add(MenuAction(fontSizeMenuLabel) { open(EsdeMenuPage.FontSizes) })

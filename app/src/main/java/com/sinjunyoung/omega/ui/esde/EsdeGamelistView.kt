@@ -321,7 +321,8 @@ fun EsdeGamelistView(
     val placement = LocalStagePlacement.current
 
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val refocus = LocalEsdeRefocus.current
+    LaunchedEffect(refocus) { runCatching { focusRequester.requestFocus() } }
     BackHandler(onBack = onBack)
 
     val carouselHorizontal = (primary as? GamelistPrimary.Carousel)?.config?.type.let { it == CarouselType.HORIZONTAL || it == CarouselType.HORIZONTAL_WHEEL }

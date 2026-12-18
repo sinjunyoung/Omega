@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -52,6 +53,14 @@ object ThemeSettings {
 
     var esdeChoices by mutableStateOf(ThemeChoices())
         private set
+
+    /** Bumped when the theme downloader changes the themes folder, so the theme in use is read again. */
+    var esdeRevision by mutableIntStateOf(0)
+        private set
+
+    fun themesChanged() {
+        esdeRevision++
+    }
 
     /** ES-DE's NavigationSounds setting, on by default as there. */
     var navigationSounds by mutableStateOf(true)

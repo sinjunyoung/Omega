@@ -112,6 +112,12 @@ class StagePlacement internal constructor(
         }
 }
 
+/**
+ * Changes when a screen drawn over the ES-DE home in the same window (updates, theme downloader) closes: the view shown
+ * takes the focus back then, as it only asks for it when it's first shown.
+ */
+val LocalEsdeRefocus = staticCompositionLocalOf { 0 }
+
 /** The placement of the view being drawn; null outside the stage (nothing is held then). */
 val LocalStagePlacement = staticCompositionLocalOf<StagePlacement?> { null }
 

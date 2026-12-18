@@ -124,6 +124,12 @@ fun EsdeSystemView(
         withFrameNanos { }
         EsdeStartup.mark("system view drawn")
     }
+    val refocus = LocalEsdeRefocus.current
+    LaunchedEffect(refocus) {
+        if (refocus != 0) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
 
     val horizontal = config.type == CarouselType.HORIZONTAL || config.type == CarouselType.HORIZONTAL_WHEEL
     val dragUnit = when (config.type) {

@@ -23,7 +23,7 @@ object ThemeCatalog {
     fun scan(root: File): List<EsdeTheme> {
         val directories = root.listFiles { file -> file.isDirectory }.orEmpty()
         return directories
-            .filter { it.name != "themes-list" && !it.name.lowercase().endsWith("disabled") }
+            .filter { it.name != "themes-list" && !it.name.startsWith(".") && !it.name.lowercase().endsWith("disabled") }
             .map { EsdeTheme(it, ThemeCapabilitiesReader.read(it)) }
             .filter { it.capabilities.valid }
             .sortedBy { it.id.uppercase() }
