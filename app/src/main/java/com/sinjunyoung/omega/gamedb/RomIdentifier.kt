@@ -35,7 +35,8 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
             if (rom.system.isRomsetArcade) {
                 header = CartridgeHeader(code = rom.file.nameWithoutExtension)
             } else if (rom.system == GameSystem.GC || rom.system == GameSystem.WII) {
-                NintendoDisc.probe(rom.file)?.let { header = CartridgeHeader(code = it.serial) }
+                val disc = if (rom.file.extension.equals("m3u", ignoreCase = true)) DiscProbe.firstDisc(rom.file) else rom.file
+                disc?.let(NintendoDisc::probe)?.let { header = CartridgeHeader(code = it.serial) }
             } else if (rom.system in SEGA_DISCS) {
                 DiscProbe.probe(rom.file)?.let { disc ->
                     header = CartridgeHeader(code = disc.serial)

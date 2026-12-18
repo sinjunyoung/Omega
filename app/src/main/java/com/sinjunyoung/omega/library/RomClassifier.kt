@@ -3,6 +3,7 @@ package com.sinjunyoung.omega.library
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.gamedb.ArcadeKind
 import com.sinjunyoung.omega.probe.CartridgeHeaders
+import com.sinjunyoung.omega.probe.DiscInfo
 import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.FileSource
 import com.sinjunyoung.omega.probe.MsxRom
@@ -101,7 +102,7 @@ object RomClassifier {
             extension == "m3u" && isMsxPlaylist(file) -> Result(GameSystem.MSX, null)
             extension in MsxRom.cartridgeExtensions -> if (FileSource(file).use(MsxRom::isCartridge)) Result(GameSystem.MSX, null) else null
             extension in NeoGeoPocketRom.extensions -> (FileSource(file).use(NeoGeoPocketRom::system) ?: GameSystem.fromExtension(extension))?.let { Result(it, null) }
-            extension in discExtensions -> DiscProbe.probe(file)?.let { Result(it.system, null) }
+            extension in discExtensions -> (DiscProbe.probe(file) ?: nintendoPlaylist(file))?.let { Result(it.system, null) }
             extension in NintendoDisc.extensions -> NintendoDisc.probe(file)?.let { Result(it.system, null) }
             else -> GameSystem.fromExtension(extension)?.let { Result(it, null) }
         }
@@ -140,6 +141,14 @@ object RomClassifier {
     // Multi-disk MSX games list their .dsk (or .cas) files in an m3u, like discs of the CD systems.
     private fun isMsxPlaylist(file: File): Boolean =
         DiscProbe.firstDisc(file)?.extension?.lowercase()?.let { it in MsxRom.mediaExtensions } == true
+
+    // A GameCube or Wii game on two discs lists them in an m3u like the CD systems; DiscProbe does not read Nintendo discs.
+    private fun nintendoPlaylist(file: File): DiscInfo? =
+        if (file.extension.equals("m3u", ignoreCase = true)) {
+            DiscProbe.firstDisc(file)?.takeIf { it.extension.lowercase() in NintendoDisc.extensions }?.let(NintendoDisc::probe)
+        } else {
+            null
+        }
 
     private fun genesisFile(file: File): Boolean = RomFiles.random(file).use { handle ->
         if (handle.length() < 0x200) {
