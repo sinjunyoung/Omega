@@ -12,6 +12,7 @@ object ZipNames {
     private const val ZIP64_LOCATOR = 0x07064b50
     private const val ZIP64_EOCD = 0x06064b50
     private const val CENTRAL = 0x02014b50
+    private const val ZIP64_EXTRA = 0x0001
     private const val EOCD_SIZE = 22
     private const val MAX_COMMENT = 0xFFFF
     private const val STORED = 0
@@ -102,14 +103,39 @@ object ZipNames {
         var position = 0
         while (position + 46 <= directory.size && buffer.getInt(position) == CENTRAL) {
             val method = buffer.getShort(position + 10).toInt() and 0xFFFF
-            val compressedSize = buffer.getInt(position + 20).toLong() and 0xFFFFFFFFL
-            val uncompressedSize = buffer.getInt(position + 24).toLong() and 0xFFFFFFFFL
-            val localOffset = buffer.getInt(position + 42).toLong() and 0xFFFFFFFFL
+            var compressedSize = buffer.getInt(position + 20).toLong() and 0xFFFFFFFFL
+            var uncompressedSize = buffer.getInt(position + 24).toLong() and 0xFFFFFFFFL
+            var localOffset = buffer.getInt(position + 42).toLong() and 0xFFFFFFFFL
             val nameLength = buffer.getShort(position + 28).toInt() and 0xFFFF
             val extraLength = buffer.getShort(position + 30).toInt() and 0xFFFF
             val commentLength = buffer.getShort(position + 32).toInt() and 0xFFFF
-            if (position + 46 + nameLength > directory.size) {
+            if (position + 46 + nameLength + extraLength > directory.size) {
                 break
+            }
+            // A zip past 4 GiB (Zip64): a size or offset that does not fit in 32 bits is 0xFFFFFFFF here and
+            // the real one is in the Zip64 extra field (0x0001), in this order, only for the fields that overflowed
+            var extra = position + 46 + nameLength
+            val extraEnd = extra + extraLength
+            while (extra + 4 <= extraEnd) {
+                val id = buffer.getShort(extra).toInt() and 0xFFFF
+                val dataSize = buffer.getShort(extra + 2).toInt() and 0xFFFF
+                if (id == ZIP64_EXTRA) {
+                    var field = extra + 4
+                    val fieldEnd = minOf(field + dataSize, extraEnd)
+                    if (uncompressedSize == 0xFFFFFFFFL && field + 8 <= fieldEnd) {
+                        uncompressedSize = buffer.getLong(field)
+                        field += 8
+                    }
+                    if (compressedSize == 0xFFFFFFFFL && field + 8 <= fieldEnd) {
+                        compressedSize = buffer.getLong(field)
+                        field += 8
+                    }
+                    if (localOffset == 0xFFFFFFFFL && field + 8 <= fieldEnd) {
+                        localOffset = buffer.getLong(field)
+                    }
+                    break
+                }
+                extra += 4 + dataSize
             }
             entries += Entry(String(directory, position + 46, nameLength, Charsets.ISO_8859_1), method, compressedSize, uncompressedSize, localOffset)
             position += 46 + nameLength + extraLength + commentLength

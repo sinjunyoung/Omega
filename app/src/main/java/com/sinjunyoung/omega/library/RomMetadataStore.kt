@@ -94,7 +94,7 @@ class RomMetadataStore(directory: File) {
     }
 
     private companion object {
-        const val VERSION = 5
+        const val VERSION = 6
 
         /** Bumped when titles of folder games (EasyRPG, RGSS, PC-98) change how they are read, so only those entries are read again. */
         const val FOLDER_TITLES = 1
