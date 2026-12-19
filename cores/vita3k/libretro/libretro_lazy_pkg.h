@@ -88,7 +88,8 @@ bool pkg_info(const fs::path &pkg_path, PkgInfo &info);
 bool mount_update(const fs::path &pkg_path, const std::string &zrif, std::string &error);
 
 // A DLC's PKG laid out in ux0/addcont/<title id>/<DLC id> the same way, read
-// out of its PKG with its own license; not if that DLC is installed already
+// out of its PKG with its own license; not if that DLC is installed already.
+// Laid out when the game first looks in it (lay_out_deferred)
 bool mount_dlc(const fs::path &pkg_path, const std::string &content_id, const std::string &zrif, std::string &error);
 // An update or DLC bundled in the game's own VPK/ZIP, in the folder prefix of it
 bool mount_archive_update(const fs::path &archive_path, const std::string &prefix, const std::string &zrif, std::string &error);
@@ -116,5 +117,13 @@ void discard();
 void set_keep_root(const fs::path &keep_root);
 
 bool mounted();
+
+// DLC and reAddcont (mount_dlc, mount_archive_dlc, mount_archive_readdcont) are
+// laid out the first time the game looks in ux0/addcont/<title id>/<DLC id>,
+// not before it starts: whether one is still to be, and the call, with a host
+// path the game is about to use, that lays out the ones it is in (from the path
+// translation, vfs::host_path_hook)
+bool has_deferred();
+void lay_out_deferred(const fs::path &host);
 
 } // namespace lazy_pkg

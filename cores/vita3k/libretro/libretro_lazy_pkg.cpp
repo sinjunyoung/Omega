@@ -51,6 +51,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -722,8 +723,28 @@ struct Mount {
 std::shared_ptr<Mount> s_mount;
 // Updates laid over the game (mount_update), each read out of its own PKG
 std::vector<std::shared_ptr<Mount>> s_layers;
-// DLC laid out lazily in ux0/addcont (mount_dlc), read where they lie
+// DLC laid out lazily in ux0/addcont (mount_dlc), read where they lie; laid
+// out while the game runs too (s_deferred), so behind s_dlcs_mutex
 std::vector<std::shared_ptr<Mount>> s_dlcs;
+std::mutex s_dlcs_mutex;
+
+// A DLC or reAddcont not laid out yet: laid out the first time the game looks
+// in ux0/addcont/<title id>/<DLC id> (lay_out_deferred, through the path
+// translation every guest path goes through), not before the game starts — a
+// game with 30 DLC spent seconds of its first start on DLC it had not opened
+struct Deferred {
+    // the upper-case host path the game reaches it by
+    std::string trigger;
+    // what it is, for the log
+    std::string what;
+    // its folder and marker, taken away when it cannot be laid out
+    fs::path dir, marker;
+    std::function<std::shared_ptr<Mount>(std::string &error)> build;
+};
+std::vector<Deferred> s_deferred;
+// held while one is laid out: a thread looking in the same folder waits for it
+std::mutex s_deferred_mutex;
+std::atomic<bool> s_any_deferred{ false };
 
 // Persistent Cache's folder (set_cache_root), empty for none
 fs::path s_cache_root;
@@ -741,7 +762,27 @@ std::shared_ptr<Mount> with_pending(const std::vector<std::shared_ptr<Mount>> &m
     return nullptr;
 }
 std::shared_ptr<Mount> dlc_pending(const std::string &key) {
-    return with_pending(s_dlcs, key);
+    std::vector<std::shared_ptr<Mount>> dlcs;
+    {
+        std::lock_guard lock(s_dlcs_mutex);
+        dlcs = s_dlcs;
+    }
+    return with_pending(dlcs, key);
+}
+
+void add_dlc(std::shared_ptr<Mount> dlc) {
+    std::lock_guard lock(s_dlcs_mutex);
+    s_dlcs.push_back(std::move(dlc));
+}
+
+// Laid out when the game first looks in ux0/addcont/<title id>/<DLC id>: its
+// folder is made now (empty), so that the game lists it there
+void defer(fs::path trigger, std::string what, fs::path dir, fs::path marker, std::function<std::shared_ptr<Mount>(std::string &)> build) {
+    boost::system::error_code ec;
+    fs::create_directories(dir, ec);
+    std::lock_guard lock(s_deferred_mutex);
+    s_deferred.push_back({ upper(trigger.lexically_normal().generic_string()), std::move(what), std::move(dir), std::move(marker), std::move(build) });
+    s_any_deferred = true;
 }
 
 std::uint32_t fnv1a(const std::string &text) {
@@ -2273,16 +2314,14 @@ bool mount_dlc(const fs::path &pkg_path, const std::string &content_id, const st
     // that looks installed
     fs::create_directories(marker.parent_path(), ec);
     fs::ofstream(marker.string()).put('\n');
-    std::shared_ptr<Mount> dlc = build(pkg_path, dir, zrif, title + "_" + dlc_id, error, true);
-    if (!dlc) {
-        fs::remove_all(dir, ec);
-        fs::remove(marker, ec);
-        return false;
-    }
-    lr_log(RETRO_LOG_INFO, "PKG: DLC %s laid out in %s, read out of its PKG\n", pkg_path.generic_string().c_str(),
-        dir.generic_string().c_str());
-    dlc->marker = marker;
-    s_dlcs.push_back(std::move(dlc));
+    // laid out when the game first looks in it
+    defer(dir, "PKG: DLC " + pkg_path.generic_string(), dir, marker,
+        [pkg_path, dir, zrif, cache = title + "_" + dlc_id, marker](std::string &error) -> std::shared_ptr<Mount> {
+            std::shared_ptr<Mount> dlc = build(pkg_path, dir, zrif, cache, error, true);
+            if (dlc)
+                dlc->marker = marker;
+            return dlc;
+        });
     return true;
 }
 
@@ -2374,19 +2413,18 @@ bool mount_archive_readdcont(const fs::path &archive_path, const std::string &pr
     }
     const std::string title = s_mount->app_host.filename().string();
     const fs::path dir = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / "reAddcont" / title / dlc_id;
-    auto reader = std::make_unique<ArchiveReader>();
-    if (!reader->open(archive_path, prefix, error))
-        return false;
     boost::system::error_code ec;
     const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
-    std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, std::string(), title + "_reAddcont_" + dlc_id, error, false);
-    if (!dlc) {
-        fs::remove_all(dir, ec);
-        return false;
-    }
-    lr_log(RETRO_LOG_INFO, "VPK/ZIP: reAddcont %s in %s laid out in %s, over ux0/addcont\n", prefix.c_str(),
-        archive_path.generic_string().c_str(), dir.generic_string().c_str());
-    s_dlcs.push_back(std::move(dlc));
+    // laid out when the game first looks in the DLC it lies over (the archive
+    // opened then: what is wrong with it is said then)
+    const fs::path trigger = s_mount->app_host.parent_path().parent_path() / "addcont" / title / dlc_id;
+    defer(trigger, "VPK/ZIP: reAddcont " + prefix, dir, fs::path(),
+        [archive_path, prefix, id, dir, cache = title + "_reAddcont_" + dlc_id](std::string &error) -> std::shared_ptr<Mount> {
+            auto reader = std::make_unique<ArchiveReader>();
+            if (!reader->open(archive_path, prefix, error))
+                return nullptr;
+            return build_from(std::move(reader), id, dir, std::string(), cache, error, false);
+        });
     return true;
 }
 
@@ -2406,24 +2444,22 @@ bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, 
         error = "installed already";
         return false;
     }
-    auto reader = std::make_unique<ArchiveReader>();
-    if (!reader->open(archive_path, prefix, error))
-        return false;
     const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
     // marked before anything is laid out: a run cut short leaves no folder
     // that looks installed
     fs::create_directories(marker.parent_path(), ec);
     fs::ofstream(marker.string()).put('\n');
-    std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, zrif, title + "_" + dlc_id, error, false);
-    if (!dlc) {
-        fs::remove_all(dir, ec);
-        fs::remove(marker, ec);
-        return false;
-    }
-    lr_log(RETRO_LOG_INFO, "VPK/ZIP: DLC %s in %s laid out in %s\n", prefix.c_str(), archive_path.generic_string().c_str(),
-        dir.generic_string().c_str());
-    dlc->marker = marker;
-    s_dlcs.push_back(std::move(dlc));
+    // laid out when the game first looks in it
+    defer(dir, "VPK/ZIP: DLC " + prefix, dir, marker,
+        [archive_path, prefix, id, dir, zrif, marker, cache = title + "_" + dlc_id](std::string &error) -> std::shared_ptr<Mount> {
+            auto reader = std::make_unique<ArchiveReader>();
+            if (!reader->open(archive_path, prefix, error))
+                return nullptr;
+            std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, zrif, cache, error, false);
+            if (dlc)
+                dlc->marker = marker;
+            return dlc;
+        });
     return true;
 }
 
@@ -2437,9 +2473,18 @@ void unmount() {
     for (const auto &layer : s_layers)
         save_keep(*layer);
     s_layers.clear();
-    for (const auto &dlc : s_dlcs)
-        save_keep(*dlc);
-    s_dlcs.clear();
+    {
+        // what the game never looked in stays as the last run left it
+        std::lock_guard lock(s_deferred_mutex);
+        s_deferred.clear();
+        s_any_deferred = false;
+    }
+    {
+        std::lock_guard lock(s_dlcs_mutex);
+        for (const auto &dlc : s_dlcs)
+            save_keep(*dlc);
+        s_dlcs.clear();
+    }
     if (!s_mount)
         return;
     save_keep(*s_mount);
@@ -2462,9 +2507,24 @@ void discard() {
     for (const auto &layer : s_layers)
         drop(*layer);
     s_layers.clear();
-    for (const auto &dlc : s_dlcs)
-        drop(*dlc);
-    s_dlcs.clear();
+    {
+        std::lock_guard lock(s_dlcs_mutex);
+        for (const auto &dlc : s_dlcs)
+            drop(*dlc);
+        s_dlcs.clear();
+    }
+    {
+        std::lock_guard lock(s_deferred_mutex);
+        for (const Deferred &d : s_deferred) {
+            fs::remove_all(d.dir, ec);
+            if (!s_keep_root.empty())
+                fs::remove(keep_path(d.dir), ec);
+            if (!d.marker.empty())
+                fs::remove(d.marker, ec);
+        }
+        s_deferred.clear();
+        s_any_deferred = false;
+    }
     if (!s_mount)
         return;
     drop(*s_mount);
@@ -2578,6 +2638,40 @@ std::uint64_t disk_size(const fs::path &file) {
 #endif
     const std::uint64_t size = fs::file_size(file, ec);
     return ec ? 0 : size;
+}
+
+bool has_deferred() {
+    return s_any_deferred;
+}
+
+void lay_out_deferred(const fs::path &host) {
+    if (!s_any_deferred)
+        return;
+    const std::string key = upper(host.lexically_normal().generic_string());
+    std::lock_guard lock(s_deferred_mutex);
+    for (auto it = s_deferred.begin(); it != s_deferred.end();) {
+        if (key != it->trigger && !(key.starts_with(it->trigger) && key.size() > it->trigger.size() && key[it->trigger.size()] == '/')) {
+            ++it;
+            continue;
+        }
+        Deferred d = std::move(*it);
+        it = s_deferred.erase(it);
+        const auto started = std::chrono::steady_clock::now();
+        std::string error;
+        std::shared_ptr<Mount> m = d.build(error);
+        if (!m) {
+            lr_log(RETRO_LOG_ERROR, "%s not laid out in %s: %s\n", d.what.c_str(), d.dir.generic_string().c_str(), error.c_str());
+            boost::system::error_code ec;
+            fs::remove_all(d.dir, ec);
+            if (!d.marker.empty())
+                fs::remove(d.marker, ec);
+            continue;
+        }
+        lr_log(RETRO_LOG_INFO, "%s laid out in %s when the game first looked in it (%.0f ms)\n", d.what.c_str(), d.dir.generic_string().c_str(),
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
+        add_dlc(std::move(m));
+    }
+    s_any_deferred = !s_deferred.empty();
 }
 
 bool mounted() {

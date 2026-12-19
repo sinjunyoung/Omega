@@ -2068,6 +2068,16 @@ static GameInstallResult open_content() {
             for (const fs::path &over : o.over)
                 lr_log(RETRO_LOG_INFO, "%s is laid over %s\n", over.generic_string().c_str(), o.base.generic_string().c_str());
     }
+    // DLC and reAddcont not laid out yet (lazy_pkg::lay_out_deferred): the
+    // ones a path is in laid out before the path is looked at, ahead of the
+    // overlays, which look on the disk
+    if (lazy_pkg::has_deferred()) {
+        const std::function<fs::path(const fs::path &)> overlay = vfs::host_path_hook;
+        vfs::host_path_hook = [overlay](const fs::path &host) -> fs::path {
+            lazy_pkg::lay_out_deferred(host);
+            return overlay ? overlay(host) : host;
+        };
+    }
     // what was to install is installed: the rest of the start is preparing
     // again (sco8487)
     lr_load_progress(lr_text("msg_preparing_title"));
