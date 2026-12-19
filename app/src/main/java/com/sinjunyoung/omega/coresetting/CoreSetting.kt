@@ -460,6 +460,45 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice("1", text = "✕"), SettingChoice("0", text = "○"))
     }
 
+    // rpcs3_language's values (the PS3's system language)
+    data object Ps3Language : CoreSetting(
+        id = "ps3_language",
+        titleRes = R.string.core_setting_xbox_language,
+        group = SettingGroup.System,
+        systems = setOf(GameSystem.PS3),
+        default = "korean",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("korean", text = "한국어"),
+                SettingChoice("japanese", text = "日本語"),
+                SettingChoice("english", text = "English"),
+                SettingChoice("chinese_trad", text = "中文 (繁體)"),
+                SettingChoice("chinese_simp", text = "中文 (简体)"),
+                SettingChoice("french", text = "Français"),
+                SettingChoice("spanish", text = "Español"),
+                SettingChoice("german", text = "Deutsch"),
+                SettingChoice("italian", text = "Italiano"),
+                SettingChoice("dutch", text = "Nederlands"),
+                SettingChoice("portuguese", text = "Português"),
+                SettingChoice("russian", text = "Русский"),
+            )
+    }
+
+    // rpcs3_enter_button's values, as for the Vita
+    data object Ps3ConfirmButton : CoreSetting(
+        id = "ps3_confirm_button",
+        titleRes = R.string.core_setting_vita_confirm_button,
+        group = SettingGroup.System,
+        systems = setOf(GameSystem.PS3),
+        default = "cross",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(SettingChoice("cross", text = "✕"), SettingChoice("circle", text = "○"))
+    }
+
     data object VitaPstvMode : CoreSetting(
         id = "vita_pstv_mode",
         titleRes = R.string.core_setting_vita_pstv_mode,
@@ -492,7 +531,7 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice(ON, R.string.video_on), SettingChoice(OFF, R.string.video_off))
 
         val all: List<CoreSetting>
-            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, N3dsMicInput, GcDspMethod, GcDspJit, DcSoundDsp, AudioLatency, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoSaveState, WiiControllerSetting)
+            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, N3dsMicInput, GcDspMethod, GcDspJit, DcSoundDsp, AudioLatency, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, Ps3Language, Ps3ConfirmButton, AutoSaveState, WiiControllerSetting)
 
         /** The settings a menu shows for [target]. */
         fun available(target: SettingTarget, group: SettingGroup? = null): List<CoreSetting> =

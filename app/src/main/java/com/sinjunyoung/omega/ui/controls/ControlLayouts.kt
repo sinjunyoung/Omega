@@ -133,7 +133,7 @@ object ControlLayouts {
             InputControl.X to "Y",
             InputControl.L to "Z",
         )
-        GameSystem.PS1, GameSystem.PS2, GameSystem.PSP, GameSystem.VITA -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
+        GameSystem.PS1, GameSystem.PS2, GameSystem.PS3, GameSystem.PSP, GameSystem.VITA -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
         // hakuX and Xenia (libretro_hid.cc) both read A from the RetroPad's B, B from A, X from Y and Y from X.
         GameSystem.XBOX, GameSystem.XBOX360 -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
         // Beetle NeoPop and RACE both read the console's A from the RetroPad's B and its B from the RetroPad's A.
@@ -192,7 +192,7 @@ object ControlLayouts {
             InputControl.L3 to "LS",
             InputControl.R3 to "RS",
         )
-        GameSystem.PS1, GameSystem.PS2 -> items(
+        GameSystem.PS1, GameSystem.PS2, GameSystem.PS3 -> items(
             InputControl.L to "L1",
             InputControl.R to "R1",
             InputControl.L2 to "L2",

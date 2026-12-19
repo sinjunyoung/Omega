@@ -10,6 +10,7 @@ import com.sinjunyoung.omega.probe.FileSource
 import com.sinjunyoung.omega.probe.MsxRom
 import com.sinjunyoung.omega.probe.NeoGeoPocketRom
 import com.sinjunyoung.omega.probe.NintendoDisc
+import com.sinjunyoung.omega.probe.Ps3
 import com.sinjunyoung.omega.probe.VitaContent
 import com.sinjunyoung.omega.probe.WiiUDisc
 import com.sinjunyoung.omega.probe.WiiUNus
@@ -46,6 +47,8 @@ object RomClassifier {
         WiiUNus.isTitleTmd(file) -> Result(GameSystem.WIIU, null)
         Xbox360.isDefaultXex(file) -> if (Xbox360.xexTitleId(file) != null) Result(GameSystem.XBOX360, null) else null
         Xbox360.isPackagePath(file) -> if (Xbox360.readPackage(file) != null) Result(GameSystem.XBOX360, null) else null
+        // Only what FolderGames listed reaches here with these names: .sfb and .sfo are not candidates on their own
+        Ps3.isGameFile(file) -> Result(GameSystem.PS3, null)
         else -> null
     }
 
@@ -147,7 +150,7 @@ object RomClassifier {
             ZipFile(file).use { zip -> zip.entries().asSequence().map { ZipNames.Item(it.name, it.size) }.toList() }.asSequence()
         }
 
-    private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII, GameSystem.WIIU, GameSystem.XBOX360)
+    private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII, GameSystem.WIIU, GameSystem.XBOX360, GameSystem.PS3)
 
     // Multi-disk MSX games list their .dsk (or .cas) files in an m3u, like discs of the CD systems.
     private fun isMsxPlaylist(file: File): Boolean =

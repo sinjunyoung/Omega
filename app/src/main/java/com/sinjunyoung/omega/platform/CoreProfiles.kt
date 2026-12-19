@@ -137,6 +137,24 @@ object Armsx2Profile : CoreProfile() {
         hostRenderer(mode) + ("armsx2_renderer" to if (mode == RendererMode.Vulkan) "Vulkan" else "OpenGL")
 }
 
+/**
+ * ARMSX3 (rpcs3-libretro's layer): Vulkan only, on Omega's Vulkan device (its context negotiation), a resolution scale
+ * in percent of the game's own (100% to 800% here) that takes a restart, and nothing to serialize the console with.
+ */
+object Armsx3Profile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(8)
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf("rpcs3_resolution_scale" to (scaleOf(mode) * 100).toString())
+
+    override val renderers: List<RendererMode> get() = listOf(RendererMode.Vulkan)
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.Vulkan) + ("rpcs3_renderer" to "vulkan")
+
+    override val supportsStates: Boolean get() = false
+}
+
 object DolphinProfile : CoreProfile() {
     override val scales: List<GraphicsMode> get() = upTo(12)
 

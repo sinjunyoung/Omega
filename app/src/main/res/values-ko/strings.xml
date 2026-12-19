@@ -368,6 +368,9 @@
     <string name="system_ps2">플레이스테이션 2</string>
     <string name="system_ps2_badge">PS2</string>
     <string name="system_ps2_short">PS2</string>
+    <string name="system_ps3">플레이스테이션 3</string>
+    <string name="system_ps3_badge">PS3</string>
+    <string name="system_ps3_short">PS3</string>
     <string name="system_psp">PSP</string>
     <string name="system_psp_badge">PSP</string>
     <string name="system_psp_short">PSP</string>

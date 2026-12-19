@@ -24,6 +24,7 @@ object ScreenScraperSystems {
         GameSystem.GENESIS -> 1
         GameSystem.PS1 -> 57
         GameSystem.PS2 -> 58
+        GameSystem.PS3 -> 59
         GameSystem.PSP -> 61
         GameSystem.VITA -> 62
         GameSystem.SEGACD -> 20

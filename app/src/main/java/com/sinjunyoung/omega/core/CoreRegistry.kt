@@ -26,6 +26,14 @@ object CoreRegistry {
     )
 
     /** CloneCD, Alcohol and cdrdao descriptions: Genesis Plus GX, PicoDrive and ARMSX2 (VMManager::IsDiscFileName) open none of them. */
+    // PS3 system software 4.93 from playstation.com (the link of its PS3 system software page). The core installs it
+    // into system/rpcs3/dev_flash the first time it runs; RPCS3 needs the console's own system files to run games.
+    private val ps3Firmware = listOf(
+        SystemDownload(
+            "http://dus01.ps3.update.playstation.net/update/ps3/image/us/2026_0318_a2b60b6ac1d2e49e230144345616927c/PS3UPDAT.PUP",
+            "rpcs3/PS3UPDAT.PUP",
+        ),
+    )
     private val CD_DESCRIPTIONS = setOf("ccd", "mds", "toc")
     private val segaCdBios = listOf("bios_CD_J.bin", "bios_CD_U.bin", "bios_CD_E.bin")
     private val beetleSaturnBios = listOf("sega_101.bin", "mpr-17933.bin")
@@ -64,6 +72,15 @@ object CoreRegistry {
         CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so"), ps1Bios, unsupported = setOf("ccd", "toc")),
         CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so"), unsupported = setOf("mds")),
         CoreDescriptor("armsx2", "ARMSX2", GameSystem.PS2, CoreSource.Omega("libomega_armsx2.so"), unsupported = CD_DESCRIPTIONS),
+        // ARMSX3 with rpcs3-libretro's layer (cores/armsx3). The console's drives (dev_hdd0 with saves and installed
+        // games, dev_flash) are in system/rpcs3. Discs only as .iso (an encrypted Redump image with its .dkey or .key beside it)
+        CoreDescriptor(
+            "armsx3",
+            "ARMSX3",
+            GameSystem.PS3,
+            CoreSource.Omega("libomega_armsx3.so", ps3Firmware),
+            unsupported = CD_DESCRIPTIONS + setOf("cue", "chd", "cso", "pbp", "gdi", "m3u"),
+        ),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),
         CoreDescriptor("melonds-ds", "melonDS DS", GameSystem.NDS, CoreSource.Libretro("melondsds_libretro_android.so")),
         CoreDescriptor("azahar-rf", "Azahar RF", GameSystem.N3DS, CoreSource.Omega("libomega_azahar_rf.so")),

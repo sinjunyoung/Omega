@@ -11,7 +11,7 @@ on:
     inputs:
       cores:
         description: "Cores to build, comma separated"
-        default: "melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k,xenia"
+        default: "melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k,xenia,armsx3"
 
 permissions:
   contents: write
@@ -29,7 +29,7 @@ jobs:
 
       - id: cores
         env:
-          ALL: melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k,xenia
+          ALL: melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k,xenia,armsx3
           REQUESTED: ${{ inputs.cores }}
           BEFORE: ${{ github.event.before }}
         run: |
@@ -48,7 +48,8 @@ jobs:
   build:
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    # ARMSX3 builds LLVM: a first build without ccache takes most of the six hours GitHub allows
+    timeout-minutes: ${{ matrix.core == 'armsx3' && 360 || 300 }}
     strategy:
       fail-fast: false
       matrix:
@@ -64,6 +65,8 @@ jobs:
           - core: vita3k
             abi: x86_64
           - core: xenia
+            abi: x86_64
+          - core: armsx3
             abi: x86_64
     steps:
       - uses: actions/checkout@v4
@@ -86,8 +89,39 @@ jobs:
           key: vcpkg-${{ matrix.core }}-${{ matrix.abi }}-${{ hashFiles(format('cores/{0}/build.sh', matrix.core)) }}
           restore-keys: vcpkg-${{ matrix.core }}-${{ matrix.abi }}-
 
+      - name: Install ccache
+        if: ${{ matrix.core == 'armsx3' }}
+        run: sudo apt-get install -y -q ccache
+      - name: Restore ARMSX3's ffmpeg
+        if: ${{ matrix.core == 'armsx3' }}
+        uses: actions/cache@v4
+        with:
+          path: cores/armsx3/armsx3/build-ffmpeg
+          key: armsx3-ffmpeg-${{ hashFiles('cores/armsx3/build.sh') }}
+          restore-keys: armsx3-ffmpeg-
+      - name: Restore ccache
+        if: ${{ matrix.core == 'armsx3' }}
+        id: ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.core }}-${{ matrix.abi }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-${{ matrix.core }}-${{ matrix.abi }}-
       - name: Build
+        # Ends before the job does, so that the ccache below is still saved
+        timeout-minutes: ${{ matrix.core == 'armsx3' && 330 || 290 }}
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 3G
+          CCACHE_SLOPPINESS: include_file_mtime,include_file_ctime,time_macros
         run: bash cores/${{ matrix.core }}/build.sh ${{ matrix.abi }} out
+      # Kept even when the build fails or runs out of time, so that the next run carries on from it
+      - name: Save ccache
+        if: ${{ always() && matrix.core == 'armsx3' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@v4
         with:

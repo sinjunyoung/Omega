@@ -1,0 +1,2311 @@
+diff --git a/Utilities/File.cpp b/Utilities/File.cpp
+index 6534d2d..dc3af6c 100644
+--- a/Utilities/File.cpp
++++ b/Utilities/File.cpp
+@@ -13,8 +13,23 @@
+ #include "util/asm.hpp"
+ #include "util/coro.hpp"
+ 
++// Libretro VFS integration
++#ifdef LIBRETRO_CORE
++#include "rpcs3/libretro/libretro_vfs.h"
++#endif
++
+ using namespace std::literals::string_literals;
+ 
++#ifdef LIBRETRO_CORE
++// Set by the core to <system>/rpcs3/ as soon as the frontend has named its
++// system directory. RPCS3 otherwise keeps its config and caches next to the
++// executable on Windows - which in a core is retroarch.exe, so config/, cache/,
++// patches/ and the rest landed in RetroArch's own folder (NNshi) - and under
++// ~/.config and ~/.cache elsewhere. Checked on every call rather than cached,
++// so a call made before the core knows the directory does not pin the old one.
++std::string g_libretro_config_dir;
++#endif
++
+ #ifdef __APPLE__
+ #include <TargetConditionals.h>
+ #endif
+@@ -1004,6 +1019,15 @@ shared_ptr<fs::device_base> fs::device_manager::set_device(const std::string& na
+ 
+ shared_ptr<fs::device_base> fs::get_virtual_device(const std::string& path)
+ {
++#ifdef LIBRETRO_CORE
++	// The frontend's URIs (Android's saf://) go to its VFS whole: stat,
++	// directories and files
++	if (libretro_vfs::is_uri(path))
++	{
++		return libretro_vfs::get_uri_device();
++	}
++#endif
++
+ 	// Every virtual device path must have specific name at the beginning
+ 	if (path.starts_with("/vfsv0_") && path.size() >= 8 + 22 && path[29] == '_' && path.find_first_of('/', 1) > 29)
+ 	{
+@@ -1736,6 +1760,41 @@ bool fs::copy_file(const std::string& from, const std::string& to, bool overwrit
+ {
+ 	const auto device = get_virtual_device(from);
+ 
++#ifdef LIBRETRO_CORE
++	// To or from the frontend's VFS: read and written through it
++	if (libretro_vfs::is_uri(from) || libretro_vfs::is_uri(to))
++	{
++		fs::file src(from);
++		if (!src)
++		{
++			return false;
++		}
++
++		bs_t<fs::open_mode> dst_mode = fs::write + fs::create + fs::trunc;
++		if (!overwrite)
++		{
++			dst_mode += fs::excl;
++		}
++
++		fs::file dst(to, dst_mode);
++		if (!dst)
++		{
++			return false;
++		}
++
++		std::vector<u8> buf(1 << 20);
++		while (const u64 n = src.read(buf.data(), buf.size()))
++		{
++			if (dst.write(buf.data(), n) != n)
++			{
++				g_tls_error = fs::error::nospace;
++				return false;
++			}
++		}
++		return true;
++	}
++#endif
++
+ 	if (device != get_virtual_device(to) || device) // TODO
+ 	{
+ 		fmt::throw_exception("fs::copy_file() for virtual devices not implemented.\nFrom: %s\nTo: %s", from, to);
+@@ -2026,6 +2085,49 @@ fs::file::file(const std::string& path, bs_t<open_mode> mode)
+ 		return;
+ 	}
+ 
++#ifdef LIBRETRO_CORE
++	// Try libretro VFS first for all file operations
++	if (libretro_vfs::is_vfs_available())
++	{
++		// The frontend's open has neither "create, but only a new file" nor
++		// "open, but only an existing one": with write access it creates a
++		// missing file and opens an existing one for update. Both are settled
++		// here, as the native open settles them. Without it, the "User" meant
++		// for a missing localusername went over the start of an existing one
++		// on every boot - "123456" became "User56" (NNshi).
++		if (mode & (fs::excl + fs::write))
++		{
++			const bool exists = libretro_vfs::vfs_stat(path, nullptr);
++			if ((mode & fs::excl) && exists)
++			{
++				g_tls_error = fs::error::exist;
++				return;
++			}
++			if ((mode & fs::write) && !(mode & fs::create) && !exists)
++			{
++				g_tls_error = fs::error::noent;
++				return;
++			}
++		}
++
++		// Convert fs:: mode flags to VFS mode flags
++		unsigned int vfs_mode = 0;
++		if (mode & fs::read)   vfs_mode |= libretro_vfs::VFS_MODE_READ;
++		if (mode & fs::write)  vfs_mode |= libretro_vfs::VFS_MODE_WRITE;
++		if (mode & fs::append) vfs_mode |= libretro_vfs::VFS_MODE_APPEND;
++		if (mode & fs::create) vfs_mode |= libretro_vfs::VFS_MODE_CREATE;
++		if (mode & fs::trunc)  vfs_mode |= libretro_vfs::VFS_MODE_TRUNC;
++		if (mode & fs::excl)   vfs_mode |= libretro_vfs::VFS_MODE_EXCL;
++
++		if (auto vfs_file = libretro_vfs::create_vfs_file_base(path, vfs_mode))
++		{
++			m_file = std::move(vfs_file);
++			return;
++		}
++		// VFS failed, fall through to native I/O
++	}
++#endif
++
+ #ifdef _WIN32
+ 	DWORD access = 0;
+ 	if (mode & fs::read) access |= GENERIC_READ;
+@@ -2595,6 +2697,22 @@ std::string fs::get_executable_dir()
+ 
+ const std::string& fs::get_config_dir([[maybe_unused]] bool get_config_subdirectory)
+ {
++#ifdef LIBRETRO_CORE
++	if (!g_libretro_config_dir.empty())
++	{
++#ifdef _WIN32
++		// Same layout as the executable-relative one: config.yml and vfs.yml in
++		// a config/ subdirectory of it.
++		if (get_config_subdirectory)
++		{
++			// Only reached once the directory is set, and it never changes after.
++			static const std::string subdir = g_libretro_config_dir + "config/";
++			return subdir;
++		}
++#endif
++		return g_libretro_config_dir;
++	}
++#endif
+ #ifdef ANDROID
+ 	return g_android_config_dir;
+ #else
+@@ -2697,6 +2815,11 @@ const std::string& fs::get_config_dir([[maybe_unused]] bool get_config_subdirect
+ 
+ const std::string& fs::get_cache_dir()
+ {
++#ifdef LIBRETRO_CORE
++	// One directory for both, as RPCS3 already does on Windows.
++	if (!g_libretro_config_dir.empty())
++		return g_libretro_config_dir;
++#endif
+ #ifdef ANDROID
+ 	return g_android_cache_dir;
+ #else
+@@ -2744,6 +2867,13 @@ const std::string& fs::get_cache_dir()
+ 
+ const std::string& fs::get_log_dir()
+ {
++#ifdef LIBRETRO_CORE
++	if (!g_libretro_config_dir.empty())
++	{
++		static const std::string dir = g_libretro_config_dir + "log/";
++		return dir;
++	}
++#endif
+ #ifdef _WIN32
+ 	static const std::string s_dir = fs::get_config_dir() + "log/";
+ 	return s_dir;
+diff --git a/Utilities/Thread.cpp b/Utilities/Thread.cpp
+index 02ba0ad..589bb1b 100644
+--- a/Utilities/Thread.cpp
++++ b/Utilities/Thread.cpp
+@@ -3427,6 +3427,28 @@ static int install_fault_handler(int sig, const struct ::sigaction& sa)
+ }
+ #endif
+ 
++#ifdef LIBRETRO_CORE
++// libretro: a fault that is not ours, or one we cannot survive, goes back to the handler there was
++// before ours (libsigchain's, which fronts ART and debuggerd). Put it back and return: the
++// instruction faults again under it, so the frontend's process gets an honest tombstone instead of
++// the emulator ending it. The handlers stay installed for the life of the process: Omega keeps
++// cores loaded (RTLD_NODELETE), so there is no unload to take them out for.
++static void pass_to_previous(int sig)
++{
++#ifdef __ANDROID__
++	if (sig > 0 && sig < NSIG && (s_prev_fault_action[sig].sa_sigaction || s_prev_fault_action[sig].sa_handler))
++	{
++		::sigaction(sig, &s_prev_fault_action[sig], nullptr);
++		return;
++	}
++#endif
++	struct ::sigaction dfl{};
++	dfl.sa_handler = SIG_DFL;
++	sigemptyset(&dfl.sa_mask);
++	::sigaction(sig, &dfl, nullptr);
++}
++#endif
++
+ // Installs a fault handler ahead of the Android runtime, not inside its chain.
+ //
+ // Two registrations were a mistake worth recording. Registering through the interposed sigaction()
+@@ -4182,6 +4204,10 @@ static void signal_handler(int sig, siginfo_t* info, void* uct) noexcept
+ 	sys_log.notice("\n%s", dump_useful_thread_info());
+ 	logs::listener::sync_all();
+ 
++#ifdef LIBRETRO_CORE
++	pass_to_previous(sig);
++	return;
++#else
+ 	if (IsDebuggerPresent())
+ 	{
+ 		// Convert to SIGTRAP
+@@ -4190,9 +4216,10 @@ static void signal_handler(int sig, siginfo_t* info, void* uct) noexcept
+ 	}
+ 
+ 	thread_ctrl::emergency_exit(msg);
++#endif
+ }
+ 
+-static void sigill_handler(int /*sig*/, siginfo_t* info, void* /*uct*/) noexcept
++static void sigill_handler([[maybe_unused]] int sig, siginfo_t* info, void* /*uct*/) noexcept
+ {
+ 	std::string msg = fmt::format("Illegal instruction at %p (%s).\n", info->si_addr, *reinterpret_cast<be_t<u128>*>(info->si_addr));
+ 
+@@ -4202,6 +4229,10 @@ static void sigill_handler(int /*sig*/, siginfo_t* info, void* /*uct*/) noexcept
+ 	sys_log.notice("\n%s", dump_useful_thread_info());
+ 	logs::listener::sync_all();
+ 
++#ifdef LIBRETRO_CORE
++	pass_to_previous(sig);
++	return;
++#else
+ 	if (IsDebuggerPresent())
+ 	{
+ 		// Convert to SIGTRAP
+@@ -4210,12 +4241,19 @@ static void sigill_handler(int /*sig*/, siginfo_t* info, void* /*uct*/) noexcept
+ 	}
+ 
+ 	thread_ctrl::emergency_exit(msg);
++#endif
+ }
+ 
+ void sigpipe_signaling_handler(int)
+ {
+ }
+ 
++#ifdef LIBRETRO_CORE
++#define LIBRETRO_PREVIOUS(previous) previous
++#else
++#define LIBRETRO_PREVIOUS(previous) NULL
++#endif
++
+ const bool s_exception_handler_set = []() -> bool
+ {
+ 	struct ::sigaction sa;
+diff --git a/Utilities/stack_trace.cpp b/Utilities/stack_trace.cpp
+index 1511a06..d8e2391 100644
+--- a/Utilities/stack_trace.cpp
++++ b/Utilities/stack_trace.cpp
+@@ -129,6 +129,56 @@ namespace utils
+ 		return result;
+ 	}
+ 
++	std::vector<void*> get_backtrace_from_context(const void* context_ptr, int max_depth)
++	{
++		std::vector<void*> result = {};
++
++		if (!context_ptr || max_depth <= 0)
++		{
++			return result;
++		}
++
++		const auto hProcess = ::GetCurrentProcess();
++		const auto hThread = ::GetCurrentThread();
++
++		CONTEXT context = *reinterpret_cast<const CONTEXT*>(context_ptr);
++
++		STACKFRAME64 stack = {};
++		stack.AddrPC.Mode = AddrModeFlat;
++		stack.AddrStack.Mode = AddrModeFlat;
++		stack.AddrFrame.Mode = AddrModeFlat;
++#if defined(ARCH_X64)
++		stack.AddrPC.Offset = context.Rip;
++		stack.AddrStack.Offset = context.Rsp;
++		stack.AddrFrame.Offset = context.Rbp;
++#elif defined(ARCH_ARM64)
++		stack.AddrPC.Offset = context.Pc;
++		stack.AddrStack.Offset = context.Sp;
++		stack.AddrFrame.Offset = context.Fp;
++#endif
++
++		while (max_depth--)
++		{
++			if (!StackWalk64(
++				IMAGE_FILE_MACHINE_AMD64,
++				hProcess,
++				hThread,
++				&stack,
++				&context,
++				NULL,
++				SymFunctionTableAccess64,
++				SymGetModuleBase64,
++				NULL))
++			{
++				break;
++			}
++
++			result.push_back(reinterpret_cast<void*>(stack.AddrPC.Offset));
++		}
++
++		return result;
++	}
++
+ 	std::vector<std::string> get_backtrace_symbols(const std::vector<void*>& stack)
+ 	{
+ 		std::vector<std::string> result = {};
+diff --git a/Utilities/stack_trace.h b/Utilities/stack_trace.h
+index d186a69..f46d3a6 100644
+--- a/Utilities/stack_trace.h
++++ b/Utilities/stack_trace.h
+@@ -43,6 +43,10 @@ namespace utils
+ 
+ 	std::vector<std::string> get_backtrace_symbols(const std::vector<void*>& stack);
+ 
++#ifdef _WIN32
++	std::vector<void*> get_backtrace_from_context(const void* context, int max_depth = 255);
++#endif
++
+ 	FORCE_INLINE void print_trace(stack_trace::Logger auto& logger, int max_depth = 255)
+ 	{
+ 		const auto trace = get_backtrace(max_depth);
+diff --git a/android/CMakeLists.txt b/android/CMakeLists.txt
+index 48f15c7..36ae30f 100644
+--- a/android/CMakeLists.txt
++++ b/android/CMakeLists.txt
+@@ -338,3 +338,90 @@ elseif(ARMSX3_PGO STREQUAL "use")
+ 
+     message(STATUS "ARMSX3: PGO optimising against ${ARMSX3_PGO_PROFILE}")
+ endif()
++
++# ---------------------------------------------------------------------------
++# Omega: the libretro core (-DARMSX3_LIBRETRO=ON)
++#
++# ARMSX3's emulator with WizzardSK/rpcs3-libretro's libretro layer (rpcs3/libretro) in place of the
++# app's JNI glue. rpcs3_emu is compiled with LIBRETRO_CORE then (rpcs3/Emu/CMakeLists.txt), so this
++# configuration builds this target and not armsx3-core. The rest is what armsx3-core has: the same
++# input sources, mimalloc for the compile threads and the same link options.
++# ---------------------------------------------------------------------------
++option(ARMSX3_LIBRETRO "Build the libretro core instead of the app's library" OFF)
++if(ARMSX3_LIBRETRO)
++    set(ARMSX3_LIBRETRO_DIR ${CMAKE_SOURCE_DIR}/rpcs3/libretro)
++
++    include(${ARMSX3_LIBRETRO_DIR}/embed_ui_icons.cmake)
++    libretro_embed_ui_icons(${CMAKE_CURRENT_BINARY_DIR}/libretro_ui_icons.cpp)
++    include(${ARMSX3_LIBRETRO_DIR}/embed_config_database.cmake)
++    libretro_embed_config_database(${CMAKE_CURRENT_BINARY_DIR}/libretro_config_database.cpp)
++    include(${ARMSX3_LIBRETRO_DIR}/embed_patches.cmake)
++    libretro_embed_patches(${CMAKE_CURRENT_BINARY_DIR}/libretro_patches.cpp)
++    include(${ARMSX3_LIBRETRO_DIR}/embed_vblank_unlock.cmake)
++    libretro_embed_vblank_unlock(${CMAKE_CURRENT_BINARY_DIR}/libretro_vblank_unlock.cpp)
++
++    add_library(armsx3_libretro SHARED
++        ${ARMSX3_LIBRETRO_DIR}/libretro_core.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_video_sw.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_audio.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_input.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_pad_handler.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_mouse_handler.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_frontend.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_firmware.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_patch_manager.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_vfs.cpp
++        ${ARMSX3_LIBRETRO_DIR}/libretro_armsx3_dialogs.cpp
++        ${CMAKE_CURRENT_BINARY_DIR}/libretro_ui_icons.cpp
++        ${CMAKE_CURRENT_BINARY_DIR}/libretro_config_database.cpp
++        ${CMAKE_CURRENT_BINARY_DIR}/libretro_patches.cpp
++        ${CMAKE_CURRENT_BINARY_DIR}/libretro_vblank_unlock.cpp
++        ${CMAKE_SOURCE_DIR}/rpcs3/dev/iso.cpp
++        ${CMAKE_SOURCE_DIR}/rpcs3/rpcs3_version.cpp
++        ${ARMSX3_INPUT_SOURCES}
++        src/armsx3-mimalloc.cpp
++        ${ARMSX3_MIMALLOC_DIR}/src/static.c
++    )
++    set_target_properties(armsx3_libretro PROPERTIES OUTPUT_NAME armsx3_libretro)
++
++    target_compile_features(armsx3_libretro PRIVATE cxx_std_23)
++    target_compile_definitions(armsx3_libretro PRIVATE
++        LIBRETRO_CORE
++        LIBRETRO_NO_GL
++        RPCS3_LIBRETRO_VERSION="ARMSX3 ${ARMSX3_LIBRETRO_SOURCE_COMMIT}")
++
++    target_include_directories(armsx3_libretro PRIVATE
++        ${CMAKE_SOURCE_DIR}
++        ${CMAKE_SOURCE_DIR}/rpcs3
++        ${CMAKE_SOURCE_DIR}/rpcs3/Emu
++        ${CMAKE_SOURCE_DIR}/3rdparty
++        ${ARMSX3_LIBRETRO_DIR}
++        ${ARMSX3_MIMALLOC_DIR}/include
++        ${CMAKE_SOURCE_DIR}/3rdparty/librashader/include
++        ${CMAKE_SOURCE_DIR}/3rdparty/hidapi/hidapi/hidapi
++        ${CMAKE_SOURCE_DIR}/3rdparty/hidapi/hidapi/libusb
++        ${CMAKE_SOURCE_DIR}/3rdparty/libusb/libusb/libusb
++        ${CMAKE_SOURCE_DIR}/3rdparty/yaml-cpp/yaml-cpp/include
++    )
++
++    target_link_libraries(armsx3_libretro PRIVATE
++        rpcs3_emu
++        3rdparty::fusion
++        3rdparty::hidapi
++        3rdparty::libusb
++        3rdparty::yaml-cpp
++        android
++        log
++        aaudio
++    )
++
++    # The libretro sources use try/catch and the C-style casts of the libretro API, which the
++    # global flags forbid (-fno-exceptions, -Werror=old-style-cast).
++    target_compile_options(armsx3_libretro PRIVATE
++        $<$<COMPILE_LANGUAGE:CXX>:-fexceptions -Wno-error=old-style-cast>)
++    set_source_files_properties(${ARMSX3_MIMALLOC_DIR}/src/static.c PROPERTIES
++        COMPILE_DEFINITIONS "MI_DEBUG=0;MI_SECURE=0;MI_DEFAULT_ALLOW_THP=1;MI_DEFAULT_ARENA_EAGER_COMMIT=1"
++        COMPILE_OPTIONS "-w")
++
++    target_link_options(armsx3_libretro PRIVATE "LINKER:-Bsymbolic-functions")
++endif()
+diff --git a/rpcs3/Emu/Audio/AudioBackend.cpp b/rpcs3/Emu/Audio/AudioBackend.cpp
+index 80af260..c101696 100644
+--- a/rpcs3/Emu/Audio/AudioBackend.cpp
++++ b/rpcs3/Emu/Audio/AudioBackend.cpp
+@@ -206,6 +206,7 @@ u32 AudioBackend::default_layout_channel_count(audio_channel_layout layout)
+ {
+ 	switch (layout)
+ 	{
++	case audio_channel_layout::automatic: return 2; // Default to stereo for automatic
+ 	case audio_channel_layout::mono: return 1;
+ 	case audio_channel_layout::stereo: return 2;
+ 	case audio_channel_layout::stereo_lfe: return 3;
+diff --git a/rpcs3/Emu/CMakeLists.txt b/rpcs3/Emu/CMakeLists.txt
+index 07c50d0..9eb5fc6 100644
+--- a/rpcs3/Emu/CMakeLists.txt
++++ b/rpcs3/Emu/CMakeLists.txt
+@@ -58,6 +58,12 @@ if(HAS_MEMORY_BREAKPOINTS)
+     target_compile_definitions(rpcs3_emu PRIVATE RPCS3_HAS_MEMORY_BREAKPOINTS)
+ endif()
+ 
++# libretro core (Omega): the emulator is built for the libretro layer in rpcs3/libretro, so every
++# translation unit sees LIBRETRO_CORE, the same as WizzardSK/rpcs3-libretro builds it.
++if(ARMSX3_LIBRETRO)
++    target_compile_definitions(rpcs3_emu PUBLIC LIBRETRO_CORE)
++endif()
++
+ # For stdafx.h
+ target_include_directories(rpcs3_emu
+     PUBLIC
+@@ -759,6 +765,7 @@ if(TARGET 3rdparty_vulkan)
+         RSX/VK/VKFragmentProgram.cpp
+         RSX/VK/VKFramebuffer.cpp
+         RSX/VK/VKGSRender.cpp
++        RSX/VK/VKLibretro.cpp
+         RSX/VK/VKHelpers.cpp
+         RSX/VK/VKMemAlloc.cpp
+         RSX/VK/VKOverlays.cpp
+diff --git a/rpcs3/Emu/Cell/Modules/cellPad.cpp b/rpcs3/Emu/Cell/Modules/cellPad.cpp
+index d0d95ff..ce2adaa 100644
+--- a/rpcs3/Emu/Cell/Modules/cellPad.cpp
++++ b/rpcs3/Emu/Cell/Modules/cellPad.cpp
+@@ -927,7 +927,35 @@ u32 cams_held_rumble(u32 port_no)
+ 	return static_cast<u32>(packed & 0xffff);
+ }
+ 
++#ifdef LIBRETRO_CORE
++static error_code cellPadSetActDirect_impl(u32 port_no, vm::ptr<CellPadActParam> param);
++
++// Calls go to the log with what they asked for and what came of it, so a
++// rumble that never arrives shows whether the game asked: the first few of a
++// session, then the ones that turn a motor on or fail (games send "off" to
++// every port at boot, which would use up a plain budget).
++error_code cellPadSetActDirect(u32 port_no, vm::ptr<CellPadActParam> param)
++{
++	static atomic_t<s32> s_first_left = 8;
++	static atomic_t<s32> s_log_left = 48;
++	const error_code result = cellPadSetActDirect_impl(port_no, param);
++	const bool notable = !param || param->motor[0] || param->motor[1] || static_cast<s32>(result) != CELL_OK;
++	if ((s_first_left-- > 0 || notable) && s_log_left-- > 0)
++	{
++		if (param)
++			cellPad.notice("cellPadSetActDirect(port_no=%d, motor=[%d, %d], reserved=[%d %d %d %d %d %d]) -> 0x%x", static_cast<s32>(port_no),
++				param->motor[0], param->motor[1], param->reserved[0], param->reserved[1], param->reserved[2],
++				param->reserved[3], param->reserved[4], param->reserved[5], static_cast<u32>(static_cast<s32>(result)));
++		else
++			cellPad.notice("cellPadSetActDirect(port_no=%d, param=null) -> 0x%x", static_cast<s32>(port_no), static_cast<u32>(static_cast<s32>(result)));
++	}
++	return result;
++}
++
++static error_code cellPadSetActDirect_impl(u32 port_no, vm::ptr<CellPadActParam> param)
++#else
+ error_code cellPadSetActDirect(u32 port_no, vm::ptr<CellPadActParam> param)
++#endif
+ {
+ 	cellPad.trace("cellPadSetActDirect(port_no=%d, param=*0x%x)", port_no, param);
+ 
+diff --git a/rpcs3/Emu/Cell/Modules/cellSaveData.cpp b/rpcs3/Emu/Cell/Modules/cellSaveData.cpp
+index 9d362fc..6ec0d65 100644
+--- a/rpcs3/Emu/Cell/Modules/cellSaveData.cpp
++++ b/rpcs3/Emu/Cell/Modules/cellSaveData.cpp
+@@ -86,6 +86,12 @@ using PFuncStat = vm::ptr<CellSaveDataStatCallback>;
+ using PFuncFile = vm::ptr<CellSaveDataFileCallback>;
+ using PFuncDone = vm::ptr<CellSaveDataDoneCallback>;
+ 
++// Set by a frontend that has no one to ask (the libretro core): the "save /
++// overwrite / load this data?" confirmations after a save data list or a fixed
++// operation are answered yes without a dialog. Deleting is never confirmed
++// this way - the libretro save dialog does not pick anything to delete.
++atomic_t<bool> g_cellsavedata_auto_confirm{false};
++
+ enum : u32
+ {
+ 	SAVEDATA_OP_AUTO_SAVE      = 0,
+@@ -1364,22 +1370,31 @@ static NEVER_INLINE error_code savedata_op(ppu_thread& ppu, u32 operation, u32 v
+ 				message = get_confirmation_message(operation, ::at32(save_entries, selected));
+ 			}
+ 
+-			// Yield before a blocking dialog is being spawned
+-			lv2_obj::sleep(ppu);
+-
+-			// Get user confirmation by opening a blocking dialog
+ 			s32 return_code = CELL_MSGDIALOG_BUTTON_NONE;
+-			error_code res = open_msg_dialog(true, CELL_MSGDIALOG_TYPE_SE_TYPE_NORMAL | CELL_MSGDIALOG_TYPE_BUTTON_TYPE_YESNO, vm::make_str(message), msg_dialog_source::_cellSaveData, vm::null, vm::null, vm::null, &return_code);
+ 
+-			// Reschedule after a blocking dialog returns
+-			if (ppu.check_state())
++			if (g_cellsavedata_auto_confirm && operation != SAVEDATA_OP_LIST_DELETE)
+ 			{
+-				return 0;
++				cellSaveData.notice("savedata_op(): confirmed without a dialog: %s", message);
++				return_code = CELL_MSGDIALOG_BUTTON_YES;
+ 			}
+-
+-			if (res != CELL_OK)
++			else
+ 			{
+-				return CELL_SAVEDATA_ERROR_INTERNAL;
++				// Yield before a blocking dialog is being spawned
++				lv2_obj::sleep(ppu);
++
++				// Get user confirmation by opening a blocking dialog
++				error_code res = open_msg_dialog(true, CELL_MSGDIALOG_TYPE_SE_TYPE_NORMAL | CELL_MSGDIALOG_TYPE_BUTTON_TYPE_YESNO, vm::make_str(message), msg_dialog_source::_cellSaveData, vm::null, vm::null, vm::null, &return_code);
++
++				// Reschedule after a blocking dialog returns
++				if (ppu.check_state())
++				{
++					return 0;
++				}
++
++				if (res != CELL_OK)
++				{
++					return CELL_SAVEDATA_ERROR_INTERNAL;
++				}
+ 			}
+ 
+ 			if (return_code != CELL_MSGDIALOG_BUTTON_YES)
+@@ -1494,23 +1509,32 @@ static NEVER_INLINE error_code savedata_op(ppu_thread& ppu, u32 operation, u32 v
+ 					message = get_confirmation_message(operation, ::at32(save_entries, selected));
+ 				}
+ 
+-				// Yield before a blocking dialog is being spawned
+-				lv2_obj::sleep(ppu);
+-
+-				// Get user confirmation by opening a blocking dialog
+-				// TODO: show fixedSet->newIcon
+ 				s32 return_code = CELL_MSGDIALOG_BUTTON_NONE;
+-				error_code res = open_msg_dialog(true, CELL_MSGDIALOG_TYPE_SE_TYPE_NORMAL | CELL_MSGDIALOG_TYPE_BUTTON_TYPE_YESNO, vm::make_str(message), msg_dialog_source::_cellSaveData, vm::null, vm::null, vm::null, &return_code);
+ 
+-				// Reschedule after a blocking dialog returns
+-				if (ppu.check_state())
++				if (g_cellsavedata_auto_confirm && operation != SAVEDATA_OP_FIXED_DELETE)
+ 				{
+-					return {};
++					cellSaveData.notice("savedata_op(): confirmed without a dialog: %s", message);
++					return_code = CELL_MSGDIALOG_BUTTON_YES;
+ 				}
+-
+-				if (res != CELL_OK)
++				else
+ 				{
+-					return CELL_SAVEDATA_ERROR_INTERNAL;
++					// Yield before a blocking dialog is being spawned
++					lv2_obj::sleep(ppu);
++
++					// Get user confirmation by opening a blocking dialog
++					// TODO: show fixedSet->newIcon
++					error_code res = open_msg_dialog(true, CELL_MSGDIALOG_TYPE_SE_TYPE_NORMAL | CELL_MSGDIALOG_TYPE_BUTTON_TYPE_YESNO, vm::make_str(message), msg_dialog_source::_cellSaveData, vm::null, vm::null, vm::null, &return_code);
++
++					// Reschedule after a blocking dialog returns
++					if (ppu.check_state())
++					{
++						return {};
++					}
++
++					if (res != CELL_OK)
++					{
++						return CELL_SAVEDATA_ERROR_INTERNAL;
++					}
+ 				}
+ 
+ 				if (return_code != CELL_MSGDIALOG_BUTTON_YES)
+diff --git a/rpcs3/Emu/RSX/Core/RSXDisplayEngine.cpp b/rpcs3/Emu/RSX/Core/RSXDisplayEngine.cpp
+index eb8c383..828f95a 100644
+--- a/rpcs3/Emu/RSX/Core/RSXDisplayEngine.cpp
++++ b/rpcs3/Emu/RSX/Core/RSXDisplayEngine.cpp
+@@ -347,11 +347,16 @@ namespace rsx
+ #if !defined(__ANDROID__) && !defined(__APPLE__)
+ 		// Not on Apple, which sets the adapter to "Default" as Android does, so this would ask for a new renderer every flip
+ 
++#ifndef LIBRETRO_CORE
+ 		// Check for display config change
++		// NOTE: Not in the libretro core. The frontend owns the window and the
++		// GPU device the backend draws with, so a backend or adapter change
++		// takes a restart of the content there.
+ 		if (m_pump->renderer_info() != renderer->configured_logical_id())
+ 		{
+ 			m_pump->request_renderer_update();
+ 		}
++#endif
+ #else
+ 		// ARMSX3: the renderer is only chosen at boot on Android (_armsx3_settingsSet). Replacing it in
+ 		// place wedged the GPU on 10-29 and then the whole phone, and a configured adapter name that
+@@ -415,6 +420,9 @@ namespace rsx
+ 			u64 vblank_period = 1'000'000 + u64{g_cfg.video.vblank_ntsc.get()} * 1000;
+ 
+ 			u64 local_vblank_count = 0;
++#ifdef LIBRETRO_CORE
++			u64 frontend_vblanks = g_libretro_vblank_requests;
++#endif
+ 
+ 			// TODO: exit condition
+ 			u64 last_heartbeat = 0;
+@@ -456,6 +464,44 @@ namespace rsx
+ 				// The Last of Us job-list restart, at most ten checks a second
+ 				::spu_nd_job_manager_resume();
+ 
++#ifdef LIBRETRO_CORE
++				// VBLANK on the frontend's clock: one per retro_run. The game then
++				// makes exactly one frame per frame the frontend shows, instead of
++				// drifting against it and now and then showing one twice or not at all.
++				if (g_libretro_frontend_vblank)
++				{
++					const u64 requested = g_libretro_vblank_requests;
++
++					if (requested == frontend_vblanks)
++					{
++						g_libretro_vblank_requests.wait(requested, atomic_wait_timeout{5'000'000});
++					}
++					else
++					{
++						frontend_vblanks++;
++						post_vblank_event(get_system_time());
++					}
++
++					if (Emu.IsPaused())
++					{
++						while (Emu.IsPaused() && !m_pump->is_stopped())
++						{
++							thread_ctrl::wait_for(5'000);
++						}
++
++						// What piled up while paused is not owed to the game
++						frontend_vblanks = g_libretro_vblank_requests;
++					}
++
++					// Picks up from here should the timer take over again
++					start_time = get_system_time();
++					local_vblank_count = 0;
++					continue;
++				}
++
++				frontend_vblanks = g_libretro_vblank_requests;
++#endif
++
+ 				// Calculate the time at which we need to send a new VBLANK signal
+ 				const u64 post_event_time = start_time + (local_vblank_count + 1) * vblank_period / vblank_rate;
+ 
+diff --git a/rpcs3/Emu/RSX/Core/RSXRendererFactory.cpp b/rpcs3/Emu/RSX/Core/RSXRendererFactory.cpp
+index e93646e..59ca9fe 100644
+--- a/rpcs3/Emu/RSX/Core/RSXRendererFactory.cpp
++++ b/rpcs3/Emu/RSX/Core/RSXRendererFactory.cpp
+@@ -5,7 +5,8 @@
+ #include "Emu/RSX/RSXThread.h"
+ #include "Emu/RSX/Null/NullGSRender.h"
+ 
+-#ifndef __APPLE__
++// Android has no desktop OpenGL, and the GL backend is not built there (libretro core)
++#if !defined(__APPLE__) && !defined(ANDROID)
+ #include "Emu/RSX/GL/GLGSRender.h"
+ #endif
+ 
+@@ -25,7 +26,7 @@ namespace rsx
+ 		switch (renderer)
+ 		{
+ 		case video_renderer::opengl:
+-#if !defined(__APPLE__)
++#if !defined(__APPLE__) && !defined(ANDROID)
+ 			return video_renderer::opengl;
+ #else
+ 			[[fallthrough]];
+@@ -46,7 +47,7 @@ namespace rsx
+ 	{
+ 		switch (resolve_render_backend_type(renderer))
+ 		{
+-#if !defined(__APPLE__)
++#if !defined(__APPLE__) && !defined(ANDROID)
+ 		case video_renderer::opengl:
+ 			return std::make_unique<GLGSRender>(ctx, display);
+ #endif
+diff --git a/rpcs3/Emu/RSX/GSFrameBase.h b/rpcs3/Emu/RSX/GSFrameBase.h
+index 405b50d..7db5a4a 100644
+--- a/rpcs3/Emu/RSX/GSFrameBase.h
++++ b/rpcs3/Emu/RSX/GSFrameBase.h
+@@ -6,6 +6,20 @@
+ #include "display.h"
+ #include "Emu/system_config_types.h"
+ 
++// Set by the libretro core when it has no hardware context to render into and
++// wants finished frames handed back as pixels instead. present_frame() already
++// exists for recording and screenshots and does exactly that; this lets the
++// renderers take that path every frame without pretending a recording is in
++// progress. It costs a readback per frame, which is the price of a frontend
++// that cannot be given a GPU image - on Android, where there is no desktop
++// OpenGL for the port to ask for, it is that or nothing.
++extern bool g_libretro_software_present;
++
++// With g_libretro_software_present on Vulkan: hand a frame over once the GPU
++// has finished it, rather than waiting for the GPU to go idle in the flip.
++// Up to a frame more latency; the flip no longer stalls at high resolutions.
++extern bool g_libretro_deferred_readback;
++
+ class GSFrameBase
+ {
+ public:
+diff --git a/rpcs3/Emu/RSX/RSXThread.cpp b/rpcs3/Emu/RSX/RSXThread.cpp
+index 73c3301..55ceeb5 100644
+--- a/rpcs3/Emu/RSX/RSXThread.cpp
++++ b/rpcs3/Emu/RSX/RSXThread.cpp
+@@ -44,6 +44,10 @@
+ 
+ #include "Utilities/date_time.h"
+ #include "Utils/rsx_serde.hpp"
++#ifdef LIBRETRO_CORE
++atomic_t<bool> g_libretro_frontend_vblank = false;
++atomic_t<u64> g_libretro_vblank_requests = 0;
++#endif
+ 
+ #include "util/asm.hpp"
+ 
+diff --git a/rpcs3/Emu/RSX/RSXThread.h b/rpcs3/Emu/RSX/RSXThread.h
+index 011bf2b..aa799ba 100644
+--- a/rpcs3/Emu/RSX/RSXThread.h
++++ b/rpcs3/Emu/RSX/RSXThread.h
+@@ -33,6 +33,10 @@
+ 
+ extern atomic_t<bool> g_user_asked_for_frame_capture;
+ extern atomic_t<bool> g_disable_frame_limit;
++#ifdef LIBRETRO_CORE
++extern atomic_t<bool> g_libretro_frontend_vblank;
++extern atomic_t<u64> g_libretro_vblank_requests;
++#endif
+ 
+ // Set once the GPU device has been lost and cannot be used again.
+ //
+diff --git a/rpcs3/Emu/RSX/VK/VKCommandStream.cpp b/rpcs3/Emu/RSX/VK/VKCommandStream.cpp
+index 0fa5a7b..f2467f4 100644
+--- a/rpcs3/Emu/RSX/VK/VKCommandStream.cpp
++++ b/rpcs3/Emu/RSX/VK/VKCommandStream.cpp
+@@ -3,6 +3,9 @@
+ #include "VKResourceManager.h"
+ #include "vkutils/descriptors.h"
+ #include "vkutils/sync.h"
++#ifdef LIBRETRO_CORE
++#include "VKLibretro.h"
++#endif
+ 
+ #include "Emu/IdManager.h"
+ #include "Emu/RSX/RSXOffload.h"
+@@ -20,10 +23,18 @@ namespace vk
+ 	void acquire_global_submit_lock()
+ 	{
+ 		g_submit_mutex.lock();
++#ifdef LIBRETRO_CORE
++		// With the libretro core's hardware Vulkan context the frontend
++		// submits to the same queue from its own thread.
++		vk::libretro::lock_queue();
++#endif
+ 	}
+ 
+ 	void release_global_submit_lock()
+ 	{
++#ifdef LIBRETRO_CORE
++		vk::libretro::unlock_queue();
++#endif
+ 		g_submit_mutex.unlock();
+ 	}
+ 
+diff --git a/rpcs3/Emu/RSX/VK/VKGSRender.cpp b/rpcs3/Emu/RSX/VK/VKGSRender.cpp
+index 0f44790..08a285c 100644
+--- a/rpcs3/Emu/RSX/VK/VKGSRender.cpp
++++ b/rpcs3/Emu/RSX/VK/VKGSRender.cpp
+@@ -8,6 +8,9 @@
+ #include "VKCommonPipelineLayout.h"
+ #include "VKCompute.h"
+ #include "VKGSRender.h"
++#ifdef LIBRETRO_CORE
++#include "VKLibretro.h"
++#endif
+ #include "VKFrameGen.h"
+ #include "ZeroFG/VKZeroFG.h"
+ #include "Emu/RSX/rsx_profiler.h"
+@@ -446,6 +449,26 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept
+ 	// when it is on (device B shares it). A no-op unless built in (Android arm64).
+ 	VKZeroFG::SetUserSettings(zerofg_wanted(), zerofg_multiplier());
+ 
++	bool shared_device = false;
++#ifdef LIBRETRO_CORE
++	if (vk::libretro::hw_present())
++	{
++		// The instance is the frontend's and the device and swapchain were made
++		// on it during context negotiation (libretro_core.cpp).
++		auto* shared = vk::libretro::shared_swapchain();
++		if (!shared)
++		{
++			rsx_log.fatal("libretro: the hardware Vulkan context has no device");
++			m_device = VK_NULL_HANDLE;
++			return;
++		}
++		m_swapchain.reset(shared);
++		shared_device = true;
++	}
++#endif
++
++	if (!shared_device)
++	{
+ 	if (!m_instance.create("RPCS3"))
+ 	{
+ 		rsx_log.fatal("Could not find a Vulkan compatible GPU driver. Your GPU(s) may not support Vulkan, or you need to install the Vulkan runtime and drivers");
+@@ -477,7 +500,10 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept
+ 		using T = std::decay_t<decltype(p)>;
+ 		if constexpr (std::is_same_v<T, std::pair<Display*, Window>>)
+ 		{
+-			m_display_handle = p.first; XFlush(m_display_handle);
++			// The libretro frame has no window and hands back an empty
++			// handle, whose Display* is null - XFlush would dereference it.
++			m_display_handle = p.first;
++			if (m_display_handle) XFlush(m_display_handle);
+ 		}
+ 	}, display);
+ #endif
+@@ -504,6 +530,8 @@ VKGSRender::VKGSRender(rsx::context* ctx, rsx::display_output* output) noexcept
+ 		return;
+ 	}
+ 
++	}
++
+ 	m_device = const_cast<vk::render_device*>(&m_swapchain->get_device());
+ 	m_device->set_error_handler(vk::on_device_lost);
+ 
+@@ -1095,7 +1123,12 @@ VKGSRender::~VKGSRender()
+ 	}
+ 
+ 	//Wait for device to finish up with resources
++	// Under the submit lock: waiting for the device to go idle needs every
++	// queue of it externally synchronized, the frontend's too when the libretro
++	// core shares it.
++	vk::acquire_global_submit_lock();
+ 	vkDeviceWaitIdle(*m_device);
++	vk::release_global_submit_lock();
+ 
+ 	// ZeroFG leaves the window and releases its device first: its presenter is on this renderer's
+ 	// surface and its handoff holds images of this device.
+@@ -1172,6 +1205,10 @@ VKGSRender::~VKGSRender()
+ 	m_frame_context_storage.clear();
+ 
+ 	m_overlay_recording_img.reset();
++#ifdef LIBRETRO_CORE
++	for (auto& readback : m_libretro_readback)
++		readback = {};
++#endif
+ 	if (m_zerofg_overlay_layer)
+ 	{
+ 		vk::remove_framebuffers_with_image(m_zerofg_overlay_layer.get());
+@@ -1243,7 +1280,25 @@ VKGSRender::~VKGSRender()
+ 	vk::destroy_global_resources();
+ 
+ 	// Device handles/contexts
+-	m_swapchain->destroy();
++#ifdef LIBRETRO_CORE
++	if (vk::libretro::hw_present() && m_swapchain.get() == vk::libretro::shared_swapchain())
++	{
++		// The libretro core's hardware context: the swapchain and its device
++		// were made during context negotiation and outlive the emulator - the
++		// next boot draws on them again, and only the frontend's
++		// destroy_device ends them. Give back the images, keep the rest. The
++		// images are retired rather than destroyed, as on a resize, since
++		// the frontend goes on showing the last one until the next boot
++		// draws.
++		vk::libretro::new_image_generation();
++		m_swapchain->destroy(false);
++		m_swapchain.release();
++	}
++	else
++#endif
++	{
++		m_swapchain->destroy();
++	}
+ 	m_instance.destroy();
+ 
+ #if defined(HAVE_X11) && defined(HAVE_VULKAN)
+diff --git a/rpcs3/Emu/RSX/VK/VKGSRender.h b/rpcs3/Emu/RSX/VK/VKGSRender.h
+index ef366b8..f5143c0 100644
+--- a/rpcs3/Emu/RSX/VK/VKGSRender.h
++++ b/rpcs3/Emu/RSX/VK/VKGSRender.h
+@@ -207,6 +207,39 @@ private:
+ 	rsx::simple_array<vk::data_heap*> m_flushable_data_heaps; // List of heaps that can be 'dirty' and need manual flush
+ 
+ 	VkDescriptorBufferInfoEx m_vertex_env_buffer_info {};
++#ifdef LIBRETRO_CORE
++	// The libretro core without a hardware context reads every finished frame
++	// back. One buffer per frame context, kept rather than allocated per frame,
++	// and with a deferred readback filled by one frame's commands and handed
++	// over in frame_context_cleanup once they have run, instead of stalling the
++	// flip until the GPU is idle.
++	struct libretro_readback_t
++	{
++		std::unique_ptr<vk::buffer> buffer;
++		u32 width = 0;
++		u32 height = 0;
++		bool is_bgra = false;
++		bool pending = false;
++		// With the hardware Vulkan context: the swapchain image this frame was
++		// drawn into, handed to the frontend once the frame has finished.
++		u32 hw_image = umax;
++	};
++	std::vector<libretro_readback_t> m_libretro_readback;
++
++	libretro_readback_t* libretro_readback_for(const vk::frame_context_t* ctx)
++	{
++		// The number of frame contexts is chosen at init, so follow it.
++		const auto index = ctx - m_frame_context_storage.data();
++		if (index < 0 || static_cast<usz>(index) >= m_frame_context_storage.size())
++			return nullptr;
++		if (m_libretro_readback.size() < m_frame_context_storage.size())
++			m_libretro_readback.resize(m_frame_context_storage.size());
++		return &m_libretro_readback[index];
++	}
++
++	void libretro_deliver_readback(vk::frame_context_t* ctx);
++#endif
++
+ 	VkDescriptorBufferInfoEx m_fragment_env_buffer_info {};
+ 	VkDescriptorBufferInfoEx m_vertex_layout_stream_info {};
+ 	VkDescriptorBufferInfoEx m_vertex_constants_buffer_info {};
+diff --git a/rpcs3/Emu/RSX/VK/VKPresent.cpp b/rpcs3/Emu/RSX/VK/VKPresent.cpp
+index 16882da..1e9b28e 100644
+--- a/rpcs3/Emu/RSX/VK/VKPresent.cpp
++++ b/rpcs3/Emu/RSX/VK/VKPresent.cpp
+@@ -4,6 +4,9 @@
+ #endif
+ #include "VKCommandStream.h"
+ #include "VKGSRender.h"
++#ifdef LIBRETRO_CORE
++#include "VKLibretro.h"
++#endif
+ #include "VKFrameGen.h"
+ #include "ZeroFG/VKZeroFG.h"
+ #include "vkutils/buffer_object.h"
+@@ -320,7 +323,18 @@ bool VKGSRender::reinitialize_swapchain()
+ 	m_upscaler.reset();
+ 
+ 	// Drain all the queues
++	// Under the submit lock: waiting for the device to go idle needs every
++	// queue of it externally synchronized, the frontend's too when the libretro
++	// core shares it.
++	vk::acquire_global_submit_lock();
+ 	vkDeviceWaitIdle(*m_device);
++	vk::release_global_submit_lock();
++
++#ifdef LIBRETRO_CORE
++	// The images are about to be made anew; the frontend's are among them.
++	if (vk::libretro::hw_present())
++		vk::libretro::new_image_generation();
++#endif
+ 
+ 	// Clean the FBO caches
+ 	for (u32 i = 0; i < m_swapchain->get_swap_image_count(); ++i)
+@@ -855,6 +869,16 @@ void VKGSRender::present(vk::frame_context_t *ctx, bool lock_queue)
+ 		return;
+ 	}
+ 
++#ifdef LIBRETRO_CORE
++	// The image stays taken until the frontend has shown it; which one it was
++	// is needed once the frame has finished, and present_image is reset below.
++	if (vk::libretro::hw_present())
++	{
++		if (auto* readback = libretro_readback_for(ctx))
++			readback->hw_image = ctx->present_image;
++	}
++#endif
++
+ 	// Partial CS flush
+ 	ctx->swap_command_buffer->flush();
+ 
+@@ -1196,6 +1220,17 @@ void VKGSRender::queue_swap_request()
+ 		m_swapchain->end_frame(*m_current_command_buffer, m_current_frame->present_image);
+ 		if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_flush_sites[14]++; close_and_submit_command_buffer();
+ 	}
++#ifdef LIBRETRO_CORE
++	else if (dynamic_cast<vk::swapchain_LIBRETRO*>(m_swapchain.get()))
++	{
++		// The libretro swapchain hands out images without signalling the
++		// acquire semaphore and never waits on the present one. Submitting
++		// with them waits on a semaphore nothing will signal: NVIDIA lets it
++		// through, RADV stalls the queue for good after the first frame
++		// (ozzfreak: one frame, then a black screen and a hang on exit).
++		if (rsx::prof::enabled()) [[unlikely]] rsx::prof::g_flush_sites[14]++; close_and_submit_command_buffer();
++	}
++#endif
+ 	else if (m_swapchain->is_offscreen())
+ 	{
+ 		// ZeroFG owns the window. Nothing was acquired from a presentation engine, so there is no
+@@ -1465,6 +1500,24 @@ void VKGSRender::queue_swap_request()
+ 	advance_queued_frames();
+ }
+ 
++#ifdef LIBRETRO_CORE
++void VKGSRender::libretro_deliver_readback(vk::frame_context_t* ctx)
++{
++	auto* readback = libretro_readback_for(ctx);
++	if (!readback || !readback->pending)
++		return;
++
++	readback->pending = false;
++
++	const usz size = usz{readback->width} * readback->height * 4;
++	std::vector<u8> frame(size);
++	std::memcpy(frame.data(), readback->buffer->map(0, size), size);
++	readback->buffer->unmap();
++
++	m_frame->present_frame(std::move(frame), readback->width * 4, readback->width, readback->height, readback->is_bgra);
++}
++#endif
++
+ void VKGSRender::frame_context_cleanup(vk::frame_context_t *ctx)
+ {
+ 	ensure(ctx->swap_command_buffer);
+@@ -1486,11 +1539,34 @@ void VKGSRender::frame_context_cleanup(vk::frame_context_t *ctx)
+ 		// were unscoped and landed in whatever called this.
+ 		RSX_PROF_SCOPE(swap_wait);
+ 
+-		if (ctx->swap_command_buffer->wait(FRAME_PRESENT_TIMEOUT) != VK_SUCCESS)
++		const bool frame_finished = ctx->swap_command_buffer->wait(FRAME_PRESENT_TIMEOUT) == VK_SUCCESS;
++		if (!frame_finished)
+ 		{
+ 			// Lost surface/device, release swapchain
+ 			swapchain_unavailable = true;
+ 		}
++#ifdef LIBRETRO_CORE
++		else
++		{
++			libretro_deliver_readback(ctx);
++		}
++
++		if (auto* readback = libretro_readback_for(ctx))
++		{
++			readback->pending = false;
++
++			// The frame is drawn: its image goes to the frontend. One that never
++			// finished is not shown, so it goes back to the swapchain instead.
++			if (readback->hw_image != umax)
++			{
++				if (frame_finished)
++					vk::libretro::frame_ready(readback->hw_image);
++				else if (auto* swapchain = dynamic_cast<vk::swapchain_LIBRETRO*>(m_swapchain.get()))
++					swapchain->release_image(readback->hw_image);
++				readback->hw_image = umax;
++			}
++		}
++#endif
+ 
+ 		// And the frame's generated presents, which read its overlay uploads and descriptors: the
+ 		// reclaim below would otherwise free them while the GPU is still drawing from them. They
+@@ -2046,6 +2122,48 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
+ 
+ 		buffer_width = present_info.width;
+ 		buffer_height = present_info.height;
++#ifdef LIBRETRO_CORE
++		// The size only carries the resolution scale when the picture came
++		// out of the surface cache. A title that presents a blit destination
++		// hands over a texture drawn at the scaled resolution while the size
++		// stays native, and the libretro core copies out exactly that size -
++		// NNshi's Project Diva F at 200% reached the frontend as 1280x720. A
++		// source at least as large as the scaled size is taken to be scaled;
++		// one read back from memory, or already sized by the surface cache,
++		// is not that large and keeps its size.
++		if ((g_libretro_software_present || vk::libretro::hw_present()) && image_to_flip)
++		{
++			const auto [scaled_width, scaled_height] = rsx::apply_resolution_scale<true>(RSX(m_ctx)->resolution_scaling_config, buffer_width, buffer_height);
++			const bool scaled_source = scaled_width > buffer_width &&
++				image_to_flip->width() >= scaled_width && image_to_flip->height() >= scaled_height;
++
++			static u64 s_last_reported = 0;
++			const u64 report = (u64{image_to_flip->width()} << 48) | (u64{image_to_flip->height()} << 32) | (u64{buffer_width} << 16) | buffer_height;
++			if (report != s_last_reported)
++			{
++				s_last_reported = report;
++				rsx_log.notice("libretro present: source %ux%u, buffer %ux%u, sent as %ux%u",
++					image_to_flip->width(), image_to_flip->height(), buffer_width, buffer_height,
++					scaled_source ? scaled_width : buffer_width, scaled_source ? scaled_height : buffer_height);
++			}
++
++			if (scaled_source)
++			{
++				buffer_width = scaled_width;
++				buffer_height = scaled_height;
++			}
++
++			// With the hardware context the frontend gets the swapchain image
++			// itself, so that is what has to be this size: the window it is
++			// sized after follows the picture, and the next flip makes the
++			// images anew when it changed.
++			if (vk::libretro::hw_present())
++			{
++				extern void libretro_set_vk_frame_size(int width, int height);
++				libretro_set_vk_frame_size(static_cast<int>(buffer_width), static_cast<int>(buffer_height));
++			}
++		}
++#endif
+ 	}
+ 
+ 	if (info.emu_flip)
+@@ -2095,6 +2213,15 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
+ 	// again spins here forever inside one flip(). Measured: 30939 identical acquire warnings in a
+ 	// single capture, which is also enough log volume to stall the emulator on its own.
+ 	u32 acquire_attempts = 0;
++#ifdef LIBRETRO_CORE
++	// The libretro swapchain only gets an image back when its frame is
++	// presented. If that never happens this loop spins on one core forever,
++	// which is what a Linux/RADV user saw (ozzfreak): say what is held, and
++	// let go of it rather than hanging the emulator and, on exit, the frontend.
++	auto* libretro_swapchain = dynamic_cast<vk::swapchain_LIBRETRO*>(m_swapchain.get());
++	const u64 acquire_start = get_system_time();
++	bool acquire_reported = false;
++#endif
+ 	while (VkResult status = m_swapchain->acquire_next_swapchain_image(m_current_frame->acquire_signal_semaphore, timeout, &m_current_frame->present_image))
+ 	{
+ 		switch (status)
+@@ -2102,6 +2229,30 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
+ 		case VK_TIMEOUT:
+ 		case VK_NOT_READY:
+ 		{
++#ifdef LIBRETRO_CORE
++			if (libretro_swapchain)
++			{
++				const u64 waited = get_system_time() - acquire_start;
++				if (!acquire_reported && waited > 2'000'000)
++				{
++					acquire_reported = true;
++					std::string frames;
++					for (auto* ctx : m_queued_frames)
++					{
++						fmt::append(frames, " [image %d, commands %s]", static_cast<s32>(ctx->present_image),
++							!ctx->swap_command_buffer ? "none" : ctx->swap_command_buffer->poke() ? "done" : "pending");
++					}
++					rsx_log.error("libretro present: no free image for 2s (images %s, swapchain %s, %u frames queued:%s)",
++						libretro_swapchain->describe_images(), swapchain_unavailable ? "unavailable" : "available",
++						::size32(m_queued_frames), frames);
++				}
++				if (waited > 5'000'000)
++				{
++					rsx_log.error("libretro present: still no free image after 5s, releasing them");
++					libretro_swapchain->release_all_images();
++				}
++			}
++#endif
+ 			// In some cases, after a fullscreen switch, the driver only allows N-1 images to be acquirable, where N = number of available swap images.
+ 			// This means that any acquired images have to be released
+ 			// before acquireNextImage can return successfully. This is despite the driver reporting 2 swap chain images available
+@@ -2326,7 +2477,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
+ 	// Remote play takes the recording hook too, but reads frames back on its own path (below).
+ 	const u32 remote_play_max_size = g_remote_play_max_size.load();
+ 	const bool remote_play_capture = remote_play_max_size && g_recording_mode != recording_mode::stopped && m_frame->can_consume_frame();
+-	const bool user_is_recording = !remote_play_max_size && (g_recording_mode != recording_mode::stopped && m_frame->can_consume_frame());
++	const bool user_is_recording = !remote_play_max_size && ((g_recording_mode != recording_mode::stopped || g_libretro_software_present) && m_frame->can_consume_frame());
+ 	const bool need_media_capture = user_asked_for_screenshot || user_is_recording;
+ 
+ #ifdef __APPLE__
+diff --git a/rpcs3/Emu/RSX/VK/VulkanAPI.h b/rpcs3/Emu/RSX/VK/VulkanAPI.h
+index 956ec94..1c90aa8 100644
+--- a/rpcs3/Emu/RSX/VK/VulkanAPI.h
++++ b/rpcs3/Emu/RSX/VK/VulkanAPI.h
+@@ -46,7 +46,10 @@
+ 
+ #include <util/types.hpp>
+ 
+-#if VK_HEADER_VERSION < 287
++// libretro: upstream v0.0.44-20769 (33afa21f) guards this with < 287, but the
++// headers only define it from 1.4.330 on, so headers 287..329 (the buildbot's
++// Windows image) fail with an undeclared identifier.
++#if VK_HEADER_VERSION < 330
+ constexpr VkDriverId VK_DRIVER_ID_MESA_HONEYKRISP = static_cast<VkDriverId>(26);
+ #endif
+ 
+diff --git a/rpcs3/Emu/RSX/VK/vk_android_loader.cpp b/rpcs3/Emu/RSX/VK/vk_android_loader.cpp
+index 8b8628f..7f1f7e1 100644
+--- a/rpcs3/Emu/RSX/VK/vk_android_loader.cpp
++++ b/rpcs3/Emu/RSX/VK/vk_android_loader.cpp
+@@ -663,6 +663,44 @@ namespace vk::android
+ 		return g_handle != nullptr;
+ 	}
+ 
++	bool use_frontend_proc_addr(PFN_vkGetInstanceProcAddr get_instance_proc_addr, VkInstance instance)
++	{
++		if (!get_instance_proc_addr || !instance)
++		{
++			return false;
++		}
++
++		{
++			std::lock_guard lock(g_mutex);
++			g_error.clear();
++
++			vkGetInstanceProcAddr = get_instance_proc_addr;
++			vkCreateInstance = reinterpret_cast<PFN_vkCreateInstance>(get_instance_proc_addr(nullptr, "vkCreateInstance"));
++			vkEnumerateInstanceExtensionProperties = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(
++				get_instance_proc_addr(nullptr, "vkEnumerateInstanceExtensionProperties"));
++
++			// Not a library handle, and never closed: only ensure_loaded() looks at it, to know
++			// the table is filled. set_driver_handle() is the JNI glue's and is not used here.
++			static char s_frontend_marker;
++			g_handle = &s_frontend_marker;
++			g_custom = false;
++		}
++
++		// Every other entry point, device-level ones included, through the frontend's instance
++		resolve_instance(instance);
++
++		if (!vkCreateDevice || !vkGetDeviceProcAddr || !vkEnumeratePhysicalDevices)
++		{
++			std::lock_guard lock(g_mutex);
++			g_error = "the frontend's vkGetInstanceProcAddr left the table incomplete";
++			vk_loader.fatal("%s", g_error);
++			return false;
++		}
++
++		vk_loader.success("Vulkan dispatch bound to the frontend's instance");
++		return true;
++	}
++
+ 	bool using_custom_driver()
+ 	{
+ 		std::lock_guard lock(g_mutex);
+diff --git a/rpcs3/Emu/RSX/VK/vk_android_loader.h b/rpcs3/Emu/RSX/VK/vk_android_loader.h
+index 7a57eee..1c0ed93 100644
+--- a/rpcs3/Emu/RSX/VK/vk_android_loader.h
++++ b/rpcs3/Emu/RSX/VK/vk_android_loader.h
+@@ -27,6 +27,13 @@ namespace vk::android
+ 	// so the initial table has holes until this runs.
+ 	void resolve_instance(VkInstance instance);
+ 
++	// libretro (Omega): fill the table from the frontend's vkGetInstanceProcAddr and the instance it
++	// made, instead of opening a driver here. The frontend has already loaded the driver it chose
++	// (the system one or a custom one through adrenotools) and created the instance on it; every
++	// call the renderer makes has to go through that same driver, as a handle made by one driver
++	// means nothing to another. Marks the table loaded, so ensure_loaded() opens nothing.
++	bool use_frontend_proc_addr(PFN_vkGetInstanceProcAddr get_instance_proc_addr, VkInstance instance);
++
+ 	// True when the table currently points at a user-supplied driver.
+ 	bool using_custom_driver();
+ 
+diff --git a/rpcs3/Emu/RSX/VK/vkutils/device.cpp b/rpcs3/Emu/RSX/VK/vkutils/device.cpp
+index c47a3db..fe04b82 100644
+--- a/rpcs3/Emu/RSX/VK/vkutils/device.cpp
++++ b/rpcs3/Emu/RSX/VK/vkutils/device.cpp
+@@ -1,4 +1,7 @@
+ #include "device.h"
++#ifdef LIBRETRO_CORE
++#include "../VKLibretro.h"
++#endif
+ #include <cstdlib>
+ #include <algorithm>
+ #include <string_view>
+@@ -1172,6 +1175,24 @@ namespace vk
+ 		enabled_features.shaderStorageBufferArrayDynamicIndexing = VK_TRUE;
+ 
+ 		// Optionally disable unsupported stuff
++#ifdef LIBRETRO_CORE
++		// Phone GPUs lack some of what desktop ones all have, and asking for a
++		// feature the device does not have fails vkCreateDevice outright
++		// (VK_ERROR_FEATURE_NOT_PRESENT on Android, sco); without these RPCS3
++		// draws less exactly rather than not at all
++		for (auto [wanted, have, name] : {
++			std::tuple{ &enabled_features.robustBufferAccess, pgpu->features.robustBufferAccess, "robustBufferAccess" },
++			std::tuple{ &enabled_features.independentBlend, pgpu->features.independentBlend, "independentBlend" },
++			std::tuple{ &enabled_features.logicOp, pgpu->features.logicOp, "logicOp" },
++			std::tuple{ &enabled_features.depthClamp, pgpu->features.depthClamp, "depthClamp" } })
++		{
++			if (*wanted && !have)
++			{
++				rsx_log.error("Your GPU does not support %s. Some rendering may be inaccurate.", name);
++				*wanted = VK_FALSE;
++			}
++		}
++#endif
+ 		if (!pgpu->features.fullDrawIndexUint32)
+ 		{
+ 			// There's really nothing we can do about PS3 draw indices, just pray your GPU doesn't crash.
+@@ -1278,6 +1299,12 @@ namespace vk
+ 			enabled_features.logicOp = VK_FALSE;
+ 		}
+ 
++#ifdef LIBRETRO_CORE
++		// With the core's hardware Vulkan context the frontend presents from
++		// this device as well, and says what it needs of it.
++		vk::libretro::apply_frontend_requirements(requested_extensions, enabled_features);
++#endif
++
+ 		VkDeviceCreateInfo device = {};
+ 		device.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+ 		device.pNext = nullptr;
+@@ -1912,6 +1939,10 @@ namespace vk
+ 				m_allocator.reset();
+ 			}
+ 
++#ifdef LIBRETRO_CORE
++			// The frontend's device: it destroys it itself, after destroy_device.
++			if (!vk::libretro::is_frontend_device(dev))
++#endif
+ 			vkDestroyDevice(dev, nullptr);
+ 			dev = nullptr;
+ 			memory_map = {};
+diff --git a/rpcs3/Emu/RSX/VK/vkutils/instance.cpp b/rpcs3/Emu/RSX/VK/vkutils/instance.cpp
+index 829eba6..60ba570 100644
+--- a/rpcs3/Emu/RSX/VK/vkutils/instance.cpp
++++ b/rpcs3/Emu/RSX/VK/vkutils/instance.cpp
+@@ -4,6 +4,7 @@
+ #include <TargetConditionals.h>
+ #endif
+ #include "instance.h"
++#include "Emu/RSX/GSFrameBase.h"
+ 
+ #include "Emu/system_config.h"
+ #include "Emu/RSX/VK/ZeroFG/VKZeroFG.h"
+@@ -67,8 +68,19 @@ namespace vk
+ 			m_surface = VK_NULL_HANDLE;
+ 		}
+ 
+-		vkDestroyInstance(m_instance, nullptr);
++		if (m_owned)
++			vkDestroyInstance(m_instance, nullptr);
+ 		m_instance = VK_NULL_HANDLE;
++		gpus.clear();
++	}
++
++	void instance::adopt(VkInstance handle)
++	{
++		m_instance = handle;
++		m_owned = false;
++		// The frontend asks for the Vulkan version the core's application
++		// info names (1.2), so the physical device queries need no extension.
++		extensions_loaded = true;
+ 	}
+ 
+ 	void instance::enable_debugging()
+@@ -250,7 +262,10 @@ namespace vk
+ 				found_surface_ext = true;
+ 			}
+ #endif
+-			if (!found_surface_ext)
++			// Drawing offscreen for a libretro frontend that gave no hardware context makes
++			// no surface (create_swapchain), so a system without X11 or Wayland, as with GBM,
++			// can still run the renderer
++			if (!found_surface_ext && !g_libretro_software_present)
+ 			{
+ 				rsx_log.error("Could not find a supported Vulkan surface extension");
+ 				return 0;
+@@ -301,7 +316,7 @@ namespace vk
+ 				}
+ 			}
+ 		}
+-#ifdef __APPLE__ 
++#ifdef __APPLE__
+ 		// MoltenVK's ICD will not be detected without these extensions enabled.
+ 		else
+ 		{
+@@ -424,6 +439,39 @@ namespace vk
+ 
+ 	swapchain_base* instance::create_swapchain(display_handle_t window_handle, vk::physical_device& dev)
+ 	{
++		// A libretro frontend that gave the core no hardware context also gave
++		// it no surface, and make_WSI_surface below would be handed a window
++		// handle that is not one. Nothing is presented in that mode anyway -
++		// the finished frame leaves through GSFrameBase::present_frame - so
++		// take the headless swapchain and skip the surface entirely.
++		if (g_libretro_software_present)
++		{
++			rsx_log.notice("Vulkan: no surface to present to, using the headless swapchain");
++
++			// Same choice the surface path makes below, minus the present
++			// queue, which is the one thing there is no use for here.
++			u32 graphics_queue_idx = umax;
++			u32 transfer_queue_idx = umax;
++			for (u32 i = 0, queues = dev.get_queue_count(); i < queues; ++i)
++			{
++				const auto flags = dev.get_queue_properties(i).queueFlags;
++				if (graphics_queue_idx == umax && (flags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) == (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT))
++					graphics_queue_idx = i;
++				else if (transfer_queue_idx == umax && (flags & (VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT)) == (VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT))
++					transfer_queue_idx = i;
++			}
++
++			if (graphics_queue_idx == umax)
++			{
++				rsx_log.fatal("Failed to find a suitable graphics queue");
++				return nullptr;
++			}
++
++			auto swapchain = new swapchain_LIBRETRO(dev, graphics_queue_idx, graphics_queue_idx, transfer_queue_idx);
++			swapchain->create(window_handle);
++			return swapchain;
++		}
++
+ 		WSI_config surface_config
+ 		{
+ 			.supports_automatic_wm_reports = true
+diff --git a/rpcs3/Emu/RSX/VK/vkutils/instance.h b/rpcs3/Emu/RSX/VK/vkutils/instance.h
+index 6c008bb..70f70de 100644
+--- a/rpcs3/Emu/RSX/VK/vkutils/instance.h
++++ b/rpcs3/Emu/RSX/VK/vkutils/instance.h
+@@ -42,6 +42,9 @@ namespace vk
+ 		VkDebugReportCallbackEXT m_debugger = nullptr;
+ 
+ 		bool extensions_loaded = false;
++		// False for an instance someone else created and destroys - the
++		// libretro frontend's, with the core's hardware Vulkan context.
++		bool m_owned = true;
+ 
+ 	public:
+ 
+@@ -64,6 +67,9 @@ namespace vk
+ 
+ 		bool create(const char* app_name, bool fast = false);
+ 
++		// Use an instance created elsewhere. It is not destroyed with this one.
++		void adopt(VkInstance handle);
++
+ 		void bind();
+ 
+ 		std::vector<physical_device>& enumerate_devices();
+diff --git a/rpcs3/Emu/RSX/VK/vkutils/swapchain.cpp b/rpcs3/Emu/RSX/VK/vkutils/swapchain.cpp
+index c3c44d8..756dd3d 100644
+--- a/rpcs3/Emu/RSX/VK/vkutils/swapchain.cpp
++++ b/rpcs3/Emu/RSX/VK/vkutils/swapchain.cpp
+@@ -17,7 +17,9 @@ namespace vk
+ 	swapchain_image_RPCS3::swapchain_image_RPCS3(render_device& dev, const memory_type_mapping& memory_map, u32 width, u32 height)
+ 		:image(dev, memory_map.device_local, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, VK_IMAGE_TYPE_2D, VK_FORMAT_B8G8R8A8_UNORM, width, height, 1, 1, 1,
+ 			VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_TILING_OPTIMAL,
+-			VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, 0, VMM_ALLOCATION_POOL_SWAPCHAIN)
++			// Sampled as well: with the libretro core's hardware context the
++			// frontend draws from it (set_image wants TRANSFER_SRC and SAMPLED).
++			VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, 0, VMM_ALLOCATION_POOL_SWAPCHAIN)
+ 	{
+ 		m_width = width;
+ 		m_height = height;
+diff --git a/rpcs3/Emu/RSX/VK/vkutils/swapchain_core.h b/rpcs3/Emu/RSX/VK/vkutils/swapchain_core.h
+index 5795d2b..ee8c074 100644
+--- a/rpcs3/Emu/RSX/VK/vkutils/swapchain_core.h
++++ b/rpcs3/Emu/RSX/VK/vkutils/swapchain_core.h
+@@ -7,8 +7,10 @@
+ #include "../../display.h"
+ #include "../VulkanAPI.h"
+ #include "image.h"
++#include "util/logs.hpp"
+ 
+ #include <memory>
++#include <mutex>
+ 
+ namespace vk
+ {
+@@ -221,6 +223,209 @@ namespace vk
+ 		void init_swapchain_images(render_device& dev, u32 preferred_count) override;
+ 	};
+ 
++	// The swapchain of the libretro core. native_swapchain_base does the work
++	// already - device-local images the frame is drawn into - but leaves
++	// creation and presentation to whoever needs them, throwing "not
++	// implemented yet" in the meantime. This is that implementation, for both
++	// ways the core gets a frame to the frontend:
++	//
++	// - Without a hardware context there is nothing to create, and presenting
++	//   happens elsewhere, in the readback in VKPresent that hands the pixels to
++	//   GSFrameBase::present_frame. An image is free again once presented.
++	//
++	// - With the hardware Vulkan context (vk::libretro::hw_present) the image
++	//   itself goes to the frontend, which samples it in its own frame. It is
++	//   held from the flip until the core gives it back (release_image), which
++	//   it does once the frontend is done with it - so the images are taken
++	//   and returned on different threads, under a lock.
++	class swapchain_LIBRETRO : public native_swapchain_base
++	{
++		bool m_hw = false;
++		mutable std::mutex m_images_mutex;
++		std::vector<std::unique_ptr<image_view>> m_views;
++
++		// Images replaced while the frontend may still show one of them. Until
++		// it has a newer frame, RetroArch shows the last image it was given
++		// again on every frame without one - and the emulator does not draw any
++		// while it restarts (a multi-game disc going into the chosen game) or
++		// remakes its images (a resolution change). Destroyed there, the next
++		// of those frames read a freed image (NNshi: NVIDIA's driver crashed
++		// in retro_run). They go once the core has moved the frontend on.
++		std::vector<std::unique_ptr<swapchain_image_RPCS3>> m_retired_images;
++		std::vector<std::unique_ptr<image_view>> m_retired_views;
++
++		// Under m_images_mutex
++		void free_retired_locked()
++		{
++			// Views before the images they look at
++			m_retired_views.clear();
++			m_retired_images.clear();
++		}
++
++		void retire_images()
++		{
++			if (m_hw)
++			{
++				for (auto& image : swapchain_images)
++					if (image.second)
++						m_retired_images.emplace_back(std::move(image.second));
++				for (auto& view : m_views)
++					m_retired_views.emplace_back(std::move(view));
++			}
++			m_views.clear();
++			swapchain_images.clear();
++		}
++
++	public:
++		swapchain_LIBRETRO(physical_device& gpu, u32 present_queue, u32 graphics_queue, u32 transfer_queue, bool hw = false)
++			: native_swapchain_base(gpu, present_queue, graphics_queue, transfer_queue), m_hw(hw)
++		{}
++
++		bool init() override
++		{
++			if (!m_width || !m_height)
++			{
++				rsx_log.error("Libretro swapchain asked for a %dx%d surface", m_width, m_height);
++				return false;
++			}
++
++			std::lock_guard lock(m_images_mutex);
++			retire_images();
++
++			// Without a context two is enough to keep one in flight while the
++			// other is read. With one, the frontend holds the image it shows
++			// and the two or three it is still sampling, up to two finished
++			// frames wait for it (vk::libretro::frame_ready), and the renderer
++			// draws into the rest.
++			init_swapchain_images(dev, m_hw ? 8 : 2);
++
++			if (m_hw)
++			{
++				for (auto& image : swapchain_images)
++				{
++					m_views.emplace_back(std::make_unique<image_view>(dev, image.second->value, VK_IMAGE_VIEW_TYPE_2D, image.second->format(),
++						VkComponentMapping{ VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G, VK_COMPONENT_SWIZZLE_B, VK_COMPONENT_SWIZZLE_A },
++						VkImageSubresourceRange{ VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 }));
++				}
++			}
++			return true;
++		}
++
++		void create(display_handle_t&) override
++		{
++			// No window to attach to.
++		}
++
++		void destroy(bool full = true) override
++		{
++			{
++				std::lock_guard lock(m_images_mutex);
++				retire_images();
++				// Torn down for good: the frontend is past them by then.
++				if (full)
++					free_retired_locked();
++			}
++
++			// The device belongs to the swapchain, as with every other one.
++			// Left alive, VKGSRender destroyed the instance under it and
++			// g_render_device kept pointing at it, and NVIDIA's driver then
++			// crashed on a thread of its own at the same address every time
++			// the emulator stopped: on unloading the core, and when a
++			// multi-game disc restarts into the chosen game (NNshi). With the
++			// hardware context the VkDevice is the frontend's: render_device
++			// frees what RPCS3 made on it and leaves the handle to the frontend.
++			if (full)
++				dev.destroy();
++		}
++
++		// ARMSX3's acquire takes a fence too (frame generation); a native swapchain has nothing to signal it with.
++		VkResult acquire_next_swapchain_image(VkSemaphore semaphore, u64 timeout, u32* result, VkFence fence) override
++		{
++			std::lock_guard lock(m_images_mutex);
++			return native_swapchain_base::acquire_next_swapchain_image(semaphore, timeout, result, fence);
++		}
++
++		VkResult present(VkSemaphore /*semaphore*/, u32 index) override
++		{
++			// Without a context the frame has already left through
++			// present_frame; all that remains is to put the image back in
++			// circulation, which is what acquire_next_swapchain_image looks at.
++			// With one it is on its way to the frontend and stays taken.
++			if (!m_hw)
++				release_image(index);
++			return VK_SUCCESS;
++		}
++
++		VkImageLayout get_optimal_present_layout() const override
++		{
++			// GENERAL is the one layout the frontend may not transition, so the
++			// layout the renderer tracks stays true while the frontend reads.
++			return m_hw ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++		}
++
++		void release_image(u32 index)
++		{
++			std::lock_guard lock(m_images_mutex);
++			if (index < swapchain_images.size())
++				swapchain_images[index].first = false;
++		}
++
++		struct hw_image
++		{
++			VkImage image = VK_NULL_HANDLE;
++			VkImageView view = VK_NULL_HANDLE;
++			VkImageViewCreateInfo view_info{};
++			u32 width = 0;
++			u32 height = 0;
++		};
++
++		// What the frontend needs of image `index` for set_image
++		bool get_hw_image(u32 index, hw_image& out) const
++		{
++			std::lock_guard lock(m_images_mutex);
++			if (!m_hw || index >= m_views.size())
++				return false;
++			out.image = swapchain_images[index].second->value;
++			out.view = m_views[index]->value;
++			out.view_info = m_views[index]->info;
++			out.width = m_width;
++			out.height = m_height;
++			return true;
++		}
++
++		// For the flip's wait on a free image: which images are held, and a
++		// way out when nothing is ever going to give one back
++		std::string describe_images() const
++		{
++			std::lock_guard lock(m_images_mutex);
++			std::string result;
++			for (const auto& image : swapchain_images)
++				result += image.first ? 'H' : '-';
++			return result;
++		}
++
++		// Once the frontend shows an image made after the retired ones, and has
++		// stopped sampling the ones it showed before
++		void free_retired()
++		{
++			std::lock_guard lock(m_images_mutex);
++			free_retired_locked();
++		}
++
++		bool has_retired() const
++		{
++			std::lock_guard lock(m_images_mutex);
++			return !m_retired_images.empty() || !m_retired_views.empty();
++		}
++
++		void release_all_images()
++		{
++			std::lock_guard lock(m_images_mutex);
++			for (auto& image : swapchain_images)
++				image.first = false;
++		}
++	};
++
+ 	class swapchain_WSI : public WSI_swapchain_base
+ 	{
+ 		VkSurfaceKHR m_surface = VK_NULL_HANDLE;
+diff --git a/rpcs3/Emu/System.cpp b/rpcs3/Emu/System.cpp
+index 4c89f0e..be6ea14 100644
+--- a/rpcs3/Emu/System.cpp
++++ b/rpcs3/Emu/System.cpp
+@@ -3085,15 +3085,21 @@ game_boot_result Emulator::Load(const std::string& title_id, bool is_disc_patch,
+ 			{
+ 				sys_log.notice("Found INSDIR: %s", ins_dir);
+ 
++				usz entry_count = 0;
++
+ 				for (auto&& entry : fs::dir{ins_dir})
+ 				{
+ 					std::string pkg_file = ins_dir + entry.name;
+ 
++					entry_count++;
++
+ 					if (!entry.is_directory && entry.name.ends_with(".PKG"))
+ 					{
+ 						pkgs.push_back(std::move(pkg_file));
+ 					}
+ 				}
++
++				sys_log.notice("INSDIR: %d entries, %d package(s)", entry_count, pkgs.size());
+ 			}
+ 
+ 			if (!lock_file && !pkg_dir.empty())
+@@ -3155,6 +3161,8 @@ game_boot_result Emulator::Load(const std::string& title_id, bool is_disc_patch,
+ 				// Do it after installation to prevent false positives when RPCS3 closed in the middle of the operation
+ 				lock_file.open(lock_file_path, fs::read + fs::create + fs::excl);
+ 			}
++
++			sys_log.notice("Disc package check done (%d package(s))", pkgs.size());
+ 		}
+ 
+ 		// ISO has no USRDIR/EBOOT.BIN, and we've examined its PKGDIR and extras.
+@@ -3218,6 +3226,12 @@ game_boot_result Emulator::Load(const std::string& title_id, bool is_disc_patch,
+ 			};
+ 		}
+ 
++		// Everything from the INSDIR scan to here logs only when something goes
++		// wrong, which leaves a long silent stretch in a boot that stops inside
++		// it - and reading the executable out of a disc image is the expensive
++		// part of it. Say where we are.
++		sys_log.notice("Opening executable: %s", elf_path);
++
+ 		fs::file elf_file(elf_path);
+ 
+ 		if (!elf_file)
+@@ -3257,7 +3271,9 @@ game_boot_result Emulator::Load(const std::string& title_id, bool is_disc_patch,
+ 		{
+ 			// Decrypt SELF
+ 			had_been_decrypted = true;
++			sys_log.notice("Decrypting SELF: %s (%d bytes)", elf_path, elf_file.size());
+ 			elf_file = decrypt_self(elf_file, klic.empty() ? nullptr : reinterpret_cast<u8*>(&klic[0]), &g_ps3_process_info.self_info);
++			sys_log.notice("SELF decrypted");
+ 		}
+ 		else
+ 		{
+diff --git a/rpcs3/Input/pad_thread.cpp b/rpcs3/Input/pad_thread.cpp
+index df4c79f..a5e02a8 100644
+--- a/rpcs3/Input/pad_thread.cpp
++++ b/rpcs3/Input/pad_thread.cpp
+@@ -406,6 +406,64 @@ void pad_thread::apply_copilots()
+ 	}
+ }
+ 
++void pad_thread::update_ignore_input()
++{
++	// The ignore_input section is only reached when a dialog was closed and the pads are still intercepted.
++	// As long as any of the listed buttons is pressed, cellPadGetData will ignore all input (needed for Hotline Miami).
++	// ignore_input was added because if we keep the pads intercepted, then some games will enter the menu due to unexpected system interception (tested with Ninja Gaiden Sigma).
++	if (m_info.ignore_input && !(m_info.system_info & CELL_PAD_INFO_INTERCEPTED))
++	{
++		bool any_button_pressed = false;
++
++		for (usz i = 0; i < m_pads.size() && !any_button_pressed; i++)
++		{
++			const auto& pad = m_pads[i];
++
++			if (!pad->is_connected())
++				continue;
++
++			for (const Button& button : pad->m_buttons)
++			{
++				if (button.m_pressed && (
++					(button.m_offset == CELL_PAD_BTN_OFFSET_DIGITAL1 && (
++						button.m_outKeyCode == CELL_PAD_CTRL_START ||
++						button.m_outKeyCode == CELL_PAD_CTRL_SELECT)) ||
++					(button.m_offset == CELL_PAD_BTN_OFFSET_DIGITAL2 && (
++						button.m_outKeyCode == CELL_PAD_CTRL_CROSS ||
++						button.m_outKeyCode == CELL_PAD_CTRL_CIRCLE ||
++						button.m_outKeyCode == CELL_PAD_CTRL_TRIANGLE ||
++						button.m_outKeyCode == CELL_PAD_CTRL_SQUARE))
++					))
++				{
++					any_button_pressed = true;
++					break;
++				}
++			}
++		}
++
++		if (!any_button_pressed)
++		{
++			m_info.ignore_input = false;
++		}
++	}
++}
++
++#ifdef LIBRETRO_CORE
++void pad_thread::frontend_update(u32 connected_devices)
++{
++	// Native overlays (message dialogs, the save data list) ignore the pads
++	// while nothing is counted as connected
++	m_info.now_connect = connected_devices + num_ldd_pad;
++
++	if (Emu.IsRunning())
++	{
++		update_pad_states();
++	}
++
++	update_ignore_input();
++}
++#endif
++
+ void pad_thread::update_pad_states()
+ {
+ 	for (usz i = 0; i < m_pads.size(); i++)
+@@ -633,44 +691,7 @@ void pad_thread::operator()()
+ 
+ 		m_info.now_connect = connected_devices + num_ldd_pad;
+ 
+-		// The ignore_input section is only reached when a dialog was closed and the pads are still intercepted.
+-		// As long as any of the listed buttons is pressed, cellPadGetData will ignore all input (needed for Hotline Miami).
+-		// ignore_input was added because if we keep the pads intercepted, then some games will enter the menu due to unexpected system interception (tested with Ninja Gaiden Sigma).
+-		if (m_info.ignore_input && !(m_info.system_info & CELL_PAD_INFO_INTERCEPTED))
+-		{
+-			bool any_button_pressed = false;
+-
+-			for (usz i = 0; i < m_pads.size() && !any_button_pressed; i++)
+-			{
+-				const auto& pad = m_pads[i];
+-
+-				if (!pad->is_connected())
+-					continue;
+-
+-				for (const Button& button : pad->m_buttons)
+-				{
+-					if (button.m_pressed && (
+-						(button.m_offset == CELL_PAD_BTN_OFFSET_DIGITAL1 && (
+-							button.m_outKeyCode == CELL_PAD_CTRL_START ||
+-							button.m_outKeyCode == CELL_PAD_CTRL_SELECT)) ||
+-						(button.m_offset == CELL_PAD_BTN_OFFSET_DIGITAL2 && (
+-							button.m_outKeyCode == CELL_PAD_CTRL_CROSS ||
+-							button.m_outKeyCode == CELL_PAD_CTRL_CIRCLE ||
+-							button.m_outKeyCode == CELL_PAD_CTRL_TRIANGLE ||
+-							button.m_outKeyCode == CELL_PAD_CTRL_SQUARE))
+-						))
+-					{
+-						any_button_pressed = true;
+-						break;
+-					}
+-				}
+-			}
+-
+-			if (!any_button_pressed)
+-			{
+-				m_info.ignore_input = false;
+-			}
+-		}
++		update_ignore_input();
+ 
+ 		// Handle home menu if requested
+ 		if (!is_vsh && !m_home_menu_open && Emu.IsRunning())
+@@ -947,6 +968,13 @@ void pad_thread::UnregisterLddPad(u32 handle)
+ 
+ std::shared_ptr<PadHandlerBase> pad_thread::GetHandler(pad_handler type)
+ {
++#ifdef LIBRETRO_CORE
++	// The core's pads come from the frontend through libretro_pad_handler; the
++	// device handlers (DS3/DS4/DualSense over USB, the on-screen pad, ...) are
++	// the frontend's business, not the core's.
++	(void)type;
++	return std::make_shared<NullPadHandler>();
++#endif
+ 	switch (type)
+ 	{
+ 	case pad_handler::null:
+diff --git a/rpcs3/Input/pad_thread.h b/rpcs3/Input/pad_thread.h
+index 7ea128d..29144f2 100644
+--- a/rpcs3/Input/pad_thread.h
++++ b/rpcs3/Input/pad_thread.h
+@@ -44,11 +44,18 @@ public:
+ 
+ 	mouse_gyro_handler& get_mouse_gyro() { return m_mouse_gyro; }
+ 
++#ifdef LIBRETRO_CORE
++	// The libretro core makes its pad_thread itself and drives it from retro_run.
++	void Init();
++#endif
++
+ 	// Re-attach input to new window in case the game window was replaced.
+ 	void set_target_window(void* window);
+ 
+ protected:
++#ifndef LIBRETRO_CORE
+ 	void Init();
++#endif
+ 	void InitLddPad(u32 handle, const u32* port_status);
+ 
+ 	// List of all handlers
+@@ -64,9 +71,20 @@ protected:
+ 
+ 	u32 num_ldd_pad = 0;
+ 
++#ifdef LIBRETRO_CORE
++public:
++	void apply_copilots();
++	// The libretro core drives its handler from retro_run instead of running
++	// this thread; this is the rest of what the thread's loop does after the
++	// handlers were processed.
++	void frontend_update(u32 connected_devices);
++private:
++#else
+ private:
+ 	void apply_copilots();
++#endif
+ 	void update_pad_states();
++	void update_ignore_input();
+ 
+ 	u32 m_mask_start_press_to_resume = 0;
+ 	u64 m_track_start_press_begin_timestamp = 0;
+diff --git a/rpcs3/Loader/ISO.cpp b/rpcs3/Loader/ISO.cpp
+index cfb7846..8e72e3f 100644
+--- a/rpcs3/Loader/ISO.cpp
++++ b/rpcs3/Loader/ISO.cpp
+@@ -396,8 +396,10 @@ iso_type_status iso_file_decryption::check_type(const std::string& path, std::st
+ 	const std::string name_path = ext_pos == umax ? path : path.substr(0, ext_pos);
+ 
+ 	// Detect file name (with no parent folder and no file extension)
+-	const usz name_pos = name_path.rfind('/');
+-	const std::string name = name_pos == umax ? name_path : name_path.substr(name_pos);
++	// Either separator: a libretro frontend on Windows hands the path over with
++	// backslashes, and then the whole path was taken for the name.
++	const usz name_pos = name_path.find_last_of("/\\");
++	const std::string name = name_pos == umax ? name_path : name_path.substr(name_pos + 1);
+ 
+ 	const std::array<std::string, 4> key_paths {
+ 		name_path + ".dkey",
+diff --git a/rpcs3/libretro/libretro_armsx3_dialogs.cpp b/rpcs3/libretro/libretro_armsx3_dialogs.cpp
+new file mode 100644
+index 0000000..02bc925
+--- /dev/null
++++ b/rpcs3/libretro/libretro_armsx3_dialogs.cpp
+@@ -0,0 +1,133 @@
++// Omega: the dialog callbacks ARMSX3's emulator asks its frontend for.
++//
++// ARMSX3 is built on an older upstream RPCS3 than WizzardSK/rpcs3-libretro, and in it cellMsgDialog,
++// cellSaveData, sceNp and the trophy code still get their dialogs from emu_callbacks
++// (get_msg_dialog, get_save_dialog, get_sendmessage_dialog, get_recvmessage_dialog,
++// get_trophy_notification_dialog). The libretro layer was written against the newer upstream,
++// which shows them through the native overlays itself and has no such callbacks, so it sets none
++// of them, and a std::function that was never set throws the moment a game opens a dialog.
++//
++// These are ARMSX3's own Android implementations (android/src/armsx3-core.cpp) without the JNI:
++// the save data list and trophy popups are the native overlays, and a message dialog is the same
++// no-op ARMSX3 uses outside its progress dialogs - cellMsgDialog draws through the native overlay
++// first and only falls back to this.
++
++#include "stdafx.h"
++
++#include "Emu/System.h"
++#include "Emu/IdManager.h"
++#include "Emu/emu_callbacks.h"
++#include "Emu/Cell/Modules/cellMsgDialog.h"
++#include "Emu/Cell/Modules/cellSaveData.h"
++#include "Emu/Cell/Modules/cellSysutil.h"
++#include "Emu/Cell/Modules/sceNp.h"
++#include "Emu/Cell/Modules/sceNpTrophy.h"
++#include "Emu/RSX/Overlays/overlay_manager.h"
++#include "Emu/RSX/Overlays/overlay_save_dialog.h"
++#include "Emu/RSX/Overlays/overlay_trophy_notification.h"
++
++LOG_CHANNEL(libretro_dialogs, "libretro");
++
++namespace
++{
++	struct null_msg_dialog final : MsgDialogBase
++	{
++		void Create(const std::string&, const std::string&) override {}
++		void Close(bool) override {}
++		void SetMsg(const std::string&) override {}
++		void ProgressBarSetMsg(u32, const std::string&) override {}
++		void ProgressBarReset(u32) override {}
++		void ProgressBarInc(u32, u32) override {}
++		void ProgressBarSetValue(u32, u32) override {}
++		void ProgressBarSetLimit(u32, u32) override {}
++	};
++
++	// SAVEDATA_OP_* values of cellSaveData.cpp, which keeps them to itself.
++	constexpr u32 op_list_save = 2;
++	constexpr u32 op_list_load = 3;
++	constexpr u32 op_list_auto_save = 8;
++	constexpr u32 op_list_auto_load = 9;
++
++	struct overlay_save_dialog final : SaveDialogBase
++	{
++		s32 ShowSaveDataList(const std::string& base_dir, std::vector<SaveDataEntry>& save_entries, s32 focused, u32 op,
++			vm::ptr<CellSaveDataListSet> listSet, bool enable_overlay) override
++		{
++			libretro_dialogs.notice("ShowSaveDataList(save_entries=%d, focused=%d, op=0x%x, listSet=*0x%x, enable_overlay=%d)",
++				save_entries.size(), focused, op, listSet, enable_overlay);
++
++			const bool use_end = sysutil_send_system_cmd(CELL_SYSUTIL_DRAWING_BEGIN, 0) >= 0;
++
++			if (!use_end)
++			{
++				libretro_dialogs.error("ShowSaveDataList(): Not able to notify DRAWING_BEGIN callback because one has already been sent!");
++			}
++
++			s32 result = rsx::overlays::user_interface::selection_code::error;
++
++			if (auto manager = g_fxo->try_get<rsx::overlays::display_manager>())
++			{
++				result = manager->create<rsx::overlays::save_dialog>()->show(base_dir, save_entries, focused, op, listSet, enable_overlay);
++			}
++
++			// Without the list a game could neither save nor load, so the core picks for the
++			// player (WizzardSK/rpcs3-libretro does the same): the first entry of the list the game
++			// asked for - overwriting it when saving, or making a new save when the list is empty
++			// and the game allows one; loading it, or nothing when the list is empty. Nothing is
++			// ever picked for deletion.
++			if (result == rsx::overlays::user_interface::selection_code::error)
++			{
++				const bool saving = op == op_list_save || op == op_list_auto_save;
++				const bool loading = op == op_list_load || op == op_list_auto_load;
++
++				result = -2; // cancel
++
++				if (saving)
++				{
++					if (!save_entries.empty())
++						result = 0;
++					else if (listSet && listSet->newData)
++						result = -1; // new save
++				}
++				else if (loading && !save_entries.empty())
++				{
++					result = 0;
++				}
++
++				libretro_dialogs.warning("ShowSaveDataList: the list could not be shown (%s, %d entries): %s",
++					saving ? "save" : loading ? "load" : "other", save_entries.size(),
++					result == -2 ? "nothing picked" : result == -1 ? "new save" : "the first entry");
++			}
++
++			if (use_end)
++			{
++				sysutil_send_system_cmd(CELL_SYSUTIL_DRAWING_END, 0);
++			}
++
++			return result;
++		}
++	};
++
++	struct overlay_trophy_notification final : TrophyNotificationBase
++	{
++		s32 ShowTrophyNotification(const SceNpTrophyDetails& trophy, const std::vector<uchar>& trophy_icon_buffer) override
++		{
++			if (auto manager = g_fxo->try_get<rsx::overlays::display_manager>())
++			{
++				auto popup = std::make_shared<rsx::overlays::trophy_notification>();
++				return manager->add(popup, false)->show(trophy, trophy_icon_buffer);
++			}
++
++			return 0;
++		}
++	};
++}
++
++void libretro_armsx3_set_dialog_callbacks(emu_callbacks& callbacks)
++{
++	callbacks.get_msg_dialog = []() -> std::shared_ptr<MsgDialogBase> { return std::make_shared<null_msg_dialog>(); };
++	callbacks.get_save_dialog = []() -> std::unique_ptr<SaveDialogBase> { return std::make_unique<overlay_save_dialog>(); };
++	callbacks.get_sendmessage_dialog = []() -> std::shared_ptr<SendMessageDialogBase> { return nullptr; };
++	callbacks.get_recvmessage_dialog = []() -> std::shared_ptr<RecvMessageDialogBase> { return nullptr; };
++	callbacks.get_trophy_notification_dialog = []() -> std::unique_ptr<TrophyNotificationBase> { return std::make_unique<overlay_trophy_notification>(); };
++}
+diff --git a/rpcs3/libretro/libretro_core.cpp b/rpcs3/libretro/libretro_core.cpp
+index c35e6b6..397f781 100644
+--- a/rpcs3/libretro/libretro_core.cpp
++++ b/rpcs3/libretro/libretro_core.cpp
+@@ -1112,6 +1112,8 @@ static void libretro_apply_core_options()
+ 
+ // Forward declarations
+ static void init_emu_callbacks();
++// Omega: libretro_armsx3_dialogs.cpp
++void libretro_armsx3_set_dialog_callbacks(emu_callbacks& callbacks);
+ static void context_reset();
+ static void context_destroy();
+ 
+@@ -2274,11 +2276,23 @@ static bool vk_own_device_possible(std::string& error)
+ }
+ 
+ static bool vk_create_device(struct retro_vulkan_context* context, VkInstance instance, VkPhysicalDevice gpu,
+-    VkSurfaceKHR surface, PFN_vkGetInstanceProcAddr /*get_instance_proc_addr*/,
++    VkSurfaceKHR surface, [[maybe_unused]] PFN_vkGetInstanceProcAddr get_instance_proc_addr,
+     const char** required_device_extensions, unsigned num_required_device_extensions,
+     const char** /*required_device_layers*/, unsigned /*num_required_device_layers*/,
+     const VkPhysicalDeviceFeatures* required_features)
+ {
++#ifdef __ANDROID__
++    // ARMSX3 calls Vulkan through a table of its own (vk_android_loader) rather than libvulkan's
++    // exports. Fill it from the frontend's driver - the one it made this instance on, which may be
++    // a custom one it loaded through adrenotools - before anything here calls Vulkan.
++    if (!vk::android::use_frontend_proc_addr(get_instance_proc_addr, instance))
++    {
++        if (log_cb)
++            log_cb(RETRO_LOG_ERROR, "RPCS3: Vulkan: %s\n", vk::android::last_error());
++        return false;
++    }
++#endif
++
+     vk::instance& inst = vk::libretro::shared_instance();
+     inst.adopt(instance);
+     std::vector<vk::physical_device>& gpus = inst.enumerate_devices();
+@@ -2900,7 +2914,8 @@ bool retro_load_game(const struct retro_game_info* game)
+     // its icons come from install_ui_icons. The software present reads the
+     // picture back before the overlays are drawn on the output, unless it
+     // records with them.
+-    g_cfg.video.ui.render_native_interface.set(true);
++    // ARMSX3 (older upstream) keeps this switch under misc as use_native_interface
++    g_cfg.misc.use_native_interface.set(true);
+     g_cfg.video.record_with_overlays.set(true);
+     g_cfg.misc.show_shader_compilation_hint.set(false);
+     g_cfg.misc.show_ppu_compilation_hint.set(false);
+@@ -3752,6 +3767,9 @@ static void init_emu_callbacks()
+         return std::string(text.begin(), text.end());
+     };
+ 
++    // ARMSX3 asks for these dialogs through callbacks that newer upstream no longer has
++    libretro_armsx3_set_dialog_callbacks(callbacks);
++
+     g_emu_callbacks = std::move(callbacks);
+ }
+ 
+diff --git a/rpcs3/util/logs.cpp b/rpcs3/util/logs.cpp
+index 3b7f008..084118d 100644
+--- a/rpcs3/util/logs.cpp
++++ b/rpcs3/util/logs.cpp
+@@ -353,6 +353,26 @@ void logs::listener::add(logs::listener* _new)
+ 	}
+ }
+ 
++void logs::listener::remove(logs::listener* old)
++{
++	listener* lis = get_logger();
++
++	std::lock_guard lock(g_mutex);
++
++	// Unlink it from the list add() built
++	while (listener* next = lis->m_next)
++	{
++		if (next == old)
++		{
++			lis->m_next.release(next->m_next.load());
++			next->m_next.release(nullptr);
++			return;
++		}
++
++		lis = next;
++	}
++}
++
+ void logs::listener::broadcast(const logs::stored_message& msg) const
+ {
+ 	for (auto lis = m_next.load(); lis; lis = lis->m_next)
+@@ -410,29 +430,13 @@ void logs::message::broadcast(const char* fmt, const fmt_type_info* sup, ...) co
+ 	// Notify start operation
+ 	g_tls_log_control(fmt, 0);
+ 
+-	// Get text, extract va_args
+-	// exit() destroys the thread_local objects of the exiting thread before it runs static
+-	// destructors (macOS dyld and glibc both do this), and static destructors may still log
+-	// (e.g. sdl_instance). Fall back to local buffers once the thread_local ones are gone.
+-	thread_local bool tls_destroyed = false;
+-
+-	struct tls_buffers
+-	{
+-		std::string text;
+-		std::vector<u64> args;
+-
+-		~tls_buffers()
+-		{
+-			tls_destroyed = true;
+-		}
+-	};
+-
+-	thread_local tls_buffers tls;
+-	std::string local_text;
+-	std::vector<u64> local_args;
+-
+-	std::string& text = tls_destroyed ? local_text : tls.text;
+-	std::vector<u64>& args = tls_destroyed ? local_args : tls.args;
++	// Get text, extract va_args. Plain locals, not thread_local: a
++	// thread_local with a destructor ties the library to the thread until
++	// it ends, and the libretro frontend's main thread logs here too and
++	// never ends, so the core was never unloaded and the next content ran
++	// on its old state
++	std::string text;
++	std::vector<u64> args;
+ 
+ 	static constexpr fmt_type_info empty_sup{};
+ 
+@@ -660,7 +664,15 @@ bool logs::file_writer::flush(u64 bufv)
+ 				m_zs.avail_out = sizeof(m_zout);
+ 				m_zs.next_out  = m_zout;
+ 
+-				if (deflate(&m_zs, Z_NO_FLUSH) == Z_STREAM_ERROR || m_fout2.write(m_zout, sizeof(m_zout) - m_zs.avail_out) != sizeof(m_zout) - m_zs.avail_out)
++#ifdef LIBRETRO_CORE
++				// Every write complete in the file: testers send the .gz, and
++				// after a crash or a kill the last block, with whatever went
++				// wrong in it, was otherwise never written out
++				constexpr int flush_mode = Z_SYNC_FLUSH;
++#else
++				constexpr int flush_mode = Z_NO_FLUSH;
++#endif
++				if (deflate(&m_zs, flush_mode) == Z_STREAM_ERROR || m_fout2.write(m_zout, sizeof(m_zout) - m_zs.avail_out) != sizeof(m_zout) - m_zs.avail_out)
+ 				{
+ 					deflateEnd(&m_zs);
+ 					m_fout2.close();
+diff --git a/rpcs3/util/logs.hpp b/rpcs3/util/logs.hpp
+index 459e35f..f22b65a 100644
+--- a/rpcs3/util/logs.hpp
++++ b/rpcs3/util/logs.hpp
+@@ -92,6 +92,10 @@ namespace logs
+ 		// Add new listener
+ 		static void add(listener*);
+ 
++		// Remove a listener added with add(). The caller must make sure nothing
++		// is logging at the time (a libretro core tearing its logging down).
++		static void remove(listener*);
++
+ 		// Special purpose
+ 		void broadcast(const stored_message&) const;
+ 
+diff --git a/rpcs3/util/media_utils.cpp b/rpcs3/util/media_utils.cpp
+index 8f3ef9d..e9826c6 100644
+--- a/rpcs3/util/media_utils.cpp
++++ b/rpcs3/util/media_utils.cpp
+@@ -349,6 +349,47 @@ namespace utils
+ 		return ch_layout_buf.data();
+ 	}
+ 
++#if LIBAVCODEC_VERSION_INT < AV_VERSION_INT(61, 13, 100)
++	// ffmpeg 7.1 replaced AVCodec::sample_fmts, ::supported_samplerates and
++	// ::ch_layouts with avcodec_get_supported_config, which the code below
++	// uses. The prebuilt ffmpeg the Android core is built with predates it, so
++	// there the same call reads the old fields. Only what this file asks for.
++	enum class AVCodecConfig
++	{
++		AV_CODEC_CONFIG_SAMPLE_RATE,
++		AV_CODEC_CONFIG_SAMPLE_FORMAT,
++		AV_CODEC_CONFIG_CHANNEL_LAYOUT,
++	};
++
++	static int avcodec_get_supported_config(const AVCodecContext*, const AVCodec* codec, AVCodecConfig config, unsigned, const void** out_configs, int* out_num_configs)
++	{
++		const auto count = [](const auto* values, auto&& is_end)
++		{
++			int num = 0;
++			while (values && !is_end(values[num])) num++;
++			return num;
++		};
++
++		switch (config)
++		{
++		case AVCodecConfig::AV_CODEC_CONFIG_SAMPLE_RATE:
++			*out_configs = codec->supported_samplerates;
++			*out_num_configs = count(codec->supported_samplerates, [](int v) { return v == 0; });
++			break;
++		case AVCodecConfig::AV_CODEC_CONFIG_SAMPLE_FORMAT:
++			*out_configs = codec->sample_fmts;
++			*out_num_configs = count(codec->sample_fmts, [](AVSampleFormat v) { return v == AV_SAMPLE_FMT_NONE; });
++			break;
++		case AVCodecConfig::AV_CODEC_CONFIG_CHANNEL_LAYOUT:
++			*out_configs = codec->ch_layouts;
++			*out_num_configs = count(codec->ch_layouts, [](const AVChannelLayout& v) { return v.nb_channels == 0; });
++			break;
++		}
++
++		return 0;
++	}
++#endif
++
+ 	// check that a given sample format is supported by the encoder
+ 	static bool check_sample_fmt(const AVCodec* codec, enum AVSampleFormat sample_fmt)
+ 	{

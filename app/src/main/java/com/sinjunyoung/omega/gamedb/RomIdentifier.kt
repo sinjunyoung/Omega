@@ -15,6 +15,7 @@ import com.sinjunyoung.omega.probe.DiscProbe
 import com.sinjunyoung.omega.probe.NdsBanner
 import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.VitaContent
+import com.sinjunyoung.omega.probe.Ps3
 import com.sinjunyoung.omega.probe.WiiUArchive
 import com.sinjunyoung.omega.probe.WiiUDisc
 import com.sinjunyoung.omega.probe.WiiUMeta
@@ -50,6 +51,22 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                     header = CartridgeHeader(code = disc.serial)
                     embeddedTitle = disc.title
                     disc.icon?.let {
+                        icons.save(rom.key, it)
+                        hasIcon = true
+                    }
+                }
+            } else if (rom.system == GameSystem.PS3) {
+                // By the title ID in PARAM.SFO: a disc image's from PS3_GAME/ (when it can be read without the disc key),
+                // a disc dump's from its PS3_GAME/, an installed game's beside it; the title and ICON0.PNG with it
+                val own = if (Ps3.isGameFile(rom.file)) {
+                    Ps3.read(rom.file)?.let { Triple(it.titleId, it.title, it.icon) }
+                } else {
+                    DiscProbe.probe(rom.file)?.let { Triple(it.serial, it.title, it.icon) }
+                }
+                own?.let { (code, title, icon) ->
+                    header = CartridgeHeader(code = code)
+                    embeddedTitle = title
+                    icon?.let {
                         icons.save(rom.key, it)
                         hasIcon = true
                     }

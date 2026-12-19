@@ -75,6 +75,10 @@ object CoreSettingMappings {
                 mapOf("xenia_user_language" to if (value == "chinese") "TChinese" else value.replaceFirstChar(Char::uppercaseChar))
             },
         ),
+        "armsx3" to mapOf(
+            CoreSetting.Ps3Language to { value: String -> mapOf("rpcs3_language" to value) },
+            CoreSetting.Ps3ConfirmButton to { value: String -> mapOf("rpcs3_enter_button" to value) },
+        ),
         "vita3k" to mapOf(
             CoreSetting.VitaMemoryMapping to { value: String -> mapOf("vita3k_memory_mapping" to value) },
             CoreSetting.VitaHighAccuracy to { value: String -> mapOf("vita3k_high_accuracy" to enabled(value == CoreSetting.ON)) },

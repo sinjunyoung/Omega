@@ -65,6 +65,7 @@ object CoreProfiles {
         "swanstation" to SwanStationProfile,
         "ppsspp" to PpssppProfile,
         "armsx2" to Armsx2Profile,
+        "armsx3" to Armsx3Profile,
         "dolphin-gc" to DolphinProfile,
         "dolphin-wii" to DolphinProfile,
         "mupen64plus-next" to MupenProfile,

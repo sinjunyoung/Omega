@@ -23,6 +23,7 @@ object EsdeSystemNames {
         GameSystem.GENESIS -> "megadrive"
         GameSystem.PS1 -> "psx"
         GameSystem.PS2 -> "ps2"
+        GameSystem.PS3 -> "ps3"
         GameSystem.PSP -> "psp"
         GameSystem.VITA -> "psvita"
         GameSystem.SEGACD -> "megacd"

@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.probe.Ps3
 import com.sinjunyoung.omega.probe.WiiUMeta
 import com.sinjunyoung.omega.probe.WiiUNus
 import com.sinjunyoung.omega.probe.Xbox360
@@ -30,6 +31,8 @@ object FolderGames {
     fun folderGame(children: Array<File>): File? {
         wiiUTitle(children)?.let { return it }
         wiiUNus(children)?.let { return it }
+        // A PS3 disc dump (PS3_DISC.SFB) or installed game (PARAM.SFO beside USRDIR/EBOOT.BIN): its PS3_GAME/ and USRDIR/ are not walked
+        Ps3.folderGame(children)?.let { return it }
         val files = children.filter { it.isFile }
         // An extracted Xbox 360 game: its default.xex, and the folder's other executables and data are not walked
         files.firstOrNull(Xbox360::isDefaultXex)?.let { return it }
@@ -234,6 +237,7 @@ object FolderGames {
         GameSystem.PC98 -> !isSystemFolder(rom.file.parentFile)
         GameSystem.WIIU -> isWiiUTitle(rom) || isWiiUNus(rom)
         GameSystem.XBOX360 -> Xbox360.isDefaultXex(rom.file)
+        GameSystem.PS3 -> Ps3.isGameFile(rom.file)
         else -> false
     }
 

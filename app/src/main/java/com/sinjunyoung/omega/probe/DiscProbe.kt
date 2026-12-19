@@ -87,6 +87,8 @@ object DiscProbe {
         sega(image)?.let { return it }
         pcEngine(image)?.let { return it }
         val iso = Iso9660(image)
+        // A PS3 disc by its PS3_DISC.SFB, before the PlayStation checks below
+        Ps3.fromIso(iso)?.let { return it }
         val system = iso.systemId
         return when {
             system == null -> XboxDisc.read(image)
