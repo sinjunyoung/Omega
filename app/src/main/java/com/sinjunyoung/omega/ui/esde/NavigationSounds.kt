@@ -52,6 +52,11 @@ object NavigationSounds {
     @Volatile
     private var current: SoundSet? = null
 
+    /** The theme file for each sound, or null for ES-DE's own; null [theme] means the theme has no `all` view anywhere. */
+    fun themePaths(theme: ThemeData?): List<String?> = NavSound.entries.map { sound ->
+        theme?.element("all", "sound_${sound.file}", "sound")?.path("path")?.takeIf { !it.startsWith(":") && File(it).isFile }
+    }
+
     /** Keeps two loads from making the same set at once; [play] doesn't take it. */
     private val loading = Any()
 
@@ -59,7 +64,7 @@ object NavigationSounds {
      * Loads the set unless it's the one already loaded; reads files, so call it off the main thread. [volume] above 100
      * plays louder copies of the files (see [WavGain]).
      */
-    fun load(context: Context, paths: List<String?>, volume: Int = 100) = synchronized(loading) {
+    fun load(context: Context, paths: List<String?>, volume: Int = 100): Unit = synchronized(loading) {
         val app = context.applicationContext
         val keys = NavSound.entries.mapIndexed { index, sound -> (paths.getOrNull(index) ?: ":${sound.file}") + "@$volume" }
         if (keys == current?.keys) {
@@ -95,7 +100,9 @@ object NavigationSounds {
         }
         val previous = current
         current = set
-        previous?.let { synchronized(it) { it.pool.release() } }
+        if (previous != null) {
+            synchronized(previous) { previous.pool.release() }
+        }
     }
 
     /** Sound::play; [skipIfPlaying] is the textlist's held-key case, where a sound still playing isn't started over. */
