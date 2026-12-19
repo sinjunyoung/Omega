@@ -10,7 +10,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.zip.ZipInputStream
 import kotlin.coroutines.coroutineContext
@@ -246,29 +248,41 @@ class ThemeDownloader(private val root: File) {
         val totalBytes = listed.sumOf { it.size.coerceAtLeast(0L) }
         val fileCount = listed.size
         destination.mkdirs()
-        val canonical = destination.canonicalFile
         var files = 0
         var written = 0L
+        // Folders made so far: mkdirs asks the storage about every parent each time, and on /Omega each ask goes
+        // through FUSE.
+        val folders = HashSet<String>()
         report.send(ThemeProgress(ThemeStep.EXTRACT, 0, totalBytes, 0, fileCount), force = true)
         val buffer = ByteArray(COPY_BUFFER)
         ZipInputStream(archive.inputStream().buffered(COPY_BUFFER)).use { zip ->
             while (true) {
                 coroutineContext.ensureActive()
                 val entry = zip.nextEntry ?: break
-                val path = entry.name.replace('\\', '/').substringAfter('/', "")
+                val path = entry.name.replace('\\', '/').substringAfter('/', "").trimEnd('/')
                 if (path.isEmpty()) {
                     continue
                 }
-                val target = File(canonical, path).canonicalFile
-                if (!target.path.startsWith(canonical.path + File.separator)) {
+                // Checked on the name rather than with canonicalFile, which looks up every folder of the path on the
+                // storage for every file.
+                val parts = path.split('/')
+                if (parts.any { it.isEmpty() || it == "." || it == ".." }) {
                     throw IOException("Invalid entry ${entry.name}")
                 }
+                val target = File(destination, path)
                 if (entry.isDirectory) {
-                    target.mkdirs()
+                    if (folders.add(path)) {
+                        target.mkdirs()
+                    }
                     continue
                 }
-                target.parentFile?.mkdirs()
-                target.outputStream().use { output ->
+                val parent = path.substringBeforeLast('/', "")
+                if (parent.isNotEmpty() && folders.add(parent)) {
+                    target.parentFile?.mkdirs()
+                }
+                // ZipInputStream inflates 512 bytes of the archive at a time, so each read gives about that much:
+                // written straight out, that is a write per 512 bytes, each a round trip through FUSE on /Omega.
+                BufferedOutputStream(FileOutputStream(target), WRITE_BUFFER).use { output ->
                     while (true) {
                         val read = zip.read(buffer)
                         if (read < 0) {
@@ -310,6 +324,7 @@ class ThemeDownloader(private val root: File) {
         const val LIST_URL = "https://gitlab.com/es-de/themes/themes-list.git"
         const val TAG = "OmegaTheme"
         const val COPY_BUFFER = 256 * 1024
+        const val WRITE_BUFFER = 1024 * 1024
 
         fun ms(from: Long, to: Long): Long = (to - from) / 1_000_000L
 
