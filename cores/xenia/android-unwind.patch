@@ -1,0 +1,18 @@
+diff --git a/src/xenia/cpu/backend/a64/a64_code_cache_posix.cc b/src/xenia/cpu/backend/a64/a64_code_cache_posix.cc
+index a79e296..b21693a 100644
+--- a/src/xenia/cpu/backend/a64/a64_code_cache_posix.cc
++++ b/src/xenia/cpu/backend/a64/a64_code_cache_posix.cc
+@@ -167,8 +167,12 @@ void PosixA64CodeCache::PlaceCode(uint32_t guest_address, void* machine_code,
+   uint8_t* unwind_execute_address = unwind_reservation.entry_address -
+                                     generated_code_write_base_ +
+                                     generated_code_execute_base_;
+-#if XE_PLATFORM_MAC
++#if XE_PLATFORM_MAC || XE_PLATFORM_ANDROID
+   // Walk [CIE | FDE | terminator] and register each FDE individually.
++  // Omega: the NDK's unwinder is LLVM libunwind, as on Apple: handed the
++  // whole section it takes the CIE for a bad FDE and registers nothing, and a
++  // FiberReentryException (KeSetCurrentStackPointers) cannot unwind through
++  // the JIT code and aborts.
+   const uint8_t* p = unwind_reservation.entry_address;
+   uint8_t* p_execute = unwind_execute_address;
+   while (true) {

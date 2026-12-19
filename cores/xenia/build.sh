@@ -28,6 +28,7 @@ git -C "$source_dir" checkout -q --force FETCH_HEAD
 git -C "$source_dir" apply "$here/content-in-save-dir.patch"
 git -C "$source_dir" apply "$here/config-folder.patch"
 git -C "$source_dir" apply "$here/android-init.patch"
+git -C "$source_dir" apply "$here/android-unwind.patch"
 # Every submodule but the ones only other platforms use (as the core's own Android build does)
 submodules="$(grep -oP '(?<=path = )(?!third_party\/(mesa|MoltenVK|SPIRV-Cross|DirectX-Headers|DirectXShaderCompiler|libusb)).+' "$source_dir/.gitmodules")"
 for attempt in 1 2 3; do
