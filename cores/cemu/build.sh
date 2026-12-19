@@ -22,6 +22,7 @@ fi
 git -C "$source_dir" fetch -q --depth 1 origin "$commit"
 git -C "$source_dir" checkout -q --force FETCH_HEAD
 git -C "$source_dir" apply "$here/static-data-mutex.patch"
+git -C "$source_dir" apply "$here/keep-state-on-deinit.patch"
 # vcpkg needs its history for the builtin baseline, the rest can be shallow.
 git -C "$source_dir" submodule update -q --init --recursive --depth 1 \
     dependencies/ZArchive dependencies/Vulkan-Headers dependencies/imgui \

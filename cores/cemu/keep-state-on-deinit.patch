@@ -1,0 +1,37 @@
+diff --git a/src/libretro/CemuLibretro.cpp b/src/libretro/CemuLibretro.cpp
+index 4e6853a..0b53649 100644
+--- a/src/libretro/CemuLibretro.cpp
++++ b/src/libretro/CemuLibretro.cpp
+@@ -6742,18 +6742,20 @@ RETRO_API void retro_deinit()
+ 	if (s_cafe_system_initialized)
+ 		PPCTimer_waitForInit();
+ 
+-	// What would otherwise keep this library loaded, or point into it once it
+-	// is gone. OpenSSL is built with no-pinshared (the overlay port), so it
+-	// no longer pins the library, and its cleanup runs here instead of at
+-	// process exit, when the code would not be there any more. The crash
+-	// handlers go back to the frontend's.
+-	if (libretro_openssl_is_built_in())
+-		OPENSSL_cleanup();
+-	// The Wii U's address space is reserved once for every title this library
+-	// runs, and what stays mapped in it between titles would outlive the
+-	// library. With a GPU device still alive, something may still use it.
+-	if (!s_emu_initialized && !s_gpu_context_created)
+-		memory_release();
++	// Neither OpenSSL nor the Wii U's address space is taken down here. Omega
++	// opens the core with RTLD_NODELETE, so the library - and the run-once
++	// state in it - outlives this deinit, and the next content in the same
++	// process (a reset, a settings change that relaunches, another Wii U title)
++	// starts from it:
++	// - memory_init is only ever called from CafeSystem::Initialize, which runs
++	//   once per process. With the reservation released here, the IOSU area was
++	//   gone the next time round: RestartDeprecatedIOSUServices ->
++	//   fsa::Initialize -> CafeStaticData::Allocate failed
++	//   cemu_assert(mmuRange_IOSU_AREA.isMapped()), a SIGTRAP.
++	// - OPENSSL_cleanup cannot be undone: OpenSSL refuses to initialise again
++	//   in the same process. Its atexit cleanup runs at process exit instead,
++	//   with this library still there.
++	// The crash handlers still go back to the frontend's.
+ 	ExceptionHandler_Shutdown();
+ 
+ 	s_initialized = false;
