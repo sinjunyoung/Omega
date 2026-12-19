@@ -39,6 +39,7 @@ SYSTEMS = {
     "WII": ("Nintendo - Wii", "Nintendo_-_Wii"),
     "WIIU": ("Nintendo - Wii U", "Nintendo_-_Wii_U"),
     "XBOX": ("Microsoft - Xbox", "Microsoft_-_Xbox"),
+    "XBOX360": ("Microsoft - Xbox 360", "Microsoft_-_Xbox_360"),
     "VITA": ("Sony - PlayStation Vita", "Sony_-_PlayStation_Vita"),
     "MSX": ("Microsoft - MSX", "Microsoft_-_MSX"),
     "WS": ("Bandai - WonderSwan", "Bandai_-_WonderSwan"),
@@ -51,7 +52,7 @@ SYSTEMS = {
     "GG": ("Sega - Game Gear", "Sega_-_Game_Gear"),
 }
 # Systems whose games come from more than one dat; Omega's MSX holds MSX and MSX2 games because a ROM does not say which it needs.
-EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nintendo - Wii U (Digital)", "Nintendo_-_Wii_U")]}
+EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nintendo - Wii U (Digital)", "Nintendo_-_Wii_U")], "XBOX360": [("Microsoft - Xbox 360 (Digital)", "Microsoft_-_Xbox_360")]}
 # Wii U games are looked up by the four-character product code (ALZP of WUP-P-ALZP), which the disc header and
 # meta.xml both carry; GameTDB's six-character IDs add the maker code (ALZP01), which neither does on its own.
 SERIAL_LENGTH = {"WIIU": 4}
@@ -401,6 +402,37 @@ def load_wiiutdb(source, builder):
             builder.add_name("WIIU", name, game_id)
 
 
+# x360db rows that are not games: videos, avatar items, marketplace entries
+X360DB_NOT_GAMES = {
+    "xbox live marketplace", "independent & music videos", "music and short videos", "avatar", "tv shows",
+    "behind the scenes", "more entertainment", "gaming community videos", "music videos", "movie trailers",
+    "movie trailers and short films", "game tips and support videos", "animation and machinima",
+}
+
+
+def x360db_rows(source):
+    path = source / "meta" / "x360db.tsv"
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8") as handle:
+        return list(csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE))
+
+
+def load_x360db(source, builder):
+    """Xbox 360 titles x360db has and the Redump and No-Intro dats do not (Japanese discs, Arcade titles), by title ID."""
+    for row in x360db_rows(source):
+        ids = row["ids"].split()
+        genres = {genre.strip().lower() for genre in row["genres"].split(";") if genre.strip()}
+        if not ids or not row["name"] or (genres and genres <= X360DB_NOT_GAMES):
+            continue
+        if any((("XBOX360", system_id("XBOX360", value)) in builder.by_id) for value in ids):
+            continue
+        game_id = builder.add_game("XBOX360", row["name"], None)
+        builder.add_name("XBOX360", base_title(row["name"]), game_id)
+        for value in ids:
+            builder.add_id("XBOX360", "id", system_id("XBOX360", value), game_id)
+
+
 def fill_thumbnails(builder):
     best = {}
     for game in builder.games:
@@ -416,7 +448,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "WIIU": "ko_titles_wiiu.tsv", "XBOX": "ko_titles_xbox.tsv", "VITA": "ko_titles_vita.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NGP": "ko_titles_ngp.tsv", "NGPC": "ko_titles_ngp.tsv", "PCE": "ko_titles_pce.tsv", "PCECD": "ko_titles_pce.tsv", "SMS": "ko_titles_sms.tsv", "GG": "ko_titles_gg.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "WIIU": "ko_titles_wiiu.tsv", "XBOX": "ko_titles_xbox.tsv", "XBOX360": "ko_titles_xbox360.tsv", "VITA": "ko_titles_vita.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NGP": "ko_titles_ngp.tsv", "NGPC": "ko_titles_ngp.tsv", "PCE": "ko_titles_pce.tsv", "PCECD": "ko_titles_pce.tsv", "SMS": "ko_titles_sms.tsv", "GG": "ko_titles_gg.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
 
 
 def load_title_file(path):
@@ -762,6 +794,14 @@ def load_meta_launchbox(source, builder, meta):
         apply_meta(builder, meta, game["id"], row["developer"], row["publisher"], row["year"], row["genres"])
 
 
+def load_meta_x360db(source, builder, meta):
+    for row in x360db_rows(source):
+        for value in row["ids"].split():
+            game_id = builder.by_id.get(("XBOX360", system_id("XBOX360", value)))
+            if game_id:
+                apply_meta(builder, meta, game_id, row["developer"], row["publisher"], row["year"], row["genres"])
+
+
 def fill_meta_from_siblings(builder):
     best = {}
     for game in sorted(builder.games, key=lambda g: -g["priority"]):
@@ -783,6 +823,7 @@ def load_metadata(source, builder):
     load_meta_korean(source, builder, meta)
     load_meta_libretro(source, builder, meta)
     load_meta_arcade(source, builder, meta)
+    load_meta_x360db(source, builder, meta)
     load_meta_launchbox(source, builder, meta)
     fill_meta_from_siblings(builder)
     if meta.unmapped:
@@ -806,6 +847,7 @@ def build(source, output):
     apply_korean_by_name(source, builder)
     load_arcade(source, builder)
     load_naomi(source, builder)
+    load_x360db(source, builder)
     apply_korean_by_name(source, builder)
     fill_thumbnails(builder)
     meta = load_metadata(source, builder)

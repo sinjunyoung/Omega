@@ -5,6 +5,7 @@ term	codes
 3d fighting	FIGHTING
 3d platformer	PLATFORM
 action	ACTION
+action & adventure	ACTION
 action beat'em up	BEAT_EM_UP
 action fighting	ACTION FIGHTING
 action role-playing	ACTION_RPG
@@ -16,8 +17,10 @@ adventure	ADVENTURE
 adventure data	ADVENTURE
 adventure mini games	ADVENTURE PARTY
 adventure simulation	ADVENTURE SIMULATION
+animation and machinima	
 arcade
 arpg	ACTION_RPG
+avatar	
 backgammon	TABLE
 baseball	SPORTS
 basketball	SPORTS
@@ -25,6 +28,7 @@ battle card	TABLE
 beach volleyball	SPORTS
 beat 'em up	BEAT_EM_UP
 beat'em up	BEAT_EM_UP
+behind the scenes	
 bike racing	RACING
 billiards	SPORTS
 blackjack	GAMBLING
@@ -39,11 +43,13 @@ browser
 building	SIMULATION
 business simulation	SIMULATION
 card	TABLE
+card & board	TABLE
 card battle	TABLE
 cards	TABLE
 casino	GAMBLING
 casual game
 chess	TABLE
+classics	
 climbing	SPORTS
 coaching	SPORTS
 colouring book	EDUCATIONAL
@@ -72,6 +78,7 @@ emulator
 entertainment - young children
 exercise	FITNESS
 extreme sports - *	SPORTS
+family	
 fantasy
 fighter	FIGHTING
 fighting	FIGHTING
@@ -87,6 +94,8 @@ football	SPORTS
 fps	FPS
 futuristic racing	RACING
 gambling	GAMBLING
+game tips and support videos	
+gaming community videos	
 go	TABLE
 golf	SPORTS
 gun	GUN
@@ -105,6 +114,7 @@ hunting	SPORTS
 hunting and fishing	SPORTS
 igo	TABLE
 illustration puzzle	PUZZLE
+independent & music videos	
 interactive comic	VISUAL_NOVEL
 interactive fiction	VISUAL_NOVEL
 interactive movie	ADVENTURE
@@ -115,6 +125,7 @@ jrpg	RPG
 karaoke	RHYTHM
 kart racing	RACING
 kendo	SPORTS
+kinect	
 laser disc
 life simulation	SIMULATION
 lightgun shooter	GUN
@@ -130,13 +141,19 @@ miscellaneous
 mmo	
 mmorpg	RPG
 modern day
+more entertainment	
 motocross	SPORTS
 motorcycle racing	RACING
 mountain bike	SPORTS
 mountain biking	SPORTS
+movie trailers	
+movie trailers and short films	
 multimedia
 music	RHYTHM
+music and short videos	
+music videos	
 off-road racing	RACING
+other	
 pachinko	GAMBLING
 party	PARTY
 party game	PARTY
@@ -151,15 +168,18 @@ point-and-click	ADVENTURE
 poker	GAMBLING
 pool	SPORTS
 puzzle	PUZZLE
+puzzle & trivia	PUZZLE
 pétanque	SPORTS
 quiz	QUIZ
 racing	RACING
+racing & flying	RACING
 racing - *	RACING
 rail shooter	GUN
 real-time strategy	STRATEGY
 reversi	TABLE
 rhythm	RHYTHM
 roguelike	ROGUELIKE
+role playing	RPG
 role-playing	RPG
 role-playing (rpg)	RPG
 rpg	RPG
@@ -189,6 +209,7 @@ soccer manager	SPORTS SIMULATION
 software
 sound novel	VISUAL_NOVEL
 sports	SPORTS
+sports & recreation	SPORTS
 sports - *	SPORTS
 sports - compilation	SPORTS COMPILATION
 sports - racing	RACING
@@ -198,6 +219,7 @@ srpg	SRPG
 stealth	ACTION
 stealth action	ACTION
 strategy	STRATEGY
+strategy & simulation	STRATEGY SIMULATION
 strategy breeding constructing	STRATEGY BREEDING SIMULATION
 strategy rpg	SRPG
 sumo	SPORTS
@@ -218,6 +240,8 @@ trivia	QUIZ
 truck racing	RACING
 turn-based strategy	STRATEGY
 tv game show	QUIZ
+tv shows	
+unknown	
 utility
 various
 vehicle simulation	SIMULATION
@@ -229,6 +253,8 @@ volleyball	SPORTS
 wargame	STRATEGY
 watercraft racing	RACING
 wrestling	SPORTS
+xbox 360 exclusives	
+xbox live marketplace	
 교육	EDUCATIONAL
 기타
 대전액션	FIGHTING
