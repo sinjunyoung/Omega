@@ -84,6 +84,40 @@ class Xbox360Test {
         assertFalse(Xbox360.isPackageData(data, setOf("abd")))
     }
 
+    // An XDBF with the default language (XSTC), English and Korean string tables and the title icon, as xdbf_io.h lays it out.
+    private fun xdbf(): ByteArray {
+        fun be16(value: Int) = byteArrayOf((value shr 8).toByte(), value.toByte())
+        fun be32(value: Long) = ByteArray(4) { ((value shr (24 - 8 * it)) and 0xFF).toByte() }
+        fun table(title: String): ByteArray {
+            val text = title.toByteArray(Charsets.UTF_8)
+            return "XSTR".toByteArray() + be32(1) + be32(0) + be16(2) + be16(0x10) + be16(1) + byteArrayOf(0x41) +
+                be16(0x8000) + be16(text.size) + text
+        }
+        val icon = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10, 0)
+        val parts = listOf(
+            Triple(1, 0x58535443L, "XSTC".toByteArray() + be32(1) + be32(4) + be32(1)),
+            Triple(3, 1L, table("Halo 3")),
+            Triple(3, 7L, table("헤일로 3")),
+            Triple(2, 0x8000L, icon),
+        )
+        val entries = ArrayList<Byte>()
+        val data = ArrayList<Byte>()
+        for ((section, id, bytes) in parts) {
+            entries += be16(section).toList() + be32(id shr 32).toList() + be32(id and 0xFFFFFFFFL).toList() + be32(data.size.toLong()).toList() + be32(bytes.size.toLong()).toList()
+            data += bytes.toList()
+        }
+        return "XDBF".toByteArray() + be32(0x10000) + be32(parts.size.toLong()) + be32(parts.size.toLong()) + be32(1) + be32(1) +
+            entries.toByteArray() + be32(data.size.toLong()) + be32(0) + data.toByteArray()
+    }
+
+    @Test
+    fun readsTheTitleAndIconOfAnXdbfKoreanFirst() {
+        val title = XexTitle.xdbf(xdbf())
+        assertEquals("헤일로 3", title?.name)
+        assertEquals(9, title?.icon?.size)
+        assertNull(XexTitle.xdbf(ByteArray(32)))
+    }
+
     @Test
     fun readsAnXgd2Disc() {
         val partition = 0xFD90000L / 2048

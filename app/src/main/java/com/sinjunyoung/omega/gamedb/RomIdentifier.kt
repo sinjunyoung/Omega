@@ -55,12 +55,29 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                     }
                 }
             } else if (rom.system == GameSystem.XBOX360) {
-                // By the title ID: a disc's (an m3u's first) and an extracted game's from default.xex, a package's from
-                // its header with its title and thumbnail (.zar and .xcp archives are found by name)
+                // By the title ID: a disc's (an m3u's first) and an extracted game's from default.xex, with the title and
+                // icon of its XDBF resource; a package's from its header with its title and thumbnail (.zar and .xcp
+                // archives are found by name)
                 val extension = rom.file.extension.lowercase()
                 when {
-                    extension == "iso" || extension == "m3u" -> header = CartridgeHeader(code = DiscProbe.probe(rom.file)?.serial)
-                    Xbox360.isDefaultXex(rom.file) -> header = CartridgeHeader(code = Xbox360.xexTitleId(rom.file))
+                    extension == "iso" || extension == "m3u" -> DiscProbe.probe(rom.file)?.let { disc ->
+                        header = CartridgeHeader(code = disc.serial)
+                        embeddedTitle = disc.title
+                        disc.icon?.let {
+                            icons.save(rom.key, it)
+                            hasIcon = true
+                        }
+                    }
+                    Xbox360.isDefaultXex(rom.file) -> {
+                        header = CartridgeHeader(code = Xbox360.xexTitleId(rom.file))
+                        Xbox360.xexTitle(rom.file)?.let { own ->
+                            embeddedTitle = own.name
+                            own.icon?.let {
+                                icons.save(rom.key, it)
+                                hasIcon = true
+                            }
+                        }
+                    }
                     Xbox360.isPackagePath(rom.file) -> Xbox360.readPackage(rom.file)?.let { content ->
                         header = CartridgeHeader(code = content.titleId)
                         embeddedTitle = content.title

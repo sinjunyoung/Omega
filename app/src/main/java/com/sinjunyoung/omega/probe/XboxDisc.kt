@@ -27,7 +27,8 @@ object XboxDisc {
             // An Xbox 360 disc (XGD2, XGD3) has the same volume, with default.xex
             val executable = findRootFile(image, partition, root, rootSize, Xbox360.DEFAULT_XEX) ?: return null
             val header = readSectors(image, partition + executable, Xbox360.XEX_PROBE_BYTES / SECTOR)
-            return DiscInfo(GameSystem.XBOX360, header?.let(Xbox360::xexTitleId))
+            val title = XexTitle.read { offset, size -> readBytes(image, partition + executable, offset, size) }
+            return DiscInfo(GameSystem.XBOX360, header?.let(Xbox360::xexTitleId), title?.name, title?.icon)
         }
         return null
     }
@@ -75,6 +76,24 @@ object XboxDisc {
             sector.copyInto(result, index * SECTOR)
         }
         return result
+    }
+
+    /** [size] bytes at [offset] of a file that starts at sector [start], or fewer where the image ends. */
+    private fun readBytes(image: DiscImage, start: Long, offset: Long, size: Int): ByteArray? {
+        if (offset < 0 || size < 0) {
+            return null
+        }
+        val result = ByteArray(size)
+        var done = 0
+        while (done < size) {
+            val position = offset + done
+            val sector = image.sector(start + position / SECTOR) ?: break
+            val inSector = (position % SECTOR).toInt()
+            val count = minOf(SECTOR - inSector, size - done)
+            sector.copyInto(result, done, inSector, inSector + count)
+            done += count
+        }
+        return if (done == size) result else result.copyOf(done)
     }
 
     private fun serialOf(titleId: Long): String {

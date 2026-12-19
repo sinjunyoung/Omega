@@ -63,6 +63,9 @@ object Xbox360 {
 
     fun xexTitleId(file: File): String? = runCatching { FileSource(file).use { xexTitleId(it.read(0, XEX_PROBE_BYTES)) } }.getOrNull()
 
+    /** An executable's own title and icon (see [XexTitle]). */
+    fun xexTitle(file: File): XexTitle.Title? = runCatching { FileSource(file).use { source -> XexTitle.read { offset, size -> source.read(offset, size) } } }.getOrNull()
+
     /** A file in a game's extracted folder: its default.xex. */
     fun isDefaultXex(file: File): Boolean = file.name.equals(DEFAULT_XEX, ignoreCase = true)
 
