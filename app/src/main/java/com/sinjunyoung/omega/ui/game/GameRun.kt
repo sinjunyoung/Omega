@@ -28,6 +28,7 @@ import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gpu.GpuDriverSelection
 import com.sinjunyoung.omega.library.FolderGames
+import com.sinjunyoung.omega.library.Ps3AddOns
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomPreparer
 import com.sinjunyoung.omega.platform.CoreProfiles
@@ -37,6 +38,7 @@ import com.sinjunyoung.omega.shader.ShaderLoader
 import com.sinjunyoung.omega.shader.ShaderPack
 import com.sinjunyoung.omega.shader.ShaderSelection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -88,6 +90,13 @@ internal class GameRun(
 
     private val mutableCore = MutableStateFlow<ChosenCore?>(null)
     val core: StateFlow<ChosenCore?> = mutableCore.asStateFlow()
+
+    private var addOnAnswer: CompletableDeferred<Boolean>? = null
+
+    /** The player's answer to [GameUiState.AskAddOns]. */
+    fun answerAddOns(install: Boolean) {
+        addOnAnswer?.complete(install)
+    }
 
     /** The shader shown, its name; set here at the start and by the shader screen after. */
     val shaderName = MutableStateFlow<String?>(null)
@@ -209,6 +218,9 @@ internal class GameRun(
         }
 
         Log.i(TAG, "Core ready: ${descriptor.id}")
+        if (rom.system == GameSystem.PS3) {
+            askAddOns(descriptor)
+        }
         var attached = false
         try {
             move(GameUiState.Loading)
@@ -255,6 +267,24 @@ internal class GameRun(
         }
     }
 
+    /** PS3: updates and DLC beside the game, not installed yet, installed by the core before it boots it if the player says so. */
+    private suspend fun askAddOns(descriptor: CoreDescriptor) {
+        val saves = File(paths.saves, descriptor.saveFolder ?: return)
+        val found = withContext(Dispatchers.IO) { runCatching { Ps3AddOns.find(rom, saves) }.getOrDefault(emptyList()) }
+        if (found.isEmpty()) {
+            return
+        }
+        val answer = CompletableDeferred<Boolean>()
+        addOnAnswer = answer
+        move(GameUiState.AskAddOns(found.map { it.name }))
+        val install = answer.await()
+        addOnAnswer = null
+        Log.i(TAG, "PS3 updates/DLC ${if (install) "to install" else "skipped"}: ${found.joinToString { it.name }}")
+        withContext(Dispatchers.IO) {
+            if (install) Ps3AddOns.requestInstall(saves, found) else Ps3AddOns.skip(saves, found)
+        }
+    }
+
     private suspend fun loadShader() {
         val selections = debugShader?.let { listOf(ShaderSelection(it, emptyMap())) } ?: ShaderChoices(context).selections(rom)
         if (selections.isEmpty()) {
@@ -296,6 +326,7 @@ internal class GameRun(
         val allowed = when (current) {
             GameUiState.Waiting -> true
             is GameUiState.Preparing -> next !is GameUiState.Waiting
+            is GameUiState.AskAddOns -> next is GameUiState.Loading || next is GameUiState.Failed
             GameUiState.Loading -> next is GameUiState.Running || next is GameUiState.Failed
             // A running game ends only by stopping on an error
             is GameUiState.Running -> next is GameUiState.Failed && next.reason == GameFailure.Stopped

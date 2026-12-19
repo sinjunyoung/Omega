@@ -11,6 +11,9 @@ sealed interface GameUiState {
 
     data object Loading : GameUiState
 
+    // A PS3 game's updates and DLC found beside it, not installed yet: install them before it starts?
+    data class AskAddOns(val names: List<String>) : GameUiState
+
     data class Running(val videoInfo: CoreVideoInfo) : GameUiState
 
     data class Failed(val reason: GameFailure, val detail: String?) : GameUiState

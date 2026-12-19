@@ -66,6 +66,21 @@ object Ps3 {
     /** A PS3 game's own PKG: its PARAM.SFO says it is a game (HG), not an update (GD) or DLC (none). */
     fun isGamePkg(file: File): Boolean = pkgFiles(file, withIcon = false)?.first?.get("CATEGORY") == GAME_CATEGORY
 
+    /**
+     * The title ID a PS3 PKG is for, from the content ID in its header (UP0001-NPUB30001_00-...), as RPCS3's installer
+     * names its folder: a game's, and its updates' and DLC's, which have no PARAM.SFO to say so.
+     */
+    fun pkgTitleId(file: File): String? = runCatching {
+        RomFiles.random(file).use { reader ->
+            Pkg.open(reader) ?: return@use null
+            val header = ByteArray(PKG_HEADER)
+            reader.seek(0)
+            reader.readFully(header)
+            val contentId = String(header, 0x30, 48, Charsets.US_ASCII).substringBefore('\u0000')
+            contentId.takeIf { it.length >= 16 && it[6] == '-' }?.substring(7, 16)?.uppercase()
+        }
+    }.getOrNull()
+
     /** The title ID, title and icon of a PS3 game's PKG. */
     fun readPkg(file: File): Info? {
         val (params, icon) = pkgFiles(file, withIcon = true) ?: return null

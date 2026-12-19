@@ -2100,10 +2100,10 @@ index 0000000..02bc925
 +	callbacks.get_trophy_notification_dialog = []() -> std::unique_ptr<TrophyNotificationBase> { return std::make_unique<overlay_trophy_notification>(); };
 +}
 diff --git a/rpcs3/libretro/libretro_core.cpp b/rpcs3/libretro/libretro_core.cpp
-index c35e6b6..73633d4 100644
+index c35e6b6..84a46f5 100644
 --- a/rpcs3/libretro/libretro_core.cpp
 +++ b/rpcs3/libretro/libretro_core.cpp
-@@ -420,6 +420,34 @@ static void install_rap_files(const std::string& pkg_path)
+@@ -420,6 +420,84 @@ static void install_rap_files(const std::string& pkg_path)
      }
  }
  
@@ -2135,10 +2135,60 @@ index c35e6b6..73633d4 100644
 +    return fs::is_file(eboot) ? eboot : std::string();
 +}
 +
++static bool install_pkg_file(const std::string& pkg_path, std::string& eboot_path);
++static std::string_view path_leaf(std::string_view path);
++
++// Omega: the updates and DLC the player chose to install before the game boots,
++// listed by the app in omega_install.txt in the save folder (Ps3AddOns), after
++// a PKG game's own install. Each one installed goes into omega_installed.txt as
++// "<file name>|<size>", which the app reads so as not to ask again.
++static void install_requested_pkgs()
++{
++    if (save_dir.empty())
++        return;
++
++    const std::string list_path = save_dir + "/omega_install.txt";
++    fs::file list(list_path);
++    if (!list)
++        return;
++    const std::string text = list.to_string();
++    list.close();
++    fs::remove_file(list_path);
++
++    for (const std::string& line : fmt::split(text, {"\n", "\r"}))
++    {
++        const std::string pkg_path = fmt::trim(line);
++        if (pkg_path.empty())
++            continue;
++
++        fs::stat_t info{};
++        if (!fs::get_stat(pkg_path, info) || info.is_directory)
++        {
++            if (log_cb)
++                log_cb(RETRO_LOG_WARN, "RPCS3: %s to install is not there\n", pkg_path.c_str());
++            continue;
++        }
++
++        std::string eboot;
++        if (!install_pkg_file(pkg_path, eboot))
++        {
++            if (log_cb)
++                log_cb(RETRO_LOG_ERROR, "RPCS3: installing %s failed\n", pkg_path.c_str());
++            continue;
++        }
++
++        if (log_cb)
++            log_cb(RETRO_LOG_INFO, "RPCS3: installed %s\n", pkg_path.c_str());
++        fs::file installed(save_dir + "/omega_installed.txt", fs::write + fs::create + fs::append);
++        if (installed)
++            installed.write(fmt::format("%s|%u\n", std::string(path_leaf(pkg_path)), info.size));
++    }
++}
++
  // Installs the PKG; true when it went in. eboot_path is its EBOOT.BIN, empty
  // for content with none (DLC, an update without a game).
  static bool install_pkg_file(const std::string& pkg_path, std::string& eboot_path)
-@@ -1112,6 +1140,8 @@ static void libretro_apply_core_options()
+@@ -1112,6 +1190,8 @@ static void libretro_apply_core_options()
  
  // Forward declarations
  static void init_emu_callbacks();
@@ -2147,7 +2197,7 @@ index c35e6b6..73633d4 100644
  static void context_reset();
  static void context_destroy();
  
-@@ -1902,7 +1932,31 @@ void retro_init(void)
+@@ -1902,7 +1982,31 @@ void retro_init(void)
      // Ensure RPCS3 can reload the correct EmulatorDir inside Emu.Init()/BootGame.
      // Emu.Init() resets g_cfg_vfs and then loads vfs.yml from fs::get_config_dir(true).
      // If vfs.yml is missing, RPCS3 falls back to RetroArch root, which breaks /dev_flash.
@@ -2180,7 +2230,7 @@ index c35e6b6..73633d4 100644
      {
          g_cfg_vfs.save();
      }
-@@ -2274,11 +2328,23 @@ static bool vk_own_device_possible(std::string& error)
+@@ -2274,11 +2378,23 @@ static bool vk_own_device_possible(std::string& error)
  }
  
  static bool vk_create_device(struct retro_vulkan_context* context, VkInstance instance, VkPhysicalDevice gpu,
@@ -2205,7 +2255,7 @@ index c35e6b6..73633d4 100644
      vk::instance& inst = vk::libretro::shared_instance();
      inst.adopt(instance);
      std::vector<vk::physical_device>& gpus = inst.enumerate_devices();
-@@ -2698,28 +2764,38 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -2698,28 +2814,41 @@ bool retro_load_game(const struct retro_game_info* game)
      // game is started afterwards from its PARAM.SFO in dev_hdd0/game/ (NNshi:
      // a game booted right after its install looked like a hang while its
      // modules compiled).
@@ -2236,6 +2286,9 @@ index c35e6b6..73633d4 100644
 +            install_rap_files(game_path);
 +        }
 +
++        // The updates and DLC the player chose to install, over the game once it is there
++        install_requested_pkgs();
++
 +        if (installed_eboot.empty())
 +        {
 +            const std::string message = "PKG installed (no game in it - DLC or an update)";
@@ -2257,7 +2310,15 @@ index c35e6b6..73633d4 100644
      }
      // A disc image. The ISO reader serves the volume inside it as an fs::
      // virtual device, so the boot path is taken from there and everything
-@@ -2900,7 +2976,8 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -2728,6 +2857,7 @@ bool retro_load_game(const struct retro_game_info* game)
+     // is missing.
+     else if (is_iso_file(game_path))
+     {
++        install_requested_pkgs();
+         load_iso(game_path);
+         s_iso_path = game_path;
+ 
+@@ -2900,7 +3030,8 @@ bool retro_load_game(const struct retro_game_info* game)
      // its icons come from install_ui_icons. The software present reads the
      // picture back before the overlays are drawn on the output, unless it
      // records with them.
@@ -2267,7 +2328,7 @@ index c35e6b6..73633d4 100644
      g_cfg.video.record_with_overlays.set(true);
      g_cfg.misc.show_shader_compilation_hint.set(false);
      g_cfg.misc.show_ppu_compilation_hint.set(false);
-@@ -3752,6 +3829,9 @@ static void init_emu_callbacks()
+@@ -3752,6 +3883,9 @@ static void init_emu_callbacks()
          return std::string(text.begin(), text.end());
      };
  

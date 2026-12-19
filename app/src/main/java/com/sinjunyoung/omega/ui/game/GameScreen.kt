@@ -21,9 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -441,6 +446,20 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                 current.progress,
             )
             GameUiState.Loading -> CenterStatus(stringResource(if (mode == LaunchMode.First) R.string.game_loading else R.string.game_restarting), null)
+            is GameUiState.AskAddOns -> AlertDialog(
+                onDismissRequest = {},
+                title = { Text(stringResource(R.string.game_ps3_addons_title)) },
+                text = {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Text(stringResource(R.string.game_ps3_addons_message, current.names.size))
+                        for (name in current.names) {
+                            Text(name, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { gameRun.answerAddOns(true) }) { Text(stringResource(R.string.game_ps3_addons_install)) } },
+                dismissButton = { TextButton(onClick = { gameRun.answerAddOns(false) }) { Text(stringResource(R.string.game_ps3_addons_skip)) } },
+            )
             is GameUiState.Failed -> FailureView(current, onExit)
             is GameUiState.Running -> {
                 var touches by remember { mutableIntStateOf(0) }

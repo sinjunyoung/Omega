@@ -161,6 +161,10 @@
     <string name="game_renderer_vulkan">Vulkan (빠름)</string>
     <string name="game_rgss_compressed">압축된 zip이라 성능 저하가 있습니다. 무압축(저장)으로 다시 묶으면 빨라집니다.</string>
     <string name="game_vita_compressed">압축된 zip이라 로딩이 느립니다. 무압축(저장)으로 다시 묶으면 빨라집니다.</string>
+    <string name="game_ps3_addons_title">업데이트·DLC</string>
+    <string name="game_ps3_addons_message">이 게임의 업데이트·DLC %1$d개를 찾았습니다. 시작하기 전에 설치할까요?</string>
+    <string name="game_ps3_addons_install">설치</string>
+    <string name="game_ps3_addons_skip">건너뛰기</string>
     <string name="game_screenshot_failed">스크린샷을 저장하지 못했습니다.</string>
     <string name="game_screenshot_saved">스크린샷을 저장했습니다.</string>
     <string name="game_speed_max">최대</string>

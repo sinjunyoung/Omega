@@ -160,6 +160,15 @@ class Ps3Test {
     }
 
     @Test
+    fun updateAndDlcAreMatchedByTheTitleIdOfTheirContentId() {
+        val update = pkg(mapOf("PARAM.SFO" to sfo(game + ("CATEGORY" to "GD"))))
+        val dlc = pkg(mapOf("USRDIR/DLC.EDAT" to ByteArray(64)))
+        assertEquals("NPUB30001", Ps3.pkgTitleId(update))
+        assertEquals("NPUB30001", Ps3.pkgTitleId(dlc))
+        assertNull(Ps3.pkgTitleId(pkg(mapOf("PARAM.SFO" to sfo(game)), platform = 2)))
+    }
+
+    @Test
     fun vitaPkgIsNotAPs3One() {
         val file = pkg(mapOf("PARAM.SFO" to sfo(game)), platform = 2)
         assertEquals(false, Ps3.isGamePkg(file))

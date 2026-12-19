@@ -161,6 +161,10 @@
     <string name="game_renderer_vulkan">Vulkan</string>
     <string name="game_rgss_compressed">This zip is compressed, so the game may run slowly. Repack it uncompressed (store) for full speed.</string>
     <string name="game_vita_compressed">This zip is compressed, so loading is slow. Repack it uncompressed (store) for full speed.</string>
+    <string name="game_ps3_addons_title">Updates and DLC</string>
+    <string name="game_ps3_addons_message">Found %1$d update or DLC package(s) for this game. Install them before it starts?</string>
+    <string name="game_ps3_addons_install">Install</string>
+    <string name="game_ps3_addons_skip">Skip</string>
     <string name="game_screenshot_failed">Could not save the screenshot.</string>
     <string name="game_screenshot_saved">Screenshot saved.</string>
     <string name="game_speed_max">Max</string>
