@@ -23,14 +23,46 @@ import java.io.File
  *
  * Writes are kept in memory until [save], which writes them all in one transaction: one write per game on shared storage
  * would make a scan of thousands of new games crawl. [get] sees them before they are saved.
+ *
+ * One object for the app whose connection follows the data folder: the scan, the scraper and the home screen keep the
+ * object they got, and when the folder changes (the user data moved to /Omega) the next call uses the file there. The
+ * old connection is closed only after its unsaved writes are written, and never under a call still using it.
  */
-class RomMetadataStore private constructor(val file: File) {
-    private val db: SQLiteDatabase = SQLiteDatabase.openOrCreateDatabase(file, null)
+class RomMetadataStore private constructor() {
+    /** The file the next connection opens; changed by [Companion.get] and [Companion.moving]. */
+    private var target: File? = null
+
+    /** The old library.json carried over when the connection opens, for the app's own storage. */
+    private var legacy: File? = null
+
+    private var connection: SQLiteDatabase? = null
+
+    /** Held by [Companion.moving] while the data folder is moved: the file must not be open, nor opened at the old place. */
+    private var moving = false
 
     /** Written by [put], not yet saved; a null value is a row to delete. */
     private val pending = HashMap<String, Row?>()
 
-    init {
+    /** The open connection, opened at [target] the first time it is needed; callers hold this object's lock. */
+    private val db: SQLiteDatabase
+        get() {
+            connection?.let { return it }
+            check(!moving) { "library.db is being moved" }
+            val file = checkNotNull(target)
+            file.parentFile?.mkdirs()
+            val opened = SQLiteDatabase.openOrCreateDatabase(file, null)
+            try {
+                createTables(opened)
+            } catch (e: Exception) {
+                opened.close()
+                throw e
+            }
+            connection = opened
+            legacy?.let { importJson(it) }
+            return opened
+        }
+
+    private fun createTables(db: SQLiteDatabase) {
         val version = db.version
         if (version < 1) {
             db.execSQL(
@@ -223,9 +255,19 @@ class RomMetadataStore private constructor(val file: File) {
 
     private fun Cursor.getStringOrNull(index: Int): String? = if (isNull(index)) null else getString(index).takeIf { it.isNotEmpty() }
 
-    @Synchronized
-    private fun close() {
-        db.close()
+    /**
+     * Writes what is unsaved to the open file and closes it; the next call opens [target]. A save that fails keeps the
+     * writes in memory for the next file rather than losing them with the connection.
+     */
+    private fun closeConnection() {
+        val open = connection ?: return
+        try {
+            save()
+        } catch (e: Exception) {
+            Log.w(TAG, "unsaved scan results not written to ${target?.path}; kept for the next file", e)
+        }
+        connection = null
+        open.close()
     }
 
     /** The saved rows with the unsaved writes over them. */
@@ -443,22 +485,35 @@ class RomMetadataStore private constructor(val file: File) {
             "icon", "folder_titles", "game_id", "name", "title", "title_ko", "region", "thumb",
         )
 
-        @Volatile
-        private var instance: RomMetadataStore? = null
+        private val instance = RomMetadataStore()
 
         /**
-         * One connection for the app: the scan and the thumbnail worker use the same file. Another data folder (the user data
-         * moved to /Omega) opens the file there instead.
+         * The one store, its connection on the file in [paths]' data folder: a call after the data folder changed (the user
+         * data moved to /Omega) closes the old connection, its unsaved writes saved, and opens the file there.
          */
-        fun get(paths: AppPaths): RomMetadataStore = synchronized(this) {
-            val file = File(paths.data, FILE)
-            instance?.takeIf { it.file == file } ?: run {
-                instance?.close()
-                paths.data.mkdirs()
-                RomMetadataStore(file).also {
-                    it.importJson(File(paths.root, LEGACY_FILE))
-                    instance = it
+        fun get(paths: AppPaths): RomMetadataStore = instance.apply {
+            synchronized(this) {
+                val file = File(paths.data, FILE)
+                legacy = File(paths.root, LEGACY_FILE)
+                if (file != target && !moving) {
+                    closeConnection()
+                    target = file
                 }
+            }
+        }
+
+        /**
+         * Runs [block] (the move of the data folder) with library.db closed, its unsaved writes saved first: a call meanwhile
+         * waits, and the first call after opens the file in [data], the folder it was moved to.
+         */
+        fun <T> moving(data: File, block: () -> T): T = synchronized(instance) {
+            instance.closeConnection()
+            instance.moving = true
+            try {
+                block()
+            } finally {
+                instance.moving = false
+                instance.target = File(data, FILE)
             }
         }
     }

@@ -73,6 +73,9 @@ interface EmulatorCore {
 
     fun audioSeconds(): Double
 
+    /** The frames a second the game runs at now; it can differ from [videoInfo]'s, read at the load. */
+    fun frameRate(): Double
+
     fun gameFrames(): Long
 
     fun redraw()

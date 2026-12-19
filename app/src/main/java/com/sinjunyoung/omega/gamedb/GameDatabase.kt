@@ -27,14 +27,16 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         if (name.isEmpty()) {
             return null
         }
-        database.rawQuery(
-            "SELECT kind FROM game_ids WHERE system = ? AND ((kind = 'id' AND value = ?) OR (kind = 'bios' AND value = ?)) LIMIT 1",
-            arrayOf(GameSystem.ARCADE.name, name.uppercase(), name.lowercase()),
-        ).use { cursor ->
-            if (!cursor.moveToFirst()) {
-                return null
+        read { db ->
+            db.rawQuery(
+                "SELECT kind FROM game_ids WHERE system = ? AND ((kind = 'id' AND value = ?) OR (kind = 'bios' AND value = ?)) LIMIT 1",
+                arrayOf(GameSystem.ARCADE.name, name.uppercase(), name.lowercase()),
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) {
+                    return null
+                }
+                return if (cursor.getString(0) == "bios") ArcadeKind.BIOS else ArcadeKind.GAME
             }
-            return if (cursor.getString(0) == "bios") ArcadeKind.BIOS else ArcadeKind.GAME
         }
     }
 
@@ -43,11 +45,13 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         if (name.isEmpty()) {
             return null
         }
-        database.rawQuery(
-            "SELECT system FROM game_ids WHERE system IN (?, ?) AND kind = 'id' AND value = ? LIMIT 1",
-            arrayOf(GameSystem.NAOMI.name, GameSystem.NAOMI2.name, name),
-        ).use { cursor ->
-            return if (cursor.moveToFirst()) GameSystem.entries.firstOrNull { it.name == cursor.getString(0) } else null
+        read { db ->
+            db.rawQuery(
+                "SELECT system FROM game_ids WHERE system IN (?, ?) AND kind = 'id' AND value = ? LIMIT 1",
+                arrayOf(GameSystem.NAOMI.name, GameSystem.NAOMI2.name, name),
+            ).use { cursor ->
+                return if (cursor.moveToFirst()) GameSystem.entries.firstOrNull { it.name == cursor.getString(0) } else null
+            }
         }
     }
 
@@ -56,11 +60,13 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
         if (name.isEmpty()) {
             return null
         }
-        database.rawQuery(
-            "SELECT extra FROM game_ids WHERE system = ? AND kind = 'board' AND value = ? LIMIT 1",
-            arrayOf(GameSystem.ARCADE.name, name),
-        ).use { cursor ->
-            return if (cursor.moveToFirst()) cursor.getString(0) else null
+        read { db ->
+            db.rawQuery(
+                "SELECT extra FROM game_ids WHERE system = ? AND kind = 'board' AND value = ? LIMIT 1",
+                arrayOf(GameSystem.ARCADE.name, name),
+            ).use { cursor ->
+                return if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
         }
     }
 
@@ -100,7 +106,7 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
             "WHERE i.system IN (${systems.joinToString(",") { "?" }}) AND $condition " +
             "ORDER BY $extraOrder (g.region = ?) DESC, g.priority DESC, g.id ASC LIMIT 1"
         val allArgs = systems + args + orderArgs + arrayOf(regionHint ?: "")
-        return database.rawQuery(sql, allArgs).use(::readGame)
+        return read { db -> db.rawQuery(sql, allArgs).use(::readGame) }
     }
 
     private fun readGame(cursor: Cursor): GameInfo? {
@@ -119,34 +125,36 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
     }
 
     fun details(gameId: Long): GameDetails {
-        val id = arrayOf(gameId.toString())
-        val year = database.rawQuery("SELECT year FROM games WHERE id = ?", id).use { cursor ->
-            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getInt(0) else null
-        }
-        val developers = ArrayList<String>()
-        val publishers = ArrayList<String>()
-        database.rawQuery(
-            "SELECT r.code, c.name FROM game_companies gc JOIN company_roles r ON r.id = gc.role_id JOIN companies c ON c.id = gc.company_id " +
-                "WHERE gc.game_id = ? ORDER BY gc.role_id, gc.company_id",
-            id,
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                when (cursor.getString(0)) {
-                    "developer" -> developers += cursor.getString(1)
-                    "publisher" -> publishers += cursor.getString(1)
+        return read { db ->
+            val id = arrayOf(gameId.toString())
+            val year = db.rawQuery("SELECT year FROM games WHERE id = ?", id).use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getInt(0) else null
+            }
+            val developers = ArrayList<String>()
+            val publishers = ArrayList<String>()
+            db.rawQuery(
+                "SELECT r.code, c.name FROM game_companies gc JOIN company_roles r ON r.id = gc.role_id JOIN companies c ON c.id = gc.company_id " +
+                    "WHERE gc.game_id = ? ORDER BY gc.role_id, gc.company_id",
+                id,
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    when (cursor.getString(0)) {
+                        "developer" -> developers += cursor.getString(1)
+                        "publisher" -> publishers += cursor.getString(1)
+                    }
                 }
             }
-        }
-        val genres = ArrayList<String>()
-        database.rawQuery(
-            "SELECT g.name_ko FROM game_genres gg JOIN genres g ON g.id = gg.genre_id WHERE gg.game_id = ? ORDER BY g.sort",
-            id,
-        ).use { cursor ->
-            while (cursor.moveToNext()) {
-                genres += cursor.getString(0)
+            val genres = ArrayList<String>()
+            db.rawQuery(
+                "SELECT g.name_ko FROM game_genres gg JOIN genres g ON g.id = gg.genre_id WHERE gg.game_id = ? ORDER BY g.sort",
+                id,
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    genres += cursor.getString(0)
+                }
             }
+            GameDetails(year, developers, publishers, genres)
         }
-        return GameDetails(year, developers, publishers, genres)
     }
 
     private fun familyOf(system: GameSystem): Array<String> = when (system) {
@@ -157,6 +165,35 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
     }
 
     val isEmpty: Boolean get() = version == EMPTY_VERSION
+
+    /**
+     * Runs [block] on this database while holding it open. An instance replaced by [Companion.install] is closed; whoever
+     * still holds it (a scan that started before the update) reads the installed one instead of failing.
+     */
+    private inline fun <T> read(block: (SQLiteDatabase) -> T): T {
+        val held = acquire()
+        try {
+            return block(held)
+        } finally {
+            held.releaseReference()
+        }
+    }
+
+    private fun acquire(): SQLiteDatabase {
+        var candidate = this
+        while (true) {
+            try {
+                candidate.database.acquireReference()
+                return candidate.database
+            } catch (e: IllegalStateException) {
+                val current = instance
+                if (current == null || current === candidate) {
+                    throw e
+                }
+                candidate = current
+            }
+        }
+    }
 
     companion object {
         const val EMPTY_VERSION = "empty"
@@ -186,7 +223,11 @@ class GameDatabase private constructor(private val database: SQLiteDatabase, val
                 }
                 File(directory, CURRENT).writeText(version)
                 directory.listFiles()?.filter { it.name != target.name && it.name != CURRENT && !it.name.endsWith(".part") }?.forEach { it.delete() }
+                val previous = instance
                 instance = GameDatabase(SQLiteDatabase.openDatabase(target.path, null, SQLiteDatabase.OPEN_READONLY), version)
+                // Closed now (each update left one open before); a read in progress keeps it open until it ends, a later one
+                // on the old instance reads the new one
+                previous?.database?.close()
             }
         }
 

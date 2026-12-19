@@ -19,13 +19,32 @@ bool AudioOutput::start(double sourceSampleRate) {
     std::lock_guard<std::mutex> lock(streamMutex_);
     closeStream();
     paused_ = false;
+    resetRing(sourceSampleRate);
+    return openStream();
+}
+
+void AudioOutput::setSourceRate(double sourceSampleRate) {
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    if (sourceSampleRate <= 0 || sourceSampleRate == sourceRate_ || capacityFrames_ == 0) {
+        return;
+    }
+    LOGI("Audio source rate %.1f -> %.1f Hz", sourceRate_, sourceSampleRate);
+    // The stream is stopped first: its callback reads the ring and the rates being changed
+    bool open = stream_ != nullptr;
+    closeStream();
+    resetRing(sourceSampleRate);
+    if (open && openStream() && paused_) {
+        AAudioStream_requestPause(stream_);
+    }
+}
+
+void AudioOutput::resetRing(double sourceSampleRate) {
     sourceRate_ = sourceSampleRate > 0 ? sourceSampleRate : 48000.0;
     capacityFrames_ = static_cast<size_t>(sourceRate_ / 4);
     ring_.assign(capacityFrames_ * 2, 0);
     readPos_ = 0;
     writePos_ = 0;
     phase_ = 0.0;
-    return openStream();
 }
 
 bool AudioOutput::openStream() {
@@ -66,6 +85,10 @@ bool AudioOutput::openStream() {
 void AudioOutput::closeStream() {
     if (stream_ != nullptr) {
         AAudioStream_requestStop(stream_);
+        // requestStop returns before the stream has stopped: wait for it (at most 100 ms), so a data
+        // callback still running is done with the ring before the stream is closed or the ring changed
+        aaudio_stream_state_t next = AAUDIO_STREAM_STATE_UNINITIALIZED;
+        AAudioStream_waitForStateChange(stream_, AAUDIO_STREAM_STATE_STOPPING, &next, 100'000'000);
         AAudioStream_close(stream_);
         stream_ = nullptr;
     }
@@ -108,10 +131,11 @@ size_t AudioOutput::available() const {
 }
 
 void AudioOutput::write(const int16_t* frames, size_t frameCount) {
+    reopenIfLost();
+    std::lock_guard<std::mutex> lock(streamMutex_);
     if (capacityFrames_ == 0) {
         return;
     }
-    reopenIfLost();
     size_t free = capacityFrames_ - available();
     size_t count = std::min(frameCount, free);
     size_t w = writePos_.load(std::memory_order_relaxed);

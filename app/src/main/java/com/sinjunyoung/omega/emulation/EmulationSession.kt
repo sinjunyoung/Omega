@@ -49,8 +49,7 @@ class EmulationSession(private val core: EmulatorCore) {
             return
         }
         running = true
-        val frameNanos = (1_000_000_000.0 / (core.videoInfo?.frameRate ?: 60.0)).toLong()
-        thread = Thread({ loop(frameNanos) }, "OmegaEmulation").apply {
+        thread = Thread({ loop() }, "OmegaEmulation").apply {
             priority = Thread.MAX_PRIORITY
             start()
         }
@@ -128,9 +127,9 @@ class EmulationSession(private val core: EmulatorCore) {
         drainTasks()
     }
 
-    private fun loop(frameNanos: Long) {
+    private fun loop() {
         try {
-            runLoop(frameNanos)
+            runLoop()
         } catch (e: Exception) {
             // The game stops where it is (the screen keeps its last frame) instead of the
             // exception ending the app; the core is still closed below
@@ -150,7 +149,9 @@ class EmulationSession(private val core: EmulatorCore) {
         }
     }
 
-    private fun runLoop(frameNanos: Long) {
+    private fun runLoop() {
+        var frameRate = core.videoInfo?.frameRate ?: 60.0
+        var frameNanos = nanosPerFrame(frameRate)
         var appliedPaused = false
         var appliedSpeed = FastForwardSpeed.Normal
         var next = System.nanoTime()
@@ -192,6 +193,14 @@ class EmulationSession(private val core: EmulatorCore) {
             framesRun++
             if (framesRun % ASPECT_CHECK_FRAMES == 1L) {
                 checkAspect()
+                // A game can change its frame rate after the load (SET_SYSTEM_AV_INFO, a 50 Hz mode):
+                // paced at the old one it ran too fast or slow, and its sound with it
+                val rate = core.frameRate()
+                if (rate > 1.0 && rate != frameRate) {
+                    Log.i(TAG, "frame rate $frameRate -> $rate")
+                    frameRate = rate
+                    frameNanos = nanosPerFrame(rate)
+                }
             }
 
             if (currentSpeed == FastForwardSpeed.Max) {
@@ -233,6 +242,8 @@ class EmulationSession(private val core: EmulatorCore) {
             }
         }
     }
+
+    private fun nanosPerFrame(rate: Double): Long = (NANOS_PER_SECOND / rate).toLong()
 
     private fun checkAspect() {
         val current = core.aspectRatio()

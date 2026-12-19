@@ -103,6 +103,9 @@ internal object LibretroNative {
 
     external fun audioSeconds(): Double
 
+    /** The core's frame rate now: SET_SYSTEM_AV_INFO can change it after the load (a game switching to 50 Hz). */
+    external fun frameRate(): Double
+
     external fun gameFrames(): Long
 
     external fun captureFrame(): IntArray?

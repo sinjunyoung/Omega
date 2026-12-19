@@ -13,6 +13,9 @@ public:
     ~AudioOutput();
 
     bool start(double sourceSampleRate);
+    // A core that changed its sample rate (SET_SYSTEM_AV_INFO): the stream is opened again for it
+    // (paused if it was); nothing happens for the same rate
+    void setSourceRate(double sourceSampleRate);
     void stop();
     void setPaused(bool paused);
     void write(const int16_t* frames, size_t frameCount);
@@ -24,11 +27,13 @@ private:
     void render(int16_t* out, int32_t numFrames);
     size_t available() const;
     bool openStream();
+    void resetRing(double sourceSampleRate);
     void closeStream();
     void reopenIfLost();
 
-    // stream_ is opened, paused and closed from the emulation thread (pause, start, stop) and
-    // from whichever thread a core writes its audio on (reopening a stream the device dropped)
+    // stream_ is opened, paused and closed from the emulation thread (pause, start, stop, a new
+    // sample rate) and from whichever thread a core writes its audio on (reopening a stream the
+    // device dropped); the ring is resized under it too, so write() holds it
     std::mutex streamMutex_;
     bool paused_ = false;
     AAudioStream* stream_ = nullptr;

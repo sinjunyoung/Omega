@@ -156,7 +156,9 @@ private fun PlayTimeRecorder(rom: String) {
         fun flush() {
             if (since >= 0L) {
                 val now = SystemClock.elapsedRealtime()
-                runCatching { stats.addTime(rom, now - since) }.onFailure { Log.w(GAME_TAG, "Play time not saved: ${it.message}") }
+                val played = now - since
+                // On the play database's thread (a failure is logged there): plays.db is on shared storage
+                stats.later { addTime(rom, played) }
                 since = now
             }
         }

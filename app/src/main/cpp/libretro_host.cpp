@@ -335,8 +335,17 @@ bool environment(unsigned cmd, void* data) {
             return true;
         case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
             const auto* info = static_cast<const retro_system_av_info*>(data);
+            const retro_system_timing previous = g_host->avInfo.timing;
             g_host->avInfo = *info;
+            if (info->timing.fps != previous.fps || info->timing.sample_rate != previous.sample_rate) {
+                LOGI("AV info: %.3f fps %.1f Hz -> %.3f fps %.1f Hz", previous.fps, previous.sample_rate, info->timing.fps, info->timing.sample_rate);
+            }
             g_host->stretch.configure(info->timing.sample_rate);
+            // Played at the new rate: resampled at the old one, the sound was off pitch. Before the
+            // game has loaded, the stream is not open yet and starts at the rate read after the load
+            if (g_host->gameLoaded) {
+                g_host->audio.setSourceRate(info->timing.sample_rate);
+            }
             return true;
         }
         default:
@@ -1146,6 +1155,14 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, 
     g_host->stretchAudio = multiplier > 1 && multiplier <= kMaxStretchTempo;
     g_host->stretch.setTempo(multiplier);
     g_host->stretch.reset();
+}
+
+JNIEXPORT jdouble JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_frameRate(JNIEnv*, jobject) {
+    if (g_host == nullptr) {
+        return 60.0;
+    }
+    return hostFrameRate();
 }
 
 JNIEXPORT jdouble JNICALL

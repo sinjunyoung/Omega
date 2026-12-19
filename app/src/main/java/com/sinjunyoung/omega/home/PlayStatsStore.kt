@@ -2,6 +2,13 @@ package com.sinjunyoung.omega.home
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -26,11 +33,34 @@ data class PlayStat(
  * Play counts, last played times and play times, in their own database: /Omega/data/plays.db, with the user's saves (in
  * the app's own storage until storage access is given, then moved with the saves by StorageMigration). The history list
  * (CollectionKind.HISTORY and ES-DE's auto-lastplayed) is the played games by last played time.
+ *
+ * One object for the app whose connection follows the data folder, like RomMetadataStore: the home screen and the game
+ * screen keep the object they got, and after the data folder changed the next call uses the file there.
  */
-class PlayStatsStore private constructor(val file: File) {
-    private val db: SQLiteDatabase = SQLiteDatabase.openOrCreateDatabase(file, null)
+class PlayStatsStore private constructor() {
+    /** The file the next connection opens; changed by [Companion.get] and [Companion.moving]. */
+    private var target: File? = null
 
-    init {
+    private var connection: SQLiteDatabase? = null
+
+    /** The open connection, opened at [target] the first time it is needed; callers hold this object's lock. */
+    private val db: SQLiteDatabase
+        get() {
+            connection?.let { return it }
+            val file = checkNotNull(target)
+            file.parentFile?.mkdirs()
+            val opened = SQLiteDatabase.openOrCreateDatabase(file, null)
+            try {
+                createTables(opened)
+            } catch (e: Exception) {
+                opened.close()
+                throw e
+            }
+            connection = opened
+            return opened
+        }
+
+    private fun createTables(db: SQLiteDatabase) {
         if (db.version < VERSION) {
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS plays (" +
@@ -43,6 +73,25 @@ class PlayStatsStore private constructor(val file: File) {
             db.version = VERSION
         }
     }
+
+    /**
+     * Runs [block] on the plays.db thread, not the caller's: a write from the main thread (a launch, play time) waits for no
+     * file, and a failure is logged. One thread, so the writes land in order and an [io] read after them sees them.
+     */
+    fun later(block: suspend PlayStatsStore.() -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "plays.db: ${e.message}", e)
+            }
+        }
+    }
+
+    /** Runs [block] on the plays.db thread, after the writes [later] has queued; its exception goes to the caller. */
+    suspend fun <T> io(block: PlayStatsStore.() -> T): T = withContext(thread) { block() }
 
     /** A launch: one more play, played now, back in the history list. */
     @Synchronized
@@ -73,9 +122,9 @@ class PlayStatsStore private constructor(val file: File) {
         db.delete("plays", "rom = ?", arrayOf(rom))
     }
 
-    @Synchronized
-    private fun close() {
-        db.close()
+    private fun closeConnection() {
+        connection?.close()
+        connection = null
     }
 
     @Synchronized
@@ -134,22 +183,36 @@ class PlayStatsStore private constructor(val file: File) {
     }
 
     companion object {
+        private const val TAG = "OmegaPlays"
         private const val VERSION = 1
         const val FILE = "plays.db"
 
-        @Volatile
-        private var instance: PlayStatsStore? = null
+        private val thread = Dispatchers.IO.limitedParallelism(1)
+        private val scope = CoroutineScope(SupervisorJob() + thread)
+
+        private val instance = PlayStatsStore()
 
         /**
-         * One connection for the app: the home screens and the game screen write to the same file. Another [directory]
-         * (the user data moved to /Omega) opens the file there instead.
+         * The one store, its connection on the file in [directory]: a call after the data folder changed (the user data
+         * moved to /Omega) closes the old connection and opens the file there.
          */
-        fun get(directory: File): PlayStatsStore = synchronized(this) {
-            val file = File(directory, FILE)
-            instance?.takeIf { it.file == file } ?: run {
-                instance?.close()
-                directory.mkdirs()
-                PlayStatsStore(file).also { instance = it }
+        fun get(directory: File): PlayStatsStore = instance.apply {
+            synchronized(this) {
+                val file = File(directory, FILE)
+                if (file != target) {
+                    closeConnection()
+                    target = file
+                }
+            }
+        }
+
+        /** Runs [block] (the move of the data folder) with plays.db closed; a call meanwhile waits, the first after opens it in [data]. */
+        fun <T> moving(data: File, block: () -> T): T = synchronized(instance) {
+            instance.closeConnection()
+            try {
+                block()
+            } finally {
+                instance.target = File(data, FILE)
             }
         }
     }

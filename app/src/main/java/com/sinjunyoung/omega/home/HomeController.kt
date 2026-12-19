@@ -22,7 +22,9 @@ import com.sinjunyoung.omega.update.UpdateCenter
 import java.text.Collator
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -61,17 +63,17 @@ class HomeController(private val context: Context) {
     private var allGamesCache: Pair<Map<String, RomEntry>, List<String>>? = null
         private set
 
-    // The history list comes from the play database; marks.json's old list is carried over to it once.
-    var marks by mutableStateOf(
-        marksStore.load().let { loaded ->
-            playStats.importHistory(loaded.history)
-            loaded.copy(history = playStats.history(GameMarks.HISTORY_SIZE))
-        },
-    )
+    private val savedMarks = marksStore.load()
+
+    /** marks.json's old history list, carried over to the play database once at [load]. */
+    private val savedHistory = savedMarks.history
+
+    // The history list comes from the play database, read at [load] off the main thread (plays.db is on shared storage).
+    var marks by mutableStateOf(savedMarks.copy(history = emptyList()))
         private set
 
-    /** Play counts, last played and play times, by ROM key. */
-    var plays by mutableStateOf(playStats.all())
+    /** Play counts, last played and play times, by ROM key; read at [load]. */
+    var plays by mutableStateOf<Map<String, PlayStat>>(emptyMap())
         private set
 
     var scan by mutableStateOf<ScanProgress?>(null)
@@ -108,6 +110,18 @@ class HomeController(private val context: Context) {
 
     suspend fun load() {
         if (!loaded) {
+            try {
+                val (all, history) = playStats.io {
+                    importHistory(savedHistory)
+                    all() to history(GameMarks.HISTORY_SIZE)
+                }
+                plays = all
+                marks = marks.copy(history = history)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "play database not read", e)
+            }
             val cached = withContext(Dispatchers.IO) { library.cached() }
             if (cached.isNotEmpty()) {
                 show(cached)
@@ -177,7 +191,7 @@ class HomeController(private val context: Context) {
     }
 
     private suspend fun show(list: List<RomEntry>) {
-        val base = if (loaded) layout else withContext(Dispatchers.IO) { store.load() }
+        val base = if (loaded) layout else withContext(files) { store.load() }
         loaded = true
         boards.clear()
         scanned = list
@@ -247,9 +261,17 @@ class HomeController(private val context: Context) {
             }
         }
         update(layout.remove(rom))
-        playStats.forget(rom)
         updateMarks(marks.forget(rom))
-        plays = playStats.all()
+        try {
+            plays = playStats.io {
+                forget(rom)
+                all()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "play record of $rom not removed", e)
+        }
         refresh()
     }
 
@@ -296,8 +318,14 @@ class HomeController(private val context: Context) {
 
     /** Forgets the games ScreenScraper didn't find, and asks for them again. */
     fun retryScrapeMisses() {
-        RomMetadataStore.get(paths).forgetNotFound()
-        scrapeNow()
+        background.launch {
+            try {
+                RomMetadataStore.get(paths).forgetNotFound()
+            } catch (e: Exception) {
+                Log.w(TAG, "games not found by the scraper not forgotten", e)
+            }
+            scrapeNow()
+        }
     }
 
     fun updateAutoSystemFolders(enabled: Boolean) {
@@ -344,12 +372,12 @@ class HomeController(private val context: Context) {
         when (kind) {
             CollectionKind.FAVORITES -> marks.toggleFavorite(rom)
             CollectionKind.HISTORY -> {
-                playStats.hide(rom)
-                marks.copy(history = playStats.history(GameMarks.HISTORY_SIZE))
+                changePlays { hide(rom) }
+                marks.copy(history = marks.history - rom)
             }
             CollectionKind.ALL -> marks
         },
-    ).also { plays = playStats.all() }
+    )
 
     fun createCollection(name: String): String {
         val id = newId()
@@ -391,11 +419,21 @@ class HomeController(private val context: Context) {
         applyTitles()
     }
 
-    /** A launch: counted in the play database, which also orders the history list. */
-    fun played(rom: String) {
-        playStats.started(rom)
-        plays = playStats.all()
-        updateMarks(marks.copy(history = playStats.history(GameMarks.HISTORY_SIZE)))
+    /** A launch: counted in the play database, which also orders the history list; written off the main thread. */
+    fun played(rom: String) = changePlays { started(rom) }
+
+    /**
+     * Changes the play database on its own thread, then shows the counts and the history list read back after it: the
+     * game screen opens at once, and the home screen made when it closes reads the play database after this write.
+     */
+    private fun changePlays(change: PlayStatsStore.() -> Unit) = playStats.later {
+        change()
+        val all = all()
+        val history = history(GameMarks.HISTORY_SIZE)
+        withContext(Dispatchers.Main) {
+            plays = all
+            marks = marks.copy(history = history)
+        }
     }
 
     fun resolve(item: HomeItem): HomeItem = when (item) {
@@ -471,7 +509,7 @@ class HomeController(private val context: Context) {
 
     private fun updateMarks(newMarks: GameMarks) {
         marks = newMarks
-        marksStore.save(newMarks)
+        background.launch { saveQuietly("marks") { marksStore.save(newMarks) } }
     }
 
     private fun collectionName(kind: CollectionKind): String = context.getString(
@@ -484,7 +522,15 @@ class HomeController(private val context: Context) {
 
     private fun update(newLayout: HomeLayout) {
         layout = newLayout
-        store.save(newLayout)
+        background.launch { saveQuietly("layout") { store.save(newLayout) } }
+    }
+
+    private inline fun saveQuietly(what: String, save: () -> Unit) {
+        try {
+            save()
+        } catch (e: Exception) {
+            Log.w(TAG, "$what not saved", e)
+        }
     }
 
     private fun customCollectionIds(): List<String> = marks.collections.map { it.id }
@@ -511,5 +557,13 @@ class HomeController(private val context: Context) {
     private companion object {
         const val TAG = "OmegaHome"
         const val STALL_MS = 20_000L
+
+        /**
+         * The layout and marks files are written on one thread, in the order they changed (a drag writes the layout many
+         * times; the last one must land last), and read on it too, after the writes queued before. App-wide: a write
+         * started as the home screen closes for a game still lands.
+         */
+        val files = Dispatchers.IO.limitedParallelism(1)
+        val background = CoroutineScope(SupervisorJob() + files)
     }
 }
