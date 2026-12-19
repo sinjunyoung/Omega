@@ -1,0 +1,180 @@
+diff --git a/src/core.cpp b/src/core.cpp
+index 820f4c6..38d6417 100644
+--- a/src/core.cpp
++++ b/src/core.cpp
+@@ -1213,6 +1213,7 @@ static bool init_sandbox() {
+         PHYSFS_mount(fonts_path.c_str(), "/Game/Fonts", true);
+     }
+ 
++    std::string game_save_path;
+     {
+         const char *save_path;
+         if (environment(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &save_path) && save_path != nullptr) {
+@@ -1299,20 +1300,11 @@ static bool init_sandbox() {
+                 deinit_sandbox();
+                 return false;
+             }
+-            {
+-                // PhysFS won't normally allow us to mount the save directory in two locations at once,
+-                // so we temporarily disable the duplicate detection here
+-                struct physfs_allow_duplicates_guard guard;
+-                if (!PHYSFS_mount(save_path_subdir.c_str(), "/Game", false)) {
+-                    const char *what = PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode());
+-                    LOG_PRINTF(RETRO_LOG_ERROR, "Failed to mount game save directory from \"%s\": %s\n", save_path_subdir.c_str(), what);
+-                    display_message(RETRO_LOG_ERROR, (std::string("Failed to initialize the mkxp-z game engine: Failed to mount game save directory from \"") + save_path_subdir + "\": " + what).c_str());
+-                    deinit_sandbox();
+-                    return false;
+-                }
+-            }
+-
+-            LOG_PRINTF(RETRO_LOG_INFO, "Mounted game save directory from \"%s\"\n", save_path_subdir.c_str());
++            // Omega: the save directory goes over /Game only after the path cache is built. Mounted
++            // first, it sat in front of the game's own files, and the cache's stat of every file went
++            // to the disk folder before the archive that holds it: one failed lookup on shared
++            // storage per file, seconds for a game of ten thousand files.
++            game_save_path = save_path_subdir;
+         }
+     }
+ 
+@@ -1320,6 +1312,28 @@ static bool init_sandbox() {
+         fs->createPathCache();
+     }
+ 
++    if (!game_save_path.empty()) {
++        {
++            // PhysFS won't normally allow us to mount the save directory in two locations at once,
++            // so we temporarily disable the duplicate detection here
++            struct physfs_allow_duplicates_guard guard;
++            if (!PHYSFS_mount(game_save_path.c_str(), "/Game", false)) {
++                const char *what = PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode());
++                LOG_PRINTF(RETRO_LOG_ERROR, "Failed to mount game save directory from \"%s\": %s\n", game_save_path.c_str(), what);
++                display_message(RETRO_LOG_ERROR, (std::string("Failed to initialize the mkxp-z game engine: Failed to mount game save directory from \"") + game_save_path + "\": " + what).c_str());
++                deinit_sandbox();
++                return false;
++            }
++        }
++
++        // The saves already there join the cache from /Save, which holds only this folder
++        if (conf->pathCache) {
++            fs->addToPathCache("/Save", "/Game");
++        }
++
++        LOG_PRINTF(RETRO_LOG_INFO, "Mounted game save directory from \"%s\"\n", game_save_path.c_str());
++    }
++
+     {
+         float refresh_rate;
+         if (environment(RETRO_ENVIRONMENT_GET_TARGET_REFRESH_RATE, &refresh_rate) && refresh_rate > 0.0f) {
+diff --git a/src/filesystem/filesystem.cpp b/src/filesystem/filesystem.cpp
+index b6f32a3..6d5f5aa 100644
+--- a/src/filesystem/filesystem.cpp
++++ b/src/filesystem/filesystem.cpp
+@@ -44,6 +44,7 @@
+ #include <algorithm>
+ #include <array>
+ #include <stack>
++#include <unordered_set>
+ #include <string>
+ #include <stdio.h>
+ #include <string.h>
+@@ -379,6 +380,10 @@ struct CacheEnumData {
+   FileSystemPrivate *p;
+   std::stack<std::vector<std::string> *> fileLists;
+ 
++  /* Paths already taken in: PHYSFS_enumerate names an entry once for each
++   * archive that has it, and a folder names the union of them all */
++  std::unordered_set<std::string> seen;
++
+ #ifdef __APPLE__
+   iconv_t nfd2nfc;
+   char buf[512];
+@@ -444,6 +449,13 @@ static PHYSFS_EnumerateCallbackResult cacheEnumCB(void *d, const char *origdir,
+   data.toNFC(fullPath);
+ 
+   std::string mixedCase(fullPath);
++
++  /* Omega: a folder named again (once per archive mounted over /Game, and the
++   * Fonts mount point) was walked again in full, and a file named again was
++   * listed twice */
++  if (!data.seen.insert(mixedCase).second)
++    return PHYSFS_ENUM_OK;
++
+   std::string lowerCase = mixedCase;
+   strTolower(lowerCase);
+ 
+@@ -486,6 +498,58 @@ void FileSystem::createPathCache() {
+   Debug() << "Path cache completed.";
+ }
+ 
++#ifdef MKXPZ_RETRO
++struct AddEnumData {
++  FileSystemPrivate *p;
++  std::string source;
++  std::string target;
++};
++
++static PHYSFS_EnumerateCallbackResult addEnumCB(void *d, const char *origdir,
++                                                const char *fname) {
++  AddEnumData &data = *static_cast<AddEnumData *>(d);
++
++  std::string sourcePath(origdir);
++  sourcePath += '/';
++  sourcePath += fname;
++
++  PHYSFS_Stat stat;
++  if (!PHYSFS_stat(sourcePath.c_str(), &stat))
++    return PHYSFS_ENUM_OK;
++
++  /* The same path as the cache spells it, under the target */
++  std::string mixedCase = data.target + sourcePath.substr(data.source.length());
++  std::string lowerCase = mixedCase;
++  strTolower(lowerCase);
++
++  if (stat.filetype == PHYSFS_FILETYPE_DIRECTORY) {
++    data.p->fileLists[lowerCase];
++    PHYSFS_enumerate(sourcePath.c_str(), addEnumCB, d);
++    return PHYSFS_ENUM_OK;
++  }
++
++  std::string lowerDir = data.target + std::string(origdir).substr(data.source.length());
++  strTolower(lowerDir);
++  std::string lowerFilename(fname);
++  strTolower(lowerFilename);
++
++  std::vector<std::string> &list = data.p->fileLists[lowerDir];
++  if (std::find(list.begin(), list.end(), lowerFilename) == list.end())
++    list.push_back(lowerFilename);
++  if (!data.p->pathCache.contains(lowerCase))
++    data.p->pathCache.insert(lowerCase, mixedCase);
++
++  return PHYSFS_ENUM_OK;
++}
++
++void FileSystem::addToPathCache(const char *source, const char *target) {
++  if (!p->havePathCache) return;
++
++  AddEnumData data = {p, source, target};
++  PHYSFS_enumerate(source, addEnumCB, &data);
++}
++#endif // MKXPZ_RETRO
++
+ void FileSystem::reloadPathCache() {
+     if (!p->havePathCache) return;
+     
+diff --git a/src/filesystem/filesystem.h b/src/filesystem/filesystem.h
+index 7a59213..223e09f 100644
+--- a/src/filesystem/filesystem.h
++++ b/src/filesystem/filesystem.h
+@@ -121,6 +121,12 @@ public:
+     
+     void reloadPathCache();
+ 
++#ifdef MKXPZ_RETRO
++	/* Adds the files under 'source' to the cache as if they were
++	 * under 'target', for a folder mounted at both after the cache */
++	void addToPathCache(const char *source, const char *target);
++#endif
++
+ 	/* Scans "Fonts/" and creates inventory of
+ 	 * available font assets */
+ 	void initFontSets(SharedFontState &sfs);
