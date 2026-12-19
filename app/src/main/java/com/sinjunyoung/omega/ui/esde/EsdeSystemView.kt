@@ -561,19 +561,7 @@ internal fun DrawScope.drawNode(node: EsdeNode, boxes: Map<TextNode, TextBox>, p
         }
         is TextNode -> {
             val box = boxes[node] ?: return
-            val transform = EsdeTransforms.component(parent, node.pos, box.size, node.origin, 1f, node.rotation, node.rotationOrigin)
-            esdeText(
-                transform,
-                box.layout,
-                box.size,
-                node.verticalAlignment,
-                node.color,
-                node.backgroundColor,
-                node.backgroundMargins,
-                node.backgroundCornerRadius,
-                node.opacity * opacity,
-                dimming,
-            )
+            drawTextBox(node, box, opacity, parent, dimming)
         }
     }
 }

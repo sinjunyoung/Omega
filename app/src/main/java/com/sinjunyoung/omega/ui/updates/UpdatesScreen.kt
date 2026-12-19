@@ -23,11 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +48,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.ui.common.BackHeader
+import com.sinjunyoung.omega.ui.common.BusyBar
+import com.sinjunyoung.omega.ui.common.pressable
+import com.sinjunyoung.omega.ui.home.ConfirmDialog
+import com.sinjunyoung.omega.ui.home.focusBorder
 import com.sinjunyoung.omega.update.AppUpdater
 import com.sinjunyoung.omega.update.CoreStatus
 import com.sinjunyoung.omega.update.TaskProgress
@@ -59,10 +60,6 @@ import com.sinjunyoung.omega.update.UpdateCenter
 import com.sinjunyoung.omega.update.UpdateReport
 import com.sinjunyoung.omega.update.UpdateSettings
 import com.sinjunyoung.omega.update.UpdateTask
-import com.sinjunyoung.omega.ui.common.pressable
-import com.sinjunyoung.omega.ui.home.ConfirmDialog
-import com.sinjunyoung.omega.ui.home.focusBorder
-import com.sinjunyoung.omega.ui.common.BusyBar
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -242,34 +239,12 @@ fun UpdatesScreen(onClose: () -> Unit) {
 private class Action(val label: String, val enabled: Boolean = true, val onClick: () -> Unit)
 
 @Composable
-private fun Header(version: String, onBack: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
-    ) {
-        val interaction = remember { MutableInteractionSource() }
-        val focused by interaction.collectIsFocusedAsState()
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(48.dp)
-                .focusBorder(focused, corner = 24.dp)
-                .clip(CircleShape)
-                .pressable(interaction, onClick = onBack),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Column {
-            Text(stringResource(R.string.update_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                stringResource(R.string.update_current_version, version),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
+private fun Header(version: String, onBack: () -> Unit) =
+    BackHeader(
+        title = stringResource(R.string.update_title),
+        subtitle = stringResource(R.string.update_current_version, version),
+        onBack = onBack,
+    )
 
 @Composable
 private fun SectionTitle(text: String) {

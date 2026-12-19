@@ -312,9 +312,9 @@ object GridRenderer {
     private fun mix(start: Float, end: Float, t: Float): Float = start + (end - start) * t
 }
 
-/** Draws [node] with an extra opacity, for the gamelist's slots that fade while scrolling. */
-fun DrawScope.drawTextBox(node: TextNode, box: TextBox, opacity: Float) {
-    val transform = EsdeTransforms.component(Affine.Identity, node.pos, box.size, node.origin, 1f, node.rotation, node.rotationOrigin)
+/** Draws [node] laid out as [box], in [parent], with an extra [opacity] (the gamelist's slots fade while scrolling) and [dimming]. */
+fun DrawScope.drawTextBox(node: TextNode, box: TextBox, opacity: Float, parent: Affine = Affine.Identity, dimming: Float = 1f) {
+    val transform = EsdeTransforms.component(parent, node.pos, box.size, node.origin, 1f, node.rotation, node.rotationOrigin)
     esdeText(
         transform,
         box.layout,
@@ -325,5 +325,6 @@ fun DrawScope.drawTextBox(node: TextNode, box: TextBox, opacity: Float) {
         node.backgroundMargins,
         node.backgroundCornerRadius,
         node.opacity * opacity,
+        dimming,
     )
 }

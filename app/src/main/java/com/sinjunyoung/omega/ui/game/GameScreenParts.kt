@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -159,11 +160,7 @@ internal fun RunningLayout(
                     .size(width = maxWidth * area.width, height = maxHeight * area.height),
             )
             if (showTouch) {
-                if (landscape) {
-                    LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
-                } else {
-                    PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
-                }
+                OverlayTouchControls(holder, pad, landscape)
             }
         }
         return
@@ -173,11 +170,7 @@ internal fun RunningLayout(
         Box(modifier = Modifier.fillMaxSize()) {
             GameSurface(holder = holder, modifier = Modifier.fillMaxSize())
             if (showTouch) {
-                if (landscape) {
-                    LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
-                } else {
-                    PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
-                }
+                OverlayTouchControls(holder, pad, landscape)
             }
         }
         return
@@ -213,6 +206,16 @@ internal fun RunningLayout(
                 PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
             }
         }
+    }
+}
+
+/** The pad over the game, for layouts where the game may lie under it. */
+@Composable
+private fun BoxScope.OverlayTouchControls(holder: GameHolder, pad: PadButtons, landscape: Boolean) {
+    if (landscape) {
+        LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
+    } else {
+        PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
     }
 }
 

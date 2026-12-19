@@ -38,7 +38,12 @@ import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.ui.home.focusBorder
 
 @Composable
-fun ScopeHeader(title: String, scope: SettingScope, gameTitle: String?, onBack: () -> Unit) {
+fun ScopeHeader(title: String, scope: SettingScope, gameTitle: String?, onBack: () -> Unit) =
+    BackHeader(title = title, subtitle = scopeDescription(scope, gameTitle), onBack = onBack)
+
+/** A settings page's top bar: back, then [title] over a one-line [subtitle]. */
+@Composable
+fun BackHeader(title: String, subtitle: String, onBack: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
@@ -59,7 +64,7 @@ fun ScopeHeader(title: String, scope: SettingScope, gameTitle: String?, onBack: 
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                scopeDescription(scope, gameTitle),
+                subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
