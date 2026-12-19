@@ -233,6 +233,97 @@ sealed class CoreSetting(
             )
     }
 
+    data object N3dsAudioEmulation : CoreSetting(
+        id = "n3ds_audio_emulation",
+        titleRes = R.string.core_setting_audio_emulation,
+        group = SettingGroup.Sound,
+        systems = setOf(GameSystem.N3DS),
+        default = "hle",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("hle", R.string.audio_emulation_hle),
+                SettingChoice("lle", R.string.audio_emulation_lle),
+                SettingChoice("lle_multithread", R.string.audio_emulation_lle_multithread),
+            )
+    }
+
+    // Omega has no microphone interface, so the core's 'frontend' input is left out
+    data object N3dsMicInput : CoreSetting(
+        id = "n3ds_mic_input",
+        titleRes = R.string.core_setting_mic_input,
+        group = SettingGroup.Sound,
+        systems = setOf(GameSystem.N3DS),
+        default = CoreSetting.AUTO,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice(AUTO, R.string.mic_input_auto),
+                SettingChoice("none", R.string.mic_input_none),
+                SettingChoice("static_noise", R.string.mic_input_static_noise),
+            )
+    }
+
+    data object GcDspMethod : CoreSetting(
+        id = "gc_dsp_method",
+        titleRes = R.string.core_setting_audio_emulation,
+        group = SettingGroup.Sound,
+        systems = setOf(GameSystem.GC, GameSystem.WII),
+        default = "hle",
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("hle", R.string.audio_emulation_hle),
+                SettingChoice("lle", R.string.audio_emulation_lle),
+            )
+    }
+
+    data object GcDspJit : CoreSetting(
+        id = "gc_dsp_jit",
+        titleRes = R.string.core_setting_dsp_jit,
+        group = SettingGroup.Sound,
+        systems = setOf(GameSystem.GC, GameSystem.WII),
+        default = CoreSetting.ON,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice> get() = onOff
+    }
+
+    data object DcSoundDsp : CoreSetting(
+        id = "dc_sound_dsp",
+        titleRes = R.string.core_setting_sound_dsp,
+        group = SettingGroup.Sound,
+        systems = setOf(GameSystem.DC, GameSystem.NAOMI, GameSystem.NAOMI2),
+        default = CoreSetting.ON,
+        appliesLive = false,
+    ) {
+        override val fixedChoices: List<SettingChoice> get() = onOff
+    }
+
+    // Omega's own output queue (AudioOutput), not a core option: every system, applied by GameRun
+    // at the start and by the game menu at once
+    data object AudioLatency : CoreSetting(
+        id = "audio_latency",
+        titleRes = R.string.core_setting_audio_latency,
+        group = SettingGroup.Sound,
+        systems = GameSystem.entries.toSet(),
+        default = "60",
+        appliesLive = true,
+    ) {
+        override val fixedChoices: List<SettingChoice>
+            get() = listOf(
+                SettingChoice("30", R.string.audio_latency_low),
+                SettingChoice("60", R.string.audio_latency_normal),
+                SettingChoice("100", R.string.audio_latency_high),
+                SettingChoice("150", R.string.audio_latency_highest),
+            )
+
+        override fun visible(target: SettingTarget): Boolean = true
+    }
+
     data object XboxLanguage : CoreSetting(
         id = "xbox_language",
         titleRes = R.string.core_setting_xbox_language,
@@ -417,7 +508,7 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice(ON, R.string.video_on), SettingChoice(OFF, R.string.video_off))
 
         val all: List<CoreSetting>
-            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoSaveState, WiiControllerSetting)
+            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, N3dsAudioEmulation, N3dsMicInput, GcDspMethod, GcDspJit, DcSoundDsp, AudioLatency, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoSaveState, WiiControllerSetting)
 
         /** The settings a menu shows for [target]. */
         fun available(target: SettingTarget, group: SettingGroup? = null): List<CoreSetting> =

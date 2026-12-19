@@ -236,6 +236,17 @@ class GameHolder : GamepadInput.Sink {
 
     suspend fun shaderError(): String? = callCore("shader error") { if (it.shaderState() < 0) it.shaderError() ?: "" else null }
 
+    fun setAudioLatency(milliseconds: Int) {
+        val target = core ?: return
+        // On the core thread, like an option
+        val running = session
+        if (running != null) {
+            running.post { target.setAudioLatency(milliseconds) }
+        } else {
+            CoreThread.post { target.setAudioLatency(milliseconds) }
+        }
+    }
+
     fun setFastForward(speed: FastForwardSpeed) {
         fastForward = speed
         session?.speed = speed

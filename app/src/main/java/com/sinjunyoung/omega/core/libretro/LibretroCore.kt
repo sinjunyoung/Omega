@@ -180,6 +180,8 @@ class LibretroCore(
 
     override fun setAudioTempo(tempo: Double) = onCore("setAudioTempo", Unit) { LibretroNative.setAudioTempo(tempo) }
 
+    override fun setAudioLatency(milliseconds: Int) = onCore("setAudioLatency", Unit) { LibretroNative.setAudioLatency(milliseconds) }
+
     override fun audioSeconds(): Double = onCore("audioSeconds", -1.0) { LibretroNative.audioSeconds() }
 
     override fun frameRate(): Double =

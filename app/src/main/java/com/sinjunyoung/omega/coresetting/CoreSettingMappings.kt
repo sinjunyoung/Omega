@@ -11,6 +11,18 @@ private val azaharMappings: Map<CoreSetting, (String) -> Map<String, String>> = 
     CoreSetting.N3dsAccurateMul to { value: String ->
         mapOf("citra_shaders_accurate_mul" to if (value == CoreSetting.OFF) "disabled" else "enabled")
     },
+    CoreSetting.N3dsAudioEmulation to { value: String -> mapOf("citra_audio_emulation" to value) },
+    CoreSetting.N3dsMicInput to { value: String -> mapOf("citra_input_type" to value) },
+)
+
+// dolphin_dsp_hle: enabled = HLE, disabled = LLE (libretro/dolphin Options.cpp)
+private val dolphinSoundMappings: Map<CoreSetting, (String) -> Map<String, String>> = mapOf(
+    CoreSetting.GcDspMethod to { value: String -> mapOf("dolphin_dsp_hle" to if (value == "lle") "disabled" else "enabled") },
+    CoreSetting.GcDspJit to { value: String -> mapOf("dolphin_dsp_jit" to if (value == CoreSetting.OFF) "disabled" else "enabled") },
+)
+
+private val flycastSoundMappings: Map<CoreSetting, (String) -> Map<String, String>> = mapOf(
+    CoreSetting.DcSoundDsp to { value: String -> mapOf("reicast_enable_dsp" to if (value == CoreSetting.OFF) "disabled" else "enabled") },
 )
 
 object CoreSettingMappings {
@@ -69,12 +81,16 @@ object CoreSettingMappings {
             CoreSetting.VitaConfirmButton to { value: String -> mapOf("vita3k_sys_button" to value) },
             CoreSetting.VitaPstvMode to { value: String -> mapOf("vita3k_pstv_mode" to enabled(value == CoreSetting.ON)) },
         ),
-        "dolphin-wii" to mapOf(
+        "dolphin-gc" to dolphinSoundMappings,
+        "dolphin-wii" to dolphinSoundMappings + mapOf(
             CoreSetting.WiiControllerSetting to { value: String ->
                 val controller = WiiController.of(value) ?: WiiController.DEFAULT
                 mapOf(WiiController.OPTION to controller.value, WiiController.PORT_DEVICE to controller.portDevice.toString())
             },
         ),
+        "flycast" to flycastSoundMappings,
+        "flycast-naomi" to flycastSoundMappings,
+        "flycast-naomi2" to flycastSoundMappings,
     )
 
     private fun enabled(on: Boolean): String = if (on) "enabled" else "disabled"

@@ -366,7 +366,9 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             coreSettingStore.set(gameScope, setting, value)
             AutoSaveNotice.onChanged(context, setting, value)
             settingTarget?.let { coreSettings = coreSettingStore.values(gameScope, it, settingEnv) }
-            if (setting.appliesLive) {
+            if (setting == CoreSetting.AudioLatency) {
+                value.toIntOrNull()?.let(holder::setAudioLatency)
+            } else if (setting.appliesLive) {
                 CoreSettingMappings.options(coreId, setting, value).takeIf { it.isNotEmpty() }?.let(holder::setOptions)
             } else {
                 toast(graphicsChanged)

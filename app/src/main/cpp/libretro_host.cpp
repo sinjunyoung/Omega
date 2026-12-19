@@ -1164,6 +1164,13 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_releaseRenderer(JNIEnv*,
 }
 
 JNIEXPORT void JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setAudioLatency(JNIEnv*, jobject, jint milliseconds) {
+    if (g_host != nullptr) {
+        g_host->audio.setLatency(static_cast<double>(milliseconds) / 1000.0);
+    }
+}
+
+JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, jobject, jint multiplier) {
     if (g_host == nullptr) {
         return;

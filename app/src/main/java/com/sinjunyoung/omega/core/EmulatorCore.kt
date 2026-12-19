@@ -71,6 +71,9 @@ interface EmulatorCore {
 
     fun setAudioTempo(tempo: Double)
 
+    /** How much sound the output keeps queued, in milliseconds (the audio latency setting). */
+    fun setAudioLatency(milliseconds: Int)
+
     fun audioSeconds(): Double
 
     /** The frames a second the game runs at now; it can differ from [videoInfo]'s, read at the load. */

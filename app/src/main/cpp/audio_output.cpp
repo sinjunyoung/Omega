@@ -7,8 +7,12 @@
 #include <cstring>
 
 namespace {
-constexpr double kTargetLatencySeconds = 0.06;
-constexpr double kMaxLatencySeconds = 0.15;
+constexpr double kMinTargetSeconds = 0.02;
+constexpr double kMaxTargetSeconds = 0.2;
+constexpr double kMinLimitSeconds = 0.15;
+constexpr double kLimitFactor = 2.5;
+// The ring holds the most the limit can be (0.2 s × 2.5) and room for a write past it
+constexpr double kRingSeconds = 0.6;
 constexpr double kRateControl = 0.005;
 constexpr int64_t kReportNanos = 5'000'000'000;
 
@@ -46,7 +50,7 @@ void AudioOutput::setSourceRate(double sourceSampleRate) {
 
 void AudioOutput::resetRing(double sourceSampleRate) {
     sourceRate_ = sourceSampleRate > 0 ? sourceSampleRate : 48000.0;
-    capacityFrames_ = static_cast<size_t>(sourceRate_ / 4);
+    capacityFrames_ = static_cast<size_t>(sourceRate_ * kRingSeconds);
     ring_.assign(capacityFrames_ * 2, 0);
     readPos_ = 0;
     writePos_ = 0;
@@ -132,6 +136,14 @@ void AudioOutput::setPaused(bool paused) {
     }
 }
 
+void AudioOutput::setLatency(double seconds) {
+    seconds = std::max(kMinTargetSeconds, std::min(kMaxTargetSeconds, seconds));
+    if (seconds != targetSeconds_.load()) {
+        LOGI("Audio latency %.0f ms", seconds * 1000.0);
+        targetSeconds_.store(seconds);
+    }
+}
+
 size_t AudioOutput::available() const {
     return writePos_.load(std::memory_order_acquire) - readPos_.load(std::memory_order_acquire);
 }
@@ -182,15 +194,16 @@ void AudioOutput::reportIfDue() {
          "%llu dropped (queue full); queued %.0f-%.0f ms (aim %.0f)",
          seconds, static_cast<unsigned long long>(underrun), static_cast<unsigned long long>(underrunCallbacks),
          static_cast<unsigned long long>(skipped), static_cast<unsigned long long>(dropped),
-         minFill == SIZE_MAX ? 0.0 : minFill * ms, maxFill * ms, kTargetLatencySeconds * 1000.0);
+         minFill == SIZE_MAX ? 0.0 : minFill * ms, maxFill * ms, targetSeconds_.load() * 1000.0);
 }
 
 void AudioOutput::render(int16_t* out, int32_t numFrames) {
     size_t r = readPos_.load(std::memory_order_relaxed);
     size_t avail = writePos_.load(std::memory_order_acquire) - r;
 
-    auto target = static_cast<size_t>(sourceRate_ * kTargetLatencySeconds);
-    auto limit = static_cast<size_t>(sourceRate_ * kMaxLatencySeconds);
+    const double targetSeconds = targetSeconds_.load(std::memory_order_relaxed);
+    auto target = static_cast<size_t>(sourceRate_ * targetSeconds);
+    auto limit = static_cast<size_t>(sourceRate_ * std::max(kMinLimitSeconds, targetSeconds * kLimitFactor));
     if (avail < minFill_.load(std::memory_order_relaxed)) {
         minFill_.store(avail, std::memory_order_relaxed);
     }

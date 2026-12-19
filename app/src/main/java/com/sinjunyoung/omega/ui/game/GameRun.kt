@@ -143,6 +143,7 @@ internal class GameRun(
         if (running !is GameUiState.Running) {
             return
         }
+        coreSettingStore.resolve(gameScope, CoreSetting.AudioLatency).value.toIntOrNull()?.let(holder::setAudioLatency)
 
         if (withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {
             Log.i(TAG, "Compressed RGSS zip: ${rom.file.name}")

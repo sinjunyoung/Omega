@@ -18,6 +18,9 @@ public:
     void setSourceRate(double sourceSampleRate);
     void stop();
     void setPaused(bool paused);
+    // How much sound is kept queued (the audio latency setting): aimed at, and skipped back to
+    // past 2.5 times as much (at least 150 ms)
+    void setLatency(double seconds);
     void write(const int16_t* frames, size_t frameCount);
 
 private:
@@ -49,6 +52,7 @@ private:
     int16_t lastLeft_ = 0;
     int16_t lastRight_ = 0;
     std::atomic<bool> restart_{false};
+    std::atomic<double> targetSeconds_{0.06};
 
     // Diagnostics, written by the device's callback and logged from write() every few seconds when
     // something went wrong: frames played as the held last sample because the ring was empty,
