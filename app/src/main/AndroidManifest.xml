@@ -38,6 +38,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".RestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:process=":restart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
             android:name=".backup.GoogleAuthRedirectActivity"
             android:exported="true"
             android:launchMode="singleTask"

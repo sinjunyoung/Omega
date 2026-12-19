@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         autoplayDone = savedInstanceState?.getBoolean(KEY_AUTOPLAY_DONE) == true
         val autoplay = if (autoplayDone) null else intent.getStringExtra(EXTRA_AUTOPLAY)
+        val launchPath = if (autoplayDone) null else intent.getStringExtra(EXTRA_LAUNCH_PATH)
         Log.i(APP_TAG, "onCreate restored=${savedInstanceState != null} autoplay=$autoplay")
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
         val debugShader = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_SHADER) else null
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
         ThemeSettings.load(this)
         setContent {
             OmegaTheme {
-                OmegaApp(autoplayRomName = autoplay, addSource = addSource, debugShader = debugShader, onAutoplayDone = { autoplayDone = true })
+                OmegaApp(autoplayRomName = autoplay, launchPath = launchPath, addSource = addSource, debugShader = debugShader, onAutoplayDone = { autoplayDone = true })
             }
         }
     }
@@ -115,6 +116,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_AUTOPLAY = "omega.autoplay"
+        // A ROM's full path, opened right away: the game asked for when the app was restarted
+        // because the previous core did not finish closing (RestartActivity)
+        const val EXTRA_LAUNCH_PATH = "omega.launchPath"
         const val EXTRA_ADD_SOURCE = "omega.addSource"
         const val EXTRA_SHADER = "omega.shader"
         const val EXTRA_GPU_TEST = "omega.gpuTest"

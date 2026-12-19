@@ -1,5 +1,7 @@
 package com.sinjunyoung.omega.ui.game
 
+import android.os.SystemClock
+import android.util.Log
 import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -354,12 +356,18 @@ class GameHolder : GamepadInput.Sink {
         session = null
         store = null
         CoreLifecycle.run {
+            // Each step timed: a core that takes long to close holds up the next game's start
+            val started = SystemClock.elapsedRealtime()
+            Log.i(TAG, "Closing the game")
             saveAutoState(target, running, stateStore)
+            val saved = SystemClock.elapsedRealtime()
             if (running != null) {
                 running.stop(unloadCore = true)
             } else {
                 target?.unload()
             }
+            val closed = SystemClock.elapsedRealtime()
+            Log.i(TAG, "Game closed in ${closed - started} ms (auto save ${saved - started} ms, stop and unload ${closed - saved} ms)")
         }
     }
 
@@ -383,6 +391,7 @@ class GameHolder : GamepadInput.Sink {
     }
 
     private companion object {
+        const val TAG = "OmegaGame"
         const val MIN_FRAMES_FOR_AUTO_SAVE = 300L
         const val AUTO_SAVE_TIMEOUT_MS = 3000L
     }

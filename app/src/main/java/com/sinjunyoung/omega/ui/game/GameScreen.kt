@@ -58,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
+import com.sinjunyoung.omega.RestartActivity
 import com.sinjunyoung.omega.core.CoreChoices
 import com.sinjunyoung.omega.core.CoreDescriptor
 import com.sinjunyoung.omega.core.CoreFactory
@@ -268,7 +269,24 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     }
 
     LaunchedEffect(rom) {
-        CoreLifecycle.idle()
+        // The game closed before is torn down first (CoreLifecycle). A core can take long there
+        // (Azahar waited for its whole backlog of pipeline compiles), and waiting for it until the
+        // system killed the app lost the game asked for too: past the limit the app restarts
+        // into this game instead
+        val waitStarted = SystemClock.elapsedRealtime()
+        if (!CoreLifecycle.idle(PREVIOUS_CORE_NOTICE_MS)) {
+            Log.w(GAME_TAG, "Previous core still closing after $PREVIOUS_CORE_NOTICE_MS ms")
+            Toast.makeText(context, context.getString(R.string.game_previous_core_closing), Toast.LENGTH_LONG).show()
+            if (!CoreLifecycle.idle(PREVIOUS_CORE_LIMIT_MS - PREVIOUS_CORE_NOTICE_MS)) {
+                Log.w(GAME_TAG, "Previous core still closing after $PREVIOUS_CORE_LIMIT_MS ms: restarting the app into ${rom.file.name}")
+                RestartActivity.restart(context, rom.file.path)
+                return@LaunchedEffect
+            }
+        }
+        val waited = SystemClock.elapsedRealtime() - waitStarted
+        if (waited > 100) {
+            Log.i(GAME_TAG, "Waited $waited ms for the previous core to close")
+        }
         holder.autoSaveEnabled = { coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) }
         val descriptor = CoreChoices(context, paths).resolve(rom)
         GpuDriverSelection.apply(context, rom)?.let { Log.i(GAME_TAG, "GPU driver: ${it.name} (${it.libraryName})") }
@@ -850,6 +868,8 @@ private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
 }
 
 private const val GAME_TAG = "OmegaGame"
+private const val PREVIOUS_CORE_NOTICE_MS = 2_000L
+private const val PREVIOUS_CORE_LIMIT_MS = 10_000L
 
 private const val KEYBOARD_POLL_MS = 150L
 

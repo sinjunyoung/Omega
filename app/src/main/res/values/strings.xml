@@ -82,6 +82,7 @@
     <string name="game_disc_failed">Could not change the disc</string>
     <string name="game_disc_number">Disc %1$d / %2$d</string>
     <string name="game_downloading_core">Preparing core…</string>
+    <string name="game_previous_core_closing">The previous game is still closing…</string>
     <string name="game_downloading_firmware">Downloading firmware…</string>
     <string name="game_dual_screen_shown">Showing the bottom screen on %1$s</string>
     <string name="game_error_download">Failed to download the core.</string>

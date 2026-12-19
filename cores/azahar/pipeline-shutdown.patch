@@ -1,0 +1,83 @@
+diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
+index 5cf8c83..fc5e558 100644
+--- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
++++ b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
+@@ -17,6 +17,8 @@ namespace Vulkan {
+ 
+ MICROPROFILE_DEFINE(Vulkan_Pipeline, "Vulkan", "Pipeline Building", MP_RGB(0, 192, 32));
+ 
++std::atomic_bool g_skip_pipeline_builds{false};
++
+ vk::ShaderStageFlagBits MakeShaderStage(std::size_t index) {
+     switch (index) {
+     case 0:
+@@ -109,6 +111,12 @@ bool GraphicsPipeline::TryBuild(bool wait_built) {
+ bool GraphicsPipeline::Build(bool fail_on_compile_required) {
+     MICROPROFILE_SCOPE(Vulkan_Pipeline);
+ 
++    if (!fail_on_compile_required && g_skip_pipeline_builds.load(std::memory_order::relaxed)) {
++        // Shutting down: nothing will draw with it, and whoever waits on it must not hang
++        MarkDone();
++        return false;
++    }
++
+     const u32 stride_alignment = instance.GetMinVertexStrideAlignment();
+     std::array<vk::VertexInputBindingDescription, MAX_VERTEX_BINDINGS> bindings;
+     for (u32 i = 0; i < info.state.vertex_layout.binding_count; i++) {
+diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.h b/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
+index b3d6793..c822014 100644
+--- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
++++ b/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
+@@ -314,6 +314,11 @@ struct Shader : public Common::AsyncHandle {
+     std::string program;
+ };
+ 
++/// Set while the pipeline cache shuts down: a queued build that has not started yet is marked
++/// done without asking the driver for the pipeline, so closing a game does not wait for its whole
++/// backlog of pipeline compiles (hundreds on a cold driver cache) first
++extern std::atomic_bool g_skip_pipeline_builds;
++
+ class GraphicsPipeline : public Common::AsyncHandle {
+ public:
+     explicit GraphicsPipeline(const Instance& instance, RenderManager& renderpass_cache,
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+index 675bb4c..434540b 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -129,6 +129,8 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
+     }
+ 
+     BuildLayout();
++    // A game started after another one was closed builds its pipelines again
++    g_skip_pipeline_builds = false;
+ }
+ 
+ void PipelineCache::BuildLayout() {
+@@ -147,6 +149,9 @@ void PipelineCache::BuildLayout() {
+ }
+ 
+ PipelineCache::~PipelineCache() {
++    // The pipeline builds still queued are skipped (see g_skip_pipeline_builds): only the ones
++    // already running are waited for, and what the driver built so far is saved below
++    g_skip_pipeline_builds = true;
+     pipeline_workers.WaitForRequests();
+     shader_workers.WaitForRequests();
+     SaveDriverPipelineDiskCache();
+@@ -220,9 +225,16 @@ bool PipelineCache::SetCacheLoadFlag(u64 title_id) {
+ }
+ 
+ void PipelineCache::QueueClearCacheLoadFlag(u64 title_id) {
+-    pipeline_workers.QueueWork([path = GetLoadFlagPath(title_id), disk_cache = curr_disk_cache] {
++    pipeline_workers.QueueWork([this, path = GetLoadFlagPath(title_id), disk_cache = curr_disk_cache] {
+         disk_cache->WaitLoadCachedPipelines();
+         FileUtil::Delete(path);
++        // The cached pipelines are built: the driver's pipeline cache is saved now as well, not
++        // only when the game is closed. A run that never closes cleanly (killed on exit while it
++        // waited for the compiles) left no driver cache, so every start compiled everything again.
++        // Not while shutting down: the destructor saves once the workers are done
++        if (!g_skip_pipeline_builds.load(std::memory_order::relaxed)) {
++            SaveDriverPipelineDiskCache();
++        }
+     });
+ }
+ 

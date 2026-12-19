@@ -43,14 +43,14 @@ import java.io.File
 import com.sinjunyoung.omega.ui.common.BusyCircle
 
 @Composable
-fun OmegaApp(autoplayRomName: String? = null, addSource: String? = null, debugShader: String? = null, onAutoplayDone: () -> Unit = {}) {
+fun OmegaApp(autoplayRomName: String? = null, launchPath: String? = null, addSource: String? = null, debugShader: String? = null, onAutoplayDone: () -> Unit = {}) {
     val context = LocalContext.current
     var playing by remember {
         mutableStateOf<RomEntry?>(
             autoplayRomName?.let { name ->
                 val paths = AppPaths(context)
                 listOf(paths.roms, paths.legacyRoms).map { File(it, name) }.firstOrNull { it.isFile }?.let(RomResolver::resolve)
-            },
+            } ?: launchPath?.let { path -> File(path).takeIf { it.isFile }?.let(RomResolver::resolve) },
         )
     }
     var storageRoot by remember { mutableStateOf(UserStorage.root(context).path) }
