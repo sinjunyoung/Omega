@@ -69,7 +69,6 @@
     <string name="core_setting_audio_emulation">Audio emulation</string>
     <string name="audio_emulation_hle">HLE (fast)</string>
     <string name="audio_emulation_lle">LLE (accurate, heavy)</string>
-    <string name="audio_emulation_lle_multithread">LLE multithreaded (accurate, heavy)</string>
     <string name="core_setting_dsp_jit">DSP LLE JIT</string>
     <string name="core_setting_sound_dsp">Sound DSP (accurate effects, heavy)</string>
     <string name="core_setting_mic_input">Microphone input</string>

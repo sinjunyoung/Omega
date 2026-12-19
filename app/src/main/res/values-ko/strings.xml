@@ -69,7 +69,6 @@
     <string name="core_setting_audio_emulation">오디오 에뮬레이션</string>
     <string name="audio_emulation_hle">HLE (빠름)</string>
     <string name="audio_emulation_lle">LLE (정확, 무거움)</string>
-    <string name="audio_emulation_lle_multithread">LLE 멀티스레드 (정확, 무거움)</string>
     <string name="core_setting_dsp_jit">DSP LLE JIT</string>
     <string name="core_setting_sound_dsp">사운드 DSP (효과음 정확도, 무거움)</string>
     <string name="core_setting_mic_input">마이크 입력</string>

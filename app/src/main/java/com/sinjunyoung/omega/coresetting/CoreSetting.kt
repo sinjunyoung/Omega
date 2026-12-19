@@ -233,22 +233,6 @@ sealed class CoreSetting(
             )
     }
 
-    data object N3dsAudioEmulation : CoreSetting(
-        id = "n3ds_audio_emulation",
-        titleRes = R.string.core_setting_audio_emulation,
-        group = SettingGroup.Sound,
-        systems = setOf(GameSystem.N3DS),
-        default = "hle",
-        appliesLive = false,
-    ) {
-        override val fixedChoices: List<SettingChoice>
-            get() = listOf(
-                SettingChoice("hle", R.string.audio_emulation_hle),
-                SettingChoice("lle", R.string.audio_emulation_lle),
-                SettingChoice("lle_multithread", R.string.audio_emulation_lle_multithread),
-            )
-    }
-
     // Omega has no microphone interface, so the core's 'frontend' input is left out
     data object N3dsMicInput : CoreSetting(
         id = "n3ds_mic_input",
@@ -508,7 +492,7 @@ sealed class CoreSetting(
             get() = listOf(SettingChoice(ON, R.string.video_on), SettingChoice(OFF, R.string.video_off))
 
         val all: List<CoreSetting>
-            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, N3dsAudioEmulation, N3dsMicInput, GcDspMethod, GcDspJit, DcSoundDsp, AudioLatency, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoSaveState, WiiControllerSetting)
+            get() = listOf(GbScreenColor, N3dsAccurateMul, XboxAccuracy, XboxFramePace, XboxAudioProcessing, N3dsMicInput, GcDspMethod, GcDspJit, DcSoundDsp, AudioLatency, Core, N3dsModel, N3dsCpuClock, Ps1Bios, NeoGeoBiosSetting, XboxLanguage, XboxRegion, VitaMemoryMapping, VitaHighAccuracy, VitaSurfaceSync, VitaAnisotropic, VitaFpsHack, VitaLanguage, VitaConfirmButton, VitaPstvMode, AutoSaveState, WiiControllerSetting)
 
         /** The settings a menu shows for [target]. */
         fun available(target: SettingTarget, group: SettingGroup? = null): List<CoreSetting> =

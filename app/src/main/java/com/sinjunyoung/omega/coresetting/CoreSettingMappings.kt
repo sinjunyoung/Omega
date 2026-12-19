@@ -11,7 +11,6 @@ private val azaharMappings: Map<CoreSetting, (String) -> Map<String, String>> = 
     CoreSetting.N3dsAccurateMul to { value: String ->
         mapOf("citra_shaders_accurate_mul" to if (value == CoreSetting.OFF) "disabled" else "enabled")
     },
-    CoreSetting.N3dsAudioEmulation to { value: String -> mapOf("citra_audio_emulation" to value) },
     CoreSetting.N3dsMicInput to { value: String -> mapOf("citra_input_type" to value) },
 )
 
