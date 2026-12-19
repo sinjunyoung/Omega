@@ -70,7 +70,13 @@ git -C "$source_dir/3rdparty/librashader" checkout -q --force FETCH_HEAD
 sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 ndk="$sdk/ndk/$ndk_version"
 if [ ! -d "$ndk" ] || [ ! -x "$sdk/cmake/$cmake_version/bin/cmake" ]; then
-    yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk_version" "cmake;$cmake_version" >/dev/null
+    # yes dies of SIGPIPE once sdkmanager is done reading, which pipefail would take for a failure of the
+    # install and end this script on (as ARMSX3's own CI, which installs the same two, lets it pass)
+    yes 2>/dev/null | "$sdk/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk_version" "cmake;$cmake_version" >/dev/null || true
+fi
+if [ ! -d "$ndk" ] || [ ! -x "$sdk/cmake/$cmake_version/bin/cmake" ]; then
+    echo "NDK $ndk_version or CMake $cmake_version is not installed" >&2
+    exit 1
 fi
 cmake_bin="$sdk/cmake/$cmake_version/bin"
 export PATH="$cmake_bin:$PATH"
