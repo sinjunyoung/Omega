@@ -1189,7 +1189,13 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setAudioTempo(JNIEnv*, j
     }
     double clamped = std::max(kMinStretchTempo, std::min(static_cast<double>(kMaxStretchTempo), static_cast<double>(tempo)));
     g_host->stretch.setTempo(clamped);
-    g_host->stretchAudio = g_host->fastForward > 1 || clamped < kSlowStretchStart;
+    bool stretching = g_host->fastForward > 1 || clamped < kSlowStretchStart;
+    if (stretching != g_host->stretchAudio || g_host->fastForward <= 1) {
+        // Slower than full speed: the sound is stretched (or no longer). Logged to tell its changes
+        // apart from the output running dry.
+        LOGI("Audio tempo %.3f (stretching %s)", clamped, stretching ? "on" : "off");
+    }
+    g_host->stretchAudio = stretching;
 }
 
 JNIEXPORT jintArray JNICALL

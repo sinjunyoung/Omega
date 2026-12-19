@@ -3,12 +3,18 @@
 #include "log.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 
 namespace {
 constexpr double kTargetLatencySeconds = 0.06;
 constexpr double kMaxLatencySeconds = 0.15;
 constexpr double kRateControl = 0.005;
+constexpr int64_t kReportNanos = 5'000'000'000;
+
+int64_t nowNanos() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 }
 
 AudioOutput::~AudioOutput() {
@@ -138,6 +144,9 @@ void AudioOutput::write(const int16_t* frames, size_t frameCount) {
     }
     size_t free = capacityFrames_ - available();
     size_t count = std::min(frameCount, free);
+    if (count < frameCount) {
+        droppedFrames_.fetch_add(frameCount - count, std::memory_order_relaxed);
+    }
     size_t w = writePos_.load(std::memory_order_relaxed);
     for (size_t i = 0; i < count; ++i) {
         size_t idx = (w + i) % capacityFrames_;
@@ -145,6 +154,35 @@ void AudioOutput::write(const int16_t* frames, size_t frameCount) {
         ring_[idx * 2 + 1] = frames[i * 2 + 1];
     }
     writePos_.store(w + count, std::memory_order_release);
+    reportIfDue();
+}
+
+void AudioOutput::reportIfDue() {
+    int64_t now = nowNanos();
+    if (reportStart_ == 0) {
+        reportStart_ = now;
+        return;
+    }
+    if (now - reportStart_ < kReportNanos) {
+        return;
+    }
+    double seconds = static_cast<double>(now - reportStart_) / 1e9;
+    reportStart_ = now;
+    uint64_t underrun = underrunFrames_.exchange(0, std::memory_order_relaxed);
+    uint64_t underrunCallbacks = underrunCallbacks_.exchange(0, std::memory_order_relaxed);
+    uint64_t skipped = skippedFrames_.exchange(0, std::memory_order_relaxed);
+    uint64_t dropped = droppedFrames_.exchange(0, std::memory_order_relaxed);
+    size_t minFill = minFill_.exchange(SIZE_MAX, std::memory_order_relaxed);
+    size_t maxFill = maxFill_.exchange(0, std::memory_order_relaxed);
+    if (underrun == 0 && skipped == 0 && dropped == 0) {
+        return;
+    }
+    double ms = 1000.0 / sourceRate_;
+    LOGW("Audio in the last %.1f s: empty for %llu output frames in %llu callbacks, %llu frames skipped (too much queued), "
+         "%llu dropped (queue full); queued %.0f-%.0f ms (aim %.0f)",
+         seconds, static_cast<unsigned long long>(underrun), static_cast<unsigned long long>(underrunCallbacks),
+         static_cast<unsigned long long>(skipped), static_cast<unsigned long long>(dropped),
+         minFill == SIZE_MAX ? 0.0 : minFill * ms, maxFill * ms, kTargetLatencySeconds * 1000.0);
 }
 
 void AudioOutput::render(int16_t* out, int32_t numFrames) {
@@ -153,7 +191,14 @@ void AudioOutput::render(int16_t* out, int32_t numFrames) {
 
     auto target = static_cast<size_t>(sourceRate_ * kTargetLatencySeconds);
     auto limit = static_cast<size_t>(sourceRate_ * kMaxLatencySeconds);
+    if (avail < minFill_.load(std::memory_order_relaxed)) {
+        minFill_.store(avail, std::memory_order_relaxed);
+    }
+    if (avail > maxFill_.load(std::memory_order_relaxed)) {
+        maxFill_.store(avail, std::memory_order_relaxed);
+    }
     if (avail > limit) {
+        skippedFrames_.fetch_add(avail - target, std::memory_order_relaxed);
         r += avail - target;
         avail = target;
         phase_ = 0.0;
@@ -162,10 +207,12 @@ void AudioOutput::render(int16_t* out, int32_t numFrames) {
     fill = std::max(-1.0, std::min(1.0, fill));
     double step = step_ * (1.0 + kRateControl * fill);
 
+    uint64_t empty = 0;
     for (int32_t i = 0; i < numFrames; ++i) {
         if (avail < 2) {
             out[i * 2] = lastLeft_;
             out[i * 2 + 1] = lastRight_;
+            ++empty;
             continue;
         }
         size_t i0 = r % capacityFrames_;
@@ -186,6 +233,10 @@ void AudioOutput::render(int16_t* out, int32_t numFrames) {
         }
     }
     readPos_.store(r, std::memory_order_release);
+    if (empty > 0) {
+        underrunFrames_.fetch_add(empty, std::memory_order_relaxed);
+        underrunCallbacks_.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 aaudio_data_callback_result_t AudioOutput::onData(AAudioStream*, void* userData, void* audioData, int32_t numFrames) {

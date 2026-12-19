@@ -30,6 +30,7 @@ private:
     void resetRing(double sourceSampleRate);
     void closeStream();
     void reopenIfLost();
+    void reportIfDue();
 
     // stream_ is opened, paused and closed from the emulation thread (pause, start, stop, a new
     // sample rate) and from whichever thread a core writes its audio on (reopening a stream the
@@ -48,4 +49,15 @@ private:
     int16_t lastLeft_ = 0;
     int16_t lastRight_ = 0;
     std::atomic<bool> restart_{false};
+
+    // Diagnostics, written by the device's callback and logged from write() every few seconds when
+    // something went wrong: frames played as the held last sample because the ring was empty,
+    // frames skipped because it held too much, frames a write found no room for.
+    std::atomic<uint64_t> underrunFrames_{0};
+    std::atomic<uint64_t> underrunCallbacks_{0};
+    std::atomic<uint64_t> skippedFrames_{0};
+    std::atomic<uint64_t> droppedFrames_{0};
+    std::atomic<size_t> minFill_{SIZE_MAX};
+    std::atomic<size_t> maxFill_{0};
+    int64_t reportStart_ = 0;
 };
