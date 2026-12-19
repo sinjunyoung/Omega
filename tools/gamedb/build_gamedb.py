@@ -705,7 +705,7 @@ def load_meta_libretro(source, builder, meta):
 
 def load_meta_arcade(source, builder, meta):
     by_set = {}
-    for system, kind, value, extra, game_id in builder.ids:
+    for system, kind, value, extra, game_id in sorted(builder.ids, key=lambda row: (row[0], row[1], row[2], row[4])):
         if system in ("ARCADE", "NAOMI", "NAOMI2") and kind == "id":
             by_set[value] = game_id
     path = source / "arcade" / ARCADE_DAT
