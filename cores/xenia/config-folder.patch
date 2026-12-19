@@ -1,0 +1,24 @@
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index b02df2b..18dea7b 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -31,6 +31,7 @@
+ #include "libretro_core_options.h"
+ 
+ // Xenia headers
++#include "xenia/config.h"
+ #include "xenia/xbox.h"
+ #include "xenia/emulator.h"
+ #include "xenia/memory.h"
+@@ -2114,6 +2115,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *info) {
+     // and the output rate RetroArch asks for right after this depend on it.
+     // And the unlock list, made when missing.
+     gamedb::install_files(xenia_root_dir());
++    // Omega: the per-game config files (config/<title ID>.config.toml) in
++    // system/Xenia-Edge. Left empty, the path is relative to the working
++    // directory, which on Android is /, and /config there is configfs, which
++    // an app cannot stat: std::filesystem::exists throws and the app aborts.
++    config::config_folder = xenia_root_dir();
+     core_state.title_id = gamedb::title_id_of(xe::to_path(std::string_view(core_state.game_path)));
+     xenia_log(RETRO_LOG_INFO, "title ID %08X\n", core_state.title_id);
+ 
