@@ -2020,7 +2020,7 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
 // cache, only the PFS metadata is written out in full, and install() decrypts
 // every other file straight out of the source afterwards.
 std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::string &source_id, const fs::path &app_dir,
-    const std::string &zrif, const std::string &cache_name, std::string &error, bool for_install, bool as_game = false) {
+    const std::string &zrif, const std::string &cache_name, std::string &error, bool for_install, bool lay_virtual = false) {
     const auto started = std::chrono::steady_clock::now();
     auto m = std::make_shared<Mount>();
     m->source = std::move(source);
@@ -2087,10 +2087,11 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
     // the first sectors from disk.
     const bool unicv_image = std::any_of(m->source->entries().begin(), m->source->entries().end(),
         [](const Source::Entry &e) { return string_utils::tolower(e.name) == "sce_pfs/unicv.db"; });
-    // The game's files read where they lie have nothing on the disk; an icv.db
-    // PFS's page mapper reads them there, and an update's or DLC's are laid over
-    // or looked in on the disk (overlay_dir, the addcont overlays)
-    m->virtual_files = as_game && !for_install && (!has_pfs || unicv_image);
+    // The files of a game, its update or rePatch read out of the game's VPK/ZIP,
+    // or a DLC, read where they lie, have nothing on the disk; an icv.db PFS's
+    // page mapper reads them there, and reAddcont is looked in on the disk (the
+    // addcont overlays)
+    m->virtual_files = lay_virtual && !for_install && (!has_pfs || unicv_image);
 
     // Laid out already by a run of the same content: used as it is
     if (!for_install && !s_keep_root.empty()) {
@@ -2267,13 +2268,13 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
 }
 
 std::shared_ptr<Mount> build(const fs::path &path, const fs::path &app_dir, const std::string &zrif,
-    const std::string &cache_name, std::string &error, bool allow_dlc = false, bool for_install = false, bool as_game = false) {
+    const std::string &cache_name, std::string &error, bool allow_dlc = false, bool for_install = false, bool lay_virtual = false) {
     auto reader = open_source(path, allow_dlc, error);
     if (!reader)
         return nullptr;
     boost::system::error_code ec;
     const std::string id = std::to_string(fs::file_size(path, ec));
-    return build_from(std::move(reader), id, app_dir, zrif, cache_name, error, for_install, as_game);
+    return build_from(std::move(reader), id, app_dir, zrif, cache_name, error, for_install, lay_virtual);
 }
 
 // rel under base with each part spelled as base already has it, whatever
@@ -2319,6 +2320,30 @@ fs::path match_case_virtual(const Mount &game, const fs::path &rel) {
     return at;
 }
 
+// One file of an update or rePatch (target) laid over the game's at rel: read
+// from there in place of the game's
+void overlay_file(Mount &game, const fs::path &rel, const fs::path &target) {
+    fs::path to;
+    if (game.virtual_files) {
+        // nothing on the disk for it: noted, served from where it lies
+        to = match_case_virtual(game, rel);
+        game.add_virtual(to, false);
+    } else {
+        boost::system::error_code ec;
+        to = match_case(game.app_host, rel);
+        fs::create_directories(to.parent_path(), ec);
+        // an empty placeholder there already (laid over by the last run, kept)
+        // is left as it is: opening hundreds of files again cost seconds (sco)
+        if (!(fs::is_regular_file(to, ec) && fs::file_size(to, ec) == 0 && !ec)) {
+            fs::ofstream create(to, std::ios::binary | std::ios::trunc);
+        }
+    }
+    const std::string key = upper(to.lexically_normal().generic_string());
+    game.pending.erase(key);
+    game.redirects[key] = target;
+}
+
+// The files of a folder on the disk (ux0/patch, ux0/rePatch) laid over the game
 unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
     boost::system::error_code ec;
     unsigned replaced = 0;
@@ -2335,27 +2360,25 @@ unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
         }
         if (!fs::is_regular_file(it->path(), ec))
             continue;
-        if (game.virtual_files) {
-            // nothing on the disk for it: noted, served from where it lies
-            const fs::path to = match_case_virtual(game, rel);
-            game.add_virtual(to, false);
-            const std::string key = upper(to.lexically_normal().generic_string());
-            game.pending.erase(key);
-            game.redirects[key] = it->path();
-            replaced++;
+        overlay_file(game, rel, it->path());
+        replaced++;
+    }
+    return replaced;
+}
+
+// A layer's files laid over the game: out of its source, as most of them are
+// not on the disk (virtual_files), or walked there as laid out
+unsigned overlay_layer(Mount &game, const Mount &layer, bool skip_pfs) {
+    if (!layer.virtual_files)
+        return overlay_dir(game, layer.app_host, skip_pfs);
+    unsigned replaced = 0;
+    for (const auto &e : layer.source->entries()) {
+        if (e.directory)
             continue;
-        }
-        const fs::path to = match_case(game.app_host, rel);
-        fs::create_directories(to.parent_path(), ec);
-        // an empty placeholder there already (laid over by the last run, kept)
-        // is left as it is: opening hundreds of files again cost seconds (sco)
-        if (!(fs::is_regular_file(to, ec) && fs::file_size(to, ec) == 0 && !ec)) {
-            fs::ofstream create(to, std::ios::binary | std::ios::trunc);
-        }
-        ec.clear();
-        const std::string key = upper(to.lexically_normal().generic_string());
-        game.pending.erase(key);
-        game.redirects[key] = it->path();
+        const fs::path rel = fs::path(e.name).lexically_normal();
+        if (skip_pfs && string_utils::tolower(rel.begin()->string()) == "sce_pfs")
+            continue;
+        overlay_file(game, rel, layer.app_host / e.name);
         replaced++;
     }
     return replaced;
@@ -2409,28 +2432,49 @@ std::optional<std::uint64_t> served_size(const fs::path &host) {
     return std::nullopt;
 }
 
-// vfs::host_stat_hook: a file of the game read where it lies, or a folder of
-// it, that is not on the disk (virtual_files)
+// The mount with virtual_files a host path (its tree_key) is in: the game's or
+// a DLC's laid out in ux0/addcont
+std::shared_ptr<Mount> virtual_owner(const std::string &key) {
+    const auto in = [&key](const Mount &m) {
+        if (!m.virtual_files)
+            return false;
+        const std::string root = tree_key(m.app_host);
+        return key == root || (key.size() > root.size() && key.starts_with(root) && key[root.size()] == '/');
+    };
+    if (std::shared_ptr<Mount> m = s_mount; m && in(*m))
+        return m;
+    std::lock_guard lock(s_dlcs_mutex);
+    for (const auto &dlc : s_dlcs)
+        if (in(*dlc))
+            return dlc;
+    return nullptr;
+}
+
+// vfs::host_stat_hook: a file of the game or a DLC read where it lies, or a
+// folder of it, that is not on the disk (virtual_files)
 std::optional<vfs::HostEntry> virtual_stat(const fs::path &host) {
-    std::shared_ptr<Mount> m = s_mount;
-    if (!m || !m->virtual_files)
-        return std::nullopt;
     const std::string key = tree_key(host);
+    std::shared_ptr<Mount> m = virtual_owner(key);
+    if (!m)
+        return std::nullopt;
     std::lock_guard lock(m->mutex);
-    if (m->pending.contains(key) || m->redirects.contains(key))
+    if (const auto p = m->pending.find(key); p != m->pending.end())
+        return vfs::HostEntry{ false, p->second.entry ? p->second.entry->size : 0 };
+    // an update's or rePatch's file over the game's: its size
+    if (m->redirects.contains(key))
         return vfs::HostEntry{ false, served_size(host).value_or(0) };
     if (!m->folders.contains(key) || m->folder_on_disk(key, host))
         return std::nullopt;
     return vfs::HostEntry{ true, 0 };
 }
 
-// vfs::host_list_hook: what of a folder of the game is not on the disk
+// vfs::host_list_hook: what of a folder of the game or a DLC is not on the disk
 std::vector<std::string> virtual_list(const fs::path &dir) {
     std::vector<std::string> names;
-    std::shared_ptr<Mount> m = s_mount;
-    if (!m || !m->virtual_files)
-        return names;
     const std::string key = tree_key(dir);
+    std::shared_ptr<Mount> m = virtual_owner(key);
+    if (!m)
+        return names;
     std::lock_guard lock(m->mutex);
     const auto folder = m->folders.find(key);
     if (folder == m->folders.end())
@@ -2661,7 +2705,7 @@ bool mount_dlc(const fs::path &pkg_path, const std::string &content_id, const st
     // laid out when the game first looks in it
     defer(dir, "PKG: DLC " + pkg_path.generic_string(), dir, marker,
         [pkg_path, dir, zrif, cache = title + "_" + dlc_id, marker](std::string &error) -> std::shared_ptr<Mount> {
-            std::shared_ptr<Mount> dlc = build(pkg_path, dir, zrif, cache, error, true);
+            std::shared_ptr<Mount> dlc = build(pkg_path, dir, zrif, cache, error, true, false, true);
             if (dlc)
                 dlc->marker = marker;
             return dlc;
@@ -2677,13 +2721,13 @@ bool mount_update(const fs::path &pkg_path, const std::string &zrif, std::string
     const std::string title = s_mount->app_host.filename().string();
     // Laid out next to the game's lazy marker, removed with the game
     const fs::path dir = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / ("update_" + title);
-    std::shared_ptr<Mount> layer = build(pkg_path, dir, zrif, title + "_update", error);
+    std::shared_ptr<Mount> layer = build(pkg_path, dir, zrif, title + "_update", error, false, false, true);
     if (!layer)
         return false;
     unsigned replaced;
     {
         std::lock_guard lock(s_mount->mutex);
-        replaced = overlay_dir(*s_mount, layer->app_host, true);
+        replaced = overlay_layer(*s_mount, *layer, true);
     }
     lr_log(RETRO_LOG_INFO, "PKG: update %s laid over the game, %u files read out of it\n",
         pkg_path.generic_string().c_str(), replaced);
@@ -2717,13 +2761,13 @@ bool mount_archive_layer(const fs::path &archive_path, const std::string &prefix
     const fs::path dir = s_mount->app_host.parent_path().parent_path() / "libretro_pkg" / (name + "_" + title);
     boost::system::error_code ec;
     const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
-    std::shared_ptr<Mount> layer = build_from(std::move(reader), id, dir, zrif, title + "_" + name, error, false);
+    std::shared_ptr<Mount> layer = build_from(std::move(reader), id, dir, zrif, title + "_" + name, error, false, true);
     if (!layer)
         return false;
     unsigned replaced;
     {
         std::lock_guard lock(s_mount->mutex);
-        replaced = overlay_dir(*s_mount, layer->app_host, true);
+        replaced = overlay_layer(*s_mount, *layer, true);
     }
     lr_log(RETRO_LOG_INFO, "VPK/ZIP: %s %s in %s laid over the game, %u files read out of it\n", what,
         prefix.c_str(), archive_path.generic_string().c_str(), replaced);
@@ -2799,7 +2843,7 @@ bool mount_archive_dlc(const fs::path &archive_path, const std::string &prefix, 
             auto reader = std::make_unique<ArchiveReader>();
             if (!reader->open(archive_path, prefix, error))
                 return nullptr;
-            std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, zrif, cache, error, false);
+            std::shared_ptr<Mount> dlc = build_from(std::move(reader), id, dir, zrif, cache, error, false, true);
             if (dlc)
                 dlc->marker = marker;
             return dlc;

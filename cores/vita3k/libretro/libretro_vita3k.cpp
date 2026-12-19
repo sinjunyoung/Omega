@@ -2038,7 +2038,8 @@ static GameInstallResult open_content() {
             if (!o)
                 return host;
             boost::system::error_code ec;
-            const bool in_base = fs::exists(host, ec);
+            // (a DLC read where it lies has its files and folders off the disk: vfs::host_stat_hook)
+            const bool in_base = fs::exists(host, ec) || (vfs::host_stat_hook && vfs::host_stat_hook(host));
             for (const fs::path &dir : o->over) {
                 const fs::path over = relative.empty() ? dir : dir / relative;
                 if ((!relative.empty() && fs::is_regular_file(over, ec)) || (fs::is_directory(over, ec) && !in_base))
@@ -2057,7 +2058,8 @@ static GameInstallResult open_content() {
             for (const fs::path &over : o->over) {
                 for (fs::directory_iterator it(over / relative, ec), end; !ec && it != end; it.increment(ec)) {
                     const std::string name = it->path().filename().string();
-                    if (!fs::exists(o->base / relative / name, ec) && listed.insert(string_utils::tolower(name)).second)
+                    const fs::path in_base = o->base / relative / name;
+                    if (!fs::exists(in_base, ec) && !(vfs::host_stat_hook && vfs::host_stat_hook(in_base)) && listed.insert(string_utils::tolower(name)).second)
                         names.push_back(name);
                 }
                 ec.clear();
