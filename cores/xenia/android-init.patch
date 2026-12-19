@@ -1,0 +1,33 @@
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index de596dc..0f229c1 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -32,6 +32,8 @@
+ 
+ // Xenia headers
+ #include "xenia/config.h"
++#include "xenia/base/memory.h"
++#include "xenia/base/threading.h"
+ #include "xenia/xbox.h"
+ #include "xenia/emulator.h"
+ #include "xenia/memory.h"
+@@ -1648,6 +1650,19 @@ static bool xenia_setup_and_launch(const char *path) {
+         XELOGI("Xenia Edge libretro core {}, built from commit {}",
+                XENIA_LIBRETRO_VERSION, XENIA_LIBRETRO_COMMIT);
+ 
++#ifdef __ANDROID__
++        // Omega: what the standalone Android app sets up in
++        // InitializeAndroidAppFromMainThread and a core is not given: the
++        // guest memory is shared memory from ASharedMemory_create (API 26+),
++        // found here; without it Xenia opens /dev/ashmem, which an app
++        // targeting API 29 or later may not, and Emulator::Setup fails.
++        static bool s_android_initialized = false;
++        if (!s_android_initialized) {
++            xe::threading::AndroidInitialize();
++            xe::memory::AndroidInitialize();
++            s_android_initialized = true;
++        }
++#endif
+         xenia_emulator = std::make_unique<xe::Emulator>(
+             cmdline, storage, content, cache);
+ 
