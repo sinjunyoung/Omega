@@ -1,17 +1,18 @@
 diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
-index 9010cae..38fc0ce 100644
+index 9010cae..e005b01 100644
 --- a/src/citra_libretro/libretro_vk.h
 +++ b/src/citra_libretro/libretro_vk.h
-@@ -4,6 +4,8 @@
+@@ -4,6 +4,9 @@
  
  #pragma once
  
 +#include <chrono>
++#include <utility>
 +
  #include <memory>
  #include <variant>
  #include <fmt/format.h>
-@@ -111,6 +113,12 @@ public:
+@@ -111,6 +114,12 @@ public:
      /// Waits for all queued frames to finish presenting.
      void WaitPresent();
  
@@ -23,4 +24,27 @@ index 9010cae..38fc0ce 100644
 +
      /// Returns the last used render frame.
      Frame* GetRenderFrame();
+ 
+@@ -130,6 +139,22 @@ public:
+         return 1.0;
+     }
+ 
++    /// VBlanks are not kept in step with the display here
++    bool IsPacingActive() const {
++        return false;
++    }
++
++    /// No swapchain to size: the frontend scales what is handed over
++    void SetNativeScale([[maybe_unused]] float scale) {}
++    bool IsOutputReduced() const noexcept {
++        return false;
++    }
++
++    /// No image of the display is ever waited for on the render thread here
++    std::pair<u32, std::chrono::nanoseconds> TakeLateImages() {
++        return {0, std::chrono::nanoseconds{0}};
++    }
++
+     /// This is called to notify the rendering backend of a surface change
+     void NotifySurfaceChanged();
  
