@@ -104,6 +104,9 @@ class RomMetadataStore private constructor() {
                     "release_date TEXT)",
             )
         }
+        if (version < 3) {
+            db.execSQL("ALTER TABLE scraped ADD COLUMN media_retries INTEGER NOT NULL DEFAULT 0")
+        }
         if (version < SCHEMA) {
             db.version = SCHEMA
         }
@@ -192,13 +195,16 @@ class RomMetadataStore private constructor() {
         return games
     }
 
-    /** The paths ScreenScraper has been asked about, with when: a game not here, or not found long ago, is asked again. */
+    /**
+     * The paths ScreenScraper has been asked about, with when: a game not here, not found long ago, or found with media left
+     * for later, is asked again.
+     */
     @Synchronized
-    fun scrapedTimes(): Map<String, Pair<Boolean, Long>> {
-        val times = HashMap<String, Pair<Boolean, Long>>()
-        db.rawQuery("SELECT path, found, scraped_at FROM scraped", null).use { cursor ->
+    fun scrapedTimes(): Map<String, ScrapedGame.Asked> {
+        val times = HashMap<String, ScrapedGame.Asked>()
+        db.rawQuery("SELECT path, found, scraped_at, media_retries FROM scraped", null).use { cursor ->
             while (cursor.moveToNext()) {
-                times[cursor.getString(0)] = (cursor.getInt(1) != 0) to cursor.getLong(2)
+                times[cursor.getString(0)] = ScrapedGame.Asked(cursor.getInt(1) != 0, cursor.getLong(2), cursor.getInt(3))
             }
         }
         return times
@@ -222,6 +228,7 @@ class RomMetadataStore private constructor() {
                 put("players", game.players)
                 put("rating", game.rating)
                 put("release_date", game.releaseDate)
+                put("media_retries", game.mediaRetries)
             },
             SQLiteDatabase.CONFLICT_REPLACE,
         )
@@ -251,6 +258,7 @@ class RomMetadataStore private constructor() {
         players = cursor.getStringOrNull(9),
         rating = if (cursor.isNull(10)) null else cursor.getFloat(10),
         releaseDate = cursor.getStringOrNull(11),
+        mediaRetries = cursor.getInt(12),
     )
 
     private fun Cursor.getStringOrNull(index: Int): String? = if (isNull(index)) null else getString(index).takeIf { it.isNotEmpty() }
@@ -463,8 +471,8 @@ class RomMetadataStore private constructor() {
     companion object {
         private const val TAG = "OmegaLibrary"
 
-        /** The database's tables; bumped when a table is added or changed (2: scraped). */
-        private const val SCHEMA = 2
+        /** The database's tables; bumped when a table is added or changed (2: scraped, 3: its media_retries). */
+        private const val SCHEMA = 3
 
         /** Bumped when what is read from a game changes, so every game is read again. */
         private const val VERSION = 8
@@ -477,7 +485,7 @@ class RomMetadataStore private constructor() {
 
         private val SCRAPED_COLUMNS = arrayOf(
             "path", "found", "scraped_at", "ss_id", "title", "description", "genre", "developer", "publisher", "players", "rating",
-            "release_date",
+            "release_date", "media_retries",
         )
 
         private val COLUMNS = arrayOf(

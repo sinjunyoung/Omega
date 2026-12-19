@@ -6,7 +6,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 import java.net.URL
 import java.net.URLEncoder
 
@@ -45,6 +48,9 @@ class ScreenScraper(private val user: String, private val password: String) {
     }
 
     class Stop(val reason: StopReason, message: String) : IOException(message)
+
+    /** How a media download went: [SAVED]; [UNAVAILABLE], not worth asking again; [LATER], worth another run. */
+    enum class MediaResult { SAVED, UNAVAILABLE, LATER }
 
     /** Threads the account may use at once, from the last answer; 1 until one says otherwise. */
     @Volatile
@@ -93,31 +99,38 @@ class ScreenScraper(private val user: String, private val password: String) {
     /**
      * Downloads [link] to [target] through a temporary file, so a stop leaves no half file. An image under 256 bytes or a
      * video that isn't one (ScreenScraper answers some missing media with a small placeholder or an error text) is refused.
+     * A busy server (429, 5xx) or a transfer cut short (a long video timing out) leaves this media for a later run; only
+     * no network at all ([Stop]) stops the run, as the next look-up would fail the same way.
      */
-    fun download(link: MediaLink, target: File, video: Boolean): Boolean {
+    fun download(link: MediaLink, target: File, video: Boolean): MediaResult {
         val connection = open(link.url, if (video) VIDEO_TIMEOUT_MS else IMAGE_TIMEOUT_MS)
         val temporary = File(target.parentFile, "${target.name}.part")
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                return false
+            val code = connection.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                return if (code == 429 || code >= 500) MediaResult.LATER else MediaResult.UNAVAILABLE
             }
             val type = connection.contentType.orEmpty().lowercase()
             if (video && !type.startsWith("video/")) {
-                return false
+                return MediaResult.UNAVAILABLE
             }
             if (!video && type.startsWith("text/")) {
-                return false
+                return MediaResult.UNAVAILABLE
             }
             val size = connection.inputStream.use { input -> temporary.outputStream().use { input.copyTo(it, 64 * 1024) } }
             if (size < (if (video) MIN_VIDEO_BYTES else MIN_IMAGE_BYTES)) {
                 temporary.delete()
-                return false
+                return MediaResult.UNAVAILABLE
             }
             target.delete()
-            return temporary.renameTo(target)
+            return if (temporary.renameTo(target)) MediaResult.SAVED else MediaResult.LATER
         } catch (e: IOException) {
             temporary.delete()
-            throw Stop(StopReason.NETWORK, "download failed: ${e.message}")
+            if (e is UnknownHostException || e is ConnectException || e is NoRouteToHostException) {
+                throw Stop(StopReason.NETWORK, "download failed: ${e.message}")
+            }
+            Log.w(TAG, "media left for later (${e.javaClass.simpleName}: ${e.message}): ${target.name}")
+            return MediaResult.LATER
         } finally {
             connection.disconnect()
         }

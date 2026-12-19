@@ -74,7 +74,7 @@ class ScraperWorker(context: Context, parameters: WorkerParameters) : CoroutineW
         val now = System.currentTimeMillis()
         val asked = store.scrapedTimes()
         val pending = store.all().filter { rom ->
-            ScreenScraperSystems.id(rom.system) != null && asked[rom.key].let { it == null || (!it.first && now - it.second > ScrapedGame.RETRY_NOT_FOUND_MS) }
+            ScreenScraperSystems.id(rom.system) != null && asked[rom.key].let { it == null || it.askAgain(now) }
         }
         if (pending.isEmpty()) {
             return@withContext Result.success()
@@ -91,7 +91,7 @@ class ScraperWorker(context: Context, parameters: WorkerParameters) : CoroutineW
         fun scrapeOne(rom: RomEntry) {
             if (stop.get() != null || isStopped || BackgroundWork.gameRunning) return
             try {
-                if (scraper.scrape(rom)) {
+                if (scraper.scrape(rom, asked[rom.key]?.mediaRetries ?: 0)) {
                     found.incrementAndGet()
                     ScraperState.changed()
                 }

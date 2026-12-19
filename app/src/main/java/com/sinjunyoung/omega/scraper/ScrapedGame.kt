@@ -19,7 +19,18 @@ data class ScrapedGame(
     val rating: Float? = null,
     /** As ScreenScraper gives it: "1991-07-23", "1991-07" or "1991". */
     val releaseDate: String? = null,
+    /**
+     * Runs that ended with some of the found game's media left for later (a timeout, the server busy): the game is asked
+     * again until they came or [MAX_MEDIA_RETRIES] runs tried; 0 when nothing is left.
+     */
+    val mediaRetries: Int = 0,
 ) {
+    /** When a game was asked about, and what came of it. */
+    data class Asked(val found: Boolean, val at: Long, val mediaRetries: Int) {
+        fun askAgain(now: Long): Boolean =
+            if (found) mediaRetries in 1..MAX_MEDIA_RETRIES else now - at > RETRY_NOT_FOUND_MS
+    }
+
     val year: Int? get() = releaseDate?.take(4)?.toIntOrNull()
     val month: Int? get() = releaseDate?.split('-')?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 }
     val day: Int? get() = releaseDate?.split('-')?.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..31 }
@@ -27,6 +38,9 @@ data class ScrapedGame(
     companion object {
         /** A game ScreenScraper did not know is asked for again after this long: someone may have added it. */
         const val RETRY_NOT_FOUND_MS = 30L * 24 * 60 * 60 * 1000
+
+        /** Runs that try again for media that didn't come; after them the game keeps what it has. */
+        const val MAX_MEDIA_RETRIES = 3
 
         fun notFound(now: Long = System.currentTimeMillis()) = ScrapedGame(found = false, scrapedAt = now)
     }

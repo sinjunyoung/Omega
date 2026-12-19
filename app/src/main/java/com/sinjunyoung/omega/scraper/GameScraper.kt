@@ -12,8 +12,11 @@ import java.util.zip.CRC32
 
 /** Scrapes one game: looks it up, keeps what ScreenScraper said in [store], and downloads its media under [userRoot]. */
 class GameScraper(private val client: ScreenScraper, private val store: RomMetadataStore, private val userRoot: File) {
-    /** True when the game was found. Throws [ScreenScraper.Stop] when the run must stop. */
-    fun scrape(rom: RomEntry): Boolean {
+    /**
+     * True when the game was found. Throws [ScreenScraper.Stop] when the run must stop. [mediaRetries] is how many runs
+     * already left some of its media for later ([ScrapedGame.mediaRetries]).
+     */
+    fun scrape(rom: RomEntry, mediaRetries: Int = 0): Boolean {
         val systemId = ScreenScraperSystems.id(rom.system) ?: return false
         val regions = regions(rom)
         val coverTypes = ScrapedMediaKind.COVER.ssTypesFor(rom.system)
@@ -31,6 +34,7 @@ class GameScraper(private val client: ScreenScraper, private val store: RomMetad
             return false
         }
         var downloaded = 0
+        var later = 0
         for ((kind, link) in found.media) {
             // A game started: the rest of the media wait for the next run, which asks for this game again (nothing is
             // written for it until its media are done).
@@ -39,14 +43,17 @@ class GameScraper(private val client: ScreenScraper, private val store: RomMetad
             if (ScrapedMedia.has(userRoot, rom, kind)) continue
             val extension = if (kind.video) "mp4" else link.format.takeIf { it in IMAGE_FORMATS } ?: "png"
             val target = ScrapedMedia.target(userRoot, rom, kind, extension)
-            if (client.download(link, target, kind.video)) {
-                downloaded++
+            when (client.download(link, target, kind.video)) {
+                ScreenScraper.MediaResult.SAVED -> downloaded++
+                ScreenScraper.MediaResult.LATER -> later++
+                ScreenScraper.MediaResult.UNAVAILABLE -> Unit
             }
             ScrapedMedia.changed(target.parentFile!!)
         }
-        // Written after the media: a stop in between asks for the game again rather than leaving it without them.
-        store.putScraped(rom.key, found.game)
-        Log.i(TAG, "scraped: ${rom.system.name} ${rom.file.name} as ${found.game.title}, $downloaded media")
+        // Written after the media: a stop in between asks for the game again rather than leaving it without them. Media
+        // left for later have the game asked again by the next runs, a few times at most.
+        store.putScraped(rom.key, found.game.copy(mediaRetries = if (later > 0) mediaRetries + 1 else 0))
+        Log.i(TAG, "scraped: ${rom.system.name} ${rom.file.name} as ${found.game.title}, $downloaded media" + if (later > 0) ", $later for later" else "")
         return true
     }
 

@@ -11,13 +11,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Passwords of network folders, encrypted with an AES-GCM key kept in the Android Keystore: the key
+ * Passwords kept by the app (network folders, the ScreenScraper account), encrypted with an AES-GCM key kept in the Android Keystore: the key
  * never leaves the device, so a copy of the app's files (a backup, another phone) holds nothing that
  * opens them. A password that cannot be decrypted any more (the key is gone) reads as empty, and the
  * share asks for it again.
  */
 internal object SecretBox {
-    private const val TAG = "OmegaSmb"
+    private const val TAG = "OmegaSecret"
     private const val KEYSTORE = "AndroidKeyStore"
     private const val ALIAS = "omega_network_secrets"
     private const val PREFIX = "v1:"
@@ -35,7 +35,7 @@ internal object SecretBox {
             val sealed = cipher.iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
             PREFIX + Base64.encodeToString(sealed, Base64.NO_WRAP)
         } catch (e: Exception) {
-            Log.w(TAG, "cannot encrypt a network password: ${e.javaClass.simpleName}: ${e.message}")
+            Log.w(TAG, "cannot encrypt a password: ${e.javaClass.simpleName}: ${e.message}")
             ""
         }
     }
@@ -50,7 +50,7 @@ internal object SecretBox {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_SIZE))
             String(cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE), Charsets.UTF_8)
         } catch (e: Exception) {
-            Log.w(TAG, "a saved network password cannot be read any more: ${e.javaClass.simpleName}")
+            Log.w(TAG, "a saved password cannot be read any more: ${e.javaClass.simpleName}")
             ""
         }
     }

@@ -8,6 +8,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
 
+/** An answer other than 200: [code] says whether asking again can help (a 4xx other than 408 and 429 can't). */
+class HttpStatusException(val code: Int, url: String) : IOException("HTTP $code for $url") {
+    val retryable: Boolean get() = code !in 400..499 || code == 408 || code == 429
+}
+
 object Http {
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
@@ -18,7 +23,7 @@ object Http {
         val connection = open(url, timeoutMs)
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("HTTP ${connection.responseCode} for $url")
+                throw HttpStatusException(connection.responseCode, url)
             }
             return connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
@@ -44,8 +49,14 @@ object Http {
                 fetch(url, destination, onBytes)
                 return
             } catch (e: IOException) {
+                // A file that isn't there (404) or not allowed (403) is the same the next time: no waiting for it.
+                if (e is HttpStatusException && !e.retryable) {
+                    throw e
+                }
                 lastError = e
-                delay(RETRY_DELAY_MS * (attempt + 1))
+                if (attempt < MAX_ATTEMPTS - 1) {
+                    delay(RETRY_DELAY_MS * (attempt + 1))
+                }
             }
         }
         throw lastError ?: IOException("Download failed: $url")
@@ -55,7 +66,7 @@ object Http {
         val connection = open(url, CONNECT_TIMEOUT_MS)
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("HTTP ${connection.responseCode} for $url")
+                throw HttpStatusException(connection.responseCode, url)
             }
             val total = connection.contentLengthLong.coerceAtLeast(0L)
             var received = 0L
