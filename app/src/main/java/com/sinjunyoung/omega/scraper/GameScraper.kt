@@ -2,6 +2,7 @@ package com.sinjunyoung.omega.scraper
 
 import android.util.Log
 import com.sinjunyoung.omega.core.GameSystem
+import com.sinjunyoung.omega.home.BackgroundWork
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomFiles
 import com.sinjunyoung.omega.library.RomMetadataStore
@@ -31,6 +32,9 @@ class GameScraper(private val client: ScreenScraper, private val store: RomMetad
         }
         var downloaded = 0
         for ((kind, link) in found.media) {
+            // A game started: the rest of the media wait for the next run, which asks for this game again (nothing is
+            // written for it until its media are done).
+            if (BackgroundWork.gameRunning) return false
             // A file already there (put there by the user, or left by an earlier run) is kept.
             if (ScrapedMedia.has(userRoot, rom, kind)) continue
             val extension = if (kind.video) "mp4" else link.format.takeIf { it in IMAGE_FORMATS } ?: "png"
