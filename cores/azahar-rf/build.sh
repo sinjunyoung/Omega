@@ -23,6 +23,7 @@ fi
 build="$(mktemp -d)"
 cmake -S "$source_dir" -B "$build" -G Ninja \
     -DENABLE_LIBRETRO=ON \
+    -DENABLE_OPENGL=OFF \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$abi" \

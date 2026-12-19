@@ -57,7 +57,7 @@ object CoreProfiles {
         "melonds" to MelonDsProfile,
         "melonds-ds" to MelonDsLibretroProfile,
         "azahar" to AzaharProfile,
-        "azahar-rf" to AzaharProfile,
+        "azahar-rf" to AzaharRfProfile,
         "beetle-psx-hw" to BeetlePsxProfile,
         "swanstation" to SwanStationProfile,
         "ppsspp" to PpssppProfile,

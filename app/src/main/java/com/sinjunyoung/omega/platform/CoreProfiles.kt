@@ -42,7 +42,7 @@ private const val CITRA_RESOLUTION_KEY = "citra_resolution_factor"
 private fun citraSwap(layout: DsLayout, swapped: Boolean): String =
     if ((layout == DsLayout.BottomOnly) != swapped) "Bottom" else "Top"
 
-object AzaharProfile : CoreProfile() {
+open class AzaharFamilyProfile : CoreProfile() {
     override val scales: List<GraphicsMode> get() = upTo(18)
 
     override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf(CITRA_RESOLUTION_KEY to scaleOf(mode).toString())
@@ -61,6 +61,16 @@ object AzaharProfile : CoreProfile() {
         }
         return mapOf(CITRA_LAYOUT_KEY to value, CITRA_SWAP_KEY to citraSwap(layout, swapped))
     }
+}
+
+object AzaharProfile : AzaharFamilyProfile()
+
+/** Azahar RF is built without its OpenGL renderer, which upstream no longer keeps building */
+object AzaharRfProfile : AzaharFamilyProfile() {
+    override val renderers: List<RendererMode> get() = listOf(RendererMode.Vulkan)
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> =
+        hostRenderer(RendererMode.Vulkan) + ("citra_graphics_api" to "Vulkan")
 }
 
 object BeetlePsxProfile : CoreProfile() {

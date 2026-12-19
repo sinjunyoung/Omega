@@ -65,8 +65,16 @@ jobs:
             abi: x86_64
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: true
+
+      - name: Check out this core's sources
+        run: |
+          for path in $(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{print $2}' | grep "^cores/${{ matrix.core }}/"); do
+            for attempt in 1 2 3; do
+              git submodule update --init --depth 1 "$path" && break
+              [ "$attempt" = 3 ] && exit 1
+              sleep 30
+            done
+          done
 
       - name: Restore vcpkg packages
         if: ${{ matrix.core == 'cemu' || matrix.core == 'vita3k' }}

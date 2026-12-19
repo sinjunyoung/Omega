@@ -1,0 +1,26 @@
+diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
+index 9010cae..38fc0ce 100644
+--- a/src/citra_libretro/libretro_vk.h
++++ b/src/citra_libretro/libretro_vk.h
+@@ -4,6 +4,8 @@
+ 
+ #pragma once
+ 
++#include <chrono>
++
+ #include <memory>
+ #include <variant>
+ #include <fmt/format.h>
+@@ -111,6 +113,12 @@ public:
+     /// Waits for all queued frames to finish presenting.
+     void WaitPresent();
+ 
++    /// The display's refresh period is not known here: the frontend paces frames
++    std::chrono::nanoseconds RefreshPeriod() const {
++        return std::chrono::nanoseconds{0};
++    }
++    void SetImagePeriod([[maybe_unused]] double nanoseconds) {}
++
+     /// Returns the last used render frame.
+     Frame* GetRenderFrame();
+ 
