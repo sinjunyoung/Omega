@@ -3,6 +3,16 @@ package com.sinjunyoung.omega.coresetting
 import com.sinjunyoung.omega.core.NeoGeoBios
 import com.sinjunyoung.omega.core.WiiController
 
+private val azaharMappings: Map<CoreSetting, (String) -> Map<String, String>> = mapOf(
+    CoreSetting.N3dsCpuClock to { value: String -> mapOf("citra_cpu_clock_percentage" to value) },
+    CoreSetting.N3dsModel to { value: String ->
+        mapOf("citra_is_new_3ds" to if (value == "old") "Old 3DS" else "New 3DS")
+    },
+    CoreSetting.N3dsAccurateMul to { value: String ->
+        mapOf("citra_shaders_accurate_mul" to if (value == CoreSetting.OFF) "disabled" else "enabled")
+    },
+)
+
 object CoreSettingMappings {
     private val mappings: Map<String, Map<CoreSetting, (String) -> Map<String, String>>> = mapOf(
         "sameboy-gb" to mapOf(
@@ -27,15 +37,9 @@ object CoreSettingMappings {
                 }
             },
         ),
-        "azahar" to mapOf(
-            CoreSetting.N3dsCpuClock to { value: String -> mapOf("citra_cpu_clock_percentage" to value) },
-            CoreSetting.N3dsModel to { value: String ->
-                mapOf("citra_is_new_3ds" to if (value == "old") "Old 3DS" else "New 3DS")
-            },
-            CoreSetting.N3dsAccurateMul to { value: String ->
-                mapOf("citra_shaders_accurate_mul" to if (value == CoreSetting.OFF) "disabled" else "enabled")
-            },
-        ),
+        "azahar" to azaharMappings,
+        // Azahar RF keeps Azahar's libretro option names and values
+        "azahar-rf" to azaharMappings,
         "fbneo" to mapOf(
             CoreSetting.NeoGeoBiosSetting to { value: String -> mapOf(NeoGeoBios.OPTION to value) },
         ),

@@ -59,6 +59,7 @@ object CoreRegistry {
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),
         CoreDescriptor("melonds-ds", "melonDS DS", GameSystem.NDS, CoreSource.Libretro("melondsds_libretro_android.so")),
         CoreDescriptor("azahar", "Azahar", GameSystem.N3DS, CoreSource.Omega("libomega_azahar.so")),
+        CoreDescriptor("azahar-rf", "Azahar RF", GameSystem.N3DS, CoreSource.Omega("libomega_azahar_rf.so")),
         CoreDescriptor(
             "citra",
             "Citra",

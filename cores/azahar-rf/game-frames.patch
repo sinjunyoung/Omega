@@ -1,0 +1,13 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+index 54df4dc..465bdc1 100644
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -760,3 +760,8 @@ size_t retro_get_memory_size(unsigned id) {
+ void retro_cheat_reset() {}
+ 
+ void retro_cheat_set(unsigned index, bool enabled, const char* code) {}
++
++extern "C" RETRO_API uint64_t omega_game_frames() {
++    auto& system = Core::System::GetInstance();
++    return system.perf_stats ? system.perf_stats->GetGameFrameCount() : 0;
++}

@@ -11,7 +11,7 @@ on:
     inputs:
       cores:
         description: "Cores to build, comma separated"
-        default: "melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu,vita3k"
+        default: "melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k"
 
 permissions:
   contents: write
@@ -29,7 +29,7 @@ jobs:
 
       - id: cores
         env:
-          ALL: melonds,ppsspp,azahar,fbneo,mkxpz,armsx2,hakux,cemu,vita3k
+          ALL: melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k
           REQUESTED: ${{ inputs.cores }}
           BEFORE: ${{ github.event.before }}
         run: |

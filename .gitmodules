@@ -7,3 +7,6 @@
 [submodule "cores/azahar/azahar"]
 	path = cores/azahar/azahar
 	url = https://github.com/azahar-emu/azahar.git
+[submodule "cores/azahar-rf/azahar-rf"]
+	path = cores/azahar-rf/azahar-rf
+	url = https://github.com/rfandango/azahar-rf.git
