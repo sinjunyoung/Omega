@@ -24,7 +24,9 @@ import java.util.zip.ZipInputStream
 data class RemoteCore(val version: String, val publishedAt: Long)
 
 class CoreDownloader(private val paths: AppPaths) {
-    suspend fun ensure(source: CoreSource, onProgress: (Float) -> Unit): File {
+    // onSystemFiles: the core is there and its firmware (system files) is downloaded next, its progress
+    // starting over on onProgress, so that the screen tells the two downloads apart
+    suspend fun ensure(source: CoreSource, onProgress: (Float) -> Unit, onSystemFiles: () -> Unit = {}): File {
         coreFile(source).takeIf { it.isFile && hasSystemAsset(source) }?.let { return it }
         return lockFor(source).withLock {
             val core = coreFile(source).takeIf { it.isFile } ?: run {
@@ -32,6 +34,7 @@ class CoreDownloader(private val paths: AppPaths) {
                 download(source, onProgress, remote)
             }
             if (!hasSystemAsset(source)) {
+                onSystemFiles()
                 downloadSystemFiles(source, onProgress)
                 downloadSystemAsset(source, onProgress)
             }

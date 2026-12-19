@@ -82,6 +82,7 @@
     <string name="game_disc_failed">디스크를 교체하지 못했어요</string>
     <string name="game_disc_number">디스크 %1$d / %2$d</string>
     <string name="game_downloading_core">코어 준비 중…</string>
+    <string name="game_downloading_firmware">펌웨어 받는 중…</string>
     <string name="game_dual_screen_shown">아래 화면을 %1$s에 표시해요</string>
     <string name="game_error_download">코어를 다운로드하지 못했습니다.</string>
     <string name="game_error_load">게임을 불러오지 못했습니다.</string>

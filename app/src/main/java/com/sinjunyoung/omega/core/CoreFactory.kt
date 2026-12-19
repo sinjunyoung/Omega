@@ -9,6 +9,6 @@ class UnsupportedCoreException(val descriptor: CoreDescriptor) : Exception(descr
 class CoreFactory(private val paths: AppPaths) {
     private val downloader = CoreDownloader(paths)
 
-    suspend fun create(descriptor: CoreDescriptor, onProgress: (Float) -> Unit): EmulatorCore =
-        LibretroCore(descriptor, downloader.ensure(descriptor.source, onProgress))
+    suspend fun create(descriptor: CoreDescriptor, onSystemFiles: () -> Unit = {}, onProgress: (Float) -> Unit): EmulatorCore =
+        LibretroCore(descriptor, downloader.ensure(descriptor.source, onProgress, onSystemFiles))
 }

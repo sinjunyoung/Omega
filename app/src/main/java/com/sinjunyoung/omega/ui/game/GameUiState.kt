@@ -3,7 +3,8 @@ package com.sinjunyoung.omega.ui.game
 import com.sinjunyoung.omega.core.CoreVideoInfo
 
 sealed interface GameUiState {
-    data class Preparing(val progress: Float?) : GameUiState
+    // firmware: the core's system files are being downloaded, after the core
+    data class Preparing(val progress: Float?, val firmware: Boolean = false) : GameUiState
 
     data object Loading : GameUiState
 

@@ -528,7 +528,16 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     val showTouch = !rememberGamepadConnected()
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val current = state) {
-            is GameUiState.Preparing -> CenterStatus(stringResource(if (mode == LaunchMode.First) R.string.game_downloading_core else R.string.game_restarting), current.progress)
+            is GameUiState.Preparing -> CenterStatus(
+                stringResource(
+                    when {
+                        current.firmware -> R.string.game_downloading_firmware
+                        mode == LaunchMode.First -> R.string.game_downloading_core
+                        else -> R.string.game_restarting
+                    },
+                ),
+                current.progress,
+            )
             GameUiState.Loading -> CenterStatus(stringResource(if (mode == LaunchMode.First) R.string.game_loading else R.string.game_restarting), null)
             is GameUiState.Failed -> FailureView(current, onExit)
             is GameUiState.Running -> {
@@ -756,7 +765,11 @@ private suspend fun startGame(
     onState: (GameUiState) -> Unit,
 ): GameUiState {
     val core: EmulatorCore = try {
-        CoreFactory(paths).create(descriptor) { onState(GameUiState.Preparing(it)) }
+        var firmware = false
+        CoreFactory(paths).create(descriptor, onSystemFiles = {
+            firmware = true
+            onState(GameUiState.Preparing(null, firmware = true))
+        }) { onState(GameUiState.Preparing(it, firmware)) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: UnsupportedCoreException) {
