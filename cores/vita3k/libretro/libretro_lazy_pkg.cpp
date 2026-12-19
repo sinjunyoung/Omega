@@ -46,6 +46,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
@@ -57,6 +58,7 @@
 #include <set>
 #include <fstream>
 #include <sstream>
+#include <thread>
 #include <vector>
 
 namespace lazy_pkg {
@@ -624,6 +626,13 @@ std::unique_ptr<Source> open_source(const fs::path &path, bool allow_dlc, std::s
     return reader;
 }
 
+// The crypto of a thread of decrypt_at_start: psvpfstools' OpenSSL contexts and
+// its F00D key cache (a std::map filled as sectors are decrypted) are not to be
+// shared between threads, so each has its own; null elsewhere, where the
+// mount's own are used
+thread_local std::shared_ptr<ICryptoOperations> t_cryptops;
+thread_local std::shared_ptr<IF00DKeyEncryptor> t_f00d;
+
 // The inner layer: the PFS, mounted over the placeholders with psvpfstools'
 // own parsers, and decrypted one block at a time out of the source
 struct Mount {
@@ -634,6 +643,9 @@ struct Mount {
     std::ostringstream log;
     std::shared_ptr<ICryptoOperations> cryptops;
     std::shared_ptr<IF00DKeyEncryptor> f00d;
+    // the ones the calling thread decrypts with (t_cryptops, t_f00d)
+    const std::shared_ptr<ICryptoOperations> &ops() const { return t_cryptops ? t_cryptops : cryptops; }
+    const std::shared_ptr<IF00DKeyEncryptor> &keygen() const { return t_f00d ? t_f00d : f00d; }
     unsigned char klicensee[0x10]{};
     std::unique_ptr<FilesDbParser> files_db;
     std::unique_ptr<UnicvDbParser> unicv_db;
@@ -687,6 +699,8 @@ struct Mount {
     // blocks)
     std::uint64_t block_bytes_of(const Pending &p) const;
     std::map<std::string, DiskFile> disk;
+    // disk, for the threads of decrypt_at_start
+    std::mutex disk_mutex;
     fs::path disk_path(const Pending &p, const char *ext) const;
     fs::path disk_path(const std::string &name, const char *ext) const;
     // Every list a block was added to, written out whole
@@ -864,6 +878,7 @@ static void sync_to_disk(const fs::path &path) {
 void Mount::disk_flush() {
     if (cache_dir.empty())
         return;
+    std::lock_guard lock(disk_mutex);
     for (auto &[name, f] : disk) {
         if (!f.dirty)
             continue;
@@ -941,7 +956,10 @@ std::uint64_t Mount::block_bytes_of(const Pending &p) const {
 }
 
 bool Mount::disk_read(const Pending &p, std::uint32_t index, std::uint64_t at, std::vector<std::uint8_t> &out) {
-    if (cache_dir.empty() || !disk_file(p).blocks.count(index))
+    if (cache_dir.empty())
+        return false;
+    std::lock_guard lock(disk_mutex);
+    if (!disk_file(p).blocks.count(index))
         return false;
     fs::ifstream in(disk_path(p, ".bin").string(), std::ios::binary);
     in.seekg(static_cast<std::streamoff>(at));
@@ -952,6 +970,7 @@ bool Mount::disk_read(const Pending &p, std::uint32_t index, std::uint64_t at, s
 void Mount::disk_write(const Pending &p, std::uint32_t index, std::uint64_t at, const std::vector<std::uint8_t> &data) {
     if (cache_dir.empty())
         return;
+    std::lock_guard lock(disk_mutex);
     DiskFile &f = disk_file(p);
     if (f.blocks.count(index))
         return;
@@ -1005,7 +1024,7 @@ void Mount::crypt_keys(const Pending &p, CryptEngineData &data, derive_keys_ctx 
     drv.icv_version = header->get_version();
     if (is_gamedata(data.mode_index) && has_dbseed(drv.db_type, drv.icv_version))
         memcpy(drv.dbseed, header->get_dbseed(), 0x14);
-    setup_crypt_packet_keys(cryptops, f00d, &data, &drv);
+    setup_crypt_packet_keys(ops(), keygen(), &data, &drv);
 }
 
 // Collects a merkle tree's leaves (as PfsFile.cpp's collect_leaf)
@@ -1074,7 +1093,7 @@ bool Mount::materialize(Pending &p) {
         work.subctx = &sub;
         work.error = 0;
         try {
-            pfs_decrypt(cryptops, f00d, &work);
+            pfs_decrypt(ops(), keygen(), &work);
         } catch (const std::exception &e) {
             lr_log(RETRO_LOG_ERROR, "PKG: %s: %s\n", p.entry->name.c_str(), e.what());
             return false;
@@ -1193,7 +1212,7 @@ bool Mount::decrypt_block(const Pending &p, std::uint32_t index, std::vector<std
     work.subctx = &sub;
     work.error = 0;
     try {
-        pfs_decrypt(cryptops, f00d, &work);
+        pfs_decrypt(ops(), keygen(), &work);
     } catch (const std::exception &e) {
         lr_log(RETRO_LOG_ERROR, "PKG: %s, block %u: %s\n", p.entry->name.c_str(), index, e.what());
         return false;
@@ -1497,6 +1516,62 @@ bool map_by_first_sector(Mount &m, const std::vector<const Source::Entry *> &can
     return true;
 }
 
+// The files the game starts with, decrypted into their place before it starts,
+// on several threads: each file is read out of the source (one at a time, the
+// source's lock) and decrypted on its own thread with its own crypto. Taken out
+// of pending; false, with error saying which, when one cannot be.
+bool decrypt_at_start(Mount &m, const fs::path &app_dir, const std::vector<const Source::Entry *> &at_start, std::string &error) {
+    if (at_start.empty())
+        return true;
+    const auto started = std::chrono::steady_clock::now();
+    std::vector<Mount::Pending> work;
+    work.reserve(at_start.size());
+    std::uint64_t bytes = 0;
+    for (const Source::Entry *e : at_start) {
+        const std::string key = key_of(app_dir, e->name);
+        work.push_back(m.pending[key]);
+        m.pending.erase(key);
+        bytes += e->size;
+    }
+    const unsigned threads = static_cast<unsigned>(std::min<std::size_t>(
+        std::clamp(std::thread::hardware_concurrency(), 1u, 6u), work.size()));
+    std::atomic<std::size_t> next{ 0 };
+    std::atomic<bool> failed{ false };
+    std::mutex failed_mutex;
+    std::string failed_name;
+    const bool has_pfs = m.cryptops != nullptr;
+    const auto run = [&] {
+        if (has_pfs) {
+            t_cryptops = CryptoOperationsFactory::create(CryptoOperationsTypes::openssl);
+            t_f00d = F00DKeyEncryptorFactory::create(F00DEncryptorTypes::native, t_cryptops);
+        }
+        for (std::size_t i; !failed && (i = next++) < work.size();) {
+            Mount::Pending &p = work[i];
+            if (!(m.streamable(p) ? m.stream_to_place(p) : m.materialize(p))) {
+                std::lock_guard lock(failed_mutex);
+                if (!failed.exchange(true))
+                    failed_name = p.entry->name;
+            }
+        }
+        t_cryptops.reset();
+        t_f00d.reset();
+    };
+    std::vector<std::thread> pool;
+    for (unsigned i = 1; i < threads; i++)
+        pool.emplace_back(run);
+    run();
+    for (std::thread &t : pool)
+        t.join();
+    if (failed) {
+        error = "cannot decrypt " + failed_name;
+        return false;
+    }
+    lr_log(RETRO_LOG_INFO, "%s: %zu files (%.1f MiB) of %s decrypted at start in %.0f ms on %u threads\n", m.source->kind(),
+        work.size(), bytes / 1048576.0, app_dir.generic_string().c_str(),
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count(), threads);
+    return true;
+}
+
 // A folder kept laid out by an earlier run of the same content (its note,
 // read_keep, says so) made a mount again: its files in full are used as they
 // are, the rest are placeholders again, and only what the game starts with and
@@ -1632,13 +1707,8 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
             m.pending[key] = p;
         }
     }
-    for (const Source::Entry *e : at_start) {
-        const std::string key = key_of(app_dir, e->name);
-        Mount::Pending p = m.pending[key];
-        m.pending.erase(key);
-        if (!(m.streamable(p) ? m.stream_to_place(p) : m.materialize(p)))
-            return not_kept("cannot decrypt " + e->name);
-    }
+    if (std::string failed; !decrypt_at_start(m, app_dir, at_start, failed))
+        return not_kept(failed);
     // the time of each part of a start, for the log: opening the source, and checking what was kept
     lr_log(RETRO_LOG_INFO, "%s: kept from the last run in %s: %u files used as they are, %zu decrypted at start (opened in %.0f ms, checked in %.0f ms)\n",
         m.source->kind(), app_dir.generic_string().c_str(), kept, at_start.size(), m.source->open_ms,
@@ -1656,6 +1726,7 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
 // every other file straight out of the source afterwards.
 std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::string &source_id, const fs::path &app_dir,
     const std::string &zrif, const std::string &cache_name, std::string &error, bool for_install) {
+    const auto started = std::chrono::steady_clock::now();
     auto m = std::make_shared<Mount>();
     m->source = std::move(source);
 
@@ -1870,19 +1941,15 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
         }
         // A unicv.db PFS: the files the game starts with are decrypted into their
         // place now, each written once (an icv file whole, in memory)
-        for (const Source::Entry *e : at_start) {
-            const std::string key = upper((app_dir / e->name).lexically_normal().generic_string());
-            Mount::Pending p = m->pending[key];
-            m->pending.erase(key);
-            if (!(m->streamable(p) ? m->stream_to_place(p) : m->materialize(p))) {
-                error = "cannot decrypt " + e->name;
-                return nullptr;
-            }
-        }
+        if (!decrypt_at_start(*m, app_dir, at_start, error))
+            return nullptr;
     }
 
     // and noted, for the next run of the same content
     save_keep(*m);
+    if (!for_install)
+        lr_log(RETRO_LOG_INFO, "%s: %s laid out in %.0f ms (opened in %.0f ms)\n", m->source->kind(), app_dir.generic_string().c_str(),
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count(), m->source->open_ms);
     return m;
 }
 
