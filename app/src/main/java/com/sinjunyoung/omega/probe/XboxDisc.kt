@@ -22,7 +22,9 @@ object XboxDisc {
             val rootSize = volume.u32le(24)
             findRootFile(image, partition, root, rootSize, "default.xbe")?.let { executable ->
                 val certificate = readCertificate(image, partition + executable)
-                return DiscInfo(GameSystem.XBOX, certificate?.first, certificate?.second)
+                // The title image of the dashboard ($$XTIMAGE), when there is one
+                val icon = XbeImage.read { offset, size -> readBytes(image, partition + executable, offset, size) }?.let(XbeImage::png)
+                return DiscInfo(GameSystem.XBOX, certificate?.first, certificate?.second, icon)
             }
             // An Xbox 360 disc (XGD2, XGD3) has the same volume, with default.xex
             val executable = findRootFile(image, partition, root, rootSize, Xbox360.DEFAULT_XEX) ?: return null

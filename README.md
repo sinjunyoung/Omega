@@ -138,8 +138,8 @@ Roms/
 | 게임큐브 | `iso` `gcm` `rvz` `wia` `gcz` `ciso` `m3u` | 디스크 헤더로 Wii와 구분. 디스크 여러 장은 `m3u`로 묶으십시오 |
 | Wii | `iso` `rvz` `wia` `gcz` `ciso` `wbfs` `wad` `m3u` | 디스크 헤더로 게임큐브와 구분 (`wbfs` `wad`는 항상 Wii) |
 | Wii U | `wud` `wux` `wua` `rpx` `iso`, 압축 푼 게임 폴더(`code/` + `meta/`), NUS 폴더(`title.tmd` + `title.tik`) | `wud` `wux`는 키 파일이 있어야 실행됩니다(플랫폼 메뉴 › **키 파일 설정**). 업데이트·DLC 폴더는 게임으로 표시하지 않습니다 |
-| Xbox | `iso` | XDVDFS 디스크(XISO)의 `default.xbe`로 판별합니다 |
-| Xbox 360 | `iso` `m3u` `zar` `xcp`, `default.xex`가 있는 게임 폴더, GOD·XBLA 패키지 | 디스크는 `default.xex`로 Xbox와 구분합니다. 패키지는 확장자가 없는 파일로, 이름이 40자리 16진수이거나 `00007000`(GOD)·`000D0000`(XBLA) 폴더 안에 있으면 헤더를 읽어 게임만 표시합니다(업데이트·DLC 제외). `<이름>.data` 폴더는 패키지와 같이 두십시오. 디스크 여러 장은 `m3u`로 묶으십시오 |
+| Xbox | `iso` | XDVDFS 디스크(XISO)의 `default.xbe`로 판별합니다. 제목은 인증서에서, 아이콘은 대시보드용 타이틀 이미지(`$$XTIMAGE`)에서 읽습니다 |
+| Xbox 360 | `iso` `m3u` `zar` `xcp`, `default.xex`가 있는 게임 폴더, GOD·XBLA 패키지 | 디스크는 `default.xex`로 Xbox와 구분하고, 그 안의 타이틀 정보(XDBF)에서 제목·아이콘을 읽습니다(LZX 압축된 실행 파일은 제외). 패키지는 확장자가 없는 파일로, 이름이 40자리 16진수이거나 `00007000`(GOD)·`000D0000`(XBLA) 폴더 안에 있으면 헤더를 읽어 게임만 표시합니다(업데이트·DLC 제외). `<이름>.data` 폴더는 패키지와 같이 두십시오. 디스크 여러 장은 `m3u`로 묶으십시오 |
 | 아케이드 (FBNeo) | `zip` `7z` | **롬셋 이름**(예: `kof98.zip`)을 게임 DB와 대조해 판별합니다. 파일 이름을 바꾸면 안 됩니다 |
 | NAOMI / NAOMI 2 | `zip` `7z` | 게임 DB에 있는 롬셋 이름이면 어디에 두어도 인식합니다. DB에 없는 롬셋은 `naomi` / `naomi2` 폴더에 넣어야 합니다 |
 | MSX / MSX2 | 카트리지 `rom` `mx1` `mx2`, 디스크 `dsk`, 테이프 `cas`, `m3u` | 롬에 MSX1·MSX2 구분이나 게임 코드가 없어 한 기종(MSX)으로 묶습니다. `rom` `mx1` `mx2`는 MSX 카트리지 표시(`AB`)가 있을 때만 인식하고 zip 안에 넣어도 됩니다. 디스크 여러 장은 `m3u`로 묶으십시오. blueMSX는 MSX2+ 기기로 실행하므로 MSX1·MSX2 게임 모두 돌아갑니다. blueMSX는 게임 중 SELECT를 누르면 화면 키보드가 열립니다 |
