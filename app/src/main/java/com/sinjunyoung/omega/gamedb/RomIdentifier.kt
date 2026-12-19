@@ -19,6 +19,7 @@ import com.sinjunyoung.omega.probe.WiiUArchive
 import com.sinjunyoung.omega.probe.WiiUDisc
 import com.sinjunyoung.omega.probe.WiiUMeta
 import com.sinjunyoung.omega.probe.WiiUNus
+import com.sinjunyoung.omega.probe.Xbox360
 import java.io.ByteArrayOutputStream
 
 class RomIdentifier(private val database: GameDatabase, private val icons: IconStore) {
@@ -51,6 +52,22 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                     disc.icon?.let {
                         icons.save(rom.key, it)
                         hasIcon = true
+                    }
+                }
+            } else if (rom.system == GameSystem.XBOX360) {
+                // By the title ID: a disc's (an m3u's first) and an extracted game's from default.xex, a package's from
+                // its header with its title and thumbnail (.zar and .xcp archives are found by name)
+                val extension = rom.file.extension.lowercase()
+                when {
+                    extension == "iso" || extension == "m3u" -> header = CartridgeHeader(code = DiscProbe.probe(rom.file)?.serial)
+                    Xbox360.isDefaultXex(rom.file) -> header = CartridgeHeader(code = Xbox360.xexTitleId(rom.file))
+                    Xbox360.isPackagePath(rom.file) -> Xbox360.readPackage(rom.file)?.let { content ->
+                        header = CartridgeHeader(code = content.titleId)
+                        embeddedTitle = content.title
+                        content.thumbnail?.let {
+                            icons.save(rom.key, it)
+                            hasIcon = true
+                        }
                     }
                 }
             } else if (rom.system == GameSystem.WIIU) {

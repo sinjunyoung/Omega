@@ -13,6 +13,7 @@ import com.sinjunyoung.omega.probe.NintendoDisc
 import com.sinjunyoung.omega.probe.VitaContent
 import com.sinjunyoung.omega.probe.WiiUDisc
 import com.sinjunyoung.omega.probe.WiiUNus
+import com.sinjunyoung.omega.probe.Xbox360
 import com.sinjunyoung.omega.probe.ZipEntrySource
 import java.io.File
 import java.util.zip.ZipFile
@@ -33,7 +34,7 @@ object RomClassifier {
 
     data class Result(val system: GameSystem, val archiveEntry: String?)
 
-    fun isCandidate(file: File): Boolean = file.extension.lowercase() in candidateExtensions
+    fun isCandidate(file: File): Boolean = file.extension.lowercase() in candidateExtensions || Xbox360.isPackagePath(file)
 
     fun classify(file: File): Result? = classifyFolderGame(file) ?: classifyByContent(file) ?: classifyByFolder(file)
 
@@ -43,6 +44,8 @@ object RomClassifier {
         FolderGames.isPc98(file) -> Result(GameSystem.PC98, null)
         VitaContent.isEboot(file) -> Result(GameSystem.VITA, null)
         WiiUNus.isTitleTmd(file) -> Result(GameSystem.WIIU, null)
+        Xbox360.isDefaultXex(file) -> if (Xbox360.xexTitleId(file) != null) Result(GameSystem.XBOX360, null) else null
+        Xbox360.isPackagePath(file) -> if (Xbox360.readPackage(file) != null) Result(GameSystem.XBOX360, null) else null
         else -> null
     }
 
@@ -144,7 +147,7 @@ object RomClassifier {
             ZipFile(file).use { zip -> zip.entries().asSequence().map { ZipNames.Item(it.name, it.size) }.toList() }.asSequence()
         }
 
-    private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII, GameSystem.WIIU)
+    private val DISC_SYSTEMS = setOf(GameSystem.PSP, GameSystem.N3DS, GameSystem.DC, GameSystem.GC, GameSystem.WII, GameSystem.WIIU, GameSystem.XBOX360)
 
     // Multi-disk MSX games list their .dsk (or .cas) files in an m3u, like discs of the CD systems.
     private fun isMsxPlaylist(file: File): Boolean =

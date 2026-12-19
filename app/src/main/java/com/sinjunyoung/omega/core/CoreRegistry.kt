@@ -113,6 +113,16 @@ object CoreRegistry {
         CoreDescriptor("mkxp-z", "mkxp-z", GameSystem.RGSS, CoreSource.Omega("libomega_mkxpz.so")),
         CoreDescriptor("hakux", "hakuX", GameSystem.XBOX, CoreSource.Omega("libomega_hakux.so"), saveFolder = "Xbox"),
         CoreDescriptor("cemu", "Cemu", GameSystem.WIIU, CoreSource.Omega("libomega_cemu.so")),
+        // The console's storage (saves, profiles, title updates, DLC) in saves/Xbox360/content (content-in-save-dir.patch)
+        // Discs only as .iso or an m3u of them (its core info: iso, xex, zar, xcp, m3u)
+        CoreDescriptor(
+            "xenia",
+            "Xenia Edge",
+            GameSystem.XBOX360,
+            CoreSource.Omega("libomega_xenia.so"),
+            saveFolder = "Xbox360",
+            unsupported = CD_DESCRIPTIONS + setOf("cue", "chd", "cso", "pbp", "gdi"),
+        ),
     )
 
     fun coresFor(system: GameSystem): List<CoreDescriptor> = all.filter { it.system == system }

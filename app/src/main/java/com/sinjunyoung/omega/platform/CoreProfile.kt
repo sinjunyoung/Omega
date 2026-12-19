@@ -28,6 +28,9 @@ open class CoreProfile {
 
     open val supportsStates: Boolean get() = true
 
+    /** Core options Omega always sets, whatever the settings: ones whose core default does not suit an app. */
+    open val fixedOptions: Map<String, String> get() = emptyMap()
+
     /**
      * The RetroPad button the core reads for [button]. Key settings are per system, so a core that puts a
      * console button somewhere else than the system's other cores gets it moved here.
@@ -67,6 +70,7 @@ object CoreProfiles {
         "mupen64plus-next" to MupenProfile,
         "hakux" to HakuxProfile,
         "cemu" to CemuProfile,
+        "xenia" to XeniaProfile,
         "vita3k" to Vita3kProfile,
     )
 

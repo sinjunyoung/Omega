@@ -43,6 +43,8 @@ enum class GameSystem(
     WII(R.string.system_wii, R.string.system_wii_short, setOf("wbfs", "wad"), "Nintendo - Wii"),
     WIIU(R.string.system_wiiu, R.string.system_wiiu_short, setOf("wud", "wux", "wua", "rpx"), "Nintendo - Wii U"),
     XBOX(R.string.system_xbox, R.string.system_xbox_short, emptySet(), "Microsoft - Xbox"),
+    // Discs (.iso) by their default.xex, extracted games by their default.xex, packages (Games on Demand, Arcade) by their header
+    XBOX360(R.string.system_xbox360, R.string.system_xbox360_short, setOf("zar", "xcp"), "Microsoft - Xbox 360"),
     ARCADE(R.string.system_arcade, R.string.system_arcade_short, emptySet(), "FBNeo - Arcade Games"),
     // MSX and MSX2 games share one system: a ROM does not say which machine it needs, and an MSX2+ machine runs both.
     MSX(R.string.system_msx, R.string.system_msx_short, setOf("rom", "mx1", "mx2", "dsk", "cas"), "Microsoft - MSX", extraThumbnailSystems = listOf("Microsoft - MSX2")),
@@ -59,7 +61,7 @@ enum class GameSystem(
     val thumbnailSystems: List<String> get() = listOf(thumbnailSystem) + extraThumbnailSystems
 
     companion object {
-        private val ANALOG = setOf(N64, PS2, PSP, VITA, N3DS, DC, NAOMI, NAOMI2, GC, WII, WIIU, XBOX)
+        private val ANALOG = setOf(N64, PS2, PSP, VITA, N3DS, DC, NAOMI, NAOMI2, GC, WII, WIIU, XBOX, XBOX360)
 
         fun fromExtension(extension: String): GameSystem? {
             val ext = extension.lowercase()

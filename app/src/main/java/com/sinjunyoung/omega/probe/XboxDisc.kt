@@ -18,14 +18,21 @@ object XboxDisc {
             if (volume.ascii(0, MAGIC.length) != MAGIC || volume.ascii(0x7EC, MAGIC.length) != MAGIC) {
                 continue
             }
-            val executable = findDefaultXbe(image, partition, volume.u32le(20), volume.u32le(24)) ?: return null
-            val certificate = readCertificate(image, partition + executable)
-            return DiscInfo(GameSystem.XBOX, certificate?.first, certificate?.second)
+            val root = volume.u32le(20)
+            val rootSize = volume.u32le(24)
+            findRootFile(image, partition, root, rootSize, "default.xbe")?.let { executable ->
+                val certificate = readCertificate(image, partition + executable)
+                return DiscInfo(GameSystem.XBOX, certificate?.first, certificate?.second)
+            }
+            // An Xbox 360 disc (XGD2, XGD3) has the same volume, with default.xex
+            val executable = findRootFile(image, partition, root, rootSize, Xbox360.DEFAULT_XEX) ?: return null
+            val header = readSectors(image, partition + executable, Xbox360.XEX_PROBE_BYTES / SECTOR)
+            return DiscInfo(GameSystem.XBOX360, header?.let(Xbox360::xexTitleId))
         }
         return null
     }
 
-    private fun findDefaultXbe(image: DiscImage, partition: Long, rootSector: Long, rootSize: Long): Long? {
+    private fun findRootFile(image: DiscImage, partition: Long, rootSector: Long, rootSize: Long, fileName: String): Long? {
         val sectors = ((rootSize + SECTOR - 1) / SECTOR).coerceIn(1L, MAX_DIRECTORY_SECTORS)
         for (index in 0 until sectors) {
             val sector = image.sector(partition + rootSector + index) ?: return null
@@ -39,7 +46,7 @@ object XboxDisc {
                     break
                 }
                 val name = String(sector, offset + 14, nameLength, Charsets.ISO_8859_1)
-                if (name.equals("default.xbe", ignoreCase = true)) {
+                if (name.equals(fileName, ignoreCase = true)) {
                     return sector.u32le(offset + 4)
                 }
                 offset += (14 + nameLength + 3) and 3.inv()

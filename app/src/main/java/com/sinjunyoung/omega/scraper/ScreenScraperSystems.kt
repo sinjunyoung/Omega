@@ -35,6 +35,7 @@ object ScreenScraperSystems {
         GameSystem.WII -> 16
         GameSystem.WIIU -> 18
         GameSystem.XBOX -> 32
+        GameSystem.XBOX360 -> 33
         GameSystem.ARCADE -> 75
         GameSystem.MSX -> 113
         GameSystem.PC98 -> 208

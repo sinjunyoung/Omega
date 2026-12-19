@@ -41,6 +41,8 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
         return when {
             manager.isLowRamDevice || gigabytes < LOW_END_GB -> Gpu1x
             system == GameSystem.VITA -> Gpu1x
+            // Native is 720p already: 2x is 1440p
+            system == GameSystem.XBOX360 -> Gpu1x
             system == GameSystem.PSP -> Gpu3x
             else -> Gpu2x
         }
@@ -94,7 +96,7 @@ enum class GraphicsMode(@StringRes val labelRes: Int, val renderer: String?, val
             GameSystem.N64 -> N64_WIDTH to N64_HEIGHT
             GameSystem.PS1 -> PS1_WIDTH to PS1_HEIGHT
             GameSystem.XBOX -> XBOX_WIDTH to XBOX_HEIGHT
-            GameSystem.WIIU -> WIIU_WIDTH to WIIU_HEIGHT
+            GameSystem.WIIU, GameSystem.XBOX360 -> WIIU_WIDTH to WIIU_HEIGHT
             GameSystem.VITA -> VITA_WIDTH to VITA_HEIGHT
             else -> null
         }

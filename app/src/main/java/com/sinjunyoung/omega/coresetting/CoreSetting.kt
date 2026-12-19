@@ -312,7 +312,7 @@ sealed class CoreSetting(
         id = "xbox_language",
         titleRes = R.string.core_setting_xbox_language,
         group = SettingGroup.System,
-        systems = setOf(GameSystem.XBOX),
+        systems = setOf(GameSystem.XBOX, GameSystem.XBOX360),
         default = "korean",
         appliesLive = false,
     ) {

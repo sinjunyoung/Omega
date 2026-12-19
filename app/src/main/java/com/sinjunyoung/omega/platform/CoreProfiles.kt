@@ -184,6 +184,28 @@ object CemuProfile : CoreProfile() {
     override val supportsStates: Boolean get() = false
 }
 
+/**
+ * Xenia Edge: Vulkan only on Android, 1x (720p) to 8x, and nothing to serialize the console with. Its "Break on
+ * Unimplemented Instructions" is on by default and ends the frontend's process when a game runs such an
+ * instruction (the core option's own description), which for Omega is the app: always off.
+ */
+object XeniaProfile : CoreProfile() {
+    override val scales: List<GraphicsMode> get() = upTo(8)
+
+    override val scaleAppliesLive: Boolean get() = false
+
+    override fun scaleOptions(mode: GraphicsMode): Map<String, String> = mapOf("xenia_draw_resolution_scale" to scaleOf(mode).toString())
+
+    override val renderers: List<RendererMode> get() = listOf(RendererMode.Vulkan)
+
+    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.Vulkan) + ("xenia_graphics_api" to "vulkan")
+
+    override val supportsStates: Boolean get() = false
+
+    override val fixedOptions: Map<String, String>
+        get() = mapOf("xenia_break_on_unimplemented_instructions" to "disabled")
+}
+
 object Vita3kProfile : CoreProfile() {
     override val scales: List<GraphicsMode> get() = upTo(4)
 

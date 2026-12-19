@@ -69,6 +69,12 @@ object CoreSettingMappings {
             CoreSetting.XboxLanguage to { value: String -> mapOf("hakux_language" to value) },
             CoreSetting.XboxRegion to { value: String -> mapOf("hakux_video_region" to value) },
         ),
+        "xenia" to mapOf(
+            // The console's language (xenia_user_language); Xenia names Traditional Chinese TChinese
+            CoreSetting.XboxLanguage to { value: String ->
+                mapOf("xenia_user_language" to if (value == "chinese") "TChinese" else value.replaceFirstChar(Char::uppercaseChar))
+            },
+        ),
         "vita3k" to mapOf(
             CoreSetting.VitaMemoryMapping to { value: String -> mapOf("vita3k_memory_mapping" to value) },
             CoreSetting.VitaHighAccuracy to { value: String -> mapOf("vita3k_high_accuracy" to enabled(value == CoreSetting.ON)) },

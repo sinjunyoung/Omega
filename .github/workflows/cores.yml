@@ -11,7 +11,7 @@ on:
     inputs:
       cores:
         description: "Cores to build, comma separated"
-        default: "melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k"
+        default: "melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k,xenia"
 
 permissions:
   contents: write
@@ -29,7 +29,7 @@ jobs:
 
       - id: cores
         env:
-          ALL: melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k
+          ALL: melonds,ppsspp,azahar,azahar-rf,fbneo,mkxpz,armsx2,hakux,cemu,vita3k,xenia
           REQUESTED: ${{ inputs.cores }}
           BEFORE: ${{ github.event.before }}
         run: |
@@ -62,6 +62,8 @@ jobs:
           - core: cemu
             abi: x86_64
           - core: vita3k
+            abi: x86_64
+          - core: xenia
             abi: x86_64
     steps:
       - uses: actions/checkout@v4

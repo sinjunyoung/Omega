@@ -37,6 +37,7 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 | PSP | PPSSPP (Omega 빌드) | |
 | PS Vita | Vita3K Plus (Omega 빌드) | 펌웨어·폰트는 처음 실행할 때 소니 서버에서 자동으로 받습니다 |
 | Xbox | hakuX (Omega 빌드) | |
+| Xbox 360 | Xenia Edge (Omega 빌드) | |
 | 아케이드 | FinalBurn Neo (Omega 빌드) | 보드별 (네오지오는 기본 UniBIOS) |
 | MSX / MSX2 | blueMSX, fMSX | blueMSX는 필요 없음(처음 실행할 때 `Machines`·`Databases`를 함께 받음). fMSX는 `MSX2P.ROM` `MSX2PEXT.ROM` 필요, 디스크 게임은 `DISK.ROM`도 |
 | PC-98 | Neko Project II Kai | |
@@ -47,7 +48,9 @@ FinalBurn Neo 빌드는 롬 CRC 검사를 건너뛰므로 한글패치처럼 수
 
 Azahar RF는 [rfandango/azahar-rf](https://github.com/rfandango/azahar-rf)를 빌드한 두 번째 3DS 코어입니다. 파이프라인을 조각으로 만들어(`VK_EXT_graphics_pipeline_library`) 새 셰이더가 나올 때 끊김이 적고, 반복 작업 생략·오른쪽 눈 건너뛰기가 기본으로 켜져 있습니다. 3DS 기본(추천) 코어이고 Vulkan 전용입니다(업스트림이 OpenGL·libretro 빌드를 관리하지 않아 OpenGL 없이 빌드). 기존 Azahar와 3DS 설정·세이브 폴더(`saves/Azahar`)를 함께 씁니다.
 
-Xbox·Wii U·PS Vita는 상태 저장을 지원하지 않습니다.
+Xbox·Xbox 360·Wii U·PS Vita는 상태 저장을 지원하지 않습니다.
+
+Xenia Edge는 [WizzardSK/xenia-libretro](https://github.com/WizzardSK/xenia-libretro)(Xenia Edge의 libretro 코어)를 빌드한 것이고 Vulkan 전용입니다. Xbox 360 본체 저장소(게임 세이브·프로필·타이틀 업데이트·DLC)는 다른 기종 세이브와 함께 `saves/Xbox360/content/`에 있습니다. 업데이트·DLC 패키지는 `system/Xenia-Edge/install/`에 넣어 두면 다음 실행 때 설치됩니다.
 
 ## 게임 폴더 만들기
 
@@ -93,6 +96,10 @@ Roms/
 │       └── meta/
 ├── Xbox/
 │   └── 헤일로.iso                       ← XISO (default.xbe가 있는 Xbox 디스크)
+├── Xbox360/
+│   ├── 헤일로 3.iso                     ← default.xex가 있는 Xbox 360 디스크
+│   ├── 기어스 오브 워/default.xex        ← 압축 푼 게임 폴더
+│   └── 4D5307E6/00007000/<40자리 이름>   ← GOD(Games on Demand)·XBLA 패키지 (옆의 .data 폴더째로)
 ├── 쯔꾸르/
 │   ├── 어떤 2000 게임/RPG_RT.ldb        ← EasyRPG (폴더째로)
 │   ├── 어떤 XP 게임.zip                 ← RGSS (zip 맨 위에 Game.ini, 무압축)
@@ -131,7 +138,8 @@ Roms/
 | 게임큐브 | `iso` `gcm` `rvz` `wia` `gcz` `ciso` `m3u` | 디스크 헤더로 Wii와 구분. 디스크 여러 장은 `m3u`로 묶으십시오 |
 | Wii | `iso` `rvz` `wia` `gcz` `ciso` `wbfs` `wad` `m3u` | 디스크 헤더로 게임큐브와 구분 (`wbfs` `wad`는 항상 Wii) |
 | Wii U | `wud` `wux` `wua` `rpx` `iso`, 압축 푼 게임 폴더(`code/` + `meta/`), NUS 폴더(`title.tmd` + `title.tik`) | `wud` `wux`는 키 파일이 있어야 실행됩니다(플랫폼 메뉴 › **키 파일 설정**). 업데이트·DLC 폴더는 게임으로 표시하지 않습니다 |
-| Xbox | `iso` | XDVDFS 디스크(XISO)의 `default.xbe`로 판별합니다. Xbox 360 디스크는 인식하지 않습니다 |
+| Xbox | `iso` | XDVDFS 디스크(XISO)의 `default.xbe`로 판별합니다 |
+| Xbox 360 | `iso` `m3u` `zar` `xcp`, `default.xex`가 있는 게임 폴더, GOD·XBLA 패키지 | 디스크는 `default.xex`로 Xbox와 구분합니다. 패키지는 확장자가 없는 파일로, 이름이 40자리 16진수이거나 `00007000`(GOD)·`000D0000`(XBLA) 폴더 안에 있으면 헤더를 읽어 게임만 표시합니다(업데이트·DLC 제외). `<이름>.data` 폴더는 패키지와 같이 두십시오. 디스크 여러 장은 `m3u`로 묶으십시오 |
 | 아케이드 (FBNeo) | `zip` `7z` | **롬셋 이름**(예: `kof98.zip`)을 게임 DB와 대조해 판별합니다. 파일 이름을 바꾸면 안 됩니다 |
 | NAOMI / NAOMI 2 | `zip` `7z` | 게임 DB에 있는 롬셋 이름이면 어디에 두어도 인식합니다. DB에 없는 롬셋은 `naomi` / `naomi2` 폴더에 넣어야 합니다 |
 | MSX / MSX2 | 카트리지 `rom` `mx1` `mx2`, 디스크 `dsk`, 테이프 `cas`, `m3u` | 롬에 MSX1·MSX2 구분이나 게임 코드가 없어 한 기종(MSX)으로 묶습니다. `rom` `mx1` `mx2`는 MSX 카트리지 표시(`AB`)가 있을 때만 인식하고 zip 안에 넣어도 됩니다. 디스크 여러 장은 `m3u`로 묶으십시오. blueMSX는 MSX2+ 기기로 실행하므로 MSX1·MSX2 게임 모두 돌아갑니다. blueMSX는 게임 중 SELECT를 누르면 화면 키보드가 열립니다 |
@@ -210,11 +218,12 @@ NAOMI GD-ROM 게임처럼 롬셋 zip 옆에 **같은 이름의 폴더**가 있�
    | 게임큐브 · Wii | 디스크의 게임 ID |
    | Wii U | `meta.xml`의 제품 코드 4자리 (예: `ALZE`) |
    | Xbox | `default.xbe` 인증서의 타이틀 ID |
+   | Xbox 360 | `default.xex`(디스크·게임 폴더)나 패키지 헤더의 타이틀 ID (예: `4D5307E6`) |
    | 아케이드 · NAOMI | **파일 이름 = 롬셋 이름** (예: `kof98`). 따라서 아케이드 롬셋은 이름을 바꾸면 안 됩니다 |
    | FC · PC 엔진 · PC 엔진 CD · 마스터 시스템 · 게임 기어 | 코드가 없으므로 이름으로 찾습니다 (3~5단계) |
 
 2. **헤더 제목** (게임보이·게임보이 컬러): 코드가 없는 흑백 게임보이 롬은 헤더의 제목과 버전으로 찾습니다.
-3. **롬 안의 제목**: NDS 배너, 3DS SMDH, PSP·PS Vita PARAM.SFO, 드림캐스트 디스크 헤더, Wii U `meta.xml`, Xbox `default.xbe`에 적힌 제목이 DB 이름과 같으면 그 게임으로 판단합니다.
+3. **롬 안의 제목**: NDS 배너, 3DS SMDH, PSP·PS Vita PARAM.SFO, 드림캐스트 디스크 헤더, Wii U `meta.xml`, Xbox `default.xbe`, Xbox 360 패키지 헤더에 적힌 제목이 DB 이름과 같으면 그 게임으로 판단합니다.
 4. **파일 이름**: zip이면 안에 든 파일 이름, 그다음 zip 파일 이름을 DB 이름과 대조합니다. `(J)` `[!]` 같은 괄호 태그, 대소문자, 기호, 앞의 `The`는 무시합니다.
 5. **비슷한 이름**: 숫자↔로마 숫자(`2` ↔ `II`), `Legend of Zelda, The` 같은 관사 위치, 이름 앞부분 일치(6글자 이상), ` - `나 `: ` 앞의 본제목만으로 다시 찾습니다.
 
@@ -249,7 +258,7 @@ PC-98, RPG 쯔꾸르 2000/2003, RPG 쯔꾸르 XP/VX/VX Ace는 게임 코드가 �
 아래 순서로 찾습니다.
 
 1. **직접 지정한 썸네일**: `/Omega/boxart/<기종>/<파일 이름>.png`. 게임 중 메뉴의 **화면 캡처 후 썸네일 지정**으로 현재 화면을 저장하거나, 같은 이름으로 직접 넣어도 됩니다.
-   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `WS` `WSC` `NGP` `NGPC` `PCE` `PCECD` `SMS` `GG` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `VITA` `GC` `WII` `WIIU` `XBOX` `ARCADE` `MSX` `PC98` `EASYRPG` `RGSS`
+   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `WS` `WSC` `NGP` `NGPC` `PCE` `PCECD` `SMS` `GG` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `VITA` `GC` `WII` `WIIU` `XBOX` `XBOX360` `ARCADE` `MSX` `PC98` `EASYRPG` `RGSS`
    - `<파일 이름>`: 표시 이름이 아니라 롬 파일 이름(확장자 제외)입니다. 폴더로 된 게임(PC-98·쯔꾸르)은 폴더 이름입니다.
 2. **게임 옆 `boxart` / `boxarts` 폴더**: 롬과 같은 폴더에 있으면 그 안에서 롬 파일 이름(또는 zip 안의 파일 이름)과 같은 이미지를 사용합니다. 폴더로 된 게임은 게임 폴더 옆에 두면 됩니다.
 3. **스크래퍼가 받은 커버**: `/Omega/media/<시스템>/covers/`
@@ -329,6 +338,7 @@ PC-98, RPG 쯔꾸르 2000/2003, RPG 쯔꾸르 XP/VX/VX Ace는 게임 코드가 �
 - **Wii**: 플랫폼·게임별 컨트롤러 종류 (클래식 컨트롤러 Pro, 눈차크, 가로·세로 Wii 리모컨)
 - **Wii U**: 플랫폼 메뉴 › **키 파일 설정**에서 `keys.txt` 추가 (`wud` `wux`용)
 - **Xbox**: 내부 해상도 1~4배, 정확도(정확도 우선·균형·속도 우선), 언어(한국어 포함), 비디오 지역
+- **Xbox 360**: 내부 해상도 1~8배(기본 1배 = 720p), 본체 언어(한국어 포함)
 - **PS Vita**: 압축을 풀어 둔 게임 데이터는 다음 실행에 재사용하며, 플랫폼 메뉴의 **캐시 비우기**로 지울 수 있습니다
 - **RPG 쯔꾸르 XP/VX/VX Ace**: 게임이 글자 입력을 요청하면 키보드가 자동으로 표시됩니다 (한글·영어)
 - **백업**: 세이브 파일과 상태 저장을 구글 드라이브에 백업·복원

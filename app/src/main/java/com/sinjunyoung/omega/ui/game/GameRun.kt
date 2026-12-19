@@ -132,7 +132,7 @@ internal class GameRun(
             Log.i(TAG, "Graphics: ${choices.graphics.resolve(context, rom.system)} $it")
         }
         holder.setSourceScale(choices.graphics.sourceScale(context, rom.system, descriptor.id))
-        val options = layoutOptions + graphicsOptions + profile.rendererOptions(choices.renderer) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
+        val options = layoutOptions + graphicsOptions + profile.rendererOptions(choices.renderer) + profile.fixedOptions + coreSettingStore.options(gameScope, rom.system, descriptor.id)
         val systemDir = withContext(Dispatchers.IO) { Ps1SystemFolder(context, paths.system).systemDirFor(rom) }
         if (RomPreparer.networkFolder(rom) != null) {
             notify(context.getString(R.string.game_network_folder_copy))

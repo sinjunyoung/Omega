@@ -400,6 +400,9 @@
     <string name="system_xbox">Xbox</string>
     <string name="system_xbox_badge">XB</string>
     <string name="system_xbox_short">Xbox</string>
+    <string name="system_xbox360">Xbox 360</string>
+    <string name="system_xbox360_badge">360</string>
+    <string name="system_xbox360_short">Xbox 360</string>
     <string name="system_snes">SNES</string>
     <string name="system_snes_badge">SNES</string>
     <string name="system_snes_short">SNES</string>

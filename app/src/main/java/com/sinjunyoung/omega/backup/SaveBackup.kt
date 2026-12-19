@@ -128,6 +128,17 @@ class SaveBackup(private val context: Context) {
                     .filter { it.isDirectory }
             }
         }
+        // Xenia keeps a game's saves in content/<profile XUID>/<title ID>/00000001 (ContentManager::ResolvePackageRoot)
+        GameSystem.XBOX360 -> {
+            val code = rom.gameCode?.uppercase()
+            if (code.isNullOrEmpty()) {
+                emptyList()
+            } else {
+                File(paths.saves, "Xbox360/content").listFiles().orEmpty()
+                    .map { File(it, "$code/00000001") }
+                    .filter { it.isDirectory }
+            }
+        }
         else -> emptyList()
     }
 

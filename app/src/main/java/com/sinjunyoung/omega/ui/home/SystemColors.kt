@@ -37,6 +37,7 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.WII -> Color(0xFF78909C)
     GameSystem.WIIU -> Color(0xFF009AC7)
     GameSystem.XBOX -> Color(0xFF107C10)
+    GameSystem.XBOX360 -> Color(0xFF5DC21E)
     GameSystem.MSX -> Color(0xFF5D4037)
     GameSystem.PC98 -> Color(0xFF1565C0)
     GameSystem.EASYRPG -> Color(0xFF00695C)
@@ -77,6 +78,7 @@ val GameSystem.badgeRes: Int
         GameSystem.WII -> R.string.system_wii_badge
         GameSystem.WIIU -> R.string.system_wiiu_badge
         GameSystem.XBOX -> R.string.system_xbox_badge
+        GameSystem.XBOX360 -> R.string.system_xbox360_badge
         GameSystem.MSX -> R.string.system_msx_badge
         GameSystem.PC98 -> R.string.system_pc98_badge
         GameSystem.EASYRPG -> R.string.system_easyrpg_badge

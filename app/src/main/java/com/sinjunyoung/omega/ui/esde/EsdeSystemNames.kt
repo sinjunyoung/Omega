@@ -39,5 +39,6 @@ object EsdeSystemNames {
         GameSystem.EASYRPG -> "easyrpg"
         GameSystem.RGSS -> "rgss"
         GameSystem.XBOX -> "xbox"
+        GameSystem.XBOX360 -> "xbox360"
     }
 }

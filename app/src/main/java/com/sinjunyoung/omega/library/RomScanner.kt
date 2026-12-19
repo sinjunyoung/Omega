@@ -1,6 +1,7 @@
 package com.sinjunyoung.omega.library
 
 import com.sinjunyoung.omega.probe.DiscProbe
+import com.sinjunyoung.omega.probe.Xbox360
 import java.io.File
 
 object RomScanner {
@@ -43,11 +44,12 @@ object RomScanner {
             val referenced = referencedNames(files)
             val romsetDisc = isRomsetDiscFolder(directory, siblings.remove(directory.path))
             files.filterTo(result) { it.name.lowercase() !in referenced && !(romsetDisc && it.extension.equals("chd", ignoreCase = true)) }
-            val folders = children.filter { it.isDirectory && !it.name.startsWith(".") && !LocalMediaKind.isMediaFolder(it.name) }
-            if (folders.isNotEmpty()) {
-                val names = children.filter { !it.isDirectory }.mapTo(HashSet()) { it.name.lowercase() }
-                folders.forEach { siblings[it.path] = names }
+            val names = children.filter { !it.isDirectory }.mapTo(HashSet()) { it.name.lowercase() }
+            // An Xbox 360 SVOD package's <name>.data folder is the package's, not a folder of games
+            val folders = children.filter {
+                it.isDirectory && !it.name.startsWith(".") && !LocalMediaKind.isMediaFolder(it.name) && !Xbox360.isPackageData(it, names)
             }
+            folders.forEach { siblings[it.path] = names }
             pending.addAll(folders)
         }
         return result

@@ -3,6 +3,7 @@ package com.sinjunyoung.omega.library
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.probe.WiiUMeta
 import com.sinjunyoung.omega.probe.WiiUNus
+import com.sinjunyoung.omega.probe.Xbox360
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
@@ -30,6 +31,8 @@ object FolderGames {
         wiiUTitle(children)?.let { return it }
         wiiUNus(children)?.let { return it }
         val files = children.filter { it.isFile }
+        // An extracted Xbox 360 game: its default.xex, and the folder's other executables and data are not walked
+        files.firstOrNull(Xbox360::isDefaultXex)?.let { return it }
         files.firstOrNull(::isEasyRpgDatabase)?.let { return it }
         val ini = files.firstOrNull { it.name.lowercase() == RGSS_INI } ?: return null
         return ini.takeIf { isRgssFolder(it.parentFile) }
@@ -230,6 +233,7 @@ object FolderGames {
         GameSystem.EASYRPG, GameSystem.RGSS -> !rom.file.extension.equals("zip", ignoreCase = true)
         GameSystem.PC98 -> !isSystemFolder(rom.file.parentFile)
         GameSystem.WIIU -> isWiiUTitle(rom) || isWiiUNus(rom)
+        GameSystem.XBOX360 -> Xbox360.isDefaultXex(rom.file)
         else -> false
     }
 

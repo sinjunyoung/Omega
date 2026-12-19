@@ -134,7 +134,8 @@ object ControlLayouts {
             InputControl.L to "Z",
         )
         GameSystem.PS1, GameSystem.PS2, GameSystem.PSP, GameSystem.VITA -> items(InputControl.B to "✕", InputControl.A to "○", InputControl.Y to "□", InputControl.X to "△")
-        GameSystem.XBOX -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
+        // hakuX and Xenia (libretro_hid.cc) both read A from the RetroPad's B, B from A, X from Y and Y from X.
+        GameSystem.XBOX, GameSystem.XBOX360 -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
         // Beetle NeoPop and RACE both read the console's A from the RetroPad's B and its B from the RetroPad's A.
         GameSystem.NGP, GameSystem.NGPC -> items(InputControl.B to "A", InputControl.A to "B")
         // Beetle PCE Fast and Geargrafx: I and II on the RetroPad's A and B (III to VI of the six-button pad on Y, X, L, R).
@@ -183,6 +184,14 @@ object ControlLayouts {
             InputControl.L3 to "LS",
             InputControl.R3 to "RS",
         )
+        GameSystem.XBOX360 -> items(
+            InputControl.L to "LB",
+            InputControl.R to "RB",
+            InputControl.L2 to "LT",
+            InputControl.R2 to "RT",
+            InputControl.L3 to "LS",
+            InputControl.R3 to "RS",
+        )
         GameSystem.PS1, GameSystem.PS2 -> items(
             InputControl.L to "L1",
             InputControl.R to "R1",
@@ -208,7 +217,7 @@ object ControlLayouts {
         GameSystem.GENESIS, GameSystem.SEGACD -> items(InputControl.Start to "START", InputControl.Select to "MODE")
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(InputControl.Start to "START", InputControl.Select to "COIN")
         GameSystem.SATURN, GameSystem.DC, GameSystem.GC -> items(InputControl.Start to "START")
-        GameSystem.XBOX -> items(InputControl.Start to "START", InputControl.Select to "BACK")
+        GameSystem.XBOX, GameSystem.XBOX360 -> items(InputControl.Start to "START", InputControl.Select to "BACK")
         GameSystem.WIIU -> items(InputControl.Start to "+", InputControl.Select to "−")
         GameSystem.MSX -> items(InputControl.Select to "KEYBOARD")
         GameSystem.WS, GameSystem.WSC -> items(InputControl.Start to "START", InputControl.Select to "ROTATE")
