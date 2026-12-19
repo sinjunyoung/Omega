@@ -15,6 +15,13 @@ sealed interface SettingScope {
     val storageKey: String
     val system: GameSystem?
 
+    /** This scope, then the ones it falls back to, nearest first (a game, its platform, global). */
+    fun chain(): List<SettingScope> = when (this) {
+        Global -> listOf(Global)
+        is Platform -> listOf(this, Global)
+        is Game -> listOf(this, Platform(system), Global)
+    }
+
     data object Global : SettingScope {
         override val origin = ScopeLevel.Global
         override val storageKey = "global"

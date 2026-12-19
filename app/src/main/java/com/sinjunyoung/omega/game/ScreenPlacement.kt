@@ -2,6 +2,7 @@ package com.sinjunyoung.omega.game
 
 import android.content.Context
 import com.sinjunyoung.omega.core.GameSystem
+import kotlin.math.abs
 
 data class ScreenRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     val width: Float get() = right - left
@@ -15,6 +16,21 @@ data class ScreenRect(val left: Float, val top: Float, val right: Float, val bot
 
     fun contains(x: Float, y: Float): Boolean = x in left..right && y in top..bottom
 
+    /** Moved (not resized) as little as needed to lie inside 0..[areaWidth] x 0..[areaHeight]. */
+    fun pushedInside(areaWidth: Float, areaHeight: Float): ScreenRect {
+        val dx = when {
+            left < 0f -> -left
+            right > areaWidth -> areaWidth - right
+            else -> 0f
+        }
+        val dy = when {
+            top < 0f -> -top
+            bottom > areaHeight -> areaHeight - bottom
+            else -> 0f
+        }
+        return offset(dx, dy)
+    }
+
     fun overlaps(other: ScreenRect, tolerance: Float): Boolean =
         left < other.right - tolerance && other.left < right - tolerance &&
             top < other.bottom - tolerance && other.top < bottom - tolerance
@@ -23,6 +39,22 @@ data class ScreenRect(val left: Float, val top: Float, val right: Float, val bot
         fun centered(x: Float, y: Float, width: Float, height: Float): ScreenRect =
             ScreenRect(x - width / 2f, y - height / 2f, x + width / 2f, y + height / 2f)
     }
+}
+
+/** The move that brings the nearest of [edges] onto one of [targets], or 0 when none is closer than [within]. */
+internal fun snapShift(edges: List<Float>, targets: List<Float>, within: Float): Float {
+    var best = 0f
+    var bestDistance = within
+    for (edge in edges) {
+        for (target in targets) {
+            val distance = abs(target - edge)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = target - edge
+            }
+        }
+    }
+    return best
 }
 
 data class ScreenPlacement(val top: ScreenRect, val bottom: ScreenRect) {

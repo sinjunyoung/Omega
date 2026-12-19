@@ -1,7 +1,7 @@
 package com.sinjunyoung.omega.library
 
+import com.sinjunyoung.omega.util.Digests
 import java.io.File
-import java.security.MessageDigest
 
 class IconStore(private val directory: File) {
     fun fileFor(romKey: String): File = File(directory, "${hash(romKey)}.png")
@@ -14,7 +14,6 @@ class IconStore(private val directory: File) {
     }
 
     companion object {
-        fun hash(value: String): String =
-            MessageDigest.getInstance("MD5").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
+        fun hash(value: String): String = Digests.hex("MD5", value)
     }
 }

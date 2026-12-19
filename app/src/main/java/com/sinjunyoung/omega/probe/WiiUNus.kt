@@ -50,7 +50,7 @@ object WiiUNus {
 
     private fun parseTmd(tmd: ByteArray): Tmd? {
         if (tmd.size < 4) return null
-        val body = when (tmd.u32be(0)) {
+        val body = when (tmd.i32be(0)) {
             0x00010000, 0x00010003 -> 0x240
             0x00010001, 0x00010004 -> 0x140
             0x00010002, 0x00010005 -> 0x080
@@ -63,7 +63,7 @@ object WiiUNus {
         if (tmd.size < table + count * 48) return null
         val contents = (0 until count).map { i ->
             val at = table + i * 48
-            Content(tmd.u32be(at).toLong() and 0xFFFFFFFFL, tmd.u16be(at + 4), tmd.u16be(at + 6))
+            Content(tmd.u32be(at), tmd.u16be(at + 4), tmd.u16be(at + 6))
         }
         return Tmd(titleId, contents)
     }
@@ -98,23 +98,23 @@ object WiiUNus {
         }
 
         private fun parseFst(fst: ByteArray): Boolean {
-            if (fst.size < 0x20 || fst.u32be(0) != 0x46535400) return false
-            offsetFactor = fst.u32be(4).toLong() and 0xFFFFFFFFL
-            val clusters = fst.u32be(8)
+            if (fst.size < 0x20 || fst.i32be(0) != 0x46535400) return false
+            offsetFactor = fst.u32be(4)
+            val clusters = fst.i32be(8)
             if (clusters !in 0..4096) return false
             for (i in 0 until clusters) {
                 if ((fst[0x20 + i * 0x20 + 0x14].toInt() and 0xFF) == 2) hashed += i
             }
             val fileTable = 0x20 + clusters * 0x20
-            val count = fst.u32be(fileTable + 8)
+            val count = fst.i32be(fileTable + 8)
             val nameTable = fileTable + count * 0x10
             if (count <= 0 || nameTable > fst.size) return false
             entries = (0 until count).map { i ->
                 val at = fileTable + i * 0x10
-                val typeAndName = fst.u32be(at)
+                val typeAndName = fst.i32be(at)
                 val isDirectory = (typeAndName ushr 24) and 1 != 0
                 val name = if (i == 0) "" else cString(fst, nameTable + (typeAndName and 0xFFFFFF))
-                Entry(isDirectory, name, fst.u32be(at + 4).toLong() and 0xFFFFFFFFL, fst.u32be(at + 8).toLong() and 0xFFFFFFFFL, fst.u16be(at + 0xE))
+                Entry(isDirectory, name, fst.u32be(at + 4), fst.u32be(at + 8), fst.u16be(at + 0xE))
             }
             return true
         }
@@ -223,12 +223,4 @@ object WiiUNus {
         while (end < data.size && data[end] != 0.toByte()) end++
         return String(data, offset, end - offset, Charsets.UTF_8)
     }
-
-    private fun ByteArray.u16be(at: Int): Int = ((this[at].toInt() and 0xFF) shl 8) or (this[at + 1].toInt() and 0xFF)
-
-    private fun ByteArray.u32be(at: Int): Int =
-        ((this[at].toInt() and 0xFF) shl 24) or ((this[at + 1].toInt() and 0xFF) shl 16) or
-            ((this[at + 2].toInt() and 0xFF) shl 8) or (this[at + 3].toInt() and 0xFF)
-
-    private fun ByteArray.u64be(at: Int): Long = ((u32be(at).toLong() and 0xFFFFFFFFL) shl 32) or (u32be(at + 4).toLong() and 0xFFFFFFFFL)
 }

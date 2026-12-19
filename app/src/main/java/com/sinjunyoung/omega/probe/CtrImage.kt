@@ -23,15 +23,7 @@ object CtrImage {
         if (head.ascii(0, 4) == "3DSX") {
             return homebrew(image, head)
         }
-        val ncch = when (head.ascii(0x100, 4)) {
-            "NCSD" -> head.u32le(0x120) * MEDIA_UNIT
-            "NCCH" -> 0L
-            else -> return null
-        }
-        val header = image.read(ncch, 0x200)
-        if (header.ascii(0x100, 4) != "NCCH") {
-            return null
-        }
+        val (ncch, header) = firstNcch(image, head) ?: return null
         val code = header.ascii(0x150, 16)?.let { productCode.find(it)?.groupValues?.get(1) }
         val encrypted = header.u8(0x18F) and 0x04 == 0
         val smdh = if (encrypted) null else exefsFile(image, ncch, header, "icon")
@@ -41,16 +33,19 @@ object CtrImage {
     fun titleId(source: ByteSource): String? {
         val image = unwrap(source) ?: return null
         val head = image.read(0, 0x200)
+        val (_, header) = firstNcch(image, head) ?: return null
+        return "%08x%08x".format(header.u32le(0x11C), header.u32le(0x118))
+    }
+
+    /** The first NCCH partition's offset and header: the image's own (a CXI) or a card image's (NCSD) first. */
+    private fun firstNcch(image: ByteSource, head: ByteArray): Pair<Long, ByteArray>? {
         val ncch = when (head.ascii(0x100, 4)) {
             "NCSD" -> head.u32le(0x120) * MEDIA_UNIT
             "NCCH" -> 0L
             else -> return null
         }
         val header = image.read(ncch, 0x200)
-        if (header.ascii(0x100, 4) != "NCCH") {
-            return null
-        }
-        return "%08x%08x".format(header.u32le(0x11C), header.u32le(0x118))
+        return if (header.ascii(0x100, 4) == "NCCH") ncch to header else null
     }
 
     private fun unwrap(source: ByteSource, depth: Int = 0): ByteSource? {

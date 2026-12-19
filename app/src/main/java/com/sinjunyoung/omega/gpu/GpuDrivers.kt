@@ -5,15 +5,15 @@ import android.os.Build
 import android.util.Log
 import com.sinjunyoung.omega.core.libretro.LibretroGpu
 import com.sinjunyoung.omega.update.Http
+import com.sinjunyoung.omega.util.Digests
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.security.MessageDigest
-import java.util.zip.ZipInputStream
 
 data class GpuDriver(
     val id: String,
@@ -179,7 +179,7 @@ class GpuDrivers(context: Context) {
 
     private fun idFor(name: String, library: String): String {
         val slug = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "driver" }
-        val digest = MessageDigest.getInstance("SHA-1").digest("$name|$library".toByteArray()).joinToString("") { "%02x".format(it) }.take(8)
+        val digest = Digests.hex("SHA-1", "$name|$library").take(8)
         return "$slug-$digest"
     }
 

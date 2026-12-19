@@ -32,11 +32,11 @@ class GpuDriverChoices(context: Context) {
         }.apply()
     }
 
-    fun resolve(scope: SettingScope): ResolvedGpuDriver = firstIn(chainOf(scope))
+    fun resolve(scope: SettingScope): ResolvedGpuDriver = firstIn(scope.chain())
 
     fun resolve(rom: RomEntry): ResolvedGpuDriver = resolve(SettingScope.Game(rom.system, rom.key))
 
-    fun inherited(scope: SettingScope): ResolvedGpuDriver = firstIn(chainOf(scope).drop(1))
+    fun inherited(scope: SettingScope): ResolvedGpuDriver = firstIn(scope.chain().drop(1))
 
     private fun firstIn(layers: List<SettingScope>): ResolvedGpuDriver {
         for (layer in layers) {
@@ -44,12 +44,6 @@ class GpuDriverChoices(context: Context) {
             return ResolvedGpuDriver(choice, layer.origin, layer)
         }
         return ResolvedGpuDriver(null, ScopeLevel.Auto, null)
-    }
-
-    private fun chainOf(scope: SettingScope): List<SettingScope> = when (scope) {
-        SettingScope.Global -> listOf(SettingScope.Global)
-        is SettingScope.Platform -> listOf(scope, SettingScope.Global)
-        is SettingScope.Game -> listOf(scope, SettingScope.Platform(scope.system), SettingScope.Global)
     }
 
     private companion object {

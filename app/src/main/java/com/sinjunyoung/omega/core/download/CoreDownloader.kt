@@ -6,20 +6,20 @@ import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.core.CoreSource
 import com.sinjunyoung.omega.core.SystemDownload
 import com.sinjunyoung.omega.update.Http
+import com.sinjunyoung.omega.util.Digests
+import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.io.IOException
-import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
-import java.util.concurrent.ConcurrentHashMap
-import java.util.zip.ZipInputStream
 
 data class RemoteCore(val version: String, val publishedAt: Long)
 
@@ -253,20 +253,7 @@ class CoreDownloader(private val paths: AppPaths) {
         manifestFile(source).writeText(json.toString())
     }
 
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) {
-                    break
-                }
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(file: File): String = Digests.hexOfFile("SHA-256", file)
 
     private fun downloadUrl(source: CoreSource): String = when (source) {
         is CoreSource.Libretro -> "$BUILDBOT_URL$deviceAbi/${source.libraryName}.zip"

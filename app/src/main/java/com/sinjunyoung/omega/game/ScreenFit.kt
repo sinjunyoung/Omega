@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.sinjunyoung.omega.R
 import com.sinjunyoung.omega.scope.SettingScope
+import kotlin.math.abs
 
 /**
  * How a single-screen platform is drawn on the display.
@@ -38,16 +39,10 @@ class SingleScreenPlacementStore(context: Context) {
     }
 
     fun resolve(scope: SettingScope, landscape: Boolean): ScreenRect? =
-        chainOf(scope).firstNotNullOfOrNull { own(it, landscape) }
+        scope.chain().firstNotNullOfOrNull { own(it, landscape) }
 
     fun save(scope: SettingScope, landscape: Boolean, rect: ScreenRect) {
         preferences.edit().putString(key(scope, landscape), listOf(rect.left, rect.top, rect.right, rect.bottom).joinToString(",")).apply()
-    }
-
-    private fun chainOf(scope: SettingScope): List<SettingScope> = when (scope) {
-        SettingScope.Global -> listOf(SettingScope.Global)
-        is SettingScope.Platform -> listOf(scope, SettingScope.Global)
-        is SettingScope.Game -> listOf(scope, SettingScope.Platform(scope.system), SettingScope.Global)
     }
 
     private fun key(scope: SettingScope, landscape: Boolean): String = "${scope.storageKey}:${if (landscape) "landscape" else "portrait"}"
@@ -130,34 +125,7 @@ class SingleScreenGeometry(
         return ScreenRect(left, top, left + newWidth, top + newHeight)
     }
 
-    private fun clamp(rect: ScreenRect): ScreenRect {
-        val dx = when {
-            rect.left < 0f -> -rect.left
-            rect.right > width -> width - rect.right
-            else -> 0f
-        }
-        val dy = when {
-            rect.top < 0f -> -rect.top
-            rect.bottom > height -> height - rect.bottom
-            else -> 0f
-        }
-        return rect.offset(dx, dy)
-    }
+    private fun clamp(rect: ScreenRect): ScreenRect = rect.pushedInside(width, height)
 
-    private fun snapOffset(edges: List<Float>, targets: List<Float>): Float {
-        var best = 0f
-        var bestDistance = snapDistance
-        for (edge in edges) {
-            for (target in targets) {
-                val distance = abs(target - edge)
-                if (distance < bestDistance) {
-                    bestDistance = distance
-                    best = target - edge
-                }
-            }
-        }
-        return best
-    }
-
-    private fun abs(value: Float): Float = if (value < 0f) -value else value
+    private fun snapOffset(edges: List<Float>, targets: List<Float>): Float = snapShift(edges, targets, snapDistance)
 }

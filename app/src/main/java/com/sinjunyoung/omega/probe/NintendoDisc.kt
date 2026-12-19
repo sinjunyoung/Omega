@@ -99,10 +99,10 @@ object NintendoDisc {
             return null
         }
         val pointers = read(handle, 0x20, 16) ?: return null
-        val first = pointers.u32le(0) or (pointers.u32le(4) shl 32)
+        val first = pointers.u64le(0)
         val uncompressed = first and (1L shl 63) != 0L
         val start = first and (1L shl 63).inv()
-        val next = if (blocks > 1) (pointers.u32le(8) or (pointers.u32le(12) shl 32)) and (1L shl 63).inv() else header.u32le(8) or (header.u32le(12) shl 32)
+        val next = if (blocks > 1) pointers.u64le(8) and (1L shl 63).inv() else header.u64le(8)
         val dataStart = 0x20L + blocks * 8L + blocks * 4L
         val size = (next - start).coerceIn(0, blockSize.toLong() * 2).toInt()
         val block = read(handle, dataStart + start, size) ?: return null
@@ -139,7 +139,4 @@ object NintendoDisc {
         }
         return read(handle, 1L shl sectorShift, HEADER_SIZE)
     }
-
-    private fun ByteArray.u32be(offset: Int): Long =
-        (u8(offset).toLong() shl 24) or (u8(offset + 1).toLong() shl 16) or (u8(offset + 2).toLong() shl 8) or u8(offset + 3).toLong()
 }

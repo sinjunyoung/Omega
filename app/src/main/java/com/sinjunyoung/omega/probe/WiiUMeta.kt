@@ -142,8 +142,4 @@ object WiiUMeta {
         }
         return Triple(width, height, pixels)
     }
-
-    private fun ByteArray.u8(at: Int): Int = this[at].toInt() and 0xFF
-
-    private fun ByteArray.u16le(at: Int): Int = u8(at) or (u8(at + 1) shl 8)
 }

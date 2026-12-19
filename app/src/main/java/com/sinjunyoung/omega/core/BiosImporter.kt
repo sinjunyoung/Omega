@@ -3,11 +3,11 @@ package com.sinjunyoung.omega.core
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.sinjunyoung.omega.util.Digests
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.security.MessageDigest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object BiosImporter {
     private const val MAX_SIZE = 32 * 1024 * 1024
@@ -40,6 +40,5 @@ object BiosImporter {
             if (cursor.moveToFirst()) cursor.getString(0) else null
         } ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
 
-    private fun md5(bytes: ByteArray): String =
-        MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun md5(bytes: ByteArray): String = Digests.hex("MD5", bytes)
 }

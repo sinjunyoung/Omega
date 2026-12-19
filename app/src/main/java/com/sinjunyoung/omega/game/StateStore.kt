@@ -5,8 +5,8 @@ import com.sinjunyoung.omega.core.CapturedFrame
 import com.sinjunyoung.omega.core.GameSystem
 import com.sinjunyoung.omega.core.SavedState
 import com.sinjunyoung.omega.library.RomEntry
+import com.sinjunyoung.omega.util.Digests
 import java.io.File
-import java.security.MessageDigest
 
 data class StateSlot(
     val index: Int,
@@ -91,9 +91,6 @@ class StateStore(root: File, rom: RomEntry, coreId: String) {
             GameSystem.ARCADE to "fbneo",
         )
 
-        private fun digest(value: String): String = MessageDigest.getInstance("SHA-1")
-            .digest(value.toByteArray())
-            .take(8)
-            .joinToString("") { "%02x".format(it) }
+        private fun digest(value: String): String = Digests.hex(Digests.of("SHA-1", value.toByteArray()).copyOf(8))
     }
 }

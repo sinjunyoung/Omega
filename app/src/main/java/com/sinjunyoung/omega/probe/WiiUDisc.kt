@@ -28,10 +28,10 @@ object WiiUDisc {
             return null
         }
         handle.readFully(start)
-        if (start.u32le(0) != WUX_MAGIC_0 || start.u32le(4) != WUX_MAGIC_1) {
+        if (start.i32le(0) != WUX_MAGIC_0 || start.i32le(4) != WUX_MAGIC_1) {
             return start.copyOf(HEADER_BYTES)
         }
-        val sectorSize = start.u32le(8).toLong() and 0xFFFFFFFFL
+        val sectorSize = start.u32le(8)
         val size = start.u64le(16)
         if (sectorSize < 0x100 || sectorSize >= 0x10000000 || size <= 0) {
             return null
@@ -41,7 +41,7 @@ object WiiUDisc {
         handle.seek(WUX_HEADER)
         handle.readFully(firstSector)
         val sectorArray = (WUX_HEADER + sectors * 4 + sectorSize - 1) / sectorSize * sectorSize
-        val offset = sectorArray + (firstSector.u32le(0).toLong() and 0xFFFFFFFFL) * sectorSize
+        val offset = sectorArray + (firstSector.u32le(0)) * sectorSize
         if (offset + HEADER_BYTES > handle.length()) {
             return null
         }
@@ -50,10 +50,4 @@ object WiiUDisc {
             handle.readFully(it)
         }
     }
-
-    private fun ByteArray.u32le(at: Int): Int =
-        (this[at].toInt() and 0xFF) or ((this[at + 1].toInt() and 0xFF) shl 8) or
-            ((this[at + 2].toInt() and 0xFF) shl 16) or ((this[at + 3].toInt() and 0xFF) shl 24)
-
-    private fun ByteArray.u64le(at: Int): Long = (u32le(at).toLong() and 0xFFFFFFFFL) or (u32le(at + 4).toLong() shl 32)
 }

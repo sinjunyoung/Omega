@@ -31,9 +31,9 @@ class CoreSettingsStore(context: Context) {
         }.apply()
     }
 
-    fun resolve(scope: SettingScope, setting: CoreSetting): ResolvedVideo<String> = firstIn(chainOf(scope), setting)
+    fun resolve(scope: SettingScope, setting: CoreSetting): ResolvedVideo<String> = firstIn(scope.chain(), setting)
 
-    fun inherited(scope: SettingScope, setting: CoreSetting): ResolvedVideo<String> = firstIn(chainOf(scope).drop(1), setting)
+    fun inherited(scope: SettingScope, setting: CoreSetting): ResolvedVideo<String> = firstIn(scope.chain().drop(1), setting)
 
     fun isOn(scope: SettingScope, setting: CoreSetting): Boolean = resolve(scope, setting).value == CoreSetting.ON
 
@@ -56,12 +56,6 @@ class CoreSettingsStore(context: Context) {
     private fun allowed(scope: SettingScope, setting: CoreSetting): Boolean {
         val system = scope.system ?: return setting.allowedInGlobal
         return system in setting.systems
-    }
-
-    private fun chainOf(scope: SettingScope): List<SettingScope> = when (scope) {
-        SettingScope.Global -> listOf(SettingScope.Global)
-        is SettingScope.Platform -> listOf(scope, SettingScope.Global)
-        is SettingScope.Game -> listOf(scope, SettingScope.Platform(scope.system), SettingScope.Global)
     }
 
     private fun key(scope: SettingScope, setting: CoreSetting): String = "${scope.storageKey}:${setting.id}"

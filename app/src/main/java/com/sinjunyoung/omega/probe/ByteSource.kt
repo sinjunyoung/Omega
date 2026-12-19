@@ -93,8 +93,21 @@ internal fun ByteArray.u8(offset: Int): Int = this[offset].toInt() and 0xFF
 
 internal fun ByteArray.u16le(offset: Int): Int = u8(offset) or (u8(offset + 1) shl 8)
 
-internal fun ByteArray.u32le(offset: Int): Long =
-    (u8(offset).toLong()) or (u8(offset + 1).toLong() shl 8) or (u8(offset + 2).toLong() shl 16) or (u8(offset + 3).toLong() shl 24)
+/** The 32 bits as they are (signed), for magics and flag bits; [u32le] is the unsigned value. */
+internal fun ByteArray.i32le(offset: Int): Int = u8(offset) or (u8(offset + 1) shl 8) or (u8(offset + 2) shl 16) or (u8(offset + 3) shl 24)
+
+internal fun ByteArray.u32le(offset: Int): Long = i32le(offset).toLong() and 0xFFFFFFFFL
+
+internal fun ByteArray.u64le(offset: Int): Long = u32le(offset) or (u32le(offset + 4) shl 32)
+
+internal fun ByteArray.u16be(offset: Int): Int = (u8(offset) shl 8) or u8(offset + 1)
+
+/** The 32 bits as they are (signed), for magics and flag bits; [u32be] is the unsigned value. */
+internal fun ByteArray.i32be(offset: Int): Int = (u8(offset) shl 24) or (u8(offset + 1) shl 16) or (u8(offset + 2) shl 8) or u8(offset + 3)
+
+internal fun ByteArray.u32be(offset: Int): Long = i32be(offset).toLong() and 0xFFFFFFFFL
+
+internal fun ByteArray.u64be(offset: Int): Long = (u32be(offset) shl 32) or u32be(offset + 4)
 
 internal fun ByteArray.ascii(offset: Int, size: Int): String? {
     if (offset < 0 || this.size < offset + size) {

@@ -146,11 +146,11 @@ class VideoSettingsStore(context: Context) {
 
     /** The value that applies to [scope]: its own, or the nearest one it inherits. */
     fun <T : Any> resolve(scope: SettingScope, setting: VideoSetting<T>, system: GameSystem? = scope.system): ResolvedVideo<T> =
-        firstIn(chainOf(scope), setting, system)
+        firstIn(scope.chain(), setting, system)
 
     /** What [scope] would get if it had no value of its own. */
     fun <T : Any> inherited(scope: SettingScope, setting: VideoSetting<T>, system: GameSystem? = scope.system): ResolvedVideo<T> =
-        firstIn(chainOf(scope).drop(1), setting, system)
+        firstIn(scope.chain().drop(1), setting, system)
 
     private fun <T : Any> firstIn(layers: List<SettingScope>, setting: VideoSetting<T>, system: GameSystem?): ResolvedVideo<T> {
         for (layer in layers) {
@@ -158,12 +158,6 @@ class VideoSettingsStore(context: Context) {
             return ResolvedVideo(value, layer.origin, layer)
         }
         return ResolvedVideo(setting.default(system), ScopeLevel.Auto, null)
-    }
-
-    private fun chainOf(scope: SettingScope): List<SettingScope> = when (scope) {
-        SettingScope.Global -> listOf(SettingScope.Global)
-        is SettingScope.Platform -> listOf(scope, SettingScope.Global)
-        is SettingScope.Game -> listOf(scope, SettingScope.Platform(scope.system), SettingScope.Global)
     }
 
     private fun key(scope: SettingScope, setting: VideoSetting<*>): String = "${scope.storageKey}:${setting.id}"

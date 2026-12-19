@@ -2,12 +2,12 @@ package com.sinjunyoung.omega.update
 
 import android.content.Context
 import com.sinjunyoung.omega.gamedb.GameDatabase
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.sinjunyoung.omega.util.Digests
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.zip.ZipInputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class GameDbUpdater(private val context: Context) {
     val installedVersion: String? get() = GameDatabase.installedVersion(context)
@@ -45,20 +45,7 @@ class GameDbUpdater(private val context: Context) {
         throw IOException("$ENTRY not found in the game DB archive")
     }
 
-    private fun sha1(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-1")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) {
-                    break
-                }
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha1(file: File): String = Digests.hexOfFile("SHA-1", file)
 
     private companion object {
         const val ENTRY = "gamedb.sqlite"

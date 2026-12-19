@@ -23,6 +23,7 @@ import com.sinjunyoung.omega.esde.TransitionAnimation
 import com.sinjunyoung.omega.esde.Vec2
 import com.sinjunyoung.omega.esde.VideoSpec
 import com.sinjunyoung.omega.esde.ViewOverlays
+import com.sinjunyoung.omega.util.Digests
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -116,8 +117,7 @@ class EsdeThemeCache(
         const val TAG = "OmegaTheme"
         const val CACHE_FORMAT = 1
 
-        fun sha1(text: String): String =
-            java.security.MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        fun sha1(text: String): String = Digests.hex("SHA-1", text)
     }
 }
 

@@ -66,9 +66,9 @@ class ShaderChoices(context: Context) {
         preferences.edit().remove(parametersKey(scope, slot)).apply()
     }
 
-    fun resolve(scope: SettingScope, slot: ShaderSlot): ResolvedShader = firstChoice(chainOf(scope), slot)
+    fun resolve(scope: SettingScope, slot: ShaderSlot): ResolvedShader = firstChoice(scope.chain(), slot)
 
-    fun inherited(scope: SettingScope, slot: ShaderSlot): ResolvedShader = firstChoice(chainOf(scope).drop(1), slot)
+    fun inherited(scope: SettingScope, slot: ShaderSlot): ResolvedShader = firstChoice(scope.chain().drop(1), slot)
 
     fun selections(scope: SettingScope): List<ShaderSelection> = ShaderSlot.entries.mapNotNull { slot ->
         val resolved = resolve(scope, slot)
@@ -83,12 +83,6 @@ class ShaderChoices(context: Context) {
             return ResolvedShader(choice, layer.origin, layer, parameters(layer, slot))
         }
         return ResolvedShader(null, ScopeLevel.Auto, null, emptyMap())
-    }
-
-    private fun chainOf(scope: SettingScope): List<SettingScope> = when (scope) {
-        SettingScope.Global -> listOf(SettingScope.Global)
-        is SettingScope.Platform -> listOf(scope, SettingScope.Global)
-        is SettingScope.Game -> listOf(scope, SettingScope.Platform(scope.system), SettingScope.Global)
     }
 
     private fun choiceKey(scope: SettingScope, slot: ShaderSlot): String = slot.keyPrefix + scope.storageKey

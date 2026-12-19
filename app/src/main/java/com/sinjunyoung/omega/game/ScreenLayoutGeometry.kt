@@ -86,17 +86,7 @@ class ScreenLayoutGeometry(
         if (rect.width > width + TOLERANCE || rect.height > height + TOLERANCE) {
             return null
         }
-        val dx = when {
-            rect.left < 0f -> -rect.left
-            rect.right > width -> width - rect.right
-            else -> 0f
-        }
-        val dy = when {
-            rect.top < 0f -> -rect.top
-            rect.bottom > height -> height - rect.bottom
-            else -> 0f
-        }
-        return rect.offset(dx, dy)
+        return rect.pushedInside(width, height)
     }
 
     private fun inBounds(rect: ScreenRect): Boolean =
@@ -132,20 +122,7 @@ class ScreenLayoutGeometry(
         return rect.offset(dx, dy)
     }
 
-    private fun snapOffset(edges: List<Float>, targets: List<Float>): Float {
-        var best = 0f
-        var bestDistance = snapDistance
-        for (edge in edges) {
-            for (target in targets) {
-                val distance = abs(target - edge)
-                if (distance < bestDistance) {
-                    bestDistance = distance
-                    best = target - edge
-                }
-            }
-        }
-        return best
-    }
+    private fun snapOffset(edges: List<Float>, targets: List<Float>): Float = snapShift(edges, targets, snapDistance)
 
     private fun snapWidth(index: Int, target: Float): Float {
         val native = nativeWidths[index]

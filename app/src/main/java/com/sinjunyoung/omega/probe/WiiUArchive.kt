@@ -114,7 +114,7 @@ object WiiUArchive {
                 val footer = ByteArray(FOOTER_SIZE)
                 handle.seek(length - FOOTER_SIZE)
                 handle.readFully(footer)
-                if (footer.u32be(140) != FOOTER_MAGIC || footer.u32be(136) != FOOTER_VERSION || footer.u64be(128) != length) {
+                if (footer.i32be(140) != FOOTER_MAGIC || footer.i32be(136) != FOOTER_VERSION || footer.u64be(128) != length) {
                     return null
                 }
                 val sections = (0 until 6).map { footer.u64be(it * 16) to footer.u64be(it * 16 + 8) }
@@ -133,16 +133,16 @@ object WiiUArchive {
                 val tree = handle.bytes(treeOffset, treeSize.toInt())
                 val nodes = (0 until tree.size / NODE_SIZE).map { i ->
                     val at = i * NODE_SIZE
-                    val field = tree.u32be(at)
+                    val field = tree.i32be(at)
                     val isFile = field and 0x80000000.toInt() != 0
                     val name = name(names, field and 0x7FFFFFFF)
                     if (isFile) {
-                        val high = tree.u32be(at + 12).toLong() and 0xFFFFFFFFL
-                        val offset = (tree.u32be(at + 4).toLong() and 0xFFFFFFFFL) or ((high and 0xFFFF) shl 32)
-                        val size = (tree.u32be(at + 8).toLong() and 0xFFFFFFFFL) or (((high shr 16) and 0xFFFF) shl 32)
+                        val high = tree.u32be(at + 12)
+                        val offset = (tree.u32be(at + 4)) or ((high and 0xFFFF) shl 32)
+                        val size = (tree.u32be(at + 8)) or (((high shr 16) and 0xFFFF) shl 32)
                         Node(true, name, offset, size)
                     } else {
-                        Node(false, name, tree.u32be(at + 4).toLong() and 0xFFFFFFFFL, tree.u32be(at + 8).toLong() and 0xFFFFFFFFL)
+                        Node(false, name, tree.u32be(at + 4), tree.u32be(at + 8))
                     }
                 }
                 if (nodes[0].isFile) {
@@ -176,12 +176,4 @@ object WiiUArchive {
             }
         }
     }
-
-    private fun ByteArray.u16be(at: Int): Int = ((this[at].toInt() and 0xFF) shl 8) or (this[at + 1].toInt() and 0xFF)
-
-    private fun ByteArray.u32be(at: Int): Int =
-        ((this[at].toInt() and 0xFF) shl 24) or ((this[at + 1].toInt() and 0xFF) shl 16) or
-            ((this[at + 2].toInt() and 0xFF) shl 8) or (this[at + 3].toInt() and 0xFF)
-
-    private fun ByteArray.u64be(at: Int): Long = ((u32be(at).toLong() and 0xFFFFFFFFL) shl 32) or (u32be(at + 4).toLong() and 0xFFFFFFFFL)
 }
