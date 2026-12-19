@@ -42,8 +42,13 @@ static constexpr ButtonMapping button_map[] = {
     { RETRO_DEVICE_ID_JOYPAD_A,      SCE_CTRL_CIRCLE },
     { RETRO_DEVICE_ID_JOYPAD_Y,      SCE_CTRL_SQUARE },
     { RETRO_DEVICE_ID_JOYPAD_X,      SCE_CTRL_TRIANGLE },
-    { RETRO_DEVICE_ID_JOYPAD_L,      SCE_CTRL_L | SCE_CTRL_L1 },
-    { RETRO_DEVICE_ID_JOYPAD_R,      SCE_CTRL_R | SCE_CTRL_R1 },
+    // As reads with "2" in the name see them, the Vita's L and R as L1/R1 and a
+    // pad's L2/R2 as L2/R2; ctrl_get turns them into the Vita's own L and R for
+    // the other reads, as the standalone does. L and R were L1 and L2 (the same
+    // bit as SCE_CTRL_L) at once: those games saw two buttons, and L also
+    // turned the touch screen into the rear touchpad (below)
+    { RETRO_DEVICE_ID_JOYPAD_L,      SCE_CTRL_L1 },
+    { RETRO_DEVICE_ID_JOYPAD_R,      SCE_CTRL_R1 },
     { RETRO_DEVICE_ID_JOYPAD_L2,     SCE_CTRL_L2 },
     { RETRO_DEVICE_ID_JOYPAD_R2,     SCE_CTRL_R2 },
     { RETRO_DEVICE_ID_JOYPAD_L3,     SCE_CTRL_L3 },

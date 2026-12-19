@@ -1699,10 +1699,10 @@ index fd1f5f0..423a7c1 100644
  	target_link_libraries(ctrl PRIVATE android)
  endif()
 diff --git a/vita3k/ctrl/src/ctrl.cpp b/vita3k/ctrl/src/ctrl.cpp
-index 13c8da9..b98da14 100644
+index 13c8da9..24c6935 100644
 --- a/vita3k/ctrl/src/ctrl.cpp
 +++ b/vita3k/ctrl/src/ctrl.cpp
-@@ -28,6 +28,167 @@
+@@ -28,6 +28,177 @@
  #ifdef __ANDROID__
  #include <SDL3/SDL_system.h>
  #endif
@@ -1747,6 +1747,19 @@ index 13c8da9..b98da14 100644
 +    }
 +}
 +
++// The pads' buttons are kept as reads with "2" in the name see them: the
++// Vita's L and R are L1/R1, a pad's L2/R2 the bits of SCE_CTRL_L/R
++// (libretro_input.cpp). A read without "2" has the Vita's buttons only, its L
++// and R on SCE_CTRL_L/R and no L1/R1, L2/R2 or L3/R3, as the standalone gives
++// them (get_controller_bindings): a game reading the other way saw L or R as
++// two buttons, L1 and L2 at once
++static uint32_t buttons_for_read(uint32_t buttons, bool is_v2) {
++    if (is_v2)
++        return buttons;
++    const uint32_t extra = SCE_CTRL_L1 | SCE_CTRL_R1 | SCE_CTRL_L2 | SCE_CTRL_R2 | SCE_CTRL_L3 | SCE_CTRL_R3;
++    return (buttons & ~extra) | ((buttons & SCE_CTRL_L1) ? SCE_CTRL_L : 0u) | ((buttons & SCE_CTRL_R1) ? SCE_CTRL_R : 0u);
++}
++
 +// The buttons of RetroArch's pads, as ctrl_get gives them to the game (the cheats read them)
 +SceUInt32 ctrl_peek_buttons(EmuEnvState &emuenv, int port) {
 +    auto &inp = libretro_input_state();
@@ -1755,12 +1768,12 @@ index 13c8da9..b98da14 100644
 +        uint32_t merged_buttons = 0;
 +        for (uint32_t p = 0; p < LIBRETRO_MAX_PORTS; p++)
 +            merged_buttons |= inp.ports[p].buttons;
-+        return merged_buttons;
++        return buttons_for_read(merged_buttons, false);
 +    }
 +    int lr_port = (port == 0) ? 0 : (port - 1);
 +    if (lr_port < 0 || lr_port >= (int)LIBRETRO_MAX_PORTS)
 +        lr_port = 0;
-+    return inp.ports[lr_port].buttons;
++    return buttons_for_read(inp.ports[lr_port].buttons, false);
 +}
 +
 +int ctrl_get(const SceUID thread_id, EmuEnvState &emuenv, int port, SceCtrlData2 *pData, SceUInt32 count, bool negative, bool is_peek, bool is_v2, bool from_ext) {
@@ -1833,10 +1846,7 @@ index 13c8da9..b98da14 100644
 +            pData->ry = inp.ports[lr_port].ry;
 +        }
 +
-+        // Mask ext-only buttons in non-ext/non-v2 mode.
-+        if (!is_v2 && !from_ext) {
-+            pData->buttons &= ~(uint32_t)(SCE_CTRL_L1 | SCE_CTRL_R1 | SCE_CTRL_L3 | SCE_CTRL_R3);
-+        }
++        pData->buttons = buttons_for_read(pData->buttons, is_v2);
 +
 +    }
 +
@@ -1870,7 +1880,7 @@ index 13c8da9..b98da14 100644
  
  #include <algorithm>
  #include <cmath>
-@@ -264,7 +425,7 @@ void refresh_controllers(CtrlState &state, EmuEnvState &emuenv) {
+@@ -264,7 +435,7 @@ void refresh_controllers(CtrlState &state, EmuEnvState &emuenv) {
              break;
          }
  
@@ -1879,7 +1889,7 @@ index 13c8da9..b98da14 100644
          // for whatever reasons, fingerprint sensors are detected as controllers, filter them out
          if (name.starts_with("uinput-") || name.starts_with("gf_")) {
              joystick_outcomes[gamepad_id] = "not opened: a fingerprint sensor name";
-@@ -731,3 +892,4 @@ void ctrl_remove_direct_pad(EmuEnvState &emuenv, int device_id) {
+@@ -731,3 +902,4 @@ void ctrl_remove_direct_pad(EmuEnvState &emuenv, int device_id) {
          LOG_INFO("[CTRL] direct pad: device {} removed", device_id);
      }
  }
