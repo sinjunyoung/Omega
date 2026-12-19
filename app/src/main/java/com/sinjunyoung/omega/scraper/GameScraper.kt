@@ -156,7 +156,7 @@ class GameScraper(private val client: ScreenScraper, private val store: RomMetad
 
         private val CHECKSUM_SYSTEMS = setOf(
             GameSystem.NES, GameSystem.SNES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA, GameSystem.WS, GameSystem.WSC,
-            GameSystem.NGP, GameSystem.NGPC, GameSystem.PCE, GameSystem.N64, GameSystem.NDS, GameSystem.GENESIS, GameSystem.MSX,
+            GameSystem.NGP, GameSystem.NGPC, GameSystem.PCE, GameSystem.SMS, GameSystem.N64, GameSystem.NDS, GameSystem.GENESIS, GameSystem.MSX,
         )
 
         private val TAGS = Regex("""\s*[(\[][^)\]]*[)\]]""")

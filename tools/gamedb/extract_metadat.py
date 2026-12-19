@@ -31,6 +31,7 @@ SYSTEMS = {
     "NGPC": "SNK - Neo Geo Pocket Color",
     "PCE": "NEC - PC Engine - TurboGrafx 16",
     "PCECD": "NEC - PC Engine CD - TurboGrafx-CD",
+    "SMS": "Sega - Master System - Mark III",
 }
 MAIN_DAT_META = {"WIIU"}
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|(\()|(\))|([^\s()"]+)')

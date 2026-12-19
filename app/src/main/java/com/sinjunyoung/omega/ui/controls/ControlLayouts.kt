@@ -114,6 +114,8 @@ object ControlLayouts {
     private fun faceFor(system: GameSystem?): List<ControlItem> = when (system) {
         GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GBA, GameSystem.MSX, GameSystem.WS, GameSystem.WSC -> items(InputControl.A to "A", InputControl.B to "B")
         GameSystem.N64 -> items(InputControl.B to "A", InputControl.Y to "B")
+        // Genesis Plus GX and PicoDrive: Button 1 on the RetroPad's B, Button 2 on A (as the Mega Drive's B and C).
+        GameSystem.SMS -> items(InputControl.B to "1", InputControl.A to "2")
         GameSystem.GENESIS, GameSystem.SEGACD -> items(
             InputControl.Y to "A",
             InputControl.B to "B",
@@ -149,7 +151,7 @@ object ControlLayouts {
     }
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX, GameSystem.NGP, GameSystem.NGPC, GameSystem.PCE, GameSystem.PCECD -> emptyList()
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX, GameSystem.NGP, GameSystem.NGPC, GameSystem.PCE, GameSystem.PCECD, GameSystem.SMS -> emptyList()
         // Saturn L and R are the RetroPad's L2 and R2 in every Saturn core; L and R are Z and C (see faceFor).
         GameSystem.SATURN -> items(InputControl.L2 to "L", InputControl.R2 to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
@@ -201,6 +203,7 @@ object ControlLayouts {
 
     private fun systemButtonsFor(system: GameSystem?): List<ControlItem> = when (system) {
         GameSystem.N64 -> items(InputControl.Start to "START")
+        GameSystem.SMS -> items(InputControl.Start to "PAUSE")
         GameSystem.GENESIS, GameSystem.SEGACD -> items(InputControl.Start to "START", InputControl.Select to "MODE")
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(InputControl.Start to "START", InputControl.Select to "COIN")
         GameSystem.SATURN, GameSystem.DC, GameSystem.GC -> items(InputControl.Start to "START")

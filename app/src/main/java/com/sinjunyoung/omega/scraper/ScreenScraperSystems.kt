@@ -19,6 +19,7 @@ object ScreenScraperSystems {
         GameSystem.N64 -> 14
         GameSystem.NDS -> 15
         GameSystem.N3DS -> 17
+        GameSystem.SMS -> 2
         GameSystem.GENESIS -> 1
         GameSystem.PS1 -> 57
         GameSystem.PS2 -> 58

@@ -20,6 +20,7 @@ fun GameSystem.tileColor(): Color = when (this) {
     GameSystem.N64 -> Color(0xFF2E7D32)
     GameSystem.NDS -> Color(0xFF546E7A)
     GameSystem.N3DS -> Color(0xFFC62828)
+    GameSystem.SMS -> Color(0xFF1E88E5)
     GameSystem.GENESIS -> Color(0xFF212121)
     GameSystem.PS1 -> Color(0xFF455A64)
     GameSystem.PS2 -> Color(0xFF1A237E)
@@ -58,6 +59,7 @@ val GameSystem.badgeRes: Int
         GameSystem.N64 -> R.string.system_n64_badge
         GameSystem.NDS -> R.string.system_nds_badge
         GameSystem.N3DS -> R.string.system_3ds_badge
+        GameSystem.SMS -> R.string.system_sms_badge
         GameSystem.GENESIS -> R.string.system_genesis_badge
         GameSystem.PS1 -> R.string.system_ps1_badge
         GameSystem.PS2 -> R.string.system_ps2_badge

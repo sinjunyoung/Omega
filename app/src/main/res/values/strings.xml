@@ -343,6 +343,9 @@
     <string name="system_pcecd">PC Engine CD</string>
     <string name="system_pcecd_badge">PCECD</string>
     <string name="system_pcecd_short">PCE CD</string>
+    <string name="system_sms">Master System</string>
+    <string name="system_sms_badge">SMS</string>
+    <string name="system_sms_short">SMS</string>
     <string name="system_genesis">Genesis</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>

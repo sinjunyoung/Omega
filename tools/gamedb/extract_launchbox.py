@@ -30,6 +30,7 @@ PLATFORMS = {
     "SNK Neo Geo Pocket Color": "NGPC",
     "NEC TurboGrafx-16": "PCE",
     "NEC TurboGrafx-CD": "PCECD",
+    "Sega Master System": "SMS",
     "Nintendo Wii U": "WIIU",
     "Sony Playstation Vita": "VITA",
     "Arcade": "ARCADE",

@@ -47,6 +47,8 @@ object CoreRegistry {
         CoreDescriptor("gambatte-gbc", "Gambatte", GameSystem.GBC, CoreSource.Libretro("gambatte_libretro_android.so")),
         CoreDescriptor("mgba", "mGBA", GameSystem.GBA, CoreSource.Libretro("mgba_libretro_android.so")),
         CoreDescriptor("mupen64plus-next", "Mupen64Plus-Next", GameSystem.N64, CoreSource.Libretro("mupen64plus_next_gles3_libretro_android.so")),
+        CoreDescriptor("genesis-plus-gx-sms", "Genesis Plus GX", GameSystem.SMS, CoreSource.Libretro("genesis_plus_gx_libretro_android.so")),
+        CoreDescriptor("picodrive-sms", "PicoDrive", GameSystem.SMS, CoreSource.Libretro("picodrive_libretro_android.so")),
         CoreDescriptor("genesis-plus-gx", "Genesis Plus GX", GameSystem.GENESIS, CoreSource.Libretro("genesis_plus_gx_libretro_android.so")),
         CoreDescriptor(
             "beetle-psx-hw",

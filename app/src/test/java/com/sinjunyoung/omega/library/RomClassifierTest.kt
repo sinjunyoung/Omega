@@ -253,4 +253,10 @@ class RomClassifierTest {
         val cue = File(folder, "Games Express.cue").apply { writeText("FILE \"Games Express.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n") }
         assertEquals(GameSystem.PCECD, RomClassifier.classify(cue)?.system)
     }
+
+    @Test
+    fun classifiesMasterSystemByExtension() {
+        assertEquals(GameSystem.SMS, RomClassifier.classify(image("Alex Kidd in Miracle World.sms", 0x20000) {})?.system)
+        assertEquals(GameSystem.SMS, RomClassifier.classify(zip("Wonder Boy III.zip", "Wonder Boy III.sms"))?.system)
+    }
 }
