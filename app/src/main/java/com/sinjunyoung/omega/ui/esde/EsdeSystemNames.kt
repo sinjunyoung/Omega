@@ -19,6 +19,7 @@ object EsdeSystemNames {
         GameSystem.NDS -> "nds"
         GameSystem.N3DS -> "n3ds"
         GameSystem.SMS -> "mastersystem"
+        GameSystem.GG -> "gamegear"
         GameSystem.GENESIS -> "megadrive"
         GameSystem.PS1 -> "psx"
         GameSystem.PS2 -> "ps2"

@@ -48,6 +48,7 @@ SYSTEMS = {
     "PCE": ("NEC - PC Engine - TurboGrafx 16", "NEC_-_PC_Engine_-_TurboGrafx_16"),
     "PCECD": ("NEC - PC Engine CD - TurboGrafx-CD", "NEC_-_PC_Engine_CD_-_TurboGrafx-CD"),
     "SMS": ("Sega - Master System - Mark III", "Sega_-_Master_System_-_Mark_III"),
+    "GG": ("Sega - Game Gear", "Sega_-_Game_Gear"),
 }
 # Systems whose games come from more than one dat; Omega's MSX holds MSX and MSX2 games because a ROM does not say which it needs.
 EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nintendo - Wii U (Digital)", "Nintendo_-_Wii_U")]}
@@ -56,7 +57,7 @@ EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nint
 SERIAL_LENGTH = {"WIIU": 4}
 # GameTDB names the Wii U discs its own way (a colon, no language tags), so their box art is found by title and region;
 # libretro-thumbnails names many PC Engine games as older No-Intro and Redump dats did (Mezase Hotel Ou!!), found the same way.
-THUMB_BY_TITLE = {"WIIU", "NGP", "NGPC", "PCE", "PCECD", "SMS"}
+THUMB_BY_TITLE = {"WIIU", "NGP", "NGPC", "PCE", "PCECD", "SMS", "GG"}
 # Neo Geo Pocket games are found by the catalog number in the ROM header, which every revision of a game shares, but the
 # No-Intro dat leaves it off some revisions: those take it from a revision that has it.
 SERIAL_FROM_REVISIONS = {"NGP", "NGPC"}
@@ -415,7 +416,7 @@ def fill_thumbnails(builder):
                 game["thumb"] = match["thumb"]
 
 
-KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "WIIU": "ko_titles_wiiu.tsv", "XBOX": "ko_titles_xbox.tsv", "VITA": "ko_titles_vita.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NGP": "ko_titles_ngp.tsv", "NGPC": "ko_titles_ngp.tsv", "PCE": "ko_titles_pce.tsv", "PCECD": "ko_titles_pce.tsv", "SMS": "ko_titles_sms.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
+KOREAN_TITLE_FILES = {"GB": "ko_titles_gb.tsv", "GBC": "ko_titles_gb.tsv", "GBA": "ko_titles_gb.tsv", "SNES": "ko_titles_snes.tsv", "NES": "ko_titles_nes.tsv", "PS1": "ko_titles_ps1.tsv", "PS2": "ko_titles_ps2.tsv", "NDS": "ko_titles_nds.tsv", "N3DS": "ko_titles_3ds.tsv", "GENESIS": "ko_titles_md.tsv", "N64": "ko_titles_n64.tsv", "PSP": "ko_titles_psp.tsv", "SEGACD": "ko_titles_segacd.tsv", "DC": "ko_titles_dc.tsv", "GC": "ko_titles_gc.tsv", "SATURN": "ko_titles_saturn.tsv", "WII": "ko_titles_wii.tsv", "WIIU": "ko_titles_wiiu.tsv", "XBOX": "ko_titles_xbox.tsv", "VITA": "ko_titles_vita.tsv", "MSX": "ko_titles_msx.tsv", "WS": "ko_titles_ws.tsv", "WSC": "ko_titles_ws.tsv", "NGP": "ko_titles_ngp.tsv", "NGPC": "ko_titles_ngp.tsv", "PCE": "ko_titles_pce.tsv", "PCECD": "ko_titles_pce.tsv", "SMS": "ko_titles_sms.tsv", "GG": "ko_titles_gg.tsv", "NAOMI": "arcade/ko_titles_naomi.tsv", "NAOMI2": "arcade/ko_titles_naomi.tsv"}
 
 
 def load_title_file(path):

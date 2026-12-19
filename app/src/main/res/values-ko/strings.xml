@@ -346,6 +346,9 @@
     <string name="system_sms">마스터 시스템</string>
     <string name="system_sms_badge">SMS</string>
     <string name="system_sms_short">마스터시스템</string>
+    <string name="system_gg">게임 기어</string>
+    <string name="system_gg_badge">GG</string>
+    <string name="system_gg_short">게임기어</string>
     <string name="system_genesis">메가드라이브</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>

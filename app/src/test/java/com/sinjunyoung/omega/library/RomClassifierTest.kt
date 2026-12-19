@@ -258,5 +258,6 @@ class RomClassifierTest {
     fun classifiesMasterSystemByExtension() {
         assertEquals(GameSystem.SMS, RomClassifier.classify(image("Alex Kidd in Miracle World.sms", 0x20000) {})?.system)
         assertEquals(GameSystem.SMS, RomClassifier.classify(zip("Wonder Boy III.zip", "Wonder Boy III.sms"))?.system)
+        assertEquals(GameSystem.GG, RomClassifier.classify(image("Shinobi II.gg", 0x40000) {})?.system)
     }
 }

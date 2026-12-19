@@ -32,6 +32,7 @@ SYSTEMS = {
     "PCE": "NEC - PC Engine - TurboGrafx 16",
     "PCECD": "NEC - PC Engine CD - TurboGrafx-CD",
     "SMS": "Sega - Master System - Mark III",
+    "GG": "Sega - Game Gear",
 }
 MAIN_DAT_META = {"WIIU"}
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|(\()|(\))|([^\s()"]+)')

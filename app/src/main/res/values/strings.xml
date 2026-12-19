@@ -346,6 +346,9 @@
     <string name="system_sms">Master System</string>
     <string name="system_sms_badge">SMS</string>
     <string name="system_sms_short">SMS</string>
+    <string name="system_gg">Game Gear</string>
+    <string name="system_gg_badge">GG</string>
+    <string name="system_gg_short">GG</string>
     <string name="system_genesis">Genesis</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>

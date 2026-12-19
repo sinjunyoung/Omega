@@ -31,6 +31,7 @@ PLATFORMS = {
     "NEC TurboGrafx-16": "PCE",
     "NEC TurboGrafx-CD": "PCECD",
     "Sega Master System": "SMS",
+    "Sega Game Gear": "GG",
     "Nintendo Wii U": "WIIU",
     "Sony Playstation Vita": "VITA",
     "Arcade": "ARCADE",

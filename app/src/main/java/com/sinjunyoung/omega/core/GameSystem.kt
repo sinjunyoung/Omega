@@ -27,6 +27,7 @@ enum class GameSystem(
     NDS(R.string.system_nds, R.string.system_nds_short, setOf("nds"), "Nintendo - Nintendo DS", 0f..1f, 256),
     N3DS(R.string.system_3ds, R.string.system_3ds_short, setOf("3ds", "cci", "cxi", "bcci", "bcxi", "3dsx", "zcci", "zcxi", "z3dsx"), "Nintendo - Nintendo 3DS", 0.1f..0.9f, 400),
     SMS(R.string.system_sms, R.string.system_sms_short, setOf("sms"), "Sega - Master System - Mark III"),
+    GG(R.string.system_gg, R.string.system_gg_short, setOf("gg"), "Sega - Game Gear"),
     GENESIS(R.string.system_genesis, R.string.system_genesis_short, setOf("md", "gen", "smd"), "Sega - Mega Drive - Genesis"),
     PS1(R.string.system_ps1, R.string.system_ps1_short, emptySet(), "Sony - PlayStation"),
     PS2(R.string.system_ps2, R.string.system_ps2_short, emptySet(), "Sony - PlayStation 2"),
