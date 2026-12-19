@@ -108,7 +108,7 @@ object CoreThread {
                 // The game stops where it is (the screen keeps its last frame) instead of the exception ending the
                 // app; it is closed when its screen closes it
                 Log.e(TAG, "Emulation failed", e)
-                game.failed()
+                game.failed(e)
             }
         }
     }

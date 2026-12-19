@@ -101,6 +101,7 @@
     <string name="game_dual_screen_shown">아래 화면을 %1$s에 표시해요</string>
     <string name="game_error_download">코어를 다운로드하지 못했습니다.</string>
     <string name="game_error_load">게임을 불러오지 못했습니다.</string>
+    <string name="game_error_stopped">오류가 나서 게임이 멈췄습니다.</string>
     <string name="game_error_no_core">이 기종에 사용할 코어가 없습니다.</string>
     <string name="game_error_unsupported_core">아직 지원하지 않는 코어입니다.</string>
     <string name="game_filter_bilinear">부드럽게</string>

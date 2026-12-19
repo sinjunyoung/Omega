@@ -138,6 +138,8 @@ internal class GameRun(
             notify(context.getString(R.string.game_network_folder_copy))
         }
 
+        // A game that stops on an error later (a frame threw) shows why instead of its last frame frozen
+        holder.onEmulationFailed = { message -> move(GameUiState.Failed(GameFailure.Stopped, message ?: rom.file.name)) }
         val running = load(descriptor, systemDir, store.takeIf { profile.supportsStates }, choices.filter, options)
         move(running)
         if (running !is GameUiState.Running) {
@@ -295,7 +297,9 @@ internal class GameRun(
             GameUiState.Waiting -> true
             is GameUiState.Preparing -> next !is GameUiState.Waiting
             GameUiState.Loading -> next is GameUiState.Running || next is GameUiState.Failed
-            is GameUiState.Running, is GameUiState.Failed -> false
+            // A running game ends only by stopping on an error
+            is GameUiState.Running -> next is GameUiState.Failed && next.reason == GameFailure.Stopped
+            is GameUiState.Failed -> false
         }
         if (!allowed) {
             Log.w(TAG, "Game state $current -> $next ignored")

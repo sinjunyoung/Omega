@@ -14,6 +14,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -128,7 +129,7 @@ object ThumbnailManager {
             when (result) {
                 ThumbnailStore.Result.DOWNLOADED -> {
                     Log.i(TAG, "downloaded: ${rom.system.name}/${rom.info?.thumb}")
-                    _revision.value += 1
+                    _revision.update { it + 1 }
                 }
                 ThumbnailStore.Result.MISSING -> Unit
                 ThumbnailStore.Result.FAILED -> {

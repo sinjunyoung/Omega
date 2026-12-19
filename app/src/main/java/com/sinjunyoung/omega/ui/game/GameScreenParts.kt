@@ -243,6 +243,7 @@ internal fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
         GameFailure.UnsupportedCore -> stringResource(R.string.game_error_unsupported_core)
         GameFailure.DownloadFailed -> stringResource(R.string.game_error_download)
         GameFailure.LoadFailed -> stringResource(R.string.game_error_load)
+        GameFailure.Stopped -> stringResource(R.string.game_error_stopped)
     }
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp),

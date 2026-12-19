@@ -3,10 +3,6 @@ package com.sinjunyoung.omega.emulation
 import android.util.Log
 import com.sinjunyoung.omega.core.EmulatorCore
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resumeWithException
 
 /**
@@ -30,8 +26,13 @@ class EmulationSession(private val core: EmulatorCore) {
     var framesRun = 0L
         private set
 
+    /** Called on the core thread when the core's aspect changes; whoever sets it moves to its own thread. */
     @Volatile
     var onAspectChanged: ((Float) -> Unit)? = null
+
+    /** Called on the core thread when a frame threw and the game stopped ([failed]). */
+    @Volatile
+    var onFailed: ((Exception) -> Unit)? = null
 
     // Set at stop: work queued later would run on a closed core, and a call waiting on it would get nothing
     private val closeLock = Any()
@@ -92,34 +93,19 @@ class EmulationSession(private val core: EmulatorCore) {
         }
     }
 
-    fun <T> callBlocking(timeoutMillis: Long, task: () -> T): T? {
+    /**
+     * Runs [task] at once on the core thread, between frames, while the game runs; null once it has stopped. For work that
+     * is itself already on the core thread (the auto save as the game closes); from elsewhere use [call].
+     */
+    fun <T> runHere(task: () -> T): T? {
         if (!running) {
             return null
         }
-        if (CoreThread.isCurrent) {
-            return task()
-        }
-        val latch = CountDownLatch(1)
-        val abandoned = AtomicBoolean(false)
-        val result = AtomicReference<T?>(null)
-        val posted = post {
-            // Given up on by the caller before its turn came: not run at all. Left in the queue,
-            // a timed-out auto save still ran later, and the exit paid for a whole save state it then threw away
-            try {
-                if (!abandoned.get()) {
-                    result.set(task())
-                }
-            } finally {
-                latch.countDown()
-            }
-        }
-        if (!posted) {
+        if (!CoreThread.isCurrent) {
+            Log.e(TAG, "runHere called off the core thread", IllegalStateException("runHere"))
             return null
         }
-        if (!latch.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
-            abandoned.set(true)
-        }
-        return result.get()
+        return task()
     }
 
     fun requestRedraw() {
@@ -160,8 +146,14 @@ class EmulationSession(private val core: EmulatorCore) {
         }
     }
 
-    /** A step threw: the frames stop where they are (the screen keeps its last frame); [stop] still closes the core. */
-    internal fun failed() {
+    /**
+     * A step threw: the frames stop where they are and the screen is told ([onFailed]); [stop] still closes the core.
+     * Work asked for after this (a save state from the menu) fails at once rather than running on a core in that state.
+     */
+    internal fun failed(error: Exception) {
+        synchronized(closeLock) {
+            closed = true
+        }
         stepping = false
         running = false
         CoreThread.end(this)
@@ -170,6 +162,7 @@ class EmulationSession(private val core: EmulatorCore) {
         } catch (e: Exception) {
             Log.e(TAG, "Releasing the renderer failed", e)
         }
+        onFailed?.invoke(error)
     }
 
     /** One frame, or one wait while paused, with the queued work run before and while waiting; on the core thread. */

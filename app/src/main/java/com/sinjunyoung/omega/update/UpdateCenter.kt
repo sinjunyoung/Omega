@@ -15,6 +15,7 @@ import com.sinjunyoung.omega.core.download.CoreDownloader
 import com.sinjunyoung.omega.core.download.RemoteCore
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.shader.ShaderPack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -334,6 +335,8 @@ object UpdateCenter {
             GameDbUpdater(context).install(version, reporter(UpdateTask.GameDb, null))
             gamedbRevision++
             Log.i(TAG, "Game DB $version installed")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Game DB update failed: ${e.message}")
             failure = UpdateTask.GameDb
@@ -348,6 +351,8 @@ object UpdateCenter {
             ShaderPack(context).install(version, reporter(UpdateTask.ShaderPack, null))
             shaderPackRevision++
             Log.i(TAG, "Shader pack $version installed")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Shader pack update failed: ${e.message}")
             failure = UpdateTask.ShaderPack
@@ -360,6 +365,8 @@ object UpdateCenter {
         running = TaskProgress(UpdateTask.Core, status.name, 0f)
         try {
             CoreDownloader(AppPaths(context)).update(status.source, status.remote, reporter(UpdateTask.Core, status.name))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Core update failed for ${status.name}: ${e.message}")
             failure = UpdateTask.Core
@@ -373,6 +380,8 @@ object UpdateCenter {
         return try {
             val apk = AppUpdater(context).download(release, reporter(UpdateTask.App, release.version))
             ReadyApp(release, apk).also { if (announce) readyApp = it }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "App download failed: ${e.message}")
             failure = UpdateTask.App

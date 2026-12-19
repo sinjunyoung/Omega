@@ -5,7 +5,8 @@ import com.sinjunyoung.omega.probe.Xbox360
 import java.io.File
 
 object RomScanner {
-    fun collect(roots: List<File>, excluded: List<File> = emptyList(), onDirectory: (File) -> Unit = {}): List<File> {
+    /** [onUnreadable] hears of each folder that could not be listed (a share gone mid-walk, a card not mounted): its games are not here. */
+    fun collect(roots: List<File>, excluded: List<File> = emptyList(), onDirectory: (File) -> Unit = {}, onUnreadable: (File) -> Unit = {}): List<File> {
         val visited = excluded.mapNotNullTo(HashSet()) { runCatching { it.canonicalPath }.getOrNull() }
         val result = ArrayList<File>()
         val pending = ArrayDeque(roots.filter { it.isDirectory })
@@ -18,6 +19,7 @@ object RomScanner {
                 directory.canonicalPath
             } catch (e: Exception) {
                 ScanLog.failed("folder path", directory, e)
+                onUnreadable(directory)
                 continue
             }
             if (!visited.add(canonical)) {
@@ -27,6 +29,7 @@ object RomScanner {
             val children = directory.listFiles()
             if (children == null) {
                 ScanLog.unreadable(directory, "listFiles returned null")
+                onUnreadable(directory)
                 continue
             }
             if (FolderGames.isWiiUAddOn(children)) {

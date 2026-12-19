@@ -213,6 +213,8 @@ class HomeController(private val context: Context) {
             try {
                 library.import(uri)
                 imported++
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 failed += e.message ?: uri.toString()
             }

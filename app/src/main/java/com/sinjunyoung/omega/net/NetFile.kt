@@ -39,6 +39,11 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
     @Volatile
     private var closed = false
 
+    /** Bumped at each reopen: a reader that failed on a handle already replaced uses the new one, not opens a third. */
+    private var generation = 0
+
+    private val reopening = Any()
+
     /** Reads up to [size] bytes at [position] into [buffer]; -1 at the end of the file. */
     fun read(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
         if (size <= 0) {
@@ -100,6 +105,9 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
                 fetch(index)
             } catch (e: java.util.concurrent.TimeoutException) {
                 fetch(index)
+            } catch (e: java.util.concurrent.CancellationException) {
+                // The read-ahead was cancelled (the file closing): read it here, which says why it cannot
+                fetch(index)
             }
         } else {
             fetch(index)
@@ -138,10 +146,11 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
         val data = ByteArray(size)
         var attempt = 0
         while (true) {
+            val (current, seen) = synchronized(lock) { handle to generation }
             try {
                 var done = 0
                 while (done < size) {
-                    val read = handle.file.read(data, start + done, done, size - done)
+                    val read = current.file.read(data, start + done, done, size - done)
                     if (read <= 0) {
                         throw IOException("${share.label}/$relative: end of file at ${start + done} of $length")
                     }
@@ -154,28 +163,48 @@ class NetFile internal constructor(private val share: NetShare, val relative: St
                 }
                 // The session dropped (server restart, Wi-Fi woke up): open the file again once.
                 Log.w(TAG, "${share.label}/$relative: reopening after ${e.javaClass.simpleName}: ${e.message}")
-                reopen()
+                reopen(seen)
             }
         }
     }
 
-    // The new handle is opened outside the lock (it is network I/O): readers of cached blocks go on meanwhile.
-    private fun reopen() {
-        val fresh = Smb.openHandle(share, relative, urgent)
-        val old = synchronized(lock) {
-            handle.also { handle = fresh }
+    /**
+     * Opens the file again after the handle of [failedGeneration] failed. The reader and the read-ahead threads can fail
+     * together: one reopens, the others wait for it and use its handle — each reopening, they closed the handle another had
+     * just opened and that read failed too. The new handle is opened outside [lock] (it is network I/O): readers of cached
+     * blocks go on meanwhile. A file closed meanwhile closes the new handle at once.
+     */
+    private fun reopen(failedGeneration: Int) {
+        synchronized(reopening) {
+            if (synchronized(lock) { generation } != failedGeneration || closed) {
+                return
+            }
+            val fresh = Smb.openHandle(share, relative, urgent)
+            val old = synchronized(lock) {
+                if (closed) {
+                    null
+                } else {
+                    generation++
+                    handle.also { handle = fresh }
+                }
+            }
+            if (old == null) {
+                runCatching { fresh.file.close() }
+            } else {
+                runCatching { old.file.close() }
+            }
         }
-        runCatching { old.file.close() }
     }
 
     override fun close() {
-        synchronized(lock) {
+        val open = synchronized(lock) {
             closed = true
             pending.values.forEach { it.cancel(false) }
             pending.clear()
             blocks.clear()
+            handle
         }
-        runCatching { handle.file.close() }
+        runCatching { open.file.close() }
     }
 
     /** This file as a [ByteSource] for the ROM probes. */

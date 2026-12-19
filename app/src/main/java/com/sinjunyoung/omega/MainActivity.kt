@@ -17,6 +17,7 @@ import com.sinjunyoung.omega.video.VideoSetting
 import com.sinjunyoung.omega.video.VideoSettingsStore
 import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.gpu.GpuDrivers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,6 +74,8 @@ class MainActivity : ComponentActivity() {
             val target = remote.firstOrNull { it.name.contains("turnip", ignoreCase = true) } ?: remote.first()
             val driver = drivers.download(target) {}
             Log.i(GPU_TAG, "test installed ${driver.name} ${driver.libraryName}")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(GPU_TAG, "test failed", e)
         }

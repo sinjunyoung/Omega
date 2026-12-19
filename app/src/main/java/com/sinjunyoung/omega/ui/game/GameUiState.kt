@@ -21,4 +21,7 @@ enum class GameFailure {
     UnsupportedCore,
     DownloadFailed,
     LoadFailed,
+
+    /** It ran, then a frame threw and the game stopped where it was. */
+    Stopped,
 }

@@ -22,6 +22,10 @@ object ZipNames {
     private const val LOCAL_SIZE = 30
     private const val UTF8_FLAG = 0x0800
 
+    /** A central directory past this is a broken zip, not a big one (100,000 entries with long names are ~30 MiB). */
+    private const val MAX_DIRECTORY = 64L * 1024 * 1024
+    private const val COMPRESSED_SLACK = 64L * 1024
+
     private class Entry(val name: String, val method: Int, val compressedSize: Long, val size: Long, val offset: Long, val utf8: Boolean, val raw: ByteArray, val crc: Long)
 
     /** An entry under the name ZipFile would give it: UTF-8 when the zip says so (flag bit 11), else ISO-8859-1. */
@@ -100,7 +104,9 @@ object ZipNames {
     /** Bytes of the first entry whose raw (ISO-8859-1) name matches, or null; read here and not through ZipFile, which refuses zips with duplicate names. */
     fun readEntry(file: File, limit: Int, matches: (String) -> Boolean): ByteArray? {
         val entry = entries(file).firstOrNull { !it.name.endsWith('/') && matches(it.name) } ?: return null
-        if (entry.size > limit || entry.compressedSize > Int.MAX_VALUE || (entry.method != STORED && entry.method != DEFLATED)) {
+        // The compressed size is read into memory whole: a broken entry claiming gigabytes was an OutOfMemoryError, which
+        // the scan's catch (Exception) does not stop. Deflate never grows data by more than a few bytes a block
+        if (entry.size > limit || entry.compressedSize > limit.toLong() + COMPRESSED_SLACK || (entry.method != STORED && entry.method != DEFLATED)) {
             return null
         }
         return RomFiles.random(file).use { handle ->
@@ -165,7 +171,7 @@ object ZipNames {
                 offset = zip64.getLong(48)
             }
         }
-        if (size > Int.MAX_VALUE || offset + size > length) {
+        if (size > MAX_DIRECTORY || offset < 0 || offset + size > length) {
             throw IOException("bad central directory: ${file.path}")
         }
         val directory = ByteArray(size.toInt())

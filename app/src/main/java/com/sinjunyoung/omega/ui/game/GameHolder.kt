@@ -1,5 +1,7 @@
 package com.sinjunyoung.omega.ui.game
 
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
@@ -24,8 +26,10 @@ import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.shader.LoadedShader
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 class GameHolder : GamepadInput.Sink {
     private var core: EmulatorCore? = null
@@ -51,6 +55,11 @@ class GameHolder : GamepadInput.Sink {
     var onSwapRequested: (() -> Unit)? = null
 
     var onHotkeyAction: ((InputControl) -> Unit)? = null
+
+    /** The running game stopped because a frame threw; on the main thread, with the error's message. */
+    var onEmulationFailed: ((String?) -> Unit)? = null
+
+    private val main = Handler(Looper.getMainLooper())
 
     var aspectRatio by mutableFloatStateOf(4f / 3f)
         private set
@@ -154,14 +163,16 @@ class GameHolder : GamepadInput.Sink {
         options.forEach { (key, value) -> setOption(key, value) }
     }
 
-    fun setOption(key: String, value: String) {
+    fun setOption(key: String, value: String) = postToCore { it.setOption(key, value) }
+
+    /** [task] on the core thread: the running game's queue, or before it runs, in order with its load. */
+    private fun postToCore(task: (EmulatorCore) -> Unit) {
         val target = core ?: return
-        // On the core thread: the running game's, or before it runs, in order with its load
         val running = session
         if (running != null) {
-            running.post { target.setOption(key, value) }
+            running.post { task(target) }
         } else {
-            CoreThread.post { target.setOption(key, value) }
+            CoreThread.post { task(target) }
         }
     }
 
@@ -177,10 +188,12 @@ class GameHolder : GamepadInput.Sink {
         secondarySurface?.let { core.attachSecondarySurface(it) }
         // The core's own aspect is read on the core thread, at the first frame (onAspectChanged)
         updateAspect(core.videoInfo?.aspectRatio ?: (4f / 3f))
-        session = EmulationSession(core).also {
-            it.speed = fastForward
-            it.onAspectChanged = { value -> updateAspect(value) }
-            it.start()
+        session = EmulationSession(core).also { started ->
+            started.speed = fastForward
+            // Both come on the core thread; the holder's state and the screen layout are the main thread's
+            started.onAspectChanged = { value -> main.post { if (session === started) updateAspect(value) } }
+            started.onFailed = { error -> main.post { if (session === started) onEmulationFailed?.invoke(error.message) } }
+            started.start()
         }
         GamepadInput.attach(this)
     }
@@ -236,16 +249,7 @@ class GameHolder : GamepadInput.Sink {
 
     suspend fun shaderError(): String? = callCore("shader error") { if (it.shaderState() < 0) it.shaderError() ?: "" else null }
 
-    fun setAudioLatency(milliseconds: Int) {
-        val target = core ?: return
-        // On the core thread, like an option
-        val running = session
-        if (running != null) {
-            running.post { target.setAudioLatency(milliseconds) }
-        } else {
-            CoreThread.post { target.setAudioLatency(milliseconds) }
-        }
-    }
+    fun setAudioLatency(milliseconds: Int) = postToCore { it.setAudioLatency(milliseconds) }
 
     fun setFastForward(speed: FastForwardSpeed) {
         fastForward = speed
@@ -258,21 +262,59 @@ class GameHolder : GamepadInput.Sink {
 
     fun slots(): List<StateSlot> = store?.slots().orEmpty()
 
+    /**
+     * A save state is native memory: the core thread makes it and hands it over ([StateHandoff]), and a save given up on
+     * meanwhile (the game closed) never leaves it unfreed.
+     */
     suspend fun saveState(slot: StateSlot): Boolean {
         val stateStore = store ?: return false
-        val captured = callCore("save state") { it.saveState() to it.captureFrame() } ?: return false
-        val state = captured.first ?: return false
-        return withContext(Dispatchers.IO) {
-            state.use { runCatching { stateStore.write(slot, it, captured.second) }.onFailure { e -> Log.w(TAG, "Writing slot ${slot.index} failed", e) }.getOrDefault(false) }
+        val handoff = StateHandoff()
+        val captured = try {
+            callCore("save state") {
+                handoff.give(it.saveState())
+                Captured(it.captureFrame())
+            }
+        } catch (e: CancellationException) {
+            handoff.abandon()
+            throw e
+        }
+        if (captured == null) {
+            handoff.abandon()
+            return false
+        }
+        val state = handoff.take() ?: return false
+        // withContext returns only once the write ends, cancelled or not: the state is freed after it, not under it
+        return state.use {
+            withContext(Dispatchers.IO) {
+                runCatching { stateStore.write(slot, it, captured.frame) }.onFailure { e -> Log.w(TAG, "Writing slot ${slot.index} failed", e) }.getOrDefault(false)
+            }
         }
     }
 
+    /**
+     * The state read is handed to the core thread, which frees it after loading it. Freed here instead only when the load
+     * never started (the game closed, the caller gone): freed under a load still queued, the core read freed memory.
+     */
     suspend fun loadState(slot: StateSlot): Boolean {
         val target = core ?: return false
         val running = session ?: return false
-        val stateStore = store ?: return false
-        val state = withContext(Dispatchers.IO) { runCatching { slot.stateFile.takeIf { it.isFile }?.let(target::readState) }.getOrNull() } ?: return false
-        return state.use { running.callSafely("load state") { target.loadState(it) } == true }
+        if (store == null) {
+            return false
+        }
+        // Not cancellable once read: a state read and then dropped by a cancelled call would never be freed
+        val state = withContext(Dispatchers.IO + NonCancellable) {
+            runCatching { slot.stateFile.takeIf { it.isFile }?.let(target::readState) }.getOrNull()
+        } ?: return false
+        val owner = AtomicBoolean(false)
+        try {
+            return running.callSafely("load state") {
+                if (owner.compareAndSet(false, true)) state.use { target.loadState(it) } else false
+            } == true
+        } finally {
+            if (owner.compareAndSet(false, true)) {
+                state.close()
+            }
+        }
     }
 
     suspend fun capture(): CapturedFrame? = callCore("capture") { it.captureFrame() }
@@ -375,8 +417,8 @@ class GameHolder : GamepadInput.Sink {
         if (running.framesRun < MIN_FRAMES_FOR_AUTO_SAVE) {
             return
         }
-        // On the core thread, between frames
-        val captured = running.callBlocking(AUTO_SAVE_TIMEOUT_MS) { target.saveState() to target.captureFrame() } ?: return
+        // Here, on the core thread, between frames
+        val captured = running.runHere { target.saveState() to target.captureFrame() } ?: return
         val state = captured.first ?: return
         state.use { runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), it, captured.second) } }
     }
@@ -407,9 +449,11 @@ class GameHolder : GamepadInput.Sink {
         null
     }
 
+    /** What a save state call gives back besides the state, which goes through the handoff. */
+    private class Captured(val frame: CapturedFrame?)
+
     private companion object {
         const val TAG = "OmegaGame"
         const val MIN_FRAMES_FOR_AUTO_SAVE = 300L
-        const val AUTO_SAVE_TIMEOUT_MS = 3000L
     }
 }

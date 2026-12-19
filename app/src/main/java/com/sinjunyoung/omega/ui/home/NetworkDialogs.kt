@@ -34,6 +34,7 @@ import com.sinjunyoung.omega.net.NetException
 import com.sinjunyoung.omega.net.NetPaths
 import com.sinjunyoung.omega.net.NetServer
 import com.sinjunyoung.omega.net.NetShare
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,6 +103,8 @@ fun NetworkShareDialog(saved: List<NetShare>, onAdd: (NetShare) -> Unit, onDismi
             try {
                 val folders = withContext(Dispatchers.IO) { NetDiscovery.folders(host, share, path, account, secret) }
                 step = NetStep.Folders(host, account, secret, share, path, folders)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = failureOf(e)
             }
@@ -120,6 +123,8 @@ fun NetworkShareDialog(saved: List<NetShare>, onAdd: (NetShare) -> Unit, onDismi
                 if (share != null) {
                     openFolder(host, account, secret, share, folder)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: NetException) {
                 busy = false
                 if (e.reason == NetException.Reason.LOGIN) {
