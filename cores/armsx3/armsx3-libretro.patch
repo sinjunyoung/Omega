@@ -1960,6 +1960,34 @@ index cfb7846..8e72e3f 100644
  
  	const std::array<std::string, 4> key_paths {
  		name_path + ".dkey",
+diff --git a/rpcs3/libretro/embed_config_database.cmake b/rpcs3/libretro/embed_config_database.cmake
+index ab68f78..e114204 100644
+--- a/rpcs3/libretro/embed_config_database.cmake
++++ b/rpcs3/libretro/embed_config_database.cmake
+@@ -6,7 +6,8 @@
+ # on accuracy fixes or settings this code does not have - so it is replaced
+ # only together with a merge of upstream RPCS3, not on its own (NNshi).
+ function(libretro_embed_config_database out_file)
+-    set(db "${CMAKE_CURRENT_SOURCE_DIR}/config_database.dat")
++    # Beside this file, wherever it is called from (Omega calls it from android/)
++    set(db "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/config_database.dat")
+     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${db}")
+     file(READ "${db}" hex HEX)
+     string(LENGTH "${hex}" hex_len)
+diff --git a/rpcs3/libretro/embed_vblank_unlock.cmake b/rpcs3/libretro/embed_vblank_unlock.cmake
+index cfbc249..daf8d94 100644
+--- a/rpcs3/libretro/embed_vblank_unlock.cmake
++++ b/rpcs3/libretro/embed_vblank_unlock.cmake
+@@ -3,7 +3,8 @@
+ # directory when it is not there yet (install_vblank_unlock in
+ # libretro_core.cpp); the user's copy is never overwritten.
+ function(libretro_embed_vblank_unlock out_file)
+-    set(db "${CMAKE_CURRENT_SOURCE_DIR}/vblank_unlock.txt")
++    # Beside this file, wherever it is called from (Omega calls it from android/)
++    set(db "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/vblank_unlock.txt")
+     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${db}")
+     file(READ "${db}" hex HEX)
+     string(LENGTH "${hex}" hex_len)
 diff --git a/rpcs3/libretro/libretro_armsx3_dialogs.cpp b/rpcs3/libretro/libretro_armsx3_dialogs.cpp
 new file mode 100644
 index 0000000..02bc925
