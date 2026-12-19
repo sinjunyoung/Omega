@@ -57,9 +57,9 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                 }
             } else if (rom.system == GameSystem.PS3) {
                 // By the title ID in PARAM.SFO: a disc image's from PS3_GAME/ (when it can be read without the disc key),
-                // a disc dump's from its PS3_GAME/, an installed game's beside it; the title and ICON0.PNG with it
-                val own = if (Ps3.isGameFile(rom.file)) {
-                    Ps3.read(rom.file)?.let { Triple(it.titleId, it.title, it.icon) }
+                // a PKG's from inside it; the title and ICON0.PNG with it
+                val own = if (rom.file.extension.equals("pkg", ignoreCase = true)) {
+                    Ps3.readPkg(rom.file)?.let { Triple(it.titleId, it.title, it.icon) }
                 } else {
                     DiscProbe.probe(rom.file)?.let { Triple(it.serial, it.title, it.icon) }
                 }

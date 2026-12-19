@@ -2100,10 +2100,45 @@ index 0000000..02bc925
 +	callbacks.get_trophy_notification_dialog = []() -> std::unique_ptr<TrophyNotificationBase> { return std::make_unique<overlay_trophy_notification>(); };
 +}
 diff --git a/rpcs3/libretro/libretro_core.cpp b/rpcs3/libretro/libretro_core.cpp
-index c35e6b6..fd29592 100644
+index c35e6b6..73633d4 100644
 --- a/rpcs3/libretro/libretro_core.cpp
 +++ b/rpcs3/libretro/libretro_core.cpp
-@@ -1112,6 +1112,8 @@ static void libretro_apply_core_options()
+@@ -420,6 +420,34 @@ static void install_rap_files(const std::string& pkg_path)
+     }
+ }
+ 
++// Omega: the EBOOT.BIN of the game a PKG installs, when it is installed already
++// (dev_hdd0/game/<its folder>/USRDIR/EBOOT.BIN). The library lists a game's PKG
++// and starts the game from it every time: installed once, booted afterwards,
++// and an update installed on top is not overwritten by the game's PKG again.
++static std::string installed_pkg_eboot(const std::string& pkg_path)
++{
++    if (system_dir.empty())
++        return {};
++
++    package_reader reader(pkg_path);
++    if (!reader.is_valid())
++        return {};
++
++    // Named as install_pkg_file names it
++    const auto& header = reader.get_header();
++    const std::string content_id(header.title_id, strnlen(header.title_id, sizeof(header.title_id)));
++    std::string title_id = reader.get_metadata().install_dir;
++    if (title_id.empty() && content_id.size() >= 16 && content_id[6] == '-')
++        title_id = content_id.substr(7, 9);
++    if (title_id.empty())
++        return {};
++
++    g_cfg_vfs.load();
++    g_cfg_vfs.emulator_dir.from_string(system_dir + "/rpcs3/");
++    const std::string eboot = rpcs3::utils::get_hdd0_dir() + "game/" + title_id + "/USRDIR/EBOOT.BIN";
++    return fs::is_file(eboot) ? eboot : std::string();
++}
++
+ // Installs the PKG; true when it went in. eboot_path is its EBOOT.BIN, empty
+ // for content with none (DLC, an update without a game).
+ static bool install_pkg_file(const std::string& pkg_path, std::string& eboot_path)
+@@ -1112,6 +1140,8 @@ static void libretro_apply_core_options()
  
  // Forward declarations
  static void init_emu_callbacks();
@@ -2112,7 +2147,7 @@ index c35e6b6..fd29592 100644
  static void context_reset();
  static void context_destroy();
  
-@@ -1902,7 +1904,31 @@ void retro_init(void)
+@@ -1902,7 +1932,31 @@ void retro_init(void)
      // Ensure RPCS3 can reload the correct EmulatorDir inside Emu.Init()/BootGame.
      // Emu.Init() resets g_cfg_vfs and then loads vfs.yml from fs::get_config_dir(true).
      // If vfs.yml is missing, RPCS3 falls back to RetroArch root, which breaks /dev_flash.
@@ -2145,7 +2180,7 @@ index c35e6b6..fd29592 100644
      {
          g_cfg_vfs.save();
      }
-@@ -2274,11 +2300,23 @@ static bool vk_own_device_possible(std::string& error)
+@@ -2274,11 +2328,23 @@ static bool vk_own_device_possible(std::string& error)
  }
  
  static bool vk_create_device(struct retro_vulkan_context* context, VkInstance instance, VkPhysicalDevice gpu,
@@ -2170,7 +2205,59 @@ index c35e6b6..fd29592 100644
      vk::instance& inst = vk::libretro::shared_instance();
      inst.adopt(instance);
      std::vector<vk::physical_device>& gpus = inst.enumerate_devices();
-@@ -2900,7 +2938,8 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -2698,28 +2764,38 @@ bool retro_load_game(const struct retro_game_info* game)
+     // game is started afterwards from its PARAM.SFO in dev_hdd0/game/ (NNshi:
+     // a game booted right after its install looked like a hang while its
+     // modules compiled).
++    //
++    // Omega: a game's PKG is the game in Omega's library, so it is started too,
++    // installed first when it is not yet (installed_pkg_eboot). Only a PKG with
++    // no game in it (DLC, an update) is installed and closed again.
+     if (is_pkg_file(game_path))
+     {
+-        std::string installed_eboot;
+-        if (!install_pkg_file(game_path, installed_eboot))
+-            return false;
+-
+-        std::string message;
++        std::string installed_eboot = installed_pkg_eboot(game_path);
+         if (installed_eboot.empty())
+         {
+-            message = "PKG installed (no game in it - DLC or an update)";
++            if (!install_pkg_file(game_path, installed_eboot))
++                return false;
+         }
+         else
+         {
+-            // .../game/<title id>/USRDIR/EBOOT.BIN
+-            const std::string game_dir = fs::get_parent_dir(fs::get_parent_dir(installed_eboot));
+-            message = "PKG installed. Start it from " + game_dir + "/PARAM.SFO";
++            // A license put beside the PKG since it was installed
++            install_rap_files(game_path);
++        }
++
++        if (installed_eboot.empty())
++        {
++            const std::string message = "PKG installed (no game in it - DLC or an update)";
++            if (log_cb)
++                log_cb(RETRO_LOG_INFO, "RPCS3: %s\n", message.c_str());
++            libretro_show_message(message.c_str(), 600);
++            s_pkg_install_only = true;
++            return true;
+         }
++
++        // .../game/<title id>/USRDIR/EBOOT.BIN: the game folder is booted, as for its PARAM.SFO
++        game_path = fs::get_parent_dir(fs::get_parent_dir(installed_eboot));
+         if (log_cb)
+-            log_cb(RETRO_LOG_INFO, "RPCS3: %s\n", message.c_str());
+-        libretro_show_message(message.c_str(), 600);
+-        s_pkg_install_only = true;
+-        return true;
++            log_cb(RETRO_LOG_INFO, "RPCS3: booting the installed game %s\n", game_path.c_str());
+     }
+     // A disc image. The ISO reader serves the volume inside it as an fs::
+     // virtual device, so the boot path is taken from there and everything
+@@ -2900,7 +2976,8 @@ bool retro_load_game(const struct retro_game_info* game)
      // its icons come from install_ui_icons. The software present reads the
      // picture back before the overlays are drawn on the output, unless it
      // records with them.
@@ -2180,7 +2267,7 @@ index c35e6b6..fd29592 100644
      g_cfg.video.record_with_overlays.set(true);
      g_cfg.misc.show_shader_compilation_hint.set(false);
      g_cfg.misc.show_ppu_compilation_hint.set(false);
-@@ -3752,6 +3791,9 @@ static void init_emu_callbacks()
+@@ -3752,6 +3829,9 @@ static void init_emu_callbacks()
          return std::string(text.begin(), text.end());
      };
  

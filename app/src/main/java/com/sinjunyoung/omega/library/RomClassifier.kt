@@ -47,8 +47,6 @@ object RomClassifier {
         WiiUNus.isTitleTmd(file) -> Result(GameSystem.WIIU, null)
         Xbox360.isDefaultXex(file) -> if (Xbox360.xexTitleId(file) != null) Result(GameSystem.XBOX360, null) else null
         Xbox360.isPackagePath(file) -> if (Xbox360.readPackage(file) != null) Result(GameSystem.XBOX360, null) else null
-        // Only what FolderGames listed reaches here with these names: .sfb and .sfo are not candidates on their own
-        Ps3.isGameFile(file) -> Result(GameSystem.PS3, null)
         else -> null
     }
 
@@ -108,7 +106,12 @@ object RomClassifier {
             extension == "7z" -> null
             extension == "zip" -> FolderGames.archiveGame(file)?.let { Result(it.system, it.entry) } ?: vita(file) ?: zip(file)
             extension == "vpk" -> vita(file)
-            extension == "pkg" -> if (VitaContent.isGamePkg(file)) Result(GameSystem.VITA, null) else null
+            // A Vita game's PKG, or a PS3 game's (Ps3.isGamePkg: its PARAM.SFO says HG); updates and DLC are not listed
+            extension == "pkg" -> when {
+                VitaContent.isGamePkg(file) -> Result(GameSystem.VITA, null)
+                Ps3.isGamePkg(file) -> Result(GameSystem.PS3, null)
+                else -> null
+            }
             extension == "bin" -> if (genesisFile(file)) Result(GameSystem.GENESIS, null) else null
             extension == "iso" -> (DiscProbe.probe(file) ?: NintendoDisc.probe(file))?.let { Result(it.system, null) }
                 ?: Result(GameSystem.WIIU, null).takeIf { WiiUDisc.productCode(file) != null }

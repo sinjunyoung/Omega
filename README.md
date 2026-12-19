@@ -141,7 +141,7 @@ Roms/
 | 게임큐브 | `iso` `gcm` `rvz` `wia` `gcz` `ciso` `m3u` | 디스크 헤더로 Wii와 구분. 디스크 여러 장은 `m3u`로 묶으십시오 |
 | Wii | `iso` `rvz` `wia` `gcz` `ciso` `wbfs` `wad` `m3u` | 디스크 헤더로 게임큐브와 구분 (`wbfs` `wad`는 항상 Wii) |
 | Wii U | `wud` `wux` `wua` `rpx` `iso`, 압축 푼 게임 폴더(`code/` + `meta/`), NUS 폴더(`title.tmd` + `title.tik`) | `wud` `wux`는 키 파일이 있어야 실행됩니다(플랫폼 메뉴 › **키 파일 설정**). 업데이트·DLC 폴더는 게임으로 표시하지 않습니다 |
-| 플레이스테이션 3 | `iso`, `PS3_DISC.SFB`가 있는 디스크 덤프 폴더, `PARAM.SFO`와 `USRDIR/EBOOT.BIN`이 있는 설치된 게임 폴더 | 디스크는 맨 위의 `PS3_DISC.SFB`로 판별하고, `PS3_GAME/PARAM.SFO`·`ICON0.PNG`에서 타이틀 ID·제목(한국어가 있으면 한국어)·아이콘을 읽습니다. 암호화된 Redump ISO는 같은 이름의 `.dkey`나 `.key` 파일을 옆에 두어야 실행됩니다. 업데이트(`CATEGORY` GD)는 게임으로 표시하지 않습니다 |
+| 플레이스테이션 3 | `iso` `pkg` | 디스크는 맨 위의 `PS3_DISC.SFB`로 판별하고, `PS3_GAME/PARAM.SFO`·`ICON0.PNG`에서 타이틀 ID·제목(한국어가 있으면 한국어)·아이콘을 읽습니다. 암호화된 Redump ISO는 같은 이름의 `.dkey`나 `.key` 파일을 옆에 두어야 실행됩니다. `pkg`는 게임 본편(`PARAM.SFO`의 `CATEGORY`가 HG)만 목록에 나오고 업데이트·DLC는 나오지 않습니다. 처음 실행할 때 `saves/PS3/dev_hdd0/game/`에 설치한 뒤 바로 시작하고, 다음부터는 설치된 게임을 바로 시작합니다. PSN 게임은 라이선스(`<콘텐츠 ID>.rap`)를 `pkg` 옆에 두십시오 |
 | Xbox | `iso` | XDVDFS 디스크(XISO)의 `default.xbe`로 판별합니다. 제목은 인증서에서, 아이콘은 대시보드용 타이틀 이미지(`$$XTIMAGE`)에서 읽습니다 |
 | Xbox 360 | `iso` `m3u` `zar` `xcp`, `default.xex`가 있는 게임 폴더, GOD·XBLA 패키지 | 디스크는 `default.xex`로 Xbox와 구분하고, 그 안의 타이틀 정보(XDBF)에서 제목·아이콘을 읽습니다(LZX 압축된 실행 파일은 제외). 패키지는 확장자가 없는 파일로, 이름이 40자리 16진수이거나 `00007000`(GOD)·`000D0000`(XBLA) 폴더 안에 있으면 헤더를 읽어 게임만 표시합니다(업데이트·DLC 제외). `<이름>.data` 폴더는 패키지와 같이 두십시오. 디스크 여러 장은 `m3u`로 묶으십시오 |
 | 아케이드 (FBNeo) | `zip` `7z` | **롬셋 이름**(예: `kof98.zip`)을 게임 DB와 대조해 판별합니다. 파일 이름을 바꾸면 안 됩니다 |
@@ -221,7 +221,7 @@ NAOMI GD-ROM 게임처럼 롬셋 zip 옆에 **같은 이름의 폴더**가 있�
    | PS Vita | param.sfo의 TITLE_ID (예: `PCSG00001`) |
    | 게임큐브 · Wii | 디스크의 게임 ID |
    | Wii U | `meta.xml`의 제품 코드 4자리 (예: `ALZE`) |
-   | 플레이스테이션 3 | PARAM.SFO의 TITLE_ID (예: `BLJM60250`) |
+   | 플레이스테이션 3 | PARAM.SFO의 TITLE_ID (예: `BLJM60250`, `NPUB30001`) |
    | Xbox | `default.xbe` 인증서의 타이틀 ID |
    | Xbox 360 | `default.xex`(디스크·게임 폴더)나 패키지 헤더의 타이틀 ID (예: `4D5307E6`) |
    | 아케이드 · NAOMI | **파일 이름 = 롬셋 이름** (예: `kof98`). 따라서 아케이드 롬셋은 이름을 바꾸면 안 됩니다 |
