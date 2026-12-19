@@ -212,6 +212,18 @@ void libretro_poll_input() {
         gz = raw_gz / TWO_PI;
     }
 
+    // Diagnostics: the buttons RetroArch's pads give the core, logged only when
+    // they change (compare with [CTRL-DIAG], what the game then reads)
+    {
+        static uint32_t last_logged[LIBRETRO_MAX_PORTS] = {};
+        for (unsigned p = 0; p < LIBRETRO_MAX_PORTS; p++) {
+            if (port_data[p].buttons != last_logged[p]) {
+                last_logged[p] = port_data[p].buttons;
+                lr_log(RETRO_LOG_INFO, "[INPUT-DIAG] port %u buttons 0x%08X\n", p, port_data[p].buttons);
+            }
+        }
+    }
+
     {
         std::lock_guard<std::mutex> lock(inp.mutex);
 

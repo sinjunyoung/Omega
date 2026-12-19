@@ -1699,15 +1699,16 @@ index fd1f5f0..423a7c1 100644
  	target_link_libraries(ctrl PRIVATE android)
  endif()
 diff --git a/vita3k/ctrl/src/ctrl.cpp b/vita3k/ctrl/src/ctrl.cpp
-index 13c8da9..0b96e36 100644
+index 13c8da9..b98da14 100644
 --- a/vita3k/ctrl/src/ctrl.cpp
 +++ b/vita3k/ctrl/src/ctrl.cpp
-@@ -28,6 +28,141 @@
+@@ -28,6 +28,167 @@
  #ifdef __ANDROID__
  #include <SDL3/SDL_system.h>
  #endif
 +#ifdef BUILD_LIBRETRO
 +#include <libretro_input_state.h>
++#include <atomic>
 +// The keyboard reaches the game through RetroArch's pad (libretro_input_state),
 +// not the standalone's key bindings
 +void update_keyboard_state(EmuEnvState &emuenv, const std::function<bool(input::PhysicalKeyCode)> &key_held) {
@@ -1722,6 +1723,28 @@ index 13c8da9..0b96e36 100644
 +}
 +
 +void refresh_controllers(CtrlState &state, EmuEnvState &emuenv) {
++}
++
++// Diagnostics: what the game reads, logged only when it changes. One slot per
++// way of reading (port, peek/read, v2, ext, negative), so a game that reads the
++// pad two ways shows both, and the first read of each way is logged too
++static uint32_t diag_slot(int port, bool negative, bool is_peek, bool is_v2, bool from_ext) {
++    return (static_cast<uint32_t>(port) & 3u) | (is_peek ? 4u : 0u) | (is_v2 ? 8u : 0u) | (from_ext ? 16u : 0u) | (negative ? 32u : 0u);
++}
++
++static void diag_read(int port, bool negative, bool is_peek, bool is_v2, bool from_ext, SceUInt32 count, int returned, uint32_t buttons, bool blocked) {
++    static std::atomic<uint64_t> seen{ 0 };
++    static std::atomic<uint32_t> last_buttons[64];
++    static std::atomic<uint8_t> last_blocked[64];
++    const uint32_t slot = diag_slot(port, negative, is_peek, is_v2, from_ext);
++    const bool first = !(seen.fetch_or(1ull << slot, std::memory_order_relaxed) & (1ull << slot));
++    const uint32_t before = last_buttons[slot].exchange(buttons, std::memory_order_relaxed);
++    const uint8_t was_blocked = last_blocked[slot].exchange(blocked ? 1 : 0, std::memory_order_relaxed);
++    if (first || before != buttons || was_blocked != (blocked ? 1 : 0)) {
++        LOG_INFO("[CTRL-DIAG] {} port {} v2 {} ext {} neg {} count {} returned {} buttons 0x{:08X}{}{}",
++            is_peek ? "peek" : "read", port, is_v2, from_ext, negative, count, returned, buttons,
++            blocked ? " BLOCKED" : "", first ? " (first read this way)" : "");
++    }
 +}
 +
 +// The buttons of RetroArch's pads, as ctrl_get gives them to the game (the cheats read them)
@@ -1775,6 +1798,7 @@ index 13c8da9..0b96e36 100644
 +    // While one of Vita3K's overlays takes the pad (a system dialog), the
 +    // game sees none of it, as in the standalone's ctrl_get
 +    if (state.input_intercepted() || emuenv.drop_inputs) {
++        diag_read(port, negative, is_peek, is_v2, from_ext, count, nb_returned_data, 0, true);
 +        pData->lx = pData->ly = pData->rx = pData->ry = 0x80;
 +        if (negative)
 +            pData->buttons ^= ~0u;
@@ -1816,6 +1840,8 @@ index 13c8da9..0b96e36 100644
 +
 +    }
 +
++    diag_read(port, negative, is_peek, is_v2, from_ext, count, nb_returned_data, pData->buttons, false);
++
 +    if (negative)
 +        pData->buttons ^= ~0u;
 +
@@ -1844,7 +1870,7 @@ index 13c8da9..0b96e36 100644
  
  #include <algorithm>
  #include <cmath>
-@@ -264,7 +399,7 @@ void refresh_controllers(CtrlState &state, EmuEnvState &emuenv) {
+@@ -264,7 +425,7 @@ void refresh_controllers(CtrlState &state, EmuEnvState &emuenv) {
              break;
          }
  
@@ -1853,7 +1879,7 @@ index 13c8da9..0b96e36 100644
          // for whatever reasons, fingerprint sensors are detected as controllers, filter them out
          if (name.starts_with("uinput-") || name.starts_with("gf_")) {
              joystick_outcomes[gamepad_id] = "not opened: a fingerprint sensor name";
-@@ -731,3 +866,4 @@ void ctrl_remove_direct_pad(EmuEnvState &emuenv, int device_id) {
+@@ -731,3 +892,4 @@ void ctrl_remove_direct_pad(EmuEnvState &emuenv, int device_id) {
          LOG_INFO("[CTRL] direct pad: device {} removed", device_id);
      }
  }
