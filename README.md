@@ -53,7 +53,7 @@ Xbox·Xbox 360·Wii U·PS Vita·플레이스테이션 3는 상태 저장을 지�
 
 Xenia Edge는 [WizzardSK/xenia-libretro](https://github.com/WizzardSK/xenia-libretro)(Xenia Edge의 libretro 코어)를 빌드한 것이고 Vulkan 전용입니다. Xbox 360 본체 저장소(게임 세이브·프로필·타이틀 업데이트·DLC)는 다른 기종 세이브와 함께 `saves/Xbox360/content/`에 있습니다. 업데이트·DLC 패키지는 `system/Xenia-Edge/install/`에 넣어 두면 다음 실행 때 설치됩니다.
 
-ARMSX3는 [ARMSX2/ARMSX3](https://github.com/ARMSX2/ARMSX3)(안드로이드용 RPCS3)에 [WizzardSK/rpcs3-libretro](https://github.com/WizzardSK/rpcs3-libretro)의 libretro 계층을 붙여 빌드한 것이고 Vulkan 전용입니다. PS3 본체 드라이브(`dev_hdd0`의 세이브·설치한 게임, `dev_flash`의 시스템 소프트웨어)는 `system/rpcs3/`에 있습니다. 스냅드래곤 기기를 기준으로 만들어진 에뮬레이터입니다.
+ARMSX3는 [ARMSX2/ARMSX3](https://github.com/ARMSX2/ARMSX3)(안드로이드용 RPCS3)에 [WizzardSK/rpcs3-libretro](https://github.com/WizzardSK/rpcs3-libretro)의 libretro 계층을 붙여 빌드한 것이고 Vulkan 전용입니다. PS3 본체 하드디스크(`dev_hdd0`: 게임 세이브·트로피·설치한 게임)는 다른 기종 세이브와 함께 `saves/PS3/dev_hdd0/`에 있고, 시스템 소프트웨어(`dev_flash`)는 `system/rpcs3/`에 있습니다. 스냅드래곤 기기를 기준으로 만들어진 에뮬레이터입니다.
 
 ## 게임 폴더 만들기
 

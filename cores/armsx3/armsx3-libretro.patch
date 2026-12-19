@@ -2100,7 +2100,7 @@ index 0000000..02bc925
 +	callbacks.get_trophy_notification_dialog = []() -> std::unique_ptr<TrophyNotificationBase> { return std::make_unique<overlay_trophy_notification>(); };
 +}
 diff --git a/rpcs3/libretro/libretro_core.cpp b/rpcs3/libretro/libretro_core.cpp
-index c35e6b6..397f781 100644
+index c35e6b6..fd29592 100644
 --- a/rpcs3/libretro/libretro_core.cpp
 +++ b/rpcs3/libretro/libretro_core.cpp
 @@ -1112,6 +1112,8 @@ static void libretro_apply_core_options()
@@ -2112,7 +2112,40 @@ index c35e6b6..397f781 100644
  static void context_reset();
  static void context_destroy();
  
-@@ -2274,11 +2276,23 @@ static bool vk_own_device_possible(std::string& error)
+@@ -1902,7 +1904,31 @@ void retro_init(void)
+     // Ensure RPCS3 can reload the correct EmulatorDir inside Emu.Init()/BootGame.
+     // Emu.Init() resets g_cfg_vfs and then loads vfs.yml from fs::get_config_dir(true).
+     // If vfs.yml is missing, RPCS3 falls back to RetroArch root, which breaks /dev_flash.
+-    if (!fs::is_file(cfg_vfs::get_path()))
++    const bool vfs_config_missing = !fs::is_file(cfg_vfs::get_path());
++    if (!vfs_config_missing)
++    {
++        g_cfg_vfs.load();
++        g_cfg_vfs.emulator_dir.from_string(emu_dir);
++    }
++
++    // Omega: the console's hard disk (dev_hdd0: game saves, trophies, installed games and their
++    // updates) goes with the other systems' saves, in the save directory the frontend names
++    // (saves/PS3), so the app backs it up as it does them. dev_flash, the installed system
++    // software, stays in system/rpcs3. Only while vfs.yml has RPCS3's own default for it: a
++    // dev_hdd0 put elsewhere by hand stays where it was put.
++    bool vfs_config_changed = vfs_config_missing;
++    if (!save_dir.empty() && g_cfg_vfs.dev_hdd0.to_string() == g_cfg_vfs.dev_hdd0.def)
++    {
++        std::string hdd0 = save_dir;
++        if (!hdd0.ends_with('/'))
++            hdd0 += '/';
++        hdd0 += "dev_hdd0/";
++        fs::create_path(hdd0);
++        g_cfg_vfs.dev_hdd0.from_string(hdd0);
++        vfs_config_changed = true;
++    }
++
++    if (vfs_config_changed)
+     {
+         g_cfg_vfs.save();
+     }
+@@ -2274,11 +2300,23 @@ static bool vk_own_device_possible(std::string& error)
  }
  
  static bool vk_create_device(struct retro_vulkan_context* context, VkInstance instance, VkPhysicalDevice gpu,
@@ -2137,7 +2170,7 @@ index c35e6b6..397f781 100644
      vk::instance& inst = vk::libretro::shared_instance();
      inst.adopt(instance);
      std::vector<vk::physical_device>& gpus = inst.enumerate_devices();
-@@ -2900,7 +2914,8 @@ bool retro_load_game(const struct retro_game_info* game)
+@@ -2900,7 +2938,8 @@ bool retro_load_game(const struct retro_game_info* game)
      // its icons come from install_ui_icons. The software present reads the
      // picture back before the overlays are drawn on the output, unless it
      // records with them.
@@ -2147,7 +2180,7 @@ index c35e6b6..397f781 100644
      g_cfg.video.record_with_overlays.set(true);
      g_cfg.misc.show_shader_compilation_hint.set(false);
      g_cfg.misc.show_ppu_compilation_hint.set(false);
-@@ -3752,6 +3767,9 @@ static void init_emu_callbacks()
+@@ -3752,6 +3791,9 @@ static void init_emu_callbacks()
          return std::string(text.begin(), text.end());
      };
  

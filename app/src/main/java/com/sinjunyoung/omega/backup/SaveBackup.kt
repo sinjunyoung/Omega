@@ -128,6 +128,17 @@ class SaveBackup(private val context: Context) {
                     .filter { it.isDirectory }
             }
         }
+        // RPCS3 keeps a game's saves in dev_hdd0/home/<user>/savedata/, one folder per save, named from the title ID on
+        GameSystem.PS3 -> {
+            val code = rom.gameCode?.uppercase()
+            if (code.isNullOrEmpty()) {
+                emptyList()
+            } else {
+                File(paths.saves, "PS3/dev_hdd0/home").listFiles().orEmpty()
+                    .flatMap { File(it, "savedata").listFiles().orEmpty().toList() }
+                    .filter { it.isDirectory && it.name.uppercase().startsWith(code) }
+            }
+        }
         // Xenia keeps a game's saves in content/<profile XUID>/<title ID>/00000001 (ContentManager::ResolvePackageRoot)
         GameSystem.XBOX360 -> {
             val code = rom.gameCode?.uppercase()

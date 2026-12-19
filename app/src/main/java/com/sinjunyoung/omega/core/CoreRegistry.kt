@@ -72,13 +72,15 @@ object CoreRegistry {
         CoreDescriptor("swanstation", "SwanStation", GameSystem.PS1, CoreSource.Libretro("swanstation_libretro_android.so"), ps1Bios, unsupported = setOf("ccd", "toc")),
         CoreDescriptor("pcsx-rearmed", "PCSX-ReARMed", GameSystem.PS1, CoreSource.Libretro("pcsx_rearmed_libretro_android.so"), unsupported = setOf("mds")),
         CoreDescriptor("armsx2", "ARMSX2", GameSystem.PS2, CoreSource.Omega("libomega_armsx2.so"), unsupported = CD_DESCRIPTIONS),
-        // ARMSX3 with rpcs3-libretro's layer (cores/armsx3). The console's drives (dev_hdd0 with saves and installed
-        // games, dev_flash) are in system/rpcs3. Discs only as .iso (an encrypted Redump image with its .dkey or .key beside it)
+        // ARMSX3 with rpcs3-libretro's layer (cores/armsx3). The console's hard disk (dev_hdd0: saves, trophies, installed
+        // games) in saves/PS3/dev_hdd0 (armsx3-libretro.patch), the system software (dev_flash) in system/rpcs3. Discs only
+        // as .iso (an encrypted Redump image with its .dkey or .key beside it)
         CoreDescriptor(
             "armsx3",
             "ARMSX3",
             GameSystem.PS3,
             CoreSource.Omega("libomega_armsx3.so", ps3Firmware),
+            saveFolder = "PS3",
             unsupported = CD_DESCRIPTIONS + setOf("cue", "chd", "cso", "pbp", "gdi", "m3u"),
         ),
         CoreDescriptor("melonds", "melonDS", GameSystem.NDS, CoreSource.Omega("libomega_melonds.so")),
