@@ -12,6 +12,7 @@ import com.sinjunyoung.omega.net.NetShares
 import com.sinjunyoung.omega.net.SmbFile
 import com.sinjunyoung.omega.scraper.ScrapedMedia
 import com.sinjunyoung.omega.storage.UserStorage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -56,10 +57,21 @@ class RomLibrary(private val context: Context, private val paths: AppPaths, priv
             files.map { file ->
                 async(worker) {
                     val fileStarted = System.currentTimeMillis()
-                    val cached = if (reidentify(file.path)) null else store.get(file, database.version)
-                    val entry = cached ?: RomResolver.resolve(file)?.let { rom ->
-                        rom.copy(identification = identifier.identify(rom)).also { store.put(it, database.version) }
-                    } ?: run {
+                    var cached: RomEntry? = null
+                    // One file that cannot be read (a broken image, a share that drops mid-read) is
+                    // left out of this scan; it must not end the scan, which runs at every start
+                    val entry = try {
+                        cached = if (reidentify(file.path)) null else store.get(file, database.version)
+                        cached ?: RomResolver.resolve(file)?.let { rom ->
+                            rom.copy(identification = identifier.identify(rom)).also { store.put(it, database.version) }
+                        } ?: run {
+                            ScanLog.skipped(file)
+                            null
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "scan failed for ${file.path}", e)
                         ScanLog.skipped(file)
                         null
                     }

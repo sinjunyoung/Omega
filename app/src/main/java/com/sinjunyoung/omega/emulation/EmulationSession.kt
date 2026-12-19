@@ -4,10 +4,12 @@ import com.sinjunyoung.omega.core.EmulatorCore
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import android.util.Log
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.LockSupport
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlin.coroutines.resumeWithException
 
 class EmulationSession(private val core: EmulatorCore) {
     @Volatile
@@ -37,6 +39,11 @@ class EmulationSession(private val core: EmulatorCore) {
     private val tasks = ConcurrentLinkedQueue<() -> Unit>()
     private var thread: Thread? = null
 
+    // Set once the last tasks have run after stop: a task posted later would never run, and a
+    // call waiting on it would wait for good
+    private val closeLock = Any()
+    private var closed = false
+
     fun start() {
         if (running) {
             return
@@ -49,12 +56,21 @@ class EmulationSession(private val core: EmulatorCore) {
         }
     }
 
-    fun post(task: () -> Unit) {
-        tasks.add(task)
+    /** Queues [task] for the emulation thread; false, and not queued, once the session has stopped. */
+    fun post(task: () -> Unit): Boolean = synchronized(closeLock) {
+        if (closed) {
+            false
+        } else {
+            tasks.add(task)
+            true
+        }
     }
 
-    suspend fun <T> call(task: () -> T): T = suspendCoroutine { continuation ->
-        post { continuation.resume(task()) }
+    /** Runs [task] on the emulation thread; what it throws is thrown here, and so is a stop before it ran. */
+    suspend fun <T> call(task: () -> T): T = suspendCancellableCoroutine { continuation ->
+        if (!post { continuation.resumeWith(runCatching(task)) }) {
+            continuation.resumeWithException(IllegalStateException("Emulation stopped"))
+        }
     }
 
     fun <T> callBlocking(timeoutMillis: Long, task: () -> T): T? {
@@ -63,20 +79,26 @@ class EmulationSession(private val core: EmulatorCore) {
         }
         val latch = CountDownLatch(1)
         val abandoned = AtomicBoolean(false)
-        var result: T? = null
-        post {
+        val result = AtomicReference<T?>(null)
+        val posted = post {
             // Given up on by the caller before its turn came: not run at all. Left in the queue,
             // a timed-out auto save still ran when the loop drained its tasks on stop, so the
             // exit paid for a whole save state it then threw away
-            if (!abandoned.get()) {
-                result = task()
+            try {
+                if (!abandoned.get()) {
+                    result.set(task())
+                }
+            } finally {
+                latch.countDown()
             }
-            latch.countDown()
+        }
+        if (!posted) {
+            return null
         }
         if (!latch.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
             abandoned.set(true)
         }
-        return result
+        return result.get()
     }
 
     fun requestRedraw() {
@@ -88,6 +110,7 @@ class EmulationSession(private val core: EmulatorCore) {
         running = false
         val current = thread
         if (current == null) {
+            close()
             if (unloadCore) {
                 core.unload()
             }
@@ -95,10 +118,39 @@ class EmulationSession(private val core: EmulatorCore) {
         }
         current.join()
         thread = null
+        close()
+    }
+
+    private fun close() {
+        synchronized(closeLock) {
+            closed = true
+        }
         drainTasks()
     }
 
     private fun loop(frameNanos: Long) {
+        try {
+            runLoop(frameNanos)
+        } catch (e: Exception) {
+            // The game stops where it is (the screen keeps its last frame) instead of the
+            // exception ending the app; the core is still closed below
+            Log.e(TAG, "Emulation loop failed", e)
+            running = false
+        } finally {
+            drainTasks()
+            try {
+                if (unloadCore) {
+                    core.unload()
+                } else {
+                    core.releaseRenderer()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Closing the core failed", e)
+            }
+        }
+    }
+
+    private fun runLoop(frameNanos: Long) {
         var appliedPaused = false
         var appliedSpeed = FastForwardSpeed.Normal
         var next = System.nanoTime()
@@ -180,12 +232,6 @@ class EmulationSession(private val core: EmulatorCore) {
                 next = System.nanoTime()
             }
         }
-        drainTasks()
-        if (unloadCore) {
-            core.unload()
-        } else {
-            core.releaseRenderer()
-        }
     }
 
     private fun checkAspect() {
@@ -199,11 +245,17 @@ class EmulationSession(private val core: EmulatorCore) {
     private fun drainTasks() {
         while (true) {
             val task = tasks.poll() ?: break
-            task()
+            // One failing task (a setting a core rejects) must not take the emulation thread down
+            try {
+                task()
+            } catch (e: Exception) {
+                Log.e(TAG, "Emulation task failed", e)
+            }
         }
     }
 
     companion object {
+        private const val TAG = "OmegaEmulation"
         private const val MAX_LAG_FRAMES = 5
         private const val TEMPO_WINDOW_NANOS = 300_000_000L
         private const val TEMPO_SMOOTHING = 0.6

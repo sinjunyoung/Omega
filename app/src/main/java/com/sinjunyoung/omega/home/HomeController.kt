@@ -21,6 +21,7 @@ import com.sinjunyoung.omega.thumbnail.ThumbnailManager
 import com.sinjunyoung.omega.update.UpdateCenter
 import java.text.Collator
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -153,6 +154,11 @@ class HomeController(private val context: Context) {
                 }
                 try {
                     show(library.scan(reidentify) { progress -> scan = progress })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The games shown stay as they were; the next refresh tries again
+                    Log.e(TAG, "scan failed", e)
                 } finally {
                     watchdog.cancel()
                 }

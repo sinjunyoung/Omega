@@ -293,69 +293,81 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         if (waited > 100) {
             Log.i(GAME_TAG, "Waited $waited ms for the previous core to close")
         }
-        holder.autoSaveEnabled = { coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) }
-        val descriptor = CoreChoices(context, paths).resolve(rom)
-        GpuDriverSelection.apply(context, rom)?.let { Log.i(GAME_TAG, "GPU driver: ${it.name} (${it.libraryName})") }
-        if (descriptor == null) {
-            state = GameUiState.Failed(GameFailure.NoCore, rom.system.name)
-            return@LaunchedEffect
-        }
-        coreId = descriptor.id
-        val board = if (rom.system == GameSystem.ARCADE) withContext(Dispatchers.IO) { runCatching { GameDatabase.get(context).arcadeBoard(rom.title) }.getOrNull() } else null
-        val target = SettingTarget(rom.system, descriptor.id, game = true, board = board)
-        settingTarget = target
-        coreSettings = coreSettingStore.values(gameScope, target, settingEnv)
-        val store = StateStore(paths.states, rom, descriptor.id)
-        val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
-        val launchProfile = CoreProfiles.of(descriptor.id)
-        val layoutOptions = if (dualCapable) launchProfile.layoutOptions(layout) else emptyMap()
-        val graphicsOptions = graphics.options(context, rom.system, descriptor.id).also {
-            Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
-        }
-        holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
-        val options = layoutOptions + graphicsOptions + launchProfile.rendererOptions(renderer) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
-        val systemDir = withContext(Dispatchers.IO) { Ps1SystemFolder(context, paths.system).systemDirFor(rom) }
-        if (RomPreparer.networkFolder(rom) != null) {
-            Toast.makeText(context, context.getString(R.string.game_network_folder_copy), Toast.LENGTH_LONG).show()
-        }
-        state = startGame(rom, descriptor, paths, systemDir, holder, store.takeIf { launchProfile.supportsStates }, filter, options) { state = it }
-        Log.i(GAME_TAG, "Game state: $state")
-        if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {
-            Log.i(GAME_TAG, "Compressed RGSS zip: ${rom.file.name}")
-            Toast.makeText(context, context.getString(R.string.game_rgss_compressed), Toast.LENGTH_LONG).show()
-        }
-        if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedVitaArchive(rom) }) {
-            Log.i(GAME_TAG, "Compressed Vita archive: ${rom.file.name}")
-            Toast.makeText(context, context.getString(R.string.game_vita_compressed), Toast.LENGTH_LONG).show()
-        }
-        if (state is GameUiState.Running) {
-            val selections = debugShader?.let { listOf(ShaderSelection(it, emptyMap())) } ?: shaderChoices.selections(rom)
-            if (selections.isNotEmpty()) {
-                val paths = selections.joinToString(" + ") { it.path }
-                val loaded = withContext(Dispatchers.IO) {
-                    if (debugShader != null && !shaderPack.installed) {
-                        runCatching { shaderPack.install(shaderPack.remoteVersion()) {} }
-                            .onFailure { Log.w(GAME_TAG, "Shader pack download failed: ${it.message}") }
+        // Anything thrown while setting the game up (settings, core choice, files) is a failed
+        // start on screen, not an exception that ends the app
+        try {
+            holder.autoSaveEnabled = { coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) }
+            val descriptor = CoreChoices(context, paths).resolve(rom)
+            GpuDriverSelection.apply(context, rom)?.let { Log.i(GAME_TAG, "GPU driver: ${it.name} (${it.libraryName})") }
+            if (descriptor == null) {
+                state = GameUiState.Failed(GameFailure.NoCore, rom.system.name)
+                return@LaunchedEffect
+            }
+            coreId = descriptor.id
+            val board = if (rom.system == GameSystem.ARCADE) withContext(Dispatchers.IO) { runCatching { GameDatabase.get(context).arcadeBoard(rom.title) }.getOrNull() } else null
+            val target = SettingTarget(rom.system, descriptor.id, game = true, board = board)
+            settingTarget = target
+            coreSettings = coreSettingStore.values(gameScope, target, settingEnv)
+            val store = StateStore(paths.states, rom, descriptor.id)
+            val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
+            val launchProfile = CoreProfiles.of(descriptor.id)
+            val layoutOptions = if (dualCapable) launchProfile.layoutOptions(layout) else emptyMap()
+            val graphicsOptions = graphics.options(context, rom.system, descriptor.id).also {
+                Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
+            }
+            holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
+            val options = layoutOptions + graphicsOptions + launchProfile.rendererOptions(renderer) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
+            val systemDir = withContext(Dispatchers.IO) { Ps1SystemFolder(context, paths.system).systemDirFor(rom) }
+            if (RomPreparer.networkFolder(rom) != null) {
+                Toast.makeText(context, context.getString(R.string.game_network_folder_copy), Toast.LENGTH_LONG).show()
+            }
+            state = startGame(rom, descriptor, paths, systemDir, holder, store.takeIf { launchProfile.supportsStates }, filter, options) { state = it }
+            Log.i(GAME_TAG, "Game state: $state")
+            if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {
+                Log.i(GAME_TAG, "Compressed RGSS zip: ${rom.file.name}")
+                Toast.makeText(context, context.getString(R.string.game_rgss_compressed), Toast.LENGTH_LONG).show()
+            }
+            if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedVitaArchive(rom) }) {
+                Log.i(GAME_TAG, "Compressed Vita archive: ${rom.file.name}")
+                Toast.makeText(context, context.getString(R.string.game_vita_compressed), Toast.LENGTH_LONG).show()
+            }
+            if (state is GameUiState.Running) {
+                val selections = debugShader?.let { listOf(ShaderSelection(it, emptyMap())) } ?: shaderChoices.selections(rom)
+                if (selections.isNotEmpty()) {
+                    val paths = selections.joinToString(" + ") { it.path }
+                    val loaded = withContext(Dispatchers.IO) {
+                        if (debugShader != null && !shaderPack.installed) {
+                            runCatching { shaderPack.install(shaderPack.remoteVersion()) {} }
+                                .onFailure { Log.w(GAME_TAG, "Shader pack download failed: ${it.message}") }
+                        }
+                        runCatching { ShaderLoader.load(shaderPack, selections) }
+                            .onFailure { Log.w(GAME_TAG, "Shader $paths: ${it.message}") }
+                            .getOrNull()
                     }
-                    runCatching { ShaderLoader.load(shaderPack, selections) }
-                        .onFailure { Log.w(GAME_TAG, "Shader $paths: ${it.message}") }
-                        .getOrNull()
+                    holder.setShader(loaded)
+                    shaderName = loaded?.name
+                    Log.i(GAME_TAG, "Shader: $paths loaded=${loaded != null}")
                 }
-                holder.setShader(loaded)
-                shaderName = loaded?.name
-                Log.i(GAME_TAG, "Shader: $paths loaded=${loaded != null}")
             }
-        }
-        val auto = store.slot(StateSlot.AUTO_SLOT)
-        if (state is GameUiState.Running && mode == LaunchMode.First && launchProfile.supportsStates && coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) && auto.exists) {
-            repeat(AUTO_LOAD_ATTEMPTS) {
-                if (holder.loadState(auto)) {
-                    Log.i(GAME_TAG, "Auto state loaded")
-                    return@LaunchedEffect
+            val auto = store.slot(StateSlot.AUTO_SLOT)
+            if (state is GameUiState.Running && mode == LaunchMode.First && launchProfile.supportsStates && coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) && auto.exists) {
+                repeat(AUTO_LOAD_ATTEMPTS) {
+                    if (holder.loadState(auto)) {
+                        Log.i(GAME_TAG, "Auto state loaded")
+                        return@LaunchedEffect
+                    }
+                    delay(AUTO_LOAD_RETRY_MS)
                 }
-                delay(AUTO_LOAD_RETRY_MS)
+                Log.w(GAME_TAG, "Auto state could not be loaded")
             }
-            Log.w(GAME_TAG, "Auto state could not be loaded")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(GAME_TAG, "Starting ${rom.file.path} failed", e)
+            // Past the start (shader, auto state) the game keeps running without that step
+            if (state !is GameUiState.Running) {
+                state = GameUiState.Failed(GameFailure.LoadFailed, e.message ?: rom.file.name)
+            }
         }
     }
 
@@ -807,16 +819,32 @@ private suspend fun startGame(
     var attached = false
     try {
         onState(GameUiState.Loading)
-        val playable = withContext(Dispatchers.IO) { RomPreparer(paths).prepare(rom) }
+        // A game that cannot be prepared (a share gone mid-copy, a full disk) or that its core
+        // throws on is a failed start, shown as such — not an exception out of the screen
+        val playable = try {
+            withContext(Dispatchers.IO) { RomPreparer(paths).prepare(rom) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(GAME_TAG, "Preparing ${rom.file.path} failed", e)
+            return GameUiState.Failed(GameFailure.LoadFailed, e.message ?: rom.file.name)
+        }
         val job = currentCoroutineContext()[Job]
-        val loaded = CoreLifecycle.call {
-            val ok = core.load(playable, systemDir, descriptor.saveFolder?.let { File(paths.saves, it).apply { mkdirs() } } ?: paths.saves, options)
-            if (ok && job?.isActive == false) {
-                core.unload()
-                false
-            } else {
-                ok
+        val loaded = try {
+            CoreLifecycle.call {
+                val ok = core.load(playable, systemDir, descriptor.saveFolder?.let { File(paths.saves, it).apply { mkdirs() } } ?: paths.saves, options)
+                if (ok && job?.isActive == false) {
+                    core.unload()
+                    false
+                } else {
+                    ok
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(GAME_TAG, "Loading ${rom.file.path} failed", e.cause ?: e)
+            false
         }
         currentCoroutineContext().ensureActive()
         val info = core.videoInfo

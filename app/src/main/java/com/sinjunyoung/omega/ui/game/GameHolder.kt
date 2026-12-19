@@ -23,6 +23,7 @@ import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.GamepadInput
 import com.sinjunyoung.omega.input.InputControl
 import com.sinjunyoung.omega.shader.LoadedShader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -246,7 +247,7 @@ class GameHolder : GamepadInput.Sink {
     suspend fun shaderError(): String? {
         val target = core ?: return null
         val running = session ?: return null
-        return running.call { if (target.shaderState() < 0) target.shaderError() ?: "" else null }
+        return running.callSafely("shader error") { if (target.shaderState() < 0) target.shaderError() ?: "" else null }
     }
 
     fun setFastForward(speed: FastForwardSpeed) {
@@ -264,9 +265,11 @@ class GameHolder : GamepadInput.Sink {
         val target = core ?: return false
         val running = session ?: return false
         val stateStore = store ?: return false
-        val captured = running.call { target.saveState() to target.captureFrame() }
+        val captured = running.callSafely("save state") { target.saveState() to target.captureFrame() } ?: return false
         val state = captured.first ?: return false
-        return withContext(Dispatchers.IO) { state.use { stateStore.write(slot, it, captured.second) } }
+        return withContext(Dispatchers.IO) {
+            state.use { runCatching { stateStore.write(slot, it, captured.second) }.onFailure { e -> Log.w(TAG, "Writing slot ${slot.index} failed", e) }.getOrDefault(false) }
+        }
     }
 
     suspend fun loadState(slot: StateSlot): Boolean {
@@ -274,26 +277,26 @@ class GameHolder : GamepadInput.Sink {
         val running = session ?: return false
         val stateStore = store ?: return false
         val file = slot.stateFile.takeIf { it.isFile } ?: return false
-        val state = withContext(Dispatchers.IO) { target.readState(file) } ?: return false
-        return state.use { running.call { target.loadState(it) } }
+        val state = withContext(Dispatchers.IO) { runCatching { target.readState(file) }.getOrNull() } ?: return false
+        return state.use { running.callSafely("load state") { target.loadState(it) } == true }
     }
 
     suspend fun capture(): CapturedFrame? {
         val target = core ?: return null
         val running = session ?: return null
-        return running.call { target.captureFrame() }
+        return running.callSafely("capture") { target.captureFrame() }
     }
 
     suspend fun discs(): DiscState? {
         val target = core ?: return null
         val running = session ?: return null
-        return running.call { target.discs() }
+        return running.callSafely("discs") { target.discs() }
     }
 
     suspend fun setDisc(index: Int): Boolean {
         val target = core ?: return false
         val running = session ?: return false
-        return running.call { target.setDisc(index) }
+        return running.callSafely("set disc") { target.setDisc(index) } == true
     }
 
     fun setTouch(x: Float, y: Float, pressed: Boolean) {
@@ -388,6 +391,17 @@ class GameHolder : GamepadInput.Sink {
         val captured = running.callBlocking(AUTO_SAVE_TIMEOUT_MS) { target.saveState() to target.captureFrame() } ?: return
         val state = captured.first ?: return
         state.use { runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), it, captured.second) } }
+    }
+
+    // A call that fails, or that the game closing beat, is an action that did not happen (a save
+    // reported as failed), not an exception in the menu that asked for it
+    private suspend fun <T> EmulationSession.callSafely(what: String, task: () -> T): T? = try {
+        call(task)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "$what failed: ${e.message}", e)
+        null
     }
 
     private companion object {

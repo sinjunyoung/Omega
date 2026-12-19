@@ -20,6 +20,9 @@ class LibretroCore(
     override var videoInfo: CoreVideoInfo? = null
         private set
 
+    // Written on the lifecycle and emulation threads (load, unload), read on the UI thread (input,
+    // surfaces): a call after unload must see it false and leave the native host alone
+    @Volatile
     private var loaded = false
     private var pendingSurface: Surface? = null
     private var pendingSecondary: Surface? = null
@@ -143,15 +146,21 @@ class LibretroCore(
     private val profile = CoreProfiles.of(descriptor.id)
 
     override fun setButton(port: Int, button: EmulatorButton, pressed: Boolean) {
-        LibretroNative.setButton(port, LibretroButtonMap.idOf(profile.buttonFor(button)), pressed)
+        if (loaded) {
+            LibretroNative.setButton(port, LibretroButtonMap.idOf(profile.buttonFor(button)), pressed)
+        }
     }
 
     override fun setAnalog(port: Int, stick: Int, x: Float, y: Float) {
-        LibretroNative.setAnalog(port, stick, x, y)
+        if (loaded) {
+            LibretroNative.setAnalog(port, stick, x, y)
+        }
     }
 
     override fun setTouch(x: Float, y: Float, pressed: Boolean) {
-        LibretroNative.setPointer(x, y, pressed)
+        if (loaded) {
+            LibretroNative.setPointer(x, y, pressed)
+        }
     }
 
     override fun acceptsKeyboard(): Boolean = loaded && LibretroNative.acceptsKeyboard()

@@ -571,8 +571,24 @@ void saveSram() {
     if (size == 0 || memory == nullptr || g_host->sramPath.empty()) {
         return;
     }
-    std::ofstream file(g_host->sramPath, std::ios::binary | std::ios::trunc);
-    file.write(static_cast<const char*>(memory), static_cast<std::streamsize>(size));
+    // Written beside it and renamed over it: a save cut short (the app killed, the storage full)
+    // leaves the last good save in place instead of an empty or half-written one
+    const std::string temporary = g_host->sramPath + ".tmp";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        file.write(static_cast<const char*>(memory), static_cast<std::streamsize>(size));
+        file.flush();
+        if (!file) {
+            LOGE("Writing save RAM to %s failed", temporary.c_str());
+            file.close();
+            unlink(temporary.c_str());
+            return;
+        }
+    }
+    if (rename(temporary.c_str(), g_host->sramPath.c_str()) != 0) {
+        LOGE("Replacing %s failed: %s", g_host->sramPath.c_str(), strerror(errno));
+        unlink(temporary.c_str());
+    }
 }
 
 std::string toString(JNIEnv* env, jstring value) {

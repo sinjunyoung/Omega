@@ -16,7 +16,9 @@ AudioOutput::~AudioOutput() {
 }
 
 bool AudioOutput::start(double sourceSampleRate) {
-    stop();
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    closeStream();
+    paused_ = false;
     sourceRate_ = sourceSampleRate > 0 ? sourceSampleRate : 48000.0;
     capacityFrames_ = static_cast<size_t>(sourceRate_ / 4);
     ring_.assign(capacityFrames_ * 2, 0);
@@ -70,14 +72,27 @@ void AudioOutput::closeStream() {
 }
 
 void AudioOutput::stop() {
+    std::lock_guard<std::mutex> lock(streamMutex_);
     closeStream();
 }
 
-void AudioOutput::setPaused(bool paused) {
-    if (restart_.exchange(false)) {
-        closeStream();
-        openStream();
+// A stream the device dropped (headphones unplugged, Bluetooth gone) is opened again on the new
+// output, in the state the game had it in
+void AudioOutput::reopenIfLost() {
+    if (!restart_.exchange(false)) {
+        return;
     }
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    closeStream();
+    if (openStream() && paused_) {
+        AAudioStream_requestPause(stream_);
+    }
+}
+
+void AudioOutput::setPaused(bool paused) {
+    reopenIfLost();
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    paused_ = paused;
     if (stream_ == nullptr) {
         return;
     }
@@ -96,10 +111,7 @@ void AudioOutput::write(const int16_t* frames, size_t frameCount) {
     if (capacityFrames_ == 0) {
         return;
     }
-    if (restart_.exchange(false)) {
-        closeStream();
-        openStream();
-    }
+    reopenIfLost();
     size_t free = capacityFrames_ - available();
     size_t count = std::min(frameCount, free);
     size_t w = writePos_.load(std::memory_order_relaxed);

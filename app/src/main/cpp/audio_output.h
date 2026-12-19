@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 class AudioOutput {
@@ -24,7 +25,12 @@ private:
     size_t available() const;
     bool openStream();
     void closeStream();
+    void reopenIfLost();
 
+    // stream_ is opened, paused and closed from the emulation thread (pause, start, stop) and
+    // from whichever thread a core writes its audio on (reopening a stream the device dropped)
+    std::mutex streamMutex_;
+    bool paused_ = false;
     AAudioStream* stream_ = nullptr;
     std::vector<int16_t> ring_;
     size_t capacityFrames_ = 0;
