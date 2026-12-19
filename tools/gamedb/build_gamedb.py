@@ -45,14 +45,17 @@ SYSTEMS = {
     "WSC": ("Bandai - WonderSwan Color", "Bandai_-_WonderSwan_Color"),
     "NGP": ("SNK - Neo Geo Pocket", "SNK_-_Neo_Geo_Pocket"),
     "NGPC": ("SNK - Neo Geo Pocket Color", "SNK_-_Neo_Geo_Pocket_Color"),
+    "PCE": ("NEC - PC Engine - TurboGrafx 16", "NEC_-_PC_Engine_-_TurboGrafx_16"),
+    "PCECD": ("NEC - PC Engine CD - TurboGrafx-CD", "NEC_-_PC_Engine_CD_-_TurboGrafx-CD"),
 }
 # Systems whose games come from more than one dat; Omega's MSX holds MSX and MSX2 games because a ROM does not say which it needs.
 EXTRA_DATS = {"MSX": [("Microsoft - MSX2", "Microsoft_-_MSX2")], "WIIU": [("Nintendo - Wii U (Digital)", "Nintendo_-_Wii_U")]}
 # Wii U games are looked up by the four-character product code (ALZP of WUP-P-ALZP), which the disc header and
 # meta.xml both carry; GameTDB's six-character IDs add the maker code (ALZP01), which neither does on its own.
 SERIAL_LENGTH = {"WIIU": 4}
-# GameTDB names the Wii U discs its own way (a colon, no language tags), so their box art is found by title and region.
-THUMB_BY_TITLE = {"WIIU", "NGP", "NGPC"}
+# GameTDB names the Wii U discs its own way (a colon, no language tags), so their box art is found by title and region;
+# libretro-thumbnails names many PC Engine games as older No-Intro and Redump dats did (Mezase Hotel Ou!!), found the same way.
+THUMB_BY_TITLE = {"WIIU", "NGP", "NGPC", "PCE", "PCECD"}
 # Neo Geo Pocket games are found by the catalog number in the ROM header, which every revision of a game shares, but the
 # No-Intro dat leaves it off some revisions: those take it from a revision that has it.
 SERIAL_FROM_REVISIONS = {"NGP", "NGPC"}
@@ -586,6 +589,9 @@ class Metadata:
 
     def genre_codes(self, text):
         codes = []
+        # "N/A" (one PC Engine game in libretro's genre dat) is no genre, not the terms "n" and "a".
+        if str(text or "").strip().lower() == "n/a":
+            return codes
         for index, part in enumerate(GENRE_SPLIT.split(GENRE_CLEAN.sub("", str(text or "")).strip())):
             term = re.sub(r"\s+", " ", part.strip().lower())
             if not term or (index > 0 and term in GENRE_PRIMARY_ONLY):

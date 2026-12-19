@@ -323,6 +323,12 @@
     <string name="system_ngpc">Neo Geo Pocket Color</string>
     <string name="system_ngpc_badge">NGPC</string>
     <string name="system_ngpc_short">NGPC</string>
+    <string name="system_pce">PC Engine</string>
+    <string name="system_pce_badge">PCE</string>
+    <string name="system_pce_short">PCE</string>
+    <string name="system_pcecd">PC Engine CD</string>
+    <string name="system_pcecd_badge">PCECD</string>
+    <string name="system_pcecd_short">PCE CD</string>
     <string name="system_genesis">Genesis</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>
@@ -423,6 +429,9 @@
     <string name="bios_region_japan">Japan</string>
     <string name="bios_note_fmsx">fMSX only</string>
     <string name="bios_note_fmsx_disk">fMSX disk games</string>
+    <string name="bios_note_pce_syscard3">Super CD-ROM² System 3.0</string>
+    <string name="bios_note_pce_optional">only for the few games that need it</string>
+    <string name="bios_note_pce_gexpress">Games Express discs</string>
     <string name="bios_region_america">America</string>
     <string name="bios_region_europe">Europe</string>
     <string name="bios_ps1">PS1 BIOS</string>

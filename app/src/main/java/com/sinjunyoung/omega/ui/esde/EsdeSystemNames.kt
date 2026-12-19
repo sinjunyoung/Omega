@@ -12,6 +12,8 @@ object EsdeSystemNames {
         GameSystem.WSC -> "wonderswancolor"
         GameSystem.NGP -> "ngp"
         GameSystem.NGPC -> "ngpc"
+        GameSystem.PCE -> "pcengine"
+        GameSystem.PCECD -> "pcenginecd"
         GameSystem.GBA -> "gba"
         GameSystem.N64 -> "n64"
         GameSystem.NDS -> "nds"

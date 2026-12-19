@@ -196,4 +196,61 @@ class RomClassifierTest {
         assertEquals(GameSystem.NGP, RomClassifier.classify(image("KOFR-1.NGP", 0x10000, header(false)))?.system)
         assertEquals(GameSystem.NGP, RomClassifier.classify(image("Neo Cherry Master.ngc", 0x10000, header(false)))?.system)
     }
+
+    @Test
+    fun classifiesPcEngineByExtension() {
+        assertEquals(GameSystem.PCE, RomClassifier.classify(image("Tengai Makyou II.pce", 0x10000) {})?.system)
+        val result = RomClassifier.classify(zip("R-Type.zip", "R-Type.pce"))
+        assertEquals(GameSystem.PCE, result?.system)
+        assertEquals("R-Type.pce", result?.archiveEntry)
+    }
+
+    /** Raw 2352-byte sectors: audio is silence, a data sector has the sync pattern, Mode 1 and [user] at 16. */
+    private fun rawSectors(count: Int, data: Boolean, user: (Int, ByteArray) -> Unit = { _, _ -> }): ByteArray {
+        val bytes = ByteArray(count * 2352)
+        if (data) {
+            for (sector in 0 until count) {
+                val base = sector * 2352
+                for (i in 1..10) bytes[base + i] = -1
+                bytes[base + 15] = 1
+                ByteArray(2048).also { user(sector, it) }.copyInto(bytes, base + 16)
+            }
+        }
+        return bytes
+    }
+
+    private fun pcEngineData(sector: Int, user: ByteArray) {
+        if (sector == 0) user.put(0x264, "NEC Home Electoronics")
+        if (sector == 1) user.put(0x20, "PC Engine CD-ROM SYSTEM")
+    }
+
+    // A PC Engine CD starts with an audio track; its data track (track 2) is in its own file or after the audio in one file.
+    @Test
+    fun classifiesPcEngineCdByItsDataTrack() {
+        File(directory, "Ys (Track 01).bin").writeBytes(rawSectors(300, false))
+        File(directory, "Ys (Track 02).bin").writeBytes(rawSectors(4, true, ::pcEngineData))
+        val split = File(directory, "Ys.cue").apply {
+            writeText(
+                "FILE \"Ys (Track 01).bin\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n" +
+                    "FILE \"Ys (Track 02).bin\" BINARY\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:00\n",
+            )
+        }
+        File(directory, "Gate.bin").writeBytes(rawSectors(450, false) + rawSectors(4, true, ::pcEngineData))
+        val single = File(directory, "Gate.cue").apply {
+            writeText("FILE \"Gate.bin\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 MODE1/2352\n    INDEX 00 00:04:00\n    INDEX 01 00:06:00\n")
+        }
+        File(directory, "Dracula.img").writeBytes(rawSectors(300, false) + rawSectors(4, true, ::pcEngineData))
+        val cloneCd = File(directory, "Dracula.ccd").apply { writeText("[TRACK 1]\nMODE=0\nINDEX 1=0\n[TRACK 2]\nMODE=1\nINDEX 1=300\n") }
+        assertEquals(GameSystem.PCECD, RomClassifier.classify(split)?.system)
+        assertEquals(GameSystem.PCECD, RomClassifier.classify(single)?.system)
+        assertEquals(GameSystem.PCECD, RomClassifier.classify(cloneCd)?.system)
+    }
+
+    @Test
+    fun classifiesUnmarkedPcEngineCdsByFolder() {
+        val folder = File(directory, "pcecd").apply { mkdirs() }
+        File(folder, "Games Express.bin").writeBytes(rawSectors(4, true))
+        val cue = File(folder, "Games Express.cue").apply { writeText("FILE \"Games Express.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n") }
+        assertEquals(GameSystem.PCECD, RomClassifier.classify(cue)?.system)
+    }
 }

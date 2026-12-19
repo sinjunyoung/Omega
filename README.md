@@ -18,6 +18,8 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 | 게임보이 어드밴스 | mGBA | |
 | 원더스완 / 원더스완 컬러 | Beetle Cygne | |
 | 네오지오 포켓 / 네오지오 포켓 컬러 | Beetle NeoPop, RACE | |
+| PC 엔진 | Beetle PCE Fast, Geargrafx | |
+| PC 엔진 CD | Beetle PCE Fast, Geargrafx | `syscard3.pce` 필요 |
 | 닌텐도 64 | Mupen64Plus-Next | |
 | 닌텐도 DS | melonDS (Omega 빌드), melonDS DS | |
 | 닌텐도 3DS | Azahar (Omega 빌드), Azahar RF (Omega 빌드) | |
@@ -109,11 +111,13 @@ Roms/
 | 원더스완 | `ws` | 확장자. zip 안에 넣어도 됩니다. 세로 게임은 게임 중 SELECT를 누르면 화면이 세로로 돕니다 |
 | 원더스완 컬러 | `wsc` | 확장자. zip 안에 넣어도 됩니다. 세로 게임은 게임 중 SELECT를 누르면 화면이 세로로 돕니다 |
 | 네오지오 포켓 / 네오지오 포켓 컬러 | `ngp` `ngc` `ngpc` `npc` | 롬 헤더의 컬러 표시로 흑백·컬러를 나눕니다 (한글패치는 컬러 게임도 `ngp`인 경우가 많아서). zip 안에 넣어도 됩니다 |
+| PC 엔진 | `pce` | 확장자. zip 안에 넣어도 됩니다 |
 | 닌텐도 64 | `n64` `z64` `v64` | 확장자. zip 안에 넣어도 됩니다 |
 | 닌텐도 DS | `nds` | 확장자. zip 안에 넣어도 됩니다 |
 | 닌텐도 3DS | `3ds` `cci` `cxi` `bcci` `bcxi` `3dsx` `zcci` `zcxi` `z3dsx` | 확장자. zip으로 묶으면 인식하지 않습니다 |
 | 메가드라이브 | `md` `gen` `smd` `bin` | `bin`은 메가드라이브 헤더(SEGA)가 있을 때만 인식합니다. zip 안에 넣어도 됩니다 |
 | 메가CD | `cue` `chd` `iso` `m3u` | 디스크 헤더로 판별 |
+| PC 엔진 CD | `cue` `chd` `ccd` `m3u` | 데이터 트랙(보통 2번 트랙)의 NEC 크레딧·`PC Engine CD-ROM SYSTEM` 부트 섹터로 판별. 이게 없는 게임즈 익스프레스 디스크는 `pcecd` `pcenginecd` `tg16cd` 폴더에 넣으십시오. Geargrafx는 `cue` `chd`만 실행하고 나머지는 Beetle PCE Fast로 실행합니다 |
 | 새턴 | `cue` `chd` `iso` `m3u` `ccd` `mds` `toc` | 디스크 헤더로 판별 |
 | 드림캐스트 | `gdi` `cdi` `cue` `chd` `m3u` `ccd` `mds` `toc` | `gdi` `cdi`는 확장자, 나머지는 디스크 헤더로 판별 |
 | 플레이스테이션 | `cue` `chd` `iso` `pbp` `m3u` `ccd` `mds` `toc` | 디스크의 SYSTEM.CNF로 판별. `bin`만 단독으로 두면 인식하지 않으므로 `cue`와 함께 두십시오 |
@@ -169,6 +173,7 @@ NAOMI GD-ROM 게임처럼 롬셋 zip 옆에 **같은 이름의 폴더**가 있�
 | 플레이스테이션 | `scph5500.bin`(일본) `scph5501.bin`(북미) `scph5502.bin`(유럽) `scph1001.bin` `scph7001.bin` `scph101.bin` | 바로 아래 |
 | 플레이스테이션 2 | `scph10000.bin` 등 SCPH 모델 파일 (`SCPH-70012.bin`, `scph70012.rom` 같은 이름도 인식) | `pcsx2/bios/` |
 | 메가CD | `bios_CD_J.bin` `bios_CD_U.bin` `bios_CD_E.bin` | 바로 아래 |
+| PC 엔진 CD | `syscard3.pce`(필수), `syscard2.pce` `syscard1.pce` `gexpress.pce`(필요한 일부 게임만) | 바로 아래 |
 | 새턴 | `sega_101.bin`(일본) `mpr-17933.bin`(북미) `saturn_bios.bin` | 바로 아래 |
 | 드림캐스트 | `dc_boot.bin` `dc_flash.bin` | `dc/` |
 | NAOMI / NAOMI 2 | `naomi.zip` / `naomi2.zip` | `dc/` |
@@ -202,7 +207,7 @@ NAOMI GD-ROM 게임처럼 롬셋 zip 옆에 **같은 이름의 폴더**가 있�
    | Wii U | `meta.xml`의 제품 코드 4자리 (예: `ALZE`) |
    | Xbox | `default.xbe` 인증서의 타이틀 ID |
    | 아케이드 · NAOMI | **파일 이름 = 롬셋 이름** (예: `kof98`). 따라서 아케이드 롬셋은 이름을 바꾸면 안 됩니다 |
-   | FC | 코드가 없으므로 이름으로 찾습니다 (3~5단계) |
+   | FC · PC 엔진 · PC 엔진 CD | 코드가 없으므로 이름으로 찾습니다 (3~5단계) |
 
 2. **헤더 제목** (게임보이·게임보이 컬러): 코드가 없는 흑백 게임보이 롬은 헤더의 제목과 버전으로 찾습니다.
 3. **롬 안의 제목**: NDS 배너, 3DS SMDH, PSP·PS Vita PARAM.SFO, 드림캐스트 디스크 헤더, Wii U `meta.xml`, Xbox `default.xbe`에 적힌 제목이 DB 이름과 같으면 그 게임으로 판단합니다.
@@ -240,7 +245,7 @@ PC-98, RPG 쯔꾸르 2000/2003, RPG 쯔꾸르 XP/VX/VX Ace는 게임 코드가 �
 아래 순서로 찾습니다.
 
 1. **직접 지정한 썸네일**: `/Omega/boxart/<기종>/<파일 이름>.png`. 게임 중 메뉴의 **화면 캡처 후 썸네일 지정**으로 현재 화면을 저장하거나, 같은 이름으로 직접 넣어도 됩니다.
-   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `WS` `WSC` `NGP` `NGPC` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `VITA` `GC` `WII` `WIIU` `XBOX` `ARCADE` `MSX` `PC98` `EASYRPG` `RGSS`
+   - `<기종>`: `NES` `SNES` `GB` `GBC` `GBA` `WS` `WSC` `NGP` `NGPC` `PCE` `PCECD` `N64` `NDS` `N3DS` `GENESIS` `SEGACD` `SATURN` `DC` `NAOMI` `NAOMI2` `PS1` `PS2` `PSP` `VITA` `GC` `WII` `WIIU` `XBOX` `ARCADE` `MSX` `PC98` `EASYRPG` `RGSS`
    - `<파일 이름>`: 표시 이름이 아니라 롬 파일 이름(확장자 제외)입니다. 폴더로 된 게임(PC-98·쯔꾸르)은 폴더 이름입니다.
 2. **게임 옆 `boxart` / `boxarts` 폴더**: 롬과 같은 폴더에 있으면 그 안에서 롬 파일 이름(또는 zip 안의 파일 이름)과 같은 이미지를 사용합니다. 폴더로 된 게임은 게임 폴더 옆에 두면 됩니다.
 3. **스크래퍼가 받은 커버**: `/Omega/media/<시스템>/covers/`

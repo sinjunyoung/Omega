@@ -42,6 +42,8 @@ class RomIdentifier(private val database: GameDatabase, private val icons: IconS
                     header = CartridgeHeader(code = disc.serial)
                     embeddedTitle = disc.title
                 }
+            } else if (rom.system == GameSystem.PCECD) {
+                // No catalog number on the disc: found by its file name below.
             } else if (rom.system == GameSystem.PS1 || rom.system == GameSystem.PS2 || rom.system == GameSystem.PSP || rom.system == GameSystem.XBOX) {
                 DiscProbe.probe(rom.file)?.let { disc ->
                     header = CartridgeHeader(code = disc.serial)

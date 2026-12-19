@@ -323,6 +323,12 @@
     <string name="system_ngpc">네오지오 포켓 컬러</string>
     <string name="system_ngpc_badge">NGPC</string>
     <string name="system_ngpc_short">NGPC</string>
+    <string name="system_pce">PC 엔진</string>
+    <string name="system_pce_badge">PCE</string>
+    <string name="system_pce_short">PC엔진</string>
+    <string name="system_pcecd">PC 엔진 CD</string>
+    <string name="system_pcecd_badge">PCECD</string>
+    <string name="system_pcecd_short">PC엔진CD</string>
     <string name="system_genesis">메가드라이브</string>
     <string name="system_genesis_badge">MD</string>
     <string name="system_genesis_short">MD</string>
@@ -423,6 +429,9 @@
     <string name="bios_region_japan">일본</string>
     <string name="bios_note_fmsx">fMSX 전용</string>
     <string name="bios_note_fmsx_disk">fMSX 디스크 게임</string>
+    <string name="bios_note_pce_syscard3">슈퍼 CD-ROM² 시스템 3.0</string>
+    <string name="bios_note_pce_optional">필요한 일부 게임만</string>
+    <string name="bios_note_pce_gexpress">게임즈 익스프레스 디스크</string>
     <string name="bios_region_america">미국</string>
     <string name="bios_region_europe">유럽</string>
     <string name="bios_ps1">PS1 BIOS</string>

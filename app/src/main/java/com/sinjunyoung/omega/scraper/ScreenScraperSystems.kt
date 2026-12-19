@@ -14,6 +14,8 @@ object ScreenScraperSystems {
         GameSystem.WSC -> 46
         GameSystem.NGP -> 25
         GameSystem.NGPC -> 82
+        GameSystem.PCE -> 31
+        GameSystem.PCECD -> 114
         GameSystem.N64 -> 14
         GameSystem.NDS -> 15
         GameSystem.N3DS -> 17

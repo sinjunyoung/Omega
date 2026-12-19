@@ -32,6 +32,10 @@ object CoreRegistry {
     private val saturnBios = listOf("saturn_bios.bin") + beetleSaturnBios
     private val fmsxBios = listOf(BiosCatalog.FMSX_MSX2P)
 
+    // Both PC Engine cores boot CD games with System Card 3 by default (pce_fast_cdbios, geargrafx_cdrom_bios); a Games
+    // Express disc takes gexpress.pce, which each finds by itself.
+    private val pceCdBios = listOf(BiosCatalog.PCE_SYSCARD3)
+
     val all: List<CoreDescriptor> = listOf(
         CoreDescriptor("mesen", "Mesen", GameSystem.NES, CoreSource.Libretro("mesen_libretro_android.so")),
         CoreDescriptor("fceumm", "FCEUmm", GameSystem.NES, CoreSource.Libretro("fceumm_libretro_android.so")),
@@ -86,6 +90,18 @@ object CoreRegistry {
         CoreDescriptor("race-ngp", "RACE", GameSystem.NGP, CoreSource.Libretro("race_libretro_android.so")),
         CoreDescriptor("beetle-ngp-ngpc", "Beetle NeoPop", GameSystem.NGPC, CoreSource.Libretro("mednafen_ngp_libretro_android.so")),
         CoreDescriptor("race-ngpc", "RACE", GameSystem.NGPC, CoreSource.Libretro("race_libretro_android.so")),
+        CoreDescriptor("beetle-pce-fast", "Beetle PCE Fast", GameSystem.PCE, CoreSource.Libretro("mednafen_pce_fast_libretro_android.so")),
+        CoreDescriptor("geargrafx", "Geargrafx", GameSystem.PCE, CoreSource.Libretro("geargrafx_libretro_android.so")),
+        CoreDescriptor(
+            "beetle-pce-fast-cd",
+            "Beetle PCE Fast",
+            GameSystem.PCECD,
+            CoreSource.Libretro("mednafen_pce_fast_libretro_android.so"),
+            pceCdBios,
+            unsupported = setOf("mds"),
+        ),
+        // Geargrafx opens .cue and .chd only (its core info): a game in a CloneCD, cdrdao or m3u description goes to Beetle.
+        CoreDescriptor("geargrafx-cd", "Geargrafx", GameSystem.PCECD, CoreSource.Libretro("geargrafx_libretro_android.so"), pceCdBios, unsupported = CD_DESCRIPTIONS + "m3u"),
         CoreDescriptor("bluemsx", "blueMSX", GameSystem.MSX, CoreSource.Libretro("bluemsx_libretro_android.so", BLUEMSX_SYSTEM)),
         CoreDescriptor("fmsx", "fMSX", GameSystem.MSX, CoreSource.Libretro("fmsx_libretro_android.so"), fmsxBios),
         CoreDescriptor("np2kai", "Neko Project II Kai", GameSystem.PC98, CoreSource.Libretro("np2kai_libretro_android.so")),

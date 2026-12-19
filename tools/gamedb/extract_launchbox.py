@@ -28,6 +28,8 @@ PLATFORMS = {
     "WonderSwan Color": "WSC",
     "SNK Neo Geo Pocket": "NGP",
     "SNK Neo Geo Pocket Color": "NGPC",
+    "NEC TurboGrafx-16": "PCE",
+    "NEC TurboGrafx-CD": "PCECD",
     "Nintendo Wii U": "WIIU",
     "Sony Playstation Vita": "VITA",
     "Arcade": "ARCADE",

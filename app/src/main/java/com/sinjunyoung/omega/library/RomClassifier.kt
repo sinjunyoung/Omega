@@ -52,6 +52,8 @@ object RomClassifier {
         val accepted = when (system) {
             GameSystem.NAOMI, GameSystem.NAOMI2 -> if (file.nameWithoutExtension.lowercase() in NAOMI_BIOS) emptySet() else arcadeExtensions
             GameSystem.SEGACD, GameSystem.SATURN -> setOf("cue", "chd", "iso", "m3u")
+            // A disc ares does not tell from its data (the Games Express discs, no NEC credits) is a PC Engine CD by its folder.
+            GameSystem.PCECD -> setOf("cue", "chd", "ccd", "toc", "m3u")
             GameSystem.DC -> setOf("cue", "chd", "m3u")
             GameSystem.GC, GameSystem.WII -> NintendoDisc.extensions
             else -> emptySet()
@@ -76,6 +78,11 @@ object RomClassifier {
         "mcd" to GameSystem.SEGACD,
         "megacd" to GameSystem.SEGACD,
         "segacd" to GameSystem.SEGACD,
+        "pcecd" to GameSystem.PCECD,
+        "pcenginecd" to GameSystem.PCECD,
+        "tgcd" to GameSystem.PCECD,
+        "tg16cd" to GameSystem.PCECD,
+        "turbografxcd" to GameSystem.PCECD,
         "gc" to GameSystem.GC,
         "ngc" to GameSystem.GC,
         "gamecube" to GameSystem.GC,

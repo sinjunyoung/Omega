@@ -45,6 +45,17 @@ object BiosCatalog {
 
     private val NAOMI2 = listOf(BiosFile("dc/naomi2.zip"))
 
+    // System Card 3 is the default of both PC Engine cores; the older cards and the Games Express card are for the few
+    // discs that need them, and the cores find those by name when a game asks.
+    const val PCE_SYSCARD3 = "syscard3.pce"
+
+    private val PCECD = listOf(
+        BiosFile(PCE_SYSCARD3, R.string.bios_note_pce_syscard3, setOf("38179df8f4ac870017db21ebcbf53114")),
+        BiosFile("syscard2.pce", R.string.bios_note_pce_optional, setOf("3cdd6614a918616bfc41c862e889dd79")),
+        BiosFile("syscard1.pce", R.string.bios_note_pce_optional, setOf("2b7ccb3d86baa18f6402c176f3065082")),
+        BiosFile("gexpress.pce", R.string.bios_note_pce_gexpress, setOf("6d2cb14fc3e1f65ceb135633d1694122")),
+    )
+
     // The PS2 core reads its BIOS from pcsx2/bios inside the system folder.
     private const val PS2_FOLDER = "pcsx2/bios"
 
@@ -67,7 +78,7 @@ object BiosCatalog {
     // Cemu reads the Wii U disc keys from Cemu/keys.txt in the system folder; only .wud and .wux images need them.
     private val WIIU_KEYS = BiosFile("Cemu/keys.txt", R.string.bios_note_wiiu_keys)
 
-    private val NAMED = PS1 + PS2 + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2 + MSX + WIIU_KEYS
+    private val NAMED = PS1 + PS2 + PCECD + SEGACD + SATURN + DREAMCAST + NAOMI + NAOMI2 + MSX + WIIU_KEYS
 
     /** Platforms whose needed files are keys rather than a BIOS, so the menus call them key files. */
     fun usesKeys(system: GameSystem): Boolean = system == GameSystem.WIIU
@@ -85,6 +96,7 @@ object BiosCatalog {
     fun filesFor(system: GameSystem, boards: Collection<String> = emptyList()): List<BiosFile> = when (system) {
         GameSystem.PS1 -> PS1
         GameSystem.PS2 -> PS2
+        GameSystem.PCECD -> PCECD
         GameSystem.SEGACD -> SEGACD
         GameSystem.SATURN -> SATURN
         GameSystem.DC -> DREAMCAST

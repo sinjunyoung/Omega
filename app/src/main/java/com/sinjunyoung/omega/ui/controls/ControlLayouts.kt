@@ -135,6 +135,8 @@ object ControlLayouts {
         GameSystem.XBOX -> items(InputControl.B to "A", InputControl.A to "B", InputControl.Y to "X", InputControl.X to "Y")
         // Beetle NeoPop and RACE both read the console's A from the RetroPad's B and its B from the RetroPad's A.
         GameSystem.NGP, GameSystem.NGPC -> items(InputControl.B to "A", InputControl.A to "B")
+        // Beetle PCE Fast and Geargrafx: I and II on the RetroPad's A and B (III to VI of the six-button pad on Y, X, L, R).
+        GameSystem.PCE, GameSystem.PCECD -> items(InputControl.A to "I", InputControl.B to "II")
         GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2 -> items(
             InputControl.B to "1",
             InputControl.A to "2",
@@ -147,7 +149,7 @@ object ControlLayouts {
     }
 
     private fun shouldersFor(system: GameSystem?): List<ControlItem> = when (system) {
-        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX, GameSystem.NGP, GameSystem.NGPC -> emptyList()
+        GameSystem.NES, GameSystem.GB, GameSystem.GBC, GameSystem.GENESIS, GameSystem.SEGACD, GameSystem.ARCADE, GameSystem.NAOMI, GameSystem.NAOMI2, GameSystem.WII, GameSystem.PC98, GameSystem.EASYRPG, GameSystem.MSX, GameSystem.NGP, GameSystem.NGPC, GameSystem.PCE, GameSystem.PCECD -> emptyList()
         // Saturn L and R are the RetroPad's L2 and R2 in every Saturn core; L and R are Z and C (see faceFor).
         GameSystem.SATURN -> items(InputControl.L2 to "L", InputControl.R2 to "R")
         GameSystem.DC -> items(InputControl.L2 to "LT", InputControl.R2 to "RT")
@@ -207,6 +209,7 @@ object ControlLayouts {
         GameSystem.MSX -> items(InputControl.Select to "KEYBOARD")
         GameSystem.WS, GameSystem.WSC -> items(InputControl.Start to "START", InputControl.Select to "ROTATE")
         GameSystem.NGP, GameSystem.NGPC -> items(InputControl.Start to "OPTION")
+        GameSystem.PCE, GameSystem.PCECD -> items(InputControl.Start to "RUN", InputControl.Select to "SELECT")
         else -> items(InputControl.Start to "START", InputControl.Select to "SELECT")
     }
 }

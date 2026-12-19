@@ -29,7 +29,8 @@ object DiscProbe {
             "pbp" -> pbp(file)
             "m3u" -> firstDisc(file)?.let { probe(it) }
             "chd" -> ChdImage(file).use { fromImage(it) }
-            "ccd", "mds", "toc" -> dataTrack(file)?.let { track -> DiscImage.openIso(track).use { fromImage(it) } }
+            "ccd" -> dataTrack(file)?.let { image -> (DiscImage.openCcd(file, image) ?: DiscImage.openIso(image)).use { fromImage(it) } }
+            "mds", "toc" -> dataTrack(file)?.let { track -> DiscImage.openIso(track).use { fromImage(it) } }
             "gdi" -> gdi(file)?.use { fromImage(it) }
             else -> null
         }
@@ -84,6 +85,7 @@ object DiscProbe {
 
     private fun fromImage(image: DiscImage): DiscInfo? {
         sega(image)?.let { return it }
+        pcEngine(image)?.let { return it }
         val iso = Iso9660(image)
         val system = iso.systemId
         return when {
@@ -103,6 +105,17 @@ object DiscProbe {
             magic.startsWith("SEGADISCSYSTEM") || magic.startsWith("SEGABOOTDISC") -> DiscInfo(GameSystem.SEGACD, segaCdSerial(boot.ascii(0x180, 14)))
             else -> null
         }
+    }
+
+    /**
+     * A PC Engine CD-ROM² disc: its data track's first sector holds the warning and credits (ares checks
+     * "NEC Home Electoronics", misspelt on the discs, at 0x264), the second the IPL boot record whose system name is
+     * "PC Engine CD-ROM SYSTEM" at 0x20. The discs carry no catalog number, so games are found by name.
+     */
+    private fun pcEngine(image: DiscImage): DiscInfo? {
+        val credits = image.sector(0)?.ascii(0x264, 21)
+        val system = image.sector(1)?.ascii(0x20, 23)
+        return if (credits == "NEC Home Electoronics" || system == "PC Engine CD-ROM SYSTEM") DiscInfo(GameSystem.PCECD, null) else null
     }
 
     private fun serialOf(text: String?): String? =

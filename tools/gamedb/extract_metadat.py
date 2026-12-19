@@ -29,6 +29,8 @@ SYSTEMS = {
     "WSC": "Bandai - WonderSwan Color",
     "NGP": "SNK - Neo Geo Pocket",
     "NGPC": "SNK - Neo Geo Pocket Color",
+    "PCE": "NEC - PC Engine - TurboGrafx 16",
+    "PCECD": "NEC - PC Engine CD - TurboGrafx-CD",
 }
 MAIN_DAT_META = {"WIIU"}
 TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|(\()|(\))|([^\s()"]+)')
