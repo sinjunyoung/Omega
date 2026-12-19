@@ -164,6 +164,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     val rendererChoices = CoreProfiles.renderers(rom.system, coreId)
     var renderer by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Renderer).value) }
     val graphicsChanged = stringResource(R.string.game_graphics_restart)
+    val toast: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     val coreSettingStore = remember { CoreSettingsStore(context) }
     // Read again when the key settings close, since the Wii controller chosen there changes the pad.
     val touchPad = remember(rom, controlsOpen) {
@@ -194,7 +195,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         val current = CoreProfiles.of(coreId)
         holder.setOptions(if (display != null) current.layoutOptions(DsLayout.TopBottom) else current.layoutOptions(dsLayout, screensSwapped))
         if (display != null) {
-            Toast.makeText(context, dualScreenShown.format(display.name), Toast.LENGTH_SHORT).show()
+            toast(dualScreenShown.format(display.name))
         }
     }
 
@@ -312,13 +313,13 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                 holder.setOptions(it.options(context, rom.system, coreId))
                 holder.setSourceScale(it.sourceScale(context, rom.system, coreId))
             } else {
-                Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
+                toast(graphicsChanged)
             }
         },
         onRenderer = {
             renderer = it
             videoStore.set(gameScope, VideoSetting.Renderer, it)
-            Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
+            toast(graphicsChanged)
         },
         onDualScreen = {
             dualScreenEnabled = !dualScreenEnabled
@@ -368,14 +369,14 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             if (setting.appliesLive) {
                 CoreSettingMappings.options(coreId, setting, value).takeIf { it.isNotEmpty() }?.let(holder::setOptions)
             } else {
-                Toast.makeText(context, graphicsChanged, Toast.LENGTH_SHORT).show()
+                toast(graphicsChanged)
             }
         },
         onShaders = { shadersOpen = true },
         onGpuDriver = { gpuOpen = true },
         onExit = onExit,
         slots = { holder.slots() },
-        onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
+        onMessage = toast,
     )
     val toggleFastForward = {
         val next = if (speed == FastForwardSpeed.Normal) settings.fastForwardSpeed else FastForwardSpeed.Normal
@@ -389,7 +390,6 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             if (state !is GameUiState.Running || menuOpen) {
                 return@action
             }
-            val toast = { text: String -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
             if (control in STATE_HOTKEYS && !CoreProfiles.of(coreId).supportsStates) {
                 return@action
             }

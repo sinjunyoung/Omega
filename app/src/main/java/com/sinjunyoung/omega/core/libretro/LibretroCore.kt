@@ -79,47 +79,19 @@ class LibretroCore(
 
     // From any thread
 
-    override fun attachSecondarySurface(surface: Surface?) = anyThread {
-        pendingSecondary = surface
-        if (loaded) {
-            LibretroNative.setSecondarySurface(surface)
-        }
-    }
+    override fun attachSecondarySurface(surface: Surface?) = keep({ pendingSecondary = surface }) { LibretroNative.setSecondarySurface(surface) }
 
-    override fun setCrop(output: Int, x0: Float, y0: Float, x1: Float, y1: Float) = anyThread {
-        pendingCrops[output] = floatArrayOf(x0, y0, x1, y1)
-        if (loaded) {
-            LibretroNative.setCrop(output, x0, y0, x1, y1)
-        }
-    }
+    override fun setCrop(output: Int, x0: Float, y0: Float, x1: Float, y1: Float) =
+        keep({ pendingCrops[output] = floatArrayOf(x0, y0, x1, y1) }) { LibretroNative.setCrop(output, x0, y0, x1, y1) }
 
-    override fun setPlacement(piece: Int, x0: Float, y0: Float, x1: Float, y1: Float) = anyThread {
-        pendingPlacements[piece] = floatArrayOf(x0, y0, x1, y1)
-        if (loaded) {
-            LibretroNative.setPlacement(piece, x0, y0, x1, y1)
-        }
-    }
+    override fun setPlacement(piece: Int, x0: Float, y0: Float, x1: Float, y1: Float) =
+        keep({ pendingPlacements[piece] = floatArrayOf(x0, y0, x1, y1) }) { LibretroNative.setPlacement(piece, x0, y0, x1, y1) }
 
-    override fun setSplit(enabled: Boolean) = anyThread {
-        pendingSplit = enabled
-        if (loaded) {
-            LibretroNative.setSplit(enabled)
-        }
-    }
+    override fun setSplit(enabled: Boolean) = keep({ pendingSplit = enabled }) { LibretroNative.setSplit(enabled) }
 
-    override fun attachSurface(surface: Surface, width: Int, height: Int) = anyThread {
-        pendingSurface = surface
-        if (loaded) {
-            LibretroNative.setSurface(surface)
-        }
-    }
+    override fun attachSurface(surface: Surface, width: Int, height: Int) = keep({ pendingSurface = surface }) { LibretroNative.setSurface(surface) }
 
-    override fun detachSurface() = anyThread {
-        pendingSurface = null
-        if (loaded) {
-            LibretroNative.setSurface(null)
-        }
-    }
+    override fun detachSurface() = keep({ pendingSurface = null }) { LibretroNative.setSurface(null) }
 
     private val profile = CoreProfiles.of(descriptor.id)
 
@@ -180,117 +152,48 @@ class LibretroCore(
         LibretroNative.setOption(key, value)
     }
 
-    override fun runFrame() {
-        onCoreThread("runFrame")
-        if (loaded) {
-            LibretroNative.runFrame()
-        }
-    }
+    override fun runFrame() = onCore("runFrame", Unit) { LibretroNative.runFrame() }
 
-    override fun aspectRatio(): Float {
-        onCoreThread("aspectRatio")
-        return if (loaded) LibretroNative.aspectRatio().toFloat() else videoInfo?.aspectRatio ?: (4f / 3f)
-    }
+    override fun aspectRatio(): Float = onCore("aspectRatio", null) { LibretroNative.aspectRatio().toFloat() } ?: videoInfo?.aspectRatio ?: (4f / 3f)
 
-    override fun discs(): DiscState? {
-        onCoreThread("discs")
-        if (!loaded) {
-            return null
-        }
+    override fun discs(): DiscState? = onCore("discs", null) {
         val info = LibretroNative.diskInfo()
         val count = info.getOrElse(0) { 0 }
-        if (count < 2) {
-            return null
-        }
-        return DiscState(count, info.getOrElse(1) { 0 }, List(count) { LibretroNative.diskLabel(it) })
+        if (count < 2) null else DiscState(count, info.getOrElse(1) { 0 }, List(count) { LibretroNative.diskLabel(it) })
     }
 
-    override fun setDisc(index: Int): Boolean {
-        onCoreThread("setDisc")
-        return loaded && LibretroNative.setDisk(index)
+    override fun setDisc(index: Int): Boolean = onCore("setDisc", false) { LibretroNative.setDisk(index) }
+
+    override fun setPaused(paused: Boolean) = onCore("setPaused", Unit) { LibretroNative.setPaused(paused) }
+
+    override fun reset() = onCore("reset", Unit) { LibretroNative.reset() }
+
+    override fun sendKey(down: Boolean, keycode: Int, character: Int) = onCore("sendKey", Unit) { LibretroNative.keyboardEvent(down, keycode, character, 0) }
+
+    override fun saveState(): SavedState? = onCore("saveState", null) { LibretroNative.serializeState().takeIf { it != 0L }?.let(::LibretroSavedState) }
+
+    override fun loadState(state: SavedState): Boolean = onCore("loadState", false) {
+        state is LibretroSavedState && state.handle != 0L && LibretroNative.unserializeState(state.handle)
     }
 
-    override fun setPaused(paused: Boolean) {
-        onCoreThread("setPaused")
-        if (loaded) {
-            LibretroNative.setPaused(paused)
-        }
-    }
+    override fun setFastForward(multiplier: Int) = onCore("setFastForward", Unit) { LibretroNative.setFastForward(multiplier) }
 
-    override fun reset() {
-        onCoreThread("reset")
-        if (loaded) {
-            LibretroNative.reset()
-        }
-    }
+    override fun setAudioTempo(tempo: Double) = onCore("setAudioTempo", Unit) { LibretroNative.setAudioTempo(tempo) }
 
-    override fun sendKey(down: Boolean, keycode: Int, character: Int) {
-        onCoreThread("sendKey")
-        if (loaded) {
-            LibretroNative.keyboardEvent(down, keycode, character, 0)
-        }
-    }
+    override fun audioSeconds(): Double = onCore("audioSeconds", -1.0) { LibretroNative.audioSeconds() }
 
-    override fun saveState(): SavedState? {
-        onCoreThread("saveState")
-        return if (loaded) LibretroNative.serializeState().takeIf { it != 0L }?.let(::LibretroSavedState) else null
-    }
+    override fun frameRate(): Double =
+        onCore("frameRate", null) { LibretroNative.frameRate() }?.takeIf { it > 1.0 } ?: videoInfo?.frameRate ?: 60.0
 
-    override fun loadState(state: SavedState): Boolean {
-        onCoreThread("loadState")
-        return loaded && state is LibretroSavedState && state.handle != 0L && LibretroNative.unserializeState(state.handle)
-    }
+    override fun redraw() = onCore("redraw", Unit) { LibretroNative.redraw() }
 
-    override fun setFastForward(multiplier: Int) {
-        onCoreThread("setFastForward")
-        if (loaded) {
-            LibretroNative.setFastForward(multiplier)
-        }
-    }
+    override fun releaseRenderer() = onCore("releaseRenderer", Unit) { LibretroNative.releaseRenderer() }
 
-    override fun setAudioTempo(tempo: Double) {
-        onCoreThread("setAudioTempo")
-        if (loaded) {
-            LibretroNative.setAudioTempo(tempo)
-        }
-    }
-
-    override fun audioSeconds(): Double {
-        onCoreThread("audioSeconds")
-        return if (loaded) LibretroNative.audioSeconds() else -1.0
-    }
-
-    override fun frameRate(): Double {
-        onCoreThread("frameRate")
-        return (if (loaded) LibretroNative.frameRate() else null)?.takeIf { it > 1.0 } ?: videoInfo?.frameRate ?: 60.0
-    }
-
-    override fun redraw() {
-        onCoreThread("redraw")
-        if (loaded) {
-            LibretroNative.redraw()
-        }
-    }
-
-    override fun releaseRenderer() {
-        onCoreThread("releaseRenderer")
-        if (loaded) {
-            LibretroNative.releaseRenderer()
-        }
-    }
-
-    override fun captureFrame(): CapturedFrame? {
-        onCoreThread("captureFrame")
-        if (!loaded) {
-            return null
-        }
+    override fun captureFrame(): CapturedFrame? = onCore("captureFrame", null) {
         val data = LibretroNative.captureFrame() ?: return null
         val width = data[0]
         val height = data[1]
-        if (width <= 0 || height <= 0) {
-            return null
-        }
-        return CapturedFrame(width, height, data.copyOfRange(2, data.size))
+        if (width <= 0 || height <= 0) null else CapturedFrame(width, height, data.copyOfRange(2, data.size))
     }
 
     override fun unload() {
@@ -309,9 +212,21 @@ class LibretroCore(
         }
     }
 
-    private inline fun anyThread(block: () -> Unit) = access.read(block)
+    /** From any thread: [store] what a game loaded later picks up, and [apply] it to the one loaded now. */
+    private inline fun keep(store: () -> Unit, apply: () -> Unit) = access.read {
+        store()
+        if (loaded) {
+            apply()
+        }
+    }
 
     private inline fun <T> ifLoaded(default: T, block: () -> T): T = access.read { if (loaded) block() else default }
+
+    /** On the core thread: [block] when a game is loaded, else [default]. */
+    private inline fun <T> onCore(call: String, default: T, block: () -> T): T {
+        onCoreThread(call)
+        return if (loaded) block() else default
+    }
 
     private fun onCoreThread(call: String) {
         if (!CoreThread.isCurrent && warned.add(call)) {

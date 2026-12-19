@@ -215,42 +215,26 @@ class GameHolder : GamepadInput.Sink {
 
     fun setFilter(filter: VideoFilter) {
         this.filter = filter
-        val target = core ?: return
-        session?.post { target.setFilter(filter) }
-        session?.requestRedraw()
+        postAndRedraw { it.setFilter(filter) }
     }
 
     fun setSourceScale(scale: Int) {
         sourceScale = scale
-        val target = core ?: return
-        session?.post { target.setSourceScale(scale) }
-        session?.requestRedraw()
+        postAndRedraw { it.setSourceScale(scale) }
     }
 
     fun setShader(shader: LoadedShader?) {
         this.shader = shader
-        val target = core ?: return
-        val running = session
-        if (running != null) {
-            running.post { target.setShader(shader) }
-            running.requestRedraw()
+        if (session != null) {
+            postAndRedraw { it.setShader(shader) }
         } else {
-            target.setShader(shader)
+            core?.setShader(shader)
         }
     }
 
-    fun setShaderParameter(name: String, value: Float) {
-        val target = core ?: return
-        val running = session ?: return
-        running.post { target.setShaderParameter(name, value) }
-        running.requestRedraw()
-    }
+    fun setShaderParameter(name: String, value: Float) = postAndRedraw { it.setShaderParameter(name, value) }
 
-    suspend fun shaderError(): String? {
-        val target = core ?: return null
-        val running = session ?: return null
-        return running.callSafely("shader error") { if (target.shaderState() < 0) target.shaderError() ?: "" else null }
-    }
+    suspend fun shaderError(): String? = callCore("shader error") { if (it.shaderState() < 0) it.shaderError() ?: "" else null }
 
     fun setFastForward(speed: FastForwardSpeed) {
         fastForward = speed
@@ -264,10 +248,8 @@ class GameHolder : GamepadInput.Sink {
     fun slots(): List<StateSlot> = store?.slots().orEmpty()
 
     suspend fun saveState(slot: StateSlot): Boolean {
-        val target = core ?: return false
-        val running = session ?: return false
         val stateStore = store ?: return false
-        val captured = running.callSafely("save state") { target.saveState() to target.captureFrame() } ?: return false
+        val captured = callCore("save state") { it.saveState() to it.captureFrame() } ?: return false
         val state = captured.first ?: return false
         return withContext(Dispatchers.IO) {
             state.use { runCatching { stateStore.write(slot, it, captured.second) }.onFailure { e -> Log.w(TAG, "Writing slot ${slot.index} failed", e) }.getOrDefault(false) }
@@ -282,23 +264,11 @@ class GameHolder : GamepadInput.Sink {
         return state.use { running.callSafely("load state") { target.loadState(it) } == true }
     }
 
-    suspend fun capture(): CapturedFrame? {
-        val target = core ?: return null
-        val running = session ?: return null
-        return running.callSafely("capture") { target.captureFrame() }
-    }
+    suspend fun capture(): CapturedFrame? = callCore("capture") { it.captureFrame() }
 
-    suspend fun discs(): DiscState? {
-        val target = core ?: return null
-        val running = session ?: return null
-        return running.callSafely("discs") { target.discs() }
-    }
+    suspend fun discs(): DiscState? = callCore("discs") { it.discs() }
 
-    suspend fun setDisc(index: Int): Boolean {
-        val target = core ?: return false
-        val running = session ?: return false
-        return running.callSafely("set disc") { target.setDisc(index) } == true
-    }
+    suspend fun setDisc(index: Int): Boolean = callCore("set disc") { it.setDisc(index) } == true
 
     fun setTouch(x: Float, y: Float, pressed: Boolean) {
         if (dualScreen) {
@@ -398,6 +368,21 @@ class GameHolder : GamepadInput.Sink {
         val captured = running.callBlocking(AUTO_SAVE_TIMEOUT_MS) { target.saveState() to target.captureFrame() } ?: return
         val state = captured.first ?: return
         state.use { runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), it, captured.second) } }
+    }
+
+    /** Runs [task] on the running game's core between frames, then redraws; nothing when no game runs. */
+    private fun postAndRedraw(task: (EmulatorCore) -> Unit) {
+        val target = core ?: return
+        val running = session ?: return
+        running.post { task(target) }
+        running.requestRedraw()
+    }
+
+    /** [task] on the running game's core between frames, waited for; null when no game runs or it fails. */
+    private suspend fun <T> callCore(what: String, task: (EmulatorCore) -> T): T? {
+        val target = core ?: return null
+        val running = session ?: return null
+        return running.callSafely(what) { task(target) }
     }
 
     // A call that fails, or that the game closing beat, is an action that did not happen (a save
