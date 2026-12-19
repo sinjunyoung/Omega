@@ -2,6 +2,7 @@
 
 #include <dlfcn.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <cstring>
 
@@ -22,11 +23,15 @@ const char* const kSharedExtensions[] = {
     VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME,
     VK_KHR_MAINTENANCE1_EXTENSION_NAME,
     VK_KHR_BIND_MEMORY_2_EXTENSION_NAME,
+    // Optional: the frame copy's completion goes to OpenGL as a sync fd instead of a CPU wait.
+    VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
+    VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME,
 };
 
 const char* const kInstanceExtensions[] = {
     VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME,
     VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME,
+    VK_KHR_EXTERNAL_SEMAPHORE_CAPABILITIES_EXTENSION_NAME,
     VK_KHR_SURFACE_EXTENSION_NAME,
     VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
 };
@@ -196,11 +201,17 @@ bool VulkanBridge::initialize() {
     commandInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     commandInfo.commandBufferCount = 1;
     VkFenceCreateInfo fenceInfo{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
-    if (vkAllocateCommandBuffers(device_, &commandInfo, &command_) != VK_SUCCESS ||
-        vkCreateFence(device_, &fenceInfo, nullptr, &fence_) != VK_SUCCESS) {
-        destroy();
-        return false;
+    for (Slot& slot : slots_) {
+        if (vkAllocateCommandBuffers(device_, &commandInfo, &slot.command) != VK_SUCCESS ||
+            vkCreateFence(device_, &fenceInfo, nullptr, &slot.fence) != VK_SUCCESS) {
+            destroy();
+            return false;
+        }
+        slot.pending = false;
     }
+    current_ = 0;
+    frameSlot_ = 0;
+    setupSemaphoreExport();
 
     interface_ = {};
     interface_.interface_type = RETRO_HW_RENDER_INTERFACE_VULKAN;
@@ -221,7 +232,8 @@ bool VulkanBridge::initialize() {
     interface_.lock_queue = lockQueue;
     interface_.unlock_queue = unlockQueue;
     interface_.set_signal_semaphore = setSignalSemaphore;
-    LOGI("Vulkan ready (queue family %u, shared memory %d)", queueFamily_, sharedSupported_ ? 1 : 0);
+    LOGI("Vulkan ready (queue family %u, shared memory %d, sync fd %d, %u frames in flight)", queueFamily_,
+         sharedSupported_ ? 1 : 0, exportSupported_ ? 1 : 0, kSlots);
     return true;
 }
 
@@ -489,19 +501,114 @@ uint32_t VulkanBridge::memoryType(uint32_t bits, VkMemoryPropertyFlags flags) co
     return UINT32_MAX;
 }
 
+void VulkanBridge::setupSemaphoreExport() {
+    exportSupported_ = false;
+    getSemaphoreFd_ = nullptr;
+    if (!sharedSupported_ || !hasDeviceExtension(VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME) ||
+        !hasDeviceExtension(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME)) {
+        return;
+    }
+    auto properties = reinterpret_cast<PFN_vkGetPhysicalDeviceExternalSemaphoreProperties>(
+        vkGetInstanceProcAddr(instance_, "vkGetPhysicalDeviceExternalSemaphoreProperties"));
+    if (properties == nullptr) {
+        properties = reinterpret_cast<PFN_vkGetPhysicalDeviceExternalSemaphoreProperties>(
+            vkGetInstanceProcAddr(instance_, "vkGetPhysicalDeviceExternalSemaphorePropertiesKHR"));
+    }
+    if (properties == nullptr) {
+        return;
+    }
+    VkPhysicalDeviceExternalSemaphoreInfo info{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO};
+    info.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+    VkExternalSemaphoreProperties result{VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES};
+    properties(gpu_, &info, &result);
+    if ((result.externalSemaphoreFeatures & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) == 0) {
+        LOGI("Vulkan semaphores cannot be exported as sync fds");
+        return;
+    }
+    getSemaphoreFd_ = reinterpret_cast<PFN_vkGetSemaphoreFdKHR>(vkGetDeviceProcAddr(device_, "vkGetSemaphoreFdKHR"));
+    if (getSemaphoreFd_ == nullptr) {
+        return;
+    }
+    VkExportSemaphoreCreateInfo exportInfo{VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO};
+    exportInfo.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+    VkSemaphoreCreateInfo semaphoreInfo{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    semaphoreInfo.pNext = &exportInfo;
+    for (Slot& slot : slots_) {
+        if (vkCreateSemaphore(device_, &semaphoreInfo, nullptr, &slot.exportSemaphore) != VK_SUCCESS) {
+            slot.exportSemaphore = VK_NULL_HANDLE;
+            for (Slot& created : slots_) {
+                if (created.exportSemaphore != VK_NULL_HANDLE) {
+                    vkDestroySemaphore(device_, created.exportSemaphore, nullptr);
+                    created.exportSemaphore = VK_NULL_HANDLE;
+                }
+            }
+            LOGI("Exportable Vulkan semaphore could not be created");
+            return;
+        }
+    }
+    exportSupported_ = true;
+}
+
+void VulkanBridge::waitSlot(uint32_t index) {
+    Slot& slot = slots_[index % kSlots];
+    if (!slot.pending) {
+        return;
+    }
+    vkWaitForFences(device_, 1, &slot.fence, VK_TRUE, UINT64_MAX);
+    vkResetFences(device_, 1, &slot.fence);
+    slot.pending = false;
+}
+
+void VulkanBridge::waitAllSlots() {
+    for (uint32_t i = 0; i < kSlots; ++i) {
+        waitSlot(i);
+    }
+}
+
+void VulkanBridge::closeFrameFd() {
+    if (frameFd_ >= 0) {
+        close(frameFd_);
+        frameFd_ = -1;
+    }
+}
+
+int VulkanBridge::takeFrameFd() {
+    int fd = frameFd_;
+    frameFd_ = -1;
+    return fd;
+}
+
+void VulkanBridge::waitFrame() {
+    if (ready()) {
+        waitSlot(frameSlot_);
+    }
+}
+
 bool VulkanBridge::ensureTarget(unsigned width, unsigned height) {
-    if (target_ != VK_NULL_HANDLE && width == targetWidth_ && height == targetHeight_) {
+    if (slots_[0].image != VK_NULL_HANDLE && width == targetWidth_ && height == targetHeight_) {
         return true;
     }
+    // Frames in flight still copy into the old images.
+    waitAllSlots();
+    closeFrameFd();
     destroyTarget();
-    if (sharedSupported_ && createSharedTarget(width, height)) {
-        LOGI("Vulkan frame shared through a hardware buffer (%ux%u)", width, height);
+    bool shared = sharedSupported_;
+    for (Slot& slot : slots_) {
+        if (!shared) {
+            break;
+        }
+        shared = createSharedTarget(slot, width, height);
+    }
+    if (shared) {
+        local_ = false;
+        LOGI("Vulkan frame shared through %u hardware buffers (%ux%u)", kSlots, width, height);
     } else {
         destroyTarget();
         if (!createLocalTarget(width, height)) {
             destroyTarget();
             return false;
         }
+        local_ = true;
         LOGI("Vulkan frame copied through memory (%ux%u)", width, height);
     }
     targetWidth_ = width;
@@ -510,21 +617,21 @@ bool VulkanBridge::ensureTarget(unsigned width, unsigned height) {
     return true;
 }
 
-bool VulkanBridge::createSharedTarget(unsigned width, unsigned height) {
+bool VulkanBridge::createSharedTarget(Slot& slot, unsigned width, unsigned height) {
     AHardwareBuffer_Desc desc{};
     desc.width = width;
     desc.height = height;
     desc.layers = 1;
     desc.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
     desc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT;
-    if (AHardwareBuffer_allocate(&desc, &hardwareBuffer_) != 0) {
-        hardwareBuffer_ = nullptr;
+    if (AHardwareBuffer_allocate(&desc, &slot.hardwareBuffer) != 0) {
+        slot.hardwareBuffer = nullptr;
         return false;
     }
     VkAndroidHardwareBufferFormatPropertiesANDROID format{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID};
     VkAndroidHardwareBufferPropertiesANDROID properties{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
     properties.pNext = &format;
-    if (getBufferProperties_(device_, hardwareBuffer_, &properties) != VK_SUCCESS || format.format == VK_FORMAT_UNDEFINED ||
+    if (getBufferProperties_(device_, slot.hardwareBuffer, &properties) != VK_SUCCESS || format.format == VK_FORMAT_UNDEFINED ||
         (format.formatFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) == 0) {
         return false;
     }
@@ -542,28 +649,30 @@ bool VulkanBridge::createSharedTarget(unsigned width, unsigned height) {
     info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vkCreateImage(device_, &info, nullptr, &target_) != VK_SUCCESS) {
-        target_ = VK_NULL_HANDLE;
+    if (vkCreateImage(device_, &info, nullptr, &slot.image) != VK_SUCCESS) {
+        slot.image = VK_NULL_HANDLE;
         return false;
     }
     VkImportAndroidHardwareBufferInfoANDROID import{VK_STRUCTURE_TYPE_IMPORT_ANDROID_HARDWARE_BUFFER_INFO_ANDROID};
-    import.buffer = hardwareBuffer_;
+    import.buffer = slot.hardwareBuffer;
     VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
     dedicated.pNext = &import;
-    dedicated.image = target_;
+    dedicated.image = slot.image;
     VkMemoryAllocateInfo allocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     allocation.pNext = &dedicated;
     allocation.allocationSize = properties.allocationSize;
     allocation.memoryTypeIndex = memoryType(properties.memoryTypeBits, 0);
     if (allocation.memoryTypeIndex == UINT32_MAX ||
-        vkAllocateMemory(device_, &allocation, nullptr, &targetMemory_) != VK_SUCCESS) {
-        targetMemory_ = VK_NULL_HANDLE;
+        vkAllocateMemory(device_, &allocation, nullptr, &slot.memory) != VK_SUCCESS) {
+        slot.memory = VK_NULL_HANDLE;
         return false;
     }
-    return vkBindImageMemory(device_, target_, targetMemory_, 0) == VK_SUCCESS;
+    return vkBindImageMemory(device_, slot.image, slot.memory, 0) == VK_SUCCESS;
 }
 
 bool VulkanBridge::createLocalTarget(unsigned width, unsigned height) {
+    // One image is enough: this path waits for every frame before reading it back.
+    Slot& slot = slots_[0];
     VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     info.imageType = VK_IMAGE_TYPE_2D;
     info.format = VK_FORMAT_R8G8B8A8_UNORM;
@@ -575,21 +684,21 @@ bool VulkanBridge::createLocalTarget(unsigned width, unsigned height) {
     info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vkCreateImage(device_, &info, nullptr, &target_) != VK_SUCCESS) {
-        target_ = VK_NULL_HANDLE;
+    if (vkCreateImage(device_, &info, nullptr, &slot.image) != VK_SUCCESS) {
+        slot.image = VK_NULL_HANDLE;
         return false;
     }
     VkMemoryRequirements imageRequirements{};
-    vkGetImageMemoryRequirements(device_, target_, &imageRequirements);
+    vkGetImageMemoryRequirements(device_, slot.image, &imageRequirements);
     VkMemoryAllocateInfo imageAllocation{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     imageAllocation.allocationSize = imageRequirements.size;
     imageAllocation.memoryTypeIndex = memoryType(imageRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     if (imageAllocation.memoryTypeIndex == UINT32_MAX ||
-        vkAllocateMemory(device_, &imageAllocation, nullptr, &targetMemory_) != VK_SUCCESS) {
-        targetMemory_ = VK_NULL_HANDLE;
+        vkAllocateMemory(device_, &imageAllocation, nullptr, &slot.memory) != VK_SUCCESS) {
+        slot.memory = VK_NULL_HANDLE;
         return false;
     }
-    vkBindImageMemory(device_, target_, targetMemory_, 0);
+    vkBindImageMemory(device_, slot.image, slot.memory, 0);
 
     VkDeviceSize size = static_cast<VkDeviceSize>(width) * height * 4;
     VkBufferCreateInfo bufferInfo{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -631,49 +740,81 @@ void VulkanBridge::destroyTarget() {
         if (readbackMemory_ != VK_NULL_HANDLE) {
             vkFreeMemory(device_, readbackMemory_, nullptr);
         }
-        if (target_ != VK_NULL_HANDLE) {
-            vkDestroyImage(device_, target_, nullptr);
-        }
-        if (targetMemory_ != VK_NULL_HANDLE) {
-            vkFreeMemory(device_, targetMemory_, nullptr);
+        for (Slot& slot : slots_) {
+            if (slot.image != VK_NULL_HANDLE) {
+                vkDestroyImage(device_, slot.image, nullptr);
+            }
+            if (slot.memory != VK_NULL_HANDLE) {
+                vkFreeMemory(device_, slot.memory, nullptr);
+            }
         }
     }
     readbackMapped_ = nullptr;
     readback_ = VK_NULL_HANDLE;
     readbackMemory_ = VK_NULL_HANDLE;
-    target_ = VK_NULL_HANDLE;
-    targetMemory_ = VK_NULL_HANDLE;
-    if (hardwareBuffer_ != nullptr) {
-        AHardwareBuffer_release(hardwareBuffer_);
-        hardwareBuffer_ = nullptr;
+    for (Slot& slot : slots_) {
+        slot.image = VK_NULL_HANDLE;
+        slot.memory = VK_NULL_HANDLE;
+        if (slot.hardwareBuffer != nullptr) {
+            AHardwareBuffer_release(slot.hardwareBuffer);
+            slot.hardwareBuffer = nullptr;
+        }
     }
+    local_ = false;
     pixels_.clear();
     targetWidth_ = 0;
     targetHeight_ = 0;
 }
 
 bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
-    if (!ready() || !hasImage_ || width == 0 || height == 0) {
+    closeFrameFd();
+    bool hasImage;
+    {
+        std::lock_guard<std::mutex> lock(frameStateMutex_);
+        hasImage = hasImage_;
+    }
+    if (!ready() || !hasImage || width == 0 || height == 0) {
         static int skipped = 0;
         if (skipped++ < 5) {
-            LOGI("Vulkan frame skipped: ready %d image %d size %ux%u", ready() ? 1 : 0, hasImage_ ? 1 : 0, width, height);
+            LOGI("Vulkan frame skipped: ready %d image %d size %ux%u", ready() ? 1 : 0, hasImage ? 1 : 0, width, height);
         }
         return false;
     }
     if (!ensureTarget(width, height)) {
         return false;
     }
-    const VkImage source = image_.create_info.image;
-    VkImageSubresourceRange range = image_.create_info.subresourceRange;
+    retro_vulkan_image image{};
+    std::vector<VkSemaphore> waitSemaphores;
+    std::vector<VkPipelineStageFlags> waitStages;
+    std::vector<VkCommandBuffer> commands;
+    VkSemaphore coreSignal = VK_NULL_HANDLE;
+    {
+        std::lock_guard<std::mutex> lock(frameStateMutex_);
+        image = image_;
+        waitSemaphores.swap(waitSemaphores_);
+        waitStages.swap(waitStages_);
+        commands.swap(coreCommands_);
+        coreSignal = signalSemaphore_;
+        signalSemaphore_ = VK_NULL_HANDLE;
+    }
+
+    const uint32_t index = current_.load();
+    Slot& slot = slots_[index];
+    waitSlot(index);
+    const VkImage target = local_ ? slots_[0].image : slot.image;
+    const VkCommandBuffer command = slot.command;
+
+    const VkImage source = image.create_info.image;
+    VkImageSubresourceRange range = image.create_info.subresourceRange;
     range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     range.levelCount = 1;
     range.layerCount = 1;
-    const VkImageLayout sourceLayout = image_.image_layout;
+    const VkImageLayout sourceLayout = image.image_layout;
 
-    vkResetCommandBuffer(command_, 0);
+    vkResetCommandBuffer(command, 0);
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(command_, &begin);
+    vkBeginCommandBuffer(command, &begin);
 
     VkImageMemoryBarrier before[2]{};
     before[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -692,9 +833,9 @@ bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
     before[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     before[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     before[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    before[1].image = target_;
+    before[1].image = target;
     before[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    vkCmdPipelineBarrier(command_, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+    vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
                          0, nullptr, 0, nullptr, 2, before);
 
     VkImageBlit blit{};
@@ -702,7 +843,7 @@ bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
     blit.srcOffsets[1] = {static_cast<int32_t>(width), static_cast<int32_t>(height), 1};
     blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     blit.dstOffsets[1] = {static_cast<int32_t>(width), static_cast<int32_t>(height), 1};
-    vkCmdBlitImage(command_, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+    vkCmdBlitImage(command, source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                    1, &blit, VK_FILTER_NEAREST);
 
     VkImageMemoryBarrier after[2]{};
@@ -717,10 +858,10 @@ bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
     after[0].subresourceRange = range;
     after[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     after[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    after[1].image = target_;
+    after[1].image = target;
     after[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     after[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    if (sharedMemory()) {
+    if (!local_) {
         after[1].dstAccessMask = 0;
         after[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
         after[1].srcQueueFamilyIndex = foreignQueue_ ? queueFamily_ : VK_QUEUE_FAMILY_IGNORED;
@@ -731,14 +872,14 @@ bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
         after[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         after[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     }
-    vkCmdPipelineBarrier(command_, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+    vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
                          0, nullptr, 0, nullptr, 2, after);
 
-    if (!sharedMemory()) {
+    if (local_) {
         VkBufferImageCopy copy{};
         copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
         copy.imageExtent = {width, height, 1};
-        vkCmdCopyImageToBuffer(command_, target_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback_, 1, &copy);
+        vkCmdCopyImageToBuffer(command, target, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback_, 1, &copy);
         VkBufferMemoryBarrier host{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
         host.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         host.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
@@ -746,41 +887,69 @@ bool VulkanBridge::copyFrame(unsigned width, unsigned height) {
         host.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         host.buffer = readback_;
         host.size = VK_WHOLE_SIZE;
-        vkCmdPipelineBarrier(command_, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0,
+        vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0,
                              0, nullptr, 1, &host, 0, nullptr);
     }
-    vkEndCommandBuffer(command_);
+    vkEndCommandBuffer(command);
 
-    std::vector<VkCommandBuffer> commands = coreCommands_;
-    commands.push_back(command_);
+    commands.push_back(command);
+    const bool exporting = !local_ && exportSupported_ && slot.exportSemaphore != VK_NULL_HANDLE;
+    VkSemaphore signals[2];
+    uint32_t signalCount = 0;
+    if (coreSignal != VK_NULL_HANDLE) {
+        signals[signalCount++] = coreSignal;
+    }
+    if (exporting) {
+        signals[signalCount++] = slot.exportSemaphore;
+    }
     VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
-    submit.waitSemaphoreCount = static_cast<uint32_t>(waitSemaphores_.size());
-    submit.pWaitSemaphores = waitSemaphores_.data();
-    submit.pWaitDstStageMask = waitStages_.data();
+    submit.waitSemaphoreCount = static_cast<uint32_t>(waitSemaphores.size());
+    submit.pWaitSemaphores = waitSemaphores.data();
+    submit.pWaitDstStageMask = waitStages.data();
     submit.commandBufferCount = static_cast<uint32_t>(commands.size());
     submit.pCommandBuffers = commands.data();
-    if (signalSemaphore_ != VK_NULL_HANDLE) {
-        submit.signalSemaphoreCount = 1;
-        submit.pSignalSemaphores = &signalSemaphore_;
-    }
+    submit.signalSemaphoreCount = signalCount;
+    submit.pSignalSemaphores = signalCount > 0 ? signals : nullptr;
     VkResult result;
     {
         std::lock_guard<std::mutex> lock(queueMutex_);
-        result = vkQueueSubmit(queue_, 1, &submit, fence_);
+        result = vkQueueSubmit(queue_, 1, &submit, slot.fence);
     }
-    waitSemaphores_.clear();
-    waitStages_.clear();
-    coreCommands_.clear();
-    signalSemaphore_ = VK_NULL_HANDLE;
     if (result != VK_SUCCESS) {
         LOGE("vkQueueSubmit failed: %d", result);
         return false;
     }
-    vkWaitForFences(device_, 1, &fence_, VK_TRUE, UINT64_MAX);
-    vkResetFences(device_, 1, &fence_);
-    if (!sharedMemory() && readbackMapped_ != nullptr) {
-        std::memcpy(pixels_.data(), readbackMapped_, pixels_.size());
+    slot.pending = true;
+    frameSlot_ = index;
+
+    if (local_) {
+        waitSlot(index);
+        if (readbackMapped_ != nullptr) {
+            std::memcpy(pixels_.data(), readbackMapped_, pixels_.size());
+        }
+    } else if (exporting) {
+        VkSemaphoreGetFdInfoKHR fdInfo{VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR};
+        fdInfo.semaphore = slot.exportSemaphore;
+        fdInfo.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+        int fd = -1;
+        VkResult exported = getSemaphoreFd_(device_, &fdInfo, &fd);
+        if (exported == VK_SUCCESS) {
+            // -1 is a valid answer: the copy has already finished.
+            frameFd_ = fd;
+        } else {
+            // The semaphore stays signalled, so it is not used again: wait on the CPU from now on.
+            LOGE("vkGetSemaphoreFdKHR failed: %d, waiting for frames on the CPU", exported);
+            exportSupported_ = false;
+            waitSlot(index);
+        }
+    } else {
+        waitSlot(index);
     }
+
+    // The next sync index the core renders into must be free: wait only for the frame that used it.
+    const uint32_t next = (index + 1) % kSlots;
+    waitSlot(next);
+    current_.store(next);
     return true;
 }
 
@@ -790,9 +959,15 @@ void VulkanBridge::destroy() {
             std::lock_guard<std::mutex> lock(queueMutex_);
             vkDeviceWaitIdle(device_);
         }
+        closeFrameFd();
         destroyTarget();
-        if (fence_ != VK_NULL_HANDLE) {
-            vkDestroyFence(device_, fence_, nullptr);
+        for (Slot& slot : slots_) {
+            if (slot.fence != VK_NULL_HANDLE) {
+                vkDestroyFence(device_, slot.fence, nullptr);
+            }
+            if (slot.exportSemaphore != VK_NULL_HANDLE) {
+                vkDestroySemaphore(device_, slot.exportSemaphore, nullptr);
+            }
         }
         if (pool_ != VK_NULL_HANDLE) {
             vkDestroyCommandPool(device_, pool_, nullptr);
@@ -802,6 +977,7 @@ void VulkanBridge::destroy() {
         }
         vkDestroyDevice(device_, nullptr);
     }
+    closeFrameFd();
     if (surface_ != VK_NULL_HANDLE && instance_ != VK_NULL_HANDLE) {
         vkDestroySurfaceKHR(instance_, surface_, nullptr);
     }
@@ -810,9 +986,17 @@ void VulkanBridge::destroy() {
         AImageReader_delete(surfaceReader_);
         surfaceReader_ = nullptr;
     }
-    fence_ = VK_NULL_HANDLE;
+    for (Slot& slot : slots_) {
+        slot.fence = VK_NULL_HANDLE;
+        slot.command = VK_NULL_HANDLE;
+        slot.exportSemaphore = VK_NULL_HANDLE;
+        slot.pending = false;
+    }
+    current_ = 0;
+    frameSlot_ = 0;
+    exportSupported_ = false;
+    getSemaphoreFd_ = nullptr;
     pool_ = VK_NULL_HANDLE;
-    command_ = VK_NULL_HANDLE;
     device_ = VK_NULL_HANDLE;
     queue_ = VK_NULL_HANDLE;
     if (instance_ != VK_NULL_HANDLE) {
@@ -820,11 +1004,14 @@ void VulkanBridge::destroy() {
         instance_ = VK_NULL_HANDLE;
     }
     gpu_ = VK_NULL_HANDLE;
-    hasImage_ = false;
-    waitSemaphores_.clear();
-    waitStages_.clear();
-    coreCommands_.clear();
-    signalSemaphore_ = VK_NULL_HANDLE;
+    {
+        std::lock_guard<std::mutex> lock(frameStateMutex_);
+        hasImage_ = false;
+        waitSemaphores_.clear();
+        waitStages_.clear();
+        coreCommands_.clear();
+        signalSemaphore_ = VK_NULL_HANDLE;
+    }
     interface_ = {};
 }
 
@@ -835,6 +1022,7 @@ void VulkanBridge::setImage(void* handle, const retro_vulkan_image* image, uint3
         LOGI("Vulkan set_image %p view %p layout %d format %d semaphores %u", image, image != nullptr ? reinterpret_cast<void*>(image->image_view) : nullptr,
              image != nullptr ? static_cast<int>(image->image_layout) : -1, image != nullptr ? static_cast<int>(image->create_info.format) : -1, count);
     }
+    std::lock_guard<std::mutex> lock(bridge->frameStateMutex_);
     if (image == nullptr) {
         bridge->hasImage_ = false;
         return;
@@ -847,20 +1035,24 @@ void VulkanBridge::setImage(void* handle, const retro_vulkan_image* image, uint3
     }
 }
 
-uint32_t VulkanBridge::syncIndex(void*) {
-    return 0;
+uint32_t VulkanBridge::syncIndex(void* handle) {
+    return self(handle)->current_.load();
 }
 
 uint32_t VulkanBridge::syncIndexMask(void*) {
-    return 1;
+    return (1u << kSlots) - 1;
 }
 
 void VulkanBridge::setCommandBuffers(void* handle, uint32_t count, const VkCommandBuffer* buffers) {
     VulkanBridge* bridge = self(handle);
+    std::lock_guard<std::mutex> lock(bridge->frameStateMutex_);
     bridge->coreCommands_.assign(buffers, buffers + count);
 }
 
-void VulkanBridge::waitSyncIndex(void*) {}
+void VulkanBridge::waitSyncIndex(void*) {
+    // Nothing to wait for, as in RetroArch: copyFrame waits for a slot's last frame before it hands
+    // that sync index out, so the index the core gets is always free.
+}
 
 void VulkanBridge::lockQueue(void* handle) {
     self(handle)->queueMutex_.lock();
@@ -871,7 +1063,9 @@ void VulkanBridge::unlockQueue(void* handle) {
 }
 
 void VulkanBridge::setSignalSemaphore(void* handle, VkSemaphore semaphore) {
-    self(handle)->signalSemaphore_ = semaphore;
+    VulkanBridge* bridge = self(handle);
+    std::lock_guard<std::mutex> lock(bridge->frameStateMutex_);
+    bridge->signalSemaphore_ = semaphore;
 }
 
 void VulkanBridge::describeDevice() {

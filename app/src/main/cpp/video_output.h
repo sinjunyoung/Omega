@@ -80,6 +80,9 @@ private:
     static retro_proc_address_t procAddress(const char* symbol);
     bool importVulkanFrame();
     void destroyVulkanImage();
+    bool waitOnGpu(int fd);
+    void markVulkanRead(uint32_t slot);
+    void waitVulkanRead(uint32_t slot);
 
     std::mutex windowMutex_;
     ANativeWindow* pendingWindow_ = nullptr;
@@ -133,8 +136,14 @@ private:
     bool offscreenPresent_ = false;
     bool vulkan_ = false;
     VulkanBridge vulkanBridge_;
-    EGLImageKHR vulkanImage_ = EGL_NO_IMAGE_KHR;
-    uint64_t vulkanGeneration_ = 0;
+    // One texture per host image slot; vulkanReads_ marks when OpenGL has finished sampling a slot, so
+    // Vulkan does not copy the next frame into it while OpenGL still reads it.
+    EGLImageKHR vulkanImages_[VulkanBridge::kSlots]{EGL_NO_IMAGE_KHR, EGL_NO_IMAGE_KHR, EGL_NO_IMAGE_KHR};
+    uint64_t vulkanGenerations_[VulkanBridge::kSlots]{};
+    GLuint vulkanTextures_[VulkanBridge::kSlots]{};
+    EGLSyncKHR vulkanReads_[VulkanBridge::kSlots]{EGL_NO_SYNC_KHR, EGL_NO_SYNC_KHR, EGL_NO_SYNC_KHR};
+    int vulkanSlot_ = -1;
+    int nativeFenceSync_ = -1;
     unsigned vulkanTextureWidth_ = 0;
     unsigned vulkanTextureHeight_ = 0;
 

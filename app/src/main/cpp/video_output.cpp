@@ -2,6 +2,7 @@
 
 #include <GLES2/gl2ext.h>
 #include <dlfcn.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <cmath>
@@ -521,10 +522,20 @@ void VideoOutput::applyShader() {
 void VideoOutput::present(const void* data, unsigned width, unsigned height, size_t pitch) {
     frameCount_.fetch_add(1);
     if (data == RETRO_HW_FRAME_BUFFER_VALID && vulkan_) {
-        if (width != 0 && height != 0 && vulkanBridge_.copyFrame(width, height) && makeCurrent() && importVulkanFrame()) {
-            hardwareWidth_ = width;
-            hardwareHeight_ = height;
-            hardwareFrame_ = true;
+        if (width != 0 && height != 0) {
+            waitVulkanRead(vulkanBridge_.writeSlot());
+            if (vulkanBridge_.copyFrame(width, height)) {
+                if (makeCurrent() && importVulkanFrame()) {
+                    hardwareWidth_ = width;
+                    hardwareHeight_ = height;
+                    hardwareFrame_ = true;
+                } else {
+                    int fd = vulkanBridge_.takeFrameFd();
+                    if (fd >= 0) {
+                        close(fd);
+                    }
+                }
+            }
         }
     } else if (data == RETRO_HW_FRAME_BUFFER_VALID) {
         if (hardware_ && width != 0 && height != 0) {
@@ -1127,6 +1138,9 @@ void VideoOutput::render() {
             eglMakeCurrent(display_, back, back, context_);
         }
     }
+    if (vulkan_ && hardware_ && vulkanSlot_ >= 0) {
+        markVulkanRead(static_cast<uint32_t>(vulkanSlot_));
+    }
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
 }
@@ -1143,49 +1157,173 @@ const retro_hw_render_interface_vulkan* VideoOutput::vulkanInterface() const {
     return vulkanBridge_.interface();
 }
 
+namespace {
+
+struct EglSync {
+    PFNEGLCREATESYNCKHRPROC create;
+    PFNEGLDESTROYSYNCKHRPROC destroy;
+    PFNEGLCLIENTWAITSYNCKHRPROC clientWait;
+    PFNEGLWAITSYNCKHRPROC wait;
+};
+
+const EglSync& eglSync() {
+    static const EglSync procs{
+        reinterpret_cast<PFNEGLCREATESYNCKHRPROC>(eglGetProcAddress("eglCreateSyncKHR")),
+        reinterpret_cast<PFNEGLDESTROYSYNCKHRPROC>(eglGetProcAddress("eglDestroySyncKHR")),
+        reinterpret_cast<PFNEGLCLIENTWAITSYNCKHRPROC>(eglGetProcAddress("eglClientWaitSyncKHR")),
+        reinterpret_cast<PFNEGLWAITSYNCKHRPROC>(eglGetProcAddress("eglWaitSyncKHR")),
+    };
+    return procs;
+}
+
+bool hasExtension(const char* extensions, const char* name) {
+    if (extensions == nullptr) {
+        return false;
+    }
+    size_t length = std::strlen(name);
+    for (const char* at = std::strstr(extensions, name); at != nullptr; at = std::strstr(at + length, name)) {
+        bool start = at == extensions || at[-1] == ' ';
+        bool end = at[length] == '\0' || at[length] == ' ';
+        if (start && end) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}
+
+// Makes the OpenGL commands after this wait on the GPU for the Vulkan copy behind fd, instead of the
+// CPU. Takes the fd; false when it could not be used (the caller then waits on the CPU).
+bool VideoOutput::waitOnGpu(int fd) {
+    const EglSync& sync = eglSync();
+    if (nativeFenceSync_ < 0) {
+        const char* extensions = eglQueryString(display_, EGL_EXTENSIONS);
+        nativeFenceSync_ = sync.create != nullptr && sync.destroy != nullptr && sync.wait != nullptr &&
+            hasExtension(extensions, "EGL_ANDROID_native_fence_sync") && hasExtension(extensions, "EGL_KHR_wait_sync") ? 1 : 0;
+        LOGI("Vulkan frames wait on the %s", nativeFenceSync_ == 1 ? "GPU (native fence sync)" : "CPU");
+    }
+    if (nativeFenceSync_ != 1) {
+        close(fd);
+        return false;
+    }
+    const EGLint attributes[] = {EGL_SYNC_NATIVE_FENCE_FD_ANDROID, fd, EGL_NONE};
+    EGLSyncKHR fence = sync.create(display_, EGL_SYNC_NATIVE_FENCE_ANDROID, attributes);
+    if (fence == EGL_NO_SYNC_KHR) {
+        // EGL takes the fd only when the sync is created.
+        close(fd);
+        static int logged = 0;
+        if (logged++ < 3) {
+            LOGE("eglCreateSyncKHR (native fence) failed: 0x%x", eglGetError());
+        }
+        return false;
+    }
+    bool waited = sync.wait(display_, fence, 0) == EGL_TRUE;
+    sync.destroy(display_, fence);
+    return waited;
+}
+
+void VideoOutput::markVulkanRead(uint32_t slot) {
+    const EglSync& sync = eglSync();
+    slot %= VulkanBridge::kSlots;
+    if (sync.create == nullptr || sync.destroy == nullptr) {
+        glFinish();
+        return;
+    }
+    if (vulkanReads_[slot] != EGL_NO_SYNC_KHR) {
+        sync.destroy(display_, vulkanReads_[slot]);
+    }
+    vulkanReads_[slot] = sync.create(display_, EGL_SYNC_FENCE_KHR, nullptr);
+    if (vulkanReads_[slot] == EGL_NO_SYNC_KHR) {
+        glFinish();
+    }
+}
+
+void VideoOutput::waitVulkanRead(uint32_t slot) {
+    slot %= VulkanBridge::kSlots;
+    if (vulkanReads_[slot] == EGL_NO_SYNC_KHR || display_ == EGL_NO_DISPLAY) {
+        return;
+    }
+    const EglSync& sync = eglSync();
+    // Drawn two frames ago, so this is normally already done.
+    if (sync.clientWait != nullptr) {
+        sync.clientWait(display_, vulkanReads_[slot], EGL_SYNC_FLUSH_COMMANDS_BIT_KHR, 1000000000ull);
+    }
+    sync.destroy(display_, vulkanReads_[slot]);
+    vulkanReads_[slot] = EGL_NO_SYNC_KHR;
+}
+
 bool VideoOutput::importVulkanFrame() {
     unsigned width = vulkanBridge_.width();
     unsigned height = vulkanBridge_.height();
+    int fd = vulkanBridge_.takeFrameFd();
     if (width == 0 || height == 0) {
+        if (fd >= 0) {
+            close(fd);
+        }
         return false;
     }
-    if (framebufferTexture_ == 0) {
-        glGenTextures(1, &framebufferTexture_);
+    const bool shared = vulkanBridge_.sharedMemory();
+    const uint32_t slot = shared ? vulkanBridge_.frameSlot() % VulkanBridge::kSlots : 0;
+    GLuint& texture = vulkanTextures_[slot];
+    if (texture == 0) {
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
-    glBindTexture(GL_TEXTURE_2D, framebufferTexture_);
-    if (vulkanBridge_.sharedMemory()) {
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (shared) {
         static auto clientBuffer = reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
         static auto createImage = reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
+        static auto destroyImage = reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(eglGetProcAddress("eglDestroyImageKHR"));
         static auto targetTexture = reinterpret_cast<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>(eglGetProcAddress("glEGLImageTargetTexture2DOES"));
         if (clientBuffer == nullptr || createImage == nullptr || targetTexture == nullptr) {
             LOGE("EGL image functions are missing");
+            if (fd >= 0) {
+                close(fd);
+            }
             return false;
         }
-        if (vulkanImage_ == EGL_NO_IMAGE_KHR || vulkanGeneration_ != vulkanBridge_.generation()) {
-            destroyVulkanImage();
-            EGLClientBuffer buffer = clientBuffer(vulkanBridge_.hardwareBuffer());
+        if (vulkanImages_[slot] == EGL_NO_IMAGE_KHR || vulkanGenerations_[slot] != vulkanBridge_.generation()) {
+            if (vulkanImages_[slot] != EGL_NO_IMAGE_KHR && destroyImage != nullptr) {
+                destroyImage(display_, vulkanImages_[slot]);
+            }
+            EGLClientBuffer buffer = clientBuffer(vulkanBridge_.hardwareBuffer(slot));
             const EGLint attributes[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
-            vulkanImage_ = createImage(display_, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, buffer, attributes);
-            if (vulkanImage_ == EGL_NO_IMAGE_KHR) {
+            vulkanImages_[slot] = createImage(display_, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, buffer, attributes);
+            if (vulkanImages_[slot] == EGL_NO_IMAGE_KHR) {
                 LOGE("eglCreateImageKHR failed: 0x%x", eglGetError());
+                if (fd >= 0) {
+                    close(fd);
+                }
                 return false;
             }
-            vulkanGeneration_ = vulkanBridge_.generation();
+            vulkanGenerations_[slot] = vulkanBridge_.generation();
         }
-        targetTexture(GL_TEXTURE_2D, static_cast<GLeglImageOES>(vulkanImage_));
+        if (fd >= 0 && !waitOnGpu(fd)) {
+            vulkanBridge_.waitFrame();
+        }
+        targetTexture(GL_TEXTURE_2D, static_cast<GLeglImageOES>(vulkanImages_[slot]));
+        vulkanSlot_ = static_cast<int>(slot);
     } else {
+        if (fd >= 0) {
+            close(fd);
+        }
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-        if (vulkanTextureWidth_ != width || vulkanTextureHeight_ != height) {
+        if (vulkanTextureWidth_ != width || vulkanTextureHeight_ != height || vulkanGenerations_[0] != vulkanBridge_.generation()) {
+            // Also when the texture was backed by a hardware buffer before the bridge fell back to this path.
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, vulkanBridge_.pixels().data());
             vulkanTextureWidth_ = width;
             vulkanTextureHeight_ = height;
+            vulkanGenerations_[0] = vulkanBridge_.generation();
         } else {
             glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE, vulkanBridge_.pixels().data());
         }
+        vulkanSlot_ = -1;
     }
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    framebufferTexture_ = texture;
     if (framebuffer_ == 0) {
         glGenFramebuffers(1, &framebuffer_);
     }
@@ -1198,14 +1336,35 @@ bool VideoOutput::importVulkanFrame() {
 }
 
 void VideoOutput::destroyVulkanImage() {
-    if (vulkanImage_ != EGL_NO_IMAGE_KHR && display_ != EGL_NO_DISPLAY) {
+    if (display_ != EGL_NO_DISPLAY) {
         static auto destroyImage = reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(eglGetProcAddress("eglDestroyImageKHR"));
-        if (destroyImage != nullptr) {
-            destroyImage(display_, vulkanImage_);
+        const EglSync& sync = eglSync();
+        for (uint32_t i = 0; i < VulkanBridge::kSlots; ++i) {
+            if (vulkanImages_[i] != EGL_NO_IMAGE_KHR && destroyImage != nullptr) {
+                destroyImage(display_, vulkanImages_[i]);
+            }
+            if (vulkanReads_[i] != EGL_NO_SYNC_KHR && sync.destroy != nullptr) {
+                sync.destroy(display_, vulkanReads_[i]);
+            }
         }
     }
-    vulkanImage_ = EGL_NO_IMAGE_KHR;
-    vulkanGeneration_ = 0;
+    bool current = context_ != EGL_NO_CONTEXT && eglGetCurrentContext() == context_;
+    for (uint32_t i = 0; i < VulkanBridge::kSlots; ++i) {
+        if (vulkanTextures_[i] != 0) {
+            if (framebufferTexture_ == vulkanTextures_[i]) {
+                // destroyFramebuffer deletes framebufferTexture_: it is one of these.
+                framebufferTexture_ = 0;
+            }
+            if (current) {
+                glDeleteTextures(1, &vulkanTextures_[i]);
+            }
+        }
+        vulkanTextures_[i] = 0;
+        vulkanImages_[i] = EGL_NO_IMAGE_KHR;
+        vulkanGenerations_[i] = 0;
+        vulkanReads_[i] = EGL_NO_SYNC_KHR;
+    }
+    vulkanSlot_ = -1;
     vulkanTextureWidth_ = 0;
     vulkanTextureHeight_ = 0;
 }
