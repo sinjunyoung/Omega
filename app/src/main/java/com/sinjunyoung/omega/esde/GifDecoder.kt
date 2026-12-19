@@ -41,6 +41,9 @@ class GifFile private constructor(
     fun compositor(): GifCompositor = GifCompositor(this, data)
 
     companion object {
+        /** 4096 x 4096: far above any theme's GIF, and 64 MiB of canvas. */
+        private const val MAX_PIXELS = 4096L * 4096L
+
         fun parse(file: File): GifFile? = try {
             parse(file.readBytes())
         } catch (e: java.io.IOException) {
@@ -125,7 +128,11 @@ class GifFile private constructor(
                     else -> break // 0x3B trailer, or garbage after the last frame.
                 }
             }
-            if (frames.isEmpty() || width == 0 || height == 0) {
+            // The canvas and each frame's indices are arrays of the whole size: a broken header (up to 65535 squared)
+            // would ask for gigabytes, or overflow an Int.
+            if (frames.isEmpty() || width == 0 || height == 0 || width.toLong() * height > MAX_PIXELS ||
+                frames.any { it.width.toLong() * it.height > MAX_PIXELS }
+            ) {
                 return null
             }
             return GifFile(data, width, height, frames)

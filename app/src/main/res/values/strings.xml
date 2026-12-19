@@ -578,6 +578,8 @@
         <item quantity="other">%d days ago</item>
     </plurals>
     <string name="esde_theme_missing">Theme not found. Pick another theme from the menu.</string>
+    <string name="esde_theme_failed">The theme couldn\'t be loaded. Pick another theme from the menu.</string>
+    <string name="esde_gamelist_failed">This system\'s theme view couldn\'t be loaded.</string>
     <string name="esde_no_games">No games yet. Add a folder with the light or dark theme first.</string>
     <string name="esde_menu_title">Theme</string>
     <string name="esde_menu_add">Add</string>

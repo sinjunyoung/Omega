@@ -104,6 +104,10 @@ class EsdeThemeCache(
         } catch (e: ThemeException) {
             Log.w(TAG, "Theme for ${system.themeFolder} failed: ${e.message}")
             ThemeData.Empty
+        } catch (e: Exception) {
+            // Anything else the theme's files cause (an unreadable file, a value out of range) is this system's only.
+            Log.w(TAG, "Theme for ${system.themeFolder} failed", e)
+            ThemeData.Empty
         }
     }
 

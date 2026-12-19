@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.ui.esde
 
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -58,6 +59,7 @@ import com.sinjunyoung.omega.ui.home.gameMenuLabels
 import com.sinjunyoung.omega.ui.home.rememberGameMenuHost
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import com.sinjunyoung.omega.ui.updates.UpdatesScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -99,6 +101,9 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
     val favoritesFormat = stringResource(R.string.esde_favorite_count)
     val biosRequired = stringResource(R.string.game_bios_required)
     val menuLabels = gameMenuLabels()
+    val gamelistFailed = stringResource(R.string.esde_gamelist_failed)
+    // The system view couldn't be built from the theme: a message in its place rather than the app closing at every start.
+    var themeFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         EsdeStartup.mark("ES-DE home shown")
@@ -107,9 +112,11 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
 
     val revision = ThemeSettings.esdeRevision
     val lookup by produceState<ThemeLookup>(ThemeLookup.Loading, themeId, revision) {
-        value = withContext(Dispatchers.IO) {
-            EsdeStartup.timed("theme lookup") { ThemeCatalog.find(paths.themes, themeId)?.let { ThemeLookup.Found(it) } ?: ThemeLookup.Missing }
-        }
+        value = themeLoad("theme lookup") {
+            withContext(Dispatchers.IO) {
+                EsdeStartup.timed("theme lookup") { ThemeCatalog.find(paths.themes, themeId)?.let { ThemeLookup.Found(it) } ?: ThemeLookup.Missing }
+            }
+        } ?: ThemeLookup.Missing
         EsdeStartup.mark("theme found")
     }
     val builtins by produceState<java.io.File?>(null) { value = withContext(Dispatchers.IO) { EsdeBuiltins.directory(context) } }
@@ -143,10 +150,12 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             if (systems.isEmpty()) {
                 return@LaunchedEffect
             }
-            withContext(Dispatchers.IO) {
-                // ViewController::preload: the first system theme with an `all` view gives the sounds for every view.
-                val soundTheme = systems.firstNotNullOfOrNull { system -> current.data(system).takeIf { it.hasView("all") } }
-                NavigationSounds.load(context, NavigationSounds.themePaths(soundTheme), NavigationSounds.VOLUME)
+            themeLoad("navigation sounds") {
+                withContext(Dispatchers.IO) {
+                    // ViewController::preload: the first system theme with an `all` view gives the sounds for every view.
+                    val soundTheme = systems.firstNotNullOfOrNull { system -> current.data(system).takeIf { it.hasView("all") } }
+                    NavigationSounds.load(context, NavigationSounds.themePaths(soundTheme), NavigationSounds.VOLUME)
+                }
             }
         }
         val systemView by produceState<SystemViewData?>(null, cache, systems) {
@@ -160,17 +169,21 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                 return@produceState
             }
             SystemViewLoader.reuse(value, current, systems)?.let { return@produceState }
-            value = withContext(Dispatchers.IO) {
-                EsdeStartup.mark("system view load started")
-                SystemViewLoader.load(
-                    current, systems, screen, assets, GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }),
-                    firstPage = systemCursor.coerceIn(0, systems.size - 1),
-                )
+            themeFailed = false
+            value = themeLoad("system view") {
+                withContext(Dispatchers.IO) {
+                    EsdeStartup.mark("system view load started")
+                    SystemViewLoader.load(
+                        current, systems, screen, assets, GameCountText({ gamesFormat.format(it) }, { favoritesFormat.format(it) }),
+                        firstPage = systemCursor.coerceIn(0, systems.size - 1),
+                    )
+                }
             }
+            themeFailed = value == null
         }
         LaunchedEffect(systemView) {
             val data = systemView ?: return@LaunchedEffect
-            withContext(Dispatchers.IO) { SystemViewLoader.decodeRest(data, systemCursor, assets) }
+            themeLoad("system view images") { withContext(Dispatchers.IO) { SystemViewLoader.decodeRest(data, systemCursor, assets) } }
         }
         val gamelistSystem = openSystem?.let { id -> systems.firstOrNull { it.id == id } }
         LaunchedEffect(openSystem, gamelistSystem == null, controller.loaded) {
@@ -182,7 +195,14 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
             val current = cache ?: return@produceState
             val system = gamelistSystem ?: return@produceState
             val directory = builtins ?: return@produceState
-            value = withContext(Dispatchers.IO) { GamelistViewLoader.load(system, current.data(system), screen, assets, directory) }
+            value = themeLoad("gamelist of ${system.id}") {
+                withContext(Dispatchers.IO) { GamelistViewLoader.load(system, current.data(system), screen, assets, directory) }
+            }
+            if (value == null) {
+                // Back to the system view, which the stage would otherwise wait in place of for good.
+                Toast.makeText(context, gamelistFailed, Toast.LENGTH_LONG).show()
+                openSystem = null
+            }
         }
 
         val shownGamelist = gamelist?.takeIf { it.system.id == openSystem }
@@ -202,6 +222,7 @@ fun EsdeHome(onPlay: (RomEntry) -> Unit) {
                 lookup == ThemeLookup.Loading -> Busy()
                 lookup == ThemeLookup.Missing -> EsdeMessage(stringResource(R.string.esde_theme_missing)) { menu = true }
                 controller.loaded && systems.isEmpty() -> EsdeMessage(stringResource(R.string.esde_no_games)) { menu = true }
+                themeFailed -> EsdeMessage(stringResource(R.string.esde_theme_failed)) { menu = true }
                 else -> EsdeStage(
                     target = stageTarget,
                     screen = screen,
@@ -391,6 +412,19 @@ private fun EsdeGameMenu(
     }
     val fileName = listOfNotNull(entry.file.name, entry.archiveEntry?.substringAfterLast('/')).joinToString(" › ")
     ActionMenuDialog(title, actions, fileName = fileName, onDismiss = onDismiss)
+}
+
+/**
+ * [block], or null when it fails: a theme's files can fail to load in ways no check foresees (a file that can't be read,
+ * an image too large to decode), and an exception here would close the app at every start, the theme being kept.
+ */
+private suspend fun <T> themeLoad(what: String, block: suspend () -> T): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    Log.e("OmegaTheme", "ES-DE $what failed", e)
+    null
 }
 
 @Composable

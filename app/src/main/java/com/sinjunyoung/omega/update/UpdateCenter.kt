@@ -200,7 +200,9 @@ object UpdateCenter {
         val app = context.applicationContext
         scope.launch {
             mutex.withLock {
-                val restored = withContext(Dispatchers.IO) { CoreDownloader(AppPaths(app)).rollback(status.source, status.remote) }
+                val restored = runCatching { withContext(Dispatchers.IO) { CoreDownloader(AppPaths(app)).rollback(status.source, status.remote) } }
+                    .onFailure { Log.w(TAG, "Core rollback failed for ${status.name}: ${it.message}") }
+                    .getOrDefault(false)
                 if (!restored) {
                     failure = UpdateTask.Core
                 }

@@ -187,11 +187,12 @@ internal abstract class AnimationFrames {
         cache.get(index)?.let { return it }
         ready?.let { (readyIndex, image) -> if (readyIndex == index) return image }
         if (busy.compareAndSet(false, true)) {
+            val from = generation
             workers.execute {
                 try {
                     val image = make(index)?.asImageBitmap()
                     if (image != null) {
-                        keep(index, image)
+                        keep(index, image, from)
                         ready = index to image
                     }
                 } catch (e: Throwable) {
@@ -209,9 +210,16 @@ internal abstract class AnimationFrames {
      * (LottieAnimComponent's frame cache, LottieMaxFileCache 150 MiB; the total is lower than ES-DE's 1 GiB for phones).
      * GIFAnimComponent decodes every frame again instead; kept here too, as decoding a GIF frame in Kotlin costs more.
      */
+    /**
+     * Bumped by [release]: a frame a worker started before it isn't kept after it, or its bytes would stay counted in
+     * [totalCached] for good (the view can come back and keep frames again).
+     */
+    @Volatile
+    private var generation = 0
+
     @Synchronized
-    private fun keep(index: Int, image: ImageBitmap) {
-        if (cache.get(index) != null || cached + frameBytes > FILE_CACHE) {
+    private fun keep(index: Int, image: ImageBitmap, from: Int = generation) {
+        if (from != generation || cache.get(index) != null || cached + frameBytes > FILE_CACHE) {
             return
         }
         if (totalCached.addAndGet(frameBytes) > TOTAL_CACHE) {
@@ -224,6 +232,7 @@ internal abstract class AnimationFrames {
 
     @Synchronized
     open fun release() {
+        generation++
         for (i in 0 until totalFrames) {
             cache.set(i, null)
         }

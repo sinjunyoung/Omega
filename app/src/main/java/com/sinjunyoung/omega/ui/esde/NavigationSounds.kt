@@ -11,6 +11,7 @@ import com.sinjunyoung.omega.esde.WavInfo
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.ConcurrentHashMap
 
 /** ES-DE's navigation sounds, in the order of NavigationSoundsID; the name is the theme's `<sound name>` and the fallback file. */
 enum class NavSound(val file: String) {
@@ -38,33 +39,32 @@ object NavigationSounds {
      */
     const val VOLUME = 400
 
-    private var pool: SoundPool? = null
-    private var sources: List<String>? = null
-    private val samples = IntArray(NavSound.entries.size)
-    private val ready = BooleanArray(NavSound.entries.size)
-    private val lengths = LongArray(NavSound.entries.size)
-    private val streams = IntArray(NavSound.entries.size)
-    private val started = LongArray(NavSound.entries.size)
-
-    /** The theme file for each sound, or null for ES-DE's own; null [theme] means the theme has no `all` view anywhere. */
-    fun themePaths(theme: ThemeData?): List<String?> = NavSound.entries.map { sound ->
-        theme?.element("all", "sound_${sound.file}", "sound")?.path("path")?.takeIf { !it.startsWith(":") && File(it).isFile }
+    /** One loaded set: its pool and, per sound, the sample, its length and the last stream played; [loaded] by sample id. */
+    private class SoundSet(val pool: SoundPool, val keys: List<String>) {
+        val samples = IntArray(NavSound.entries.size)
+        val loaded = ConcurrentHashMap<Int, Boolean>()
+        val lengths = LongArray(NavSound.entries.size)
+        val streams = IntArray(NavSound.entries.size)
+        val started = LongArray(NavSound.entries.size)
     }
+
+    /** The set [play] uses; swapped whole by [load], so playing never waits for files being read. */
+    @Volatile
+    private var current: SoundSet? = null
+
+    /** Keeps two loads from making the same set at once; [play] doesn't take it. */
+    private val loading = Any()
 
     /**
      * Loads the set unless it's the one already loaded; reads files, so call it off the main thread. [volume] above 100
      * plays louder copies of the files (see [WavGain]).
      */
-    @Synchronized
-    fun load(context: Context, paths: List<String?>, volume: Int = 100) {
+    fun load(context: Context, paths: List<String?>, volume: Int = 100) = synchronized(loading) {
         val app = context.applicationContext
         val keys = NavSound.entries.mapIndexed { index, sound -> (paths.getOrNull(index) ?: ":${sound.file}") + "@$volume" }
-        if (keys == sources) {
-            return
+        if (keys == current?.keys) {
+            return@synchronized
         }
-        pool?.release()
-        ready.fill(false)
-        streams.fill(0)
         val created = SoundPool.Builder()
             .setMaxStreams(4)
             .setAudioAttributes(
@@ -74,22 +74,14 @@ object NavigationSounds {
                     .build(),
             )
             .build()
-        created.setOnLoadCompleteListener { soundPool, sampleId, status ->
-            synchronized(this) {
-                if (soundPool !== pool) {
-                    return@synchronized
-                }
-                val index = samples.indexOf(sampleId)
-                if (index >= 0) {
-                    ready[index] = status == 0
-                    if (status != 0) {
-                        Log.w(TAG, "Navigation sound ${keys[index]} failed to load")
-                    }
-                }
+        val set = SoundSet(created, keys)
+        // The callback comes on the main thread, maybe while the rest are still loading here: it takes no lock.
+        created.setOnLoadCompleteListener { _, sampleId, status ->
+            set.loaded[sampleId] = status == 0
+            if (status != 0) {
+                Log.w(TAG, "Navigation sound sample $sampleId of ${keys.joinToString()} failed to load")
             }
         }
-        pool = created
-        sources = keys
         NavSound.entries.forEachIndexed { index, sound ->
             val path = paths.getOrNull(index)
             val gain = volume / 100f
@@ -98,9 +90,12 @@ object NavigationSounds {
             } else {
                 null
             } ?: path?.let { loadFile(created, it) } ?: loadBundled(app, created, sound)
-            samples[index] = loaded?.first ?: 0
-            lengths[index] = loaded?.second ?: 0L
+            set.samples[index] = loaded?.first ?: 0
+            set.lengths[index] = loaded?.second ?: 0L
         }
+        val previous = current
+        current = set
+        previous?.let { synchronized(it) { it.pool.release() } }
     }
 
     /** Sound::play; [skipIfPlaying] is the textlist's held-key case, where a sound still playing isn't started over. */
@@ -108,23 +103,26 @@ object NavigationSounds {
         if (!ThemeSettings.navigationSounds) {
             return
         }
-        synchronized(this) {
-            val soundPool = pool ?: return
+        val set = current ?: return
+        synchronized(set) {
+            if (set !== current) {
+                return
+            }
             val index = sound.ordinal
-            if (!ready[index]) {
+            if (set.loaded[set.samples[index]] != true) {
                 return
             }
             val now = SystemClock.uptimeMillis()
-            if (streams[index] != 0) {
-                if (now - started[index] < lengths[index]) {
+            if (set.streams[index] != 0) {
+                if (now - set.started[index] < set.lengths[index]) {
                     if (skipIfPlaying) {
                         return
                     }
-                    soundPool.stop(streams[index])
+                    set.pool.stop(set.streams[index])
                 }
             }
-            streams[index] = soundPool.play(samples[index], 1f, 1f, 1, 0, 1f)
-            started[index] = now
+            set.streams[index] = set.pool.play(set.samples[index], 1f, 1f, 1, 0, 1f)
+            set.started[index] = now
         }
     }
 

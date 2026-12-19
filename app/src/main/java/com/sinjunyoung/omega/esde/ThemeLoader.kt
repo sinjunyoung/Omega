@@ -120,6 +120,11 @@ class ThemeLoader(
                 }
                 continue
             }
+            // A file that includes itself, directly or through others, would recurse until the stack runs out.
+            val normalized = path.normalize()
+            if (paths.any { it.normalize() == normalized } || paths.size >= MAX_INCLUDE_DEPTH) {
+                throw error("-> \"$relPath\" is included in a loop")
+            }
             paths += path
             val theme = parse(path)
             if (theme.nodeName != "theme") {
@@ -356,6 +361,8 @@ class ThemeLoader(
     }
 
     companion object {
+        private const val MAX_INCLUDE_DEPTH = 64
+
         fun atof(text: String): Float {
             val trimmed = text.trimStart()
             val match = Regex("^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?").find(trimmed) ?: return 0f
@@ -373,7 +380,8 @@ class ThemeLoader(
 
         private fun leadingHex(text: String): Long {
             val digits = text.takeWhile { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
-            return if (digits.isEmpty()) 0L else digits.toLong(16) and 0xFFFFFFFFL
+            // strtoul gives ULONG_MAX when the number doesn't fit (the low 32 bits all set)
+            return if (digits.isEmpty()) 0L else (digits.toULongOrNull(16)?.toLong() ?: -1L) and 0xFFFFFFFFL
         }
     }
 }

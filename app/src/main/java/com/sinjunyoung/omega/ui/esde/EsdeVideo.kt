@@ -177,6 +177,16 @@ class EsdeVideoPlayer(
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 ready.complete(Unit)
+                // A file that can't be played (a broken download) shows the static image again, as before it started,
+                // in place of an empty frame.
+                Log.w(TAG, "Video $path failed: ${error.errorCodeName} ${error.message}")
+                if (player === exo) {
+                    started = false
+                    fadeJob?.cancel()
+                    player = null
+                    view?.let(exo::clearVideoTextureView)
+                    VideoCodecGate.release(exo)
+                }
             }
         })
         Log.i(TAG, "playing video $path")

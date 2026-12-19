@@ -142,7 +142,11 @@ fun ThemeDownloaderScreen(themesRoot: File, onClose: () -> Unit) {
     }
 
     val themes = (phase as? ListPhase.Ready)?.themes.orEmpty()
-    val states = remember(themes, inventory) { themes.map { downloader.state(it) } }
+    // Each theme's folder is looked at (and its install file read) on /Omega: off the main thread, the last states shown
+    // meanwhile.
+    val states by produceState(emptyList<ThemeState>(), themes, inventory) {
+        value = withContext(Dispatchers.IO) { themes.map { downloader.state(it) } }
+    }
     LaunchedEffect(themes.isNotEmpty()) {
         if (themes.isNotEmpty()) {
             runCatching { firstFocus.requestFocus() }
@@ -181,6 +185,10 @@ fun ThemeDownloaderScreen(themesRoot: File, onClose: () -> Unit) {
 
     fun select(index: Int) {
         val entry = themes.getOrNull(index) ?: return
+        // Not yet known whether the folder was put there by hand, which asks first.
+        if (states.size != themes.size) {
+            return
+        }
         when (val state = states.getOrNull(index)) {
             is ThemeState.Manual -> confirm = PendingConfirm.Manual(entry, state.folder)
             else -> download(entry)
