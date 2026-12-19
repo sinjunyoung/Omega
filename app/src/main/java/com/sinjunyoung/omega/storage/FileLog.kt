@@ -24,6 +24,7 @@ object FileLog {
     private const val HARD_LIMIT = 16L * 1024 * 1024
     private const val PREFS = "omega_log"
     private const val KEY_LAST_EXIT = "last_exit_timestamp"
+    private const val MAX_EXITS = 5
 
     private var process: java.lang.Process? = null
     private var directory: File? = null
@@ -57,33 +58,56 @@ object FileLog {
         } catch (e: Exception) {
             Log.w(TAG, "cannot start logcat", e)
         }
-        logLastExit(context)
+        logLastExit(context, if (directory == target) file else null)
     }
 
-    // Kills by the system (low memory, SIGKILL) leave nothing in this app's own log, because the
-    // logcat reader runs under the app's uid. Android keeps why the previous process ended, so the
-    // next start writes that into the new log, once per exit.
-    private fun logLastExit(context: Context) {
+    // Kills by the system (low memory, SIGKILL) and native crashes leave nothing in this app's own log: the logcat
+    // reader dies with the process. Android keeps why each process ended, so the next start writes every exit since
+    // the last one it wrote (newest first in the list, written oldest first), with the process it was. A native crash
+    // also leaves its tombstone, saved next to the log as <log name>.tombstone<n>.pb (protobuf, decoded off the device).
+    private fun logLastExit(context: Context, logFile: File?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return
         }
         try {
             val manager = context.getSystemService(ActivityManager::class.java) ?: return
-            val exit = manager.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() ?: return
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            if (prefs.getLong(KEY_LAST_EXIT, 0L) == exit.timestamp) {
+            val last = prefs.getLong(KEY_LAST_EXIT, 0L)
+            val exits = manager.getHistoricalProcessExitReasons(context.packageName, 0, MAX_EXITS)
+                .filter { it.timestamp > last }
+                .sortedBy { it.timestamp }
+            if (exits.isEmpty()) {
                 return
             }
-            prefs.edit().putLong(KEY_LAST_EXIT, exit.timestamp).apply()
-            val time = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(exit.timestamp))
-            Log.w(
-                TAG,
-                "previous exit at $time: reason=${exitReason(exit.reason)} status=${exit.status} " +
-                    "importance=${exit.importance} pss=${exit.pss}KB rss=${exit.rss}KB " +
-                    "description=${exit.description}",
-            )
+            prefs.edit().putLong(KEY_LAST_EXIT, exits.last().timestamp).apply()
+            val format = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
+            exits.forEachIndexed { index, exit ->
+                Log.w(
+                    TAG,
+                    "previous exit at ${format.format(Date(exit.timestamp))}: reason=${exitReason(exit.reason)} " +
+                        "status=${exit.status} process=${exit.processName} pid=${exit.pid} " +
+                        "importance=${exit.importance} pss=${exit.pss}KB rss=${exit.rss}KB " +
+                        "description=${exit.description}",
+                )
+                if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && logFile != null) {
+                    saveTrace(exit, File(logFile.parentFile, logFile.name.removeSuffix(SUFFIX) + ".tombstone$index.pb"))
+                }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "cannot read previous exit", e)
+        }
+    }
+
+    private fun saveTrace(exit: ApplicationExitInfo, target: File) {
+        try {
+            val input = exit.traceInputStream ?: run {
+                Log.w(TAG, "no tombstone for pid ${exit.pid}")
+                return
+            }
+            input.use { source -> target.outputStream().use { source.copyTo(it) } }
+            Log.w(TAG, "tombstone of pid ${exit.pid} saved to ${target.path} (${target.length()} bytes)")
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot save tombstone: ${e.message}")
         }
     }
 
@@ -181,6 +205,11 @@ object FileLog {
         target.listFiles { file -> file.isFile && file.name.endsWith(SUFFIX) }
             ?.sortedByDescending { it.name }
             ?.drop(KEEP - 1)
+            ?.forEach { it.delete() }
+        // A tombstone goes with its log
+        val logs = target.list()?.filter { it.endsWith(SUFFIX) }?.map { it.removeSuffix(SUFFIX) }?.toSet().orEmpty()
+        target.listFiles { file -> file.isFile && file.name.endsWith(".pb") }
+            ?.filter { it.name.substringBefore(".tombstone") !in logs }
             ?.forEach { it.delete() }
     }
 }
