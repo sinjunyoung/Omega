@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
         Log.i(APP_TAG, "onCreate restored=${savedInstanceState != null} autoplay=$autoplay")
         val addSource = if (savedInstanceState == null && BuildConfig.DEBUG) intent.getStringExtra(EXTRA_ADD_SOURCE) else null
         val debugShader = if (BuildConfig.DEBUG) intent.getStringExtra(EXTRA_SHADER) else null
+        // Smoke test: the autoplay game started, run a moment and closed this many times in one process
+        val cycles = if (autoplay != null && BuildConfig.DEBUG) intent.getIntExtra(EXTRA_CYCLES, 0) else 0
         if (savedInstanceState == null && BuildConfig.DEBUG && intent.hasExtra(EXTRA_DUAL_SCREEN)) {
             VideoSettingsStore(this).set(SettingScope.Platform(GameSystem.NDS), VideoSetting.DualScreen, intent.getBooleanExtra(EXTRA_DUAL_SCREEN, false))
         }
@@ -58,7 +60,7 @@ class MainActivity : ComponentActivity() {
         ThemeSettings.load(this)
         setContent {
             OmegaTheme {
-                OmegaApp(autoplayRomName = autoplay, launchPath = launchPath, addSource = addSource, debugShader = debugShader, onAutoplayDone = { autoplayDone = true })
+                OmegaApp(autoplayRomName = autoplay, launchPath = launchPath, addSource = addSource, debugShader = debugShader, cycles = cycles, onAutoplayDone = { autoplayDone = true })
             }
         }
     }
@@ -123,6 +125,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SHADER = "omega.shader"
         const val EXTRA_GPU_TEST = "omega.gpuTest"
         const val EXTRA_DUAL_SCREEN = "omega.dualScreen"
+        const val EXTRA_CYCLES = "omega.cycles"
         private const val GPU_TAG = "OmegaGpu"
         private const val INPUT_TAG = "OmegaInput"
         private const val APP_TAG = "OmegaGame"

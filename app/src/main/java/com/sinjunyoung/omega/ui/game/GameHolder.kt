@@ -278,8 +278,7 @@ class GameHolder : GamepadInput.Sink {
         val target = core ?: return false
         val running = session ?: return false
         val stateStore = store ?: return false
-        val file = slot.stateFile.takeIf { it.isFile } ?: return false
-        val state = withContext(Dispatchers.IO) { runCatching { target.readState(file) }.getOrNull() } ?: return false
+        val state = withContext(Dispatchers.IO) { runCatching { slot.stateFile.takeIf { it.isFile }?.let(target::readState) }.getOrNull() } ?: return false
         return state.use { running.callSafely("load state") { target.loadState(it) } == true }
     }
 

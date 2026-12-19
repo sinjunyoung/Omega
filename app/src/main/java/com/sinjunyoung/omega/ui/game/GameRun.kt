@@ -124,7 +124,8 @@ internal class GameRun(
         mutableCore.value = ChosenCore(descriptor.id, target, coreSettingStore.values(gameScope, target, settingEnv))
 
         val profile = CoreProfiles.of(descriptor.id)
-        val store = StateStore(paths.states, rom, descriptor.id)
+        // Off the main thread: it moves an old states folder into place
+        val store = withContext(Dispatchers.IO) { StateStore(paths.states, rom, descriptor.id) }
         val layout = if (choices.secondaryScreen) DsLayout.TopBottom else choices.dsLayout
         val layoutOptions = if (rom.system.isDualScreen) profile.layoutOptions(layout) else emptyMap()
         val graphicsOptions = choices.graphics.options(context, rom.system, descriptor.id).also {
@@ -273,7 +274,7 @@ internal class GameRun(
     }
 
     private suspend fun loadAutoState(auto: StateSlot) {
-        if (!auto.exists) {
+        if (!withContext(Dispatchers.IO) { auto.exists }) {
             return
         }
         repeat(AUTO_LOAD_ATTEMPTS) {

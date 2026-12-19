@@ -300,6 +300,13 @@ DB에는 게임 코드·이름, 한글 제목, 개발사, 유통사, 발매 연�
 
 윈도우에서 `adb`가 `PATH`에 있으면 `tools\deploy.bat`이 연결된 기기에 최신 나이틀리를 설치하고 로그를 받아옵니다.
 
+### 스레드 규칙 (개발)
+
+- **코어 스레드** (`emulation/CoreThread`): 모든 코어는 앱이 살아 있는 동안 하나뿐인 `OmegaCore` 스레드에서 로드·실행·언로드됩니다. 코어를 부르는 작업(상태 저장, 디스크, 옵션, 자동 세이브)은 이 스레드의 큐로 보내며, 큐는 순서대로 돌고 프레임 사이에도 처리됩니다. 다음 게임의 로드는 앞 게임의 종료 뒤에 실행됩니다
+- **네이티브 호출**: `LibretroNative` 주석에 코어 스레드 전용과 어느 스레드에서나 되는 호출(화면 surface·배치, 필터·셰이더, 입력)이 나뉘어 있습니다. 다른 스레드에서 부르는 호출은 `LibretroCore`가 읽기 잠금으로 감싸서, 언로드가 진행 중인 호출을 기다린 뒤 호스트를 해제합니다. 코어 스레드 전용 호출을 다른 데서 부르면 로그에 한 번 남습니다
+- **게임 시작**: `ui/game/GameRun`의 상태 머신(대기 → 준비 → 로딩 → 실행 / 실패)이 순서를 정하고, 상태가 바뀔 때마다 로그를 남깁니다. 화면은 상태를 그리기만 합니다
+- **파일·DB**: 파일이나 DB를 읽고 쓰는 Store(`RomMetadataStore`, `PlayStatsStore`, `StateStore`, `ThumbnailStore`, `IconStore`, `HomeLayoutStore`, `GameMarksStore`)는 메인 스레드에서 부르지 않습니다. `plays.db`는 전용 스레드 하나(`PlayStatsStore.later`·`io`), 홈 레이아웃·marks 파일도 직렬 스레드 하나에서 순서대로 씁니다. SharedPreferences로 된 설정 Store는 어디서나 됩니다. 예외는 `marks.json`(앱 내부 저장소의 작은 파일)을 홈 화면을 만들 때 한 번 읽는 것뿐입니다
+
 ## 라이선스
 
 Omega는 [GNU General Public License v3.0](LICENSE)을 따릅니다.

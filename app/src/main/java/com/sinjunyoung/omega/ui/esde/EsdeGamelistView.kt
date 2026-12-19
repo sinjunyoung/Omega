@@ -78,17 +78,7 @@ import kotlin.math.roundToInt
 private const val CONTROLLER_CHAR = "🎮"
 private const val FAVORITE_CHAR = "★"
 
-class BadgeImage(val position: Vec2, val size: Vec2, val bitmap: androidx.compose.ui.graphics.ImageBitmap)
 
-/** What the gamelist shows for the selected game, by slot index. */
-private class GameView(
-    val key: String,
-    val texts: Map<Int, TextNode>,
-    val images: Map<Int, ImageNode>,
-    val badges: Map<Int, List<BadgeImage>>,
-    /** The game's own video (a video folder beside it), else null: its video elements then play the theme's default. */
-    val video: String?,
-)
 
 @Composable
 fun EsdeGamelistView(
@@ -709,91 +699,4 @@ private fun sized(assets: EsdeAssets, path: String, size: Vec2, tile: Boolean): 
         size
     }
     return assets.bitmap(path, natural.x, natural.y)?.let { SizedBitmap(it, tile) }
-}
-
-private fun itemImage(primary: GamelistPrimary, entry: RomEntry, gameData: EsdeGameData, assets: EsdeAssets, screen: EsdeScreen): CarouselImage? = when (primary) {
-    is GamelistPrimary.Grid -> {
-        val config = primary.config
-        val path = gameData.media(config.imageTypes.ifEmpty { listOf("marquee") }, entry) ?: config.defaultImage?.takeIf { java.io.File(it).isFile }
-        path?.let { EsdeImages.fitted(it, config.imageSize, config.imageFit, config.imageCropPos, screen, assets) }
-    }
-    is GamelistPrimary.Carousel -> {
-        val config = primary.config
-        val path = gameData.media(primary.imageTypes, entry) ?: primary.defaultImage
-        path?.let { EsdeImages.fitted(it, config.scaledItemSize, config.imageFit, config.imageCropPos, screen, assets) }
-    }
-    is GamelistPrimary.TextList -> null
-}
-
-private fun buildGameView(
-    data: GamelistViewData,
-    entry: RomEntry,
-    favorite: Boolean,
-    gameData: EsdeGameData,
-    assets: EsdeAssets,
-    screen: EsdeScreen,
-    labels: MetadataLabels,
-): GameView {
-    val meta = gameData.meta(data.system, entry, favorite)
-    val texts = HashMap<Int, TextNode>()
-    val images = HashMap<Int, ImageNode>()
-    val badges = HashMap<Int, List<BadgeImage>>()
-    for ((index, slot) in data.slots.withIndex()) {
-        when (slot) {
-            is GamelistSlot.MetaText -> {
-                var value = GamelistText.value(slot.metadata, meta, labels, slot.defaultValue) ?: continue
-                if (slot.metadata == "name" && slot.systemNameSuffix && data.system.isCollection) {
-                    value = GamelistText.withSystemSuffix(value, gameData.shortName(entry), slot.suffixCase)
-                }
-                texts[index] = slot.template.withText(value)
-            }
-            is GamelistSlot.Date -> {
-                val value = when (slot.metadata) {
-                    "releasedate" -> meta.year?.let { DateText.format(slot.format, it, meta.month, meta.day) }
-                    else -> DateText.lastPlayed(meta.lastPlayed, slot.relative, slot.format, labels, slot.defaultValue)
-                } ?: slot.defaultValue ?: continue
-                texts[index] = slot.template.withText(value)
-            }
-            is GamelistSlot.GameImage -> gameImage(slot, entry, gameData, assets, screen)?.let { images[index] = it }
-            is GamelistSlot.Video -> slot.image?.let { gameImage(it, entry, gameData, assets, screen) }?.let { images[index] = it }
-            is GamelistSlot.Badges -> {
-                val spec = slot.spec
-                val visible = spec.slots.filter { badge ->
-                    when (badge) {
-                        "favorite" -> favorite
-                        "altemulator" -> meta.altEmulator != null
-                        else -> false
-                    } && spec.icons[badge] != null
-                }
-                val sizes = visible.map { assets.sourceSize(spec.icons.getValue(it)) ?: Vec2(1f, 1f) }
-                val items = Flexbox.layout(spec.flexbox, spec.slots.size, sizes, screen.width, screen.height)
-                badges[index] = items.mapIndexedNotNull { i, item ->
-                    assets.bitmap(spec.icons.getValue(visible[i]), item.size.x, item.size.y)?.let { BadgeImage(item.position, item.size, it) }
-                }
-            }
-            else -> Unit
-        }
-    }
-    val video = if (data.slots.any { it is GamelistSlot.Video && !it.static }) gameData.video(entry)?.path else null
-    return GameView(entry.key, texts, images, badges, video)
-}
-
-private fun gameImage(slot: GamelistSlot.GameImage, entry: RomEntry, gameData: EsdeGameData, assets: EsdeAssets, screen: EsdeScreen): ImageNode? {
-    val path = gameData.media(slot.imageTypes, entry) ?: slot.element.path("default")?.takeIf { java.io.File(it).isFile } ?: return null
-    return EsdeNodeFactory.image(slot.element, screen, assets, slot.zIndex, path)
-}
-
-private fun DrawScope.drawBadges(spec: BadgeSpec, items: List<BadgeImage>, opacity: Float) {
-    if (items.isEmpty()) {
-        return
-    }
-    val base = EsdeTransforms.component(Affine.Identity, spec.pos, spec.flexbox.size, spec.origin, 1f, spec.rotation, spec.rotationOrigin)
-    for (item in items) {
-        esdeImage(
-            base.translate(item.position.x, item.position.y),
-            item.bitmap,
-            ImageFrame(item.size),
-            ImagePaint(spec.color, spec.colorEnd, spec.gradientHorizontal, opacity = spec.opacity * opacity, linear = spec.linear),
-        )
-    }
 }

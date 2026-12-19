@@ -79,9 +79,13 @@ object ThumbnailManager {
         wake.trySend(Unit)
     }
 
+    /** Forgets the box art not found before (off the main thread: it walks the box art folder) and asks again. */
     fun retryMissing(roms: List<RomEntry>) {
-        store?.clearMisses()
-        enqueue(roms)
+        val target = store ?: return
+        scope.launch(Dispatchers.IO) {
+            runCatching { target.clearMisses() }.onFailure { Log.w(TAG, "misses not cleared", it) }
+            enqueue(roms)
+        }
     }
 
     private fun canRun(): Boolean {

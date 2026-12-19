@@ -451,13 +451,13 @@ private fun MenuGrid(items: List<MenuItem>) {
 }
 
 @Composable
-private fun menuBackground(focused: Boolean): Color {
+internal fun menuBackground(focused: Boolean): Color {
     val colors = MaterialTheme.colorScheme
     return if (focused) colors.onSurface.copy(alpha = 0.16f) else colors.onSurface.copy(alpha = 0.05f)
 }
 
 @Composable
-private fun menuBorder(focused: Boolean): Color =
+internal fun menuBorder(focused: Boolean): Color =
     if (focused) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f) else Color.Transparent
 
 private class MenuItem(val glyph: String, val label: String, val detail: String?, val toggle: Boolean? = null, val onClick: () -> Unit)
@@ -509,110 +509,6 @@ private fun MenuRow(item: MenuItem, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SlotPage(saving: Boolean, actions: GameMenuActions, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var revision by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    val slots = remember(revision) { actions.slots().filter { saving.not() || !it.isAuto } }
-    val savedText = stringResource(R.string.game_state_saved)
-    val loadedText = stringResource(R.string.game_state_loaded)
-    val failedText = stringResource(R.string.game_state_failed)
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(5),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        contentPadding = PaddingValues(bottom = 2.dp),
-    ) {
-        itemsIndexed(slots, key = { _, slot -> slot.index }) { index, slot ->
-            val enabled = saving || slot.exists
-            SlotTile(
-                slot = slot,
-                revision = revision,
-                enabled = enabled,
-                modifier = if (index == 0) Modifier.focusRequester(focus) else Modifier,
-            ) {
-                if (busy || !enabled) return@SlotTile
-                busy = true
-                scope.launch {
-                    val ok = if (saving) actions.onSave(slot) else actions.onLoad(slot)
-                    busy = false
-                    actions.onMessage(if (!ok) failedText else if (saving) savedText else loadedText)
-                    if (ok && !saving) {
-                        actions.onResume()
-                    } else {
-                        revision++
-                        if (ok) onBack()
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SlotTile(slot: StateSlot, revision: Int, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val colors = MaterialTheme.colorScheme
-    val thumbnail by produceState<ImageBitmap?>(null, slot.thumbnailFile, revision) {
-        value = withContext(Dispatchers.IO) {
-            slot.thumbnailFile.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
-        }
-    }
-    val name = if (slot.isAuto) stringResource(R.string.game_state_auto, slot.index) else stringResource(R.string.game_state_slot, slot.index)
-    val time = if (slot.exists) {
-        val date = Date(slot.savedAt)
-        "${DateFormat.getDateFormat(context).format(date)} ${DateFormat.getTimeFormat(context).format(date)}"
-    } else {
-        stringResource(R.string.game_state_empty)
-    }
-
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(menuBackground(focused))
-            .border(1.5.dp, menuBorder(focused), RoundedCornerShape(10.dp))
-            .menuClickable(interaction, onClick)
-            .padding(5.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(4f / 3f)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color.Black),
-        ) {
-            val image = thumbnail
-            if (image != null) {
-                Image(
-                    bitmap = image,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.None,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text("—", color = Color.Gray)
-            }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            name,
-            fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
-            maxLines = 1,
-            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.45f),
-        )
-        Text(time, fontSize = 10.sp, color = colors.onSurface.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
 private fun <T> ChoicePage(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -643,7 +539,7 @@ private fun <T> ChoicePage(options: List<T>, selected: T, label: @Composable (T)
     }
 }
 
-private fun Modifier.menuClickable(interaction: MutableInteractionSource, onClick: () -> Unit): Modifier =
+internal fun Modifier.menuClickable(interaction: MutableInteractionSource, onClick: () -> Unit): Modifier =
     onKeyEvent { event ->
         val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
         if (confirm && event.type == KeyEventType.KeyUp) {

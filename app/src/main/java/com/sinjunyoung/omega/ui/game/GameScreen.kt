@@ -98,7 +98,7 @@ import com.sinjunyoung.omega.ui.common.BusyCircle
 private data class Launch(val count: Int, val mode: LaunchMode)
 
 @Composable
-fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
+fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null, autoExitMs: Long? = null) {
     PlayTimeRecorder(rom.key)
     val appContext = LocalContext.current.applicationContext
     DisposableEffect(Unit) {
@@ -113,52 +113,13 @@ fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
             onRelaunch = { mode -> launch = Launch(launch.count + 1, mode) },
             onExit = onExit,
             debugShader = debugShader,
+            autoExitMs = autoExitMs,
         )
     }
 }
 
-/**
- * Adds the time the game screen is in the foreground to the game's play time. Pausing (screen off, sleep, another app on
- * top) stops the count, so sleep isn't counted; each pause writes what was counted, so a crash loses little. A restart
- * from the menu keeps counting.
- */
 @Composable
-private fun PlayTimeRecorder(rom: String) {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    DisposableEffect(rom, owner) {
-        val stats = PlayStatsStore.get(AppPaths(context).data)
-        var since = -1L
-        fun flush() {
-            if (since >= 0L) {
-                val now = SystemClock.elapsedRealtime()
-                val played = now - since
-                // On the play database's thread (a failure is logged there): plays.db is on shared storage
-                stats.later { addTime(rom, played) }
-                since = now
-            }
-        }
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> since = SystemClock.elapsedRealtime()
-                Lifecycle.Event.ON_PAUSE -> {
-                    flush()
-                    since = -1L
-                }
-                else -> Unit
-            }
-        }
-        // Adding the observer delivers ON_RESUME at once when the screen is already resumed.
-        owner.lifecycle.addObserver(observer)
-        onDispose {
-            owner.lifecycle.removeObserver(observer)
-            flush()
-        }
-    }
-}
-
-@Composable
-private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode) -> Unit, onExit: () -> Unit, debugShader: String?) {
+private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode) -> Unit, onExit: () -> Unit, debugShader: String?, autoExitMs: Long?) {
     val context = LocalContext.current
     val paths = remember { AppPaths(context) }
     val holder = remember { GameHolder() }
@@ -263,6 +224,14 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             secondaryScreen = dualScreenEnabled && secondaryDisplay(context) != null,
         )
         gameRun.start(choices) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+
+    // The smoke test's cycles: the game closes by itself a moment after it runs (or at once when it failed)
+    LaunchedEffect(state is GameUiState.Running, state is GameUiState.Failed) {
+        if (autoExitMs != null && (state is GameUiState.Running || state is GameUiState.Failed)) {
+            delay(autoExitMs)
+            onExit()
+        }
     }
 
     LaunchedEffect(dsLayout, landscape, coreId) {
@@ -605,130 +574,8 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     }
 }
 
-@Composable
-private fun RunningLayout(
-    holder: GameHolder,
-    pad: PadButtons,
-    aspectRatio: Float,
-    showTouch: Boolean,
-    custom: Boolean,
-    fit: ScreenFit,
-    singleRect: ScreenRect?,
-) {
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-    if (fit == ScreenFit.Stretch || (fit == ScreenFit.Custom && singleRect != null)) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val area = if (fit == ScreenFit.Custom && singleRect != null) singleRect else ScreenRect(0f, 0f, 1f, 1f)
-            GameSurface(
-                holder = holder,
-                modifier = Modifier
-                    .offset(x = maxWidth * area.left, y = maxHeight * area.top)
-                    .size(width = maxWidth * area.width, height = maxHeight * area.height),
-            )
-            if (showTouch) {
-                if (landscape) {
-                    LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
-                } else {
-                    PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
-                }
-            }
-        }
-        return
-    }
-
-    if (custom) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            GameSurface(holder = holder, modifier = Modifier.fillMaxSize())
-            if (showTouch) {
-                if (landscape) {
-                    LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
-                } else {
-                    PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog, modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
-                }
-            }
-        }
-        return
-    }
-
-    if (landscape) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val wide = maxHeight.value > 0f && aspectRatio > maxWidth.value / maxHeight.value
-            GameSurface(
-                holder = holder,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .then(
-                        if (wide) {
-                            Modifier.fillMaxWidth().aspectRatio(aspectRatio)
-                        } else {
-                            Modifier.fillMaxHeight().aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
-                        },
-                    ),
-            )
-            if (showTouch) {
-                LandscapeTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
-            }
-        }
-    } else {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-            GameSurface(
-                holder = holder,
-                modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            if (showTouch) {
-                PortraitTouchControls(pad = pad, onButton = holder::setButton, onAnalog = holder::onAnalog)
-            }
-        }
-    }
-}
-
-@Composable
-private fun CenterStatus(message: String, progress: Float?) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (progress != null) {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.width(200.dp))
-        } else {
-            BusyCircle()
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(message, color = Color.White)
-    }
-}
-
-@Composable
-private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
-    val message = when (state.reason) {
-        GameFailure.NoCore -> stringResource(R.string.game_error_no_core)
-        GameFailure.UnsupportedCore -> stringResource(R.string.game_error_unsupported_core)
-        GameFailure.DownloadFailed -> stringResource(R.string.game_error_download)
-        GameFailure.LoadFailed -> stringResource(R.string.game_error_load)
-    }
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(message, color = Color.White)
-        state.detail?.let {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(it, color = Color.Gray)
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onExit) { Text(stringResource(R.string.common_back)) }
-    }
-}
-
 private const val GAME_TAG = "OmegaGame"
 
 private const val KEYBOARD_POLL_MS = 150L
-
-
-
 
 private val STATE_HOTKEYS = setOf(InputControl.SaveState, InputControl.LoadState, InputControl.SlotPrevious, InputControl.SlotNext)

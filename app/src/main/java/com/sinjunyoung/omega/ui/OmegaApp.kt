@@ -1,5 +1,6 @@
 package com.sinjunyoung.omega.ui
 
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,12 +39,13 @@ import com.sinjunyoung.omega.ui.esde.EsdeHome
 import com.sinjunyoung.omega.ui.home.HomeScreen
 import com.sinjunyoung.omega.ui.theme.ThemeSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.sinjunyoung.omega.ui.common.BusyCircle
 
 @Composable
-fun OmegaApp(autoplayRomName: String? = null, launchPath: String? = null, addSource: String? = null, debugShader: String? = null, onAutoplayDone: () -> Unit = {}) {
+fun OmegaApp(autoplayRomName: String? = null, launchPath: String? = null, addSource: String? = null, debugShader: String? = null, cycles: Int = 0, onAutoplayDone: () -> Unit = {}) {
     val context = LocalContext.current
     var playing by remember {
         mutableStateOf<RomEntry?>(
@@ -54,6 +56,16 @@ fun OmegaApp(autoplayRomName: String? = null, launchPath: String? = null, addSou
         )
     }
     var storageRoot by remember { mutableStateOf(UserStorage.root(context).path) }
+    // The smoke test's start-and-close cycles left to run (debug builds only)
+    var cyclesLeft by remember { mutableStateOf(cycles) }
+    LaunchedEffect(playing, cyclesLeft) {
+        val rom = autoplayRomName?.let { name -> AppPaths(context).let { paths -> listOf(paths.roms, paths.legacyRoms).map { File(it, name) }.firstOrNull { it.isFile } } }
+        if (playing == null && cyclesLeft > 0 && rom != null) {
+            delay(CYCLE_PAUSE_MS)
+            Log.i("OmegaGame", "Cycle: starting again, $cyclesLeft left")
+            playing = RomResolver.resolve(rom)
+        }
+    }
     var migrating by remember { mutableStateOf(playing == null && StorageMigration.pending(context)) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -93,8 +105,13 @@ fun OmegaApp(autoplayRomName: String? = null, launchPath: String? = null, addSou
             else -> GameScreen(
                 rom = rom,
                 debugShader = debugShader?.takeIf { autoplayRomName != null && rom.file.name == autoplayRomName },
+                autoExitMs = if (cyclesLeft > 0) CYCLE_RUN_MS else null,
                 onExit = {
                     playing = null
+                    if (cyclesLeft > 0) {
+                        cyclesLeft--
+                        Log.i("OmegaGame", "Cycle: closed, $cyclesLeft left")
+                    }
                     onAutoplayDone()
                 },
             )
@@ -123,4 +140,6 @@ private fun MigrationView() {
 }
 
 private const val HOME_KEY = "home"
+private const val CYCLE_PAUSE_MS = 1_000L
+private const val CYCLE_RUN_MS = 3_000L
 private const val ESDE_KEY = "esde"

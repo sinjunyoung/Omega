@@ -153,6 +153,38 @@ adb exec-out screencap -p > "$OUT/save-loaded.png"
 python3 test/screenshot-check.py magenta "$OUT/save-loaded.png" || fail "in-game save was not loaded back into the game"
 adb shell am force-stop "$PACKAGE"
 
+# Start and close the game 10 times in one process (debug hook omega.cycles: each start runs 3 s, then the game closes):
+# every load, run and unload is on the one core thread, and the next start waits behind the last close.
+echo "::group::Start and close 10 times"
+adb logcat -c
+adb shell am start -S -n "$PACKAGE/.MainActivity" --es omega.autoplay omega_test.zip --ei omega.cycles 10 || fail "start cycles"
+cycled=0
+for _ in $(seq 1 150); do
+    log=$(adb logcat -d)
+    if echo "$log" | grep -q "FATAL EXCEPTION"; then
+        adb logcat -d > "$OUT/logcat-cycles.txt"
+        fail "crash while starting and closing the game"
+    fi
+    if [ "$(echo "$log" | grep -c "Cycle: closed")" -ge 10 ]; then
+        cycled=1
+        break
+    fi
+    sleep 2
+done
+sleep 3
+adb logcat -d > "$OUT/logcat-cycles.txt"
+grep -E "Cycle:|Game state|Game closed|OmegaCoreThread|not the core thread" "$OUT/logcat-cycles.txt" | tail -60
+[ "$cycled" = 1 ] || fail "the game was not started and closed 10 times ($(grep -c "Cycle: closed" "$OUT/logcat-cycles.txt") closes)"
+loads=$(grep -c "Loaded .*omega_test.gba" "$OUT/logcat-cycles.txt")
+closes=$(grep -c "Game closed in" "$OUT/logcat-cycles.txt")
+echo "cycles: $loads loads, $closes closes"
+[ "$loads" -ge 10 ] || fail "only $loads of 10 starts loaded the game"
+[ "$closes" -ge 10 ] || fail "only $closes of 10 closes finished"
+grep -q "not the core thread" "$OUT/logcat-cycles.txt" && fail "a core-thread call was made on another thread"
+adb shell pidof "$PACKAGE" > /dev/null || fail "app died after the start and close cycles"
+adb shell am force-stop "$PACKAGE"
+echo "::endgroup::"
+
 echo "::group::Omega log"
 grep -E "OmegaLibretro|OmegaCore|OmegaCores|OmegaGame|OmegaInput|OmegaLibrary|OmegaUpdate|AndroidRuntime|FATAL" "$OUT/logcat.txt" | tail -80
 echo "::endgroup::"
@@ -220,6 +252,41 @@ adb shell input keyevent KEYCODE_DPAD_RIGHT
 sleep 1
 adb exec-out screencap -p > "$OUT/home-focus.png"
 grep -q "Omega Folder Test (J).gba: code=OMEG" "$OUT/logcat-folder.txt" || fail "sub folder ROM not identified by header"
+
+# Broken files among the games: each is skipped (logged) or listed, and the scan still ends with the good ones found.
+echo "::group::Scan with broken ROMs"
+adb shell mkdir -p /sdcard/Roms/Broken || fail "mkdir broken"
+adb shell "dd if=/dev/urandom of=/sdcard/Roms/Broken/broken.zip bs=1024 count=8" 2>/dev/null || fail "broken zip"
+adb shell "printf 'MComprHD' > /sdcard/Roms/Broken/broken.chd && dd if=/dev/urandom bs=1024 count=4 >> /sdcard/Roms/Broken/broken.chd" 2>/dev/null || fail "broken chd"
+adb shell "dd if=/dev/zero of=/sdcard/Roms/Broken/broken.iso bs=100 count=1" 2>/dev/null || fail "broken iso"
+adb shell "printf 'FILE \"missing.bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n' > /sdcard/Roms/Broken/broken.cue" || fail "broken cue"
+adb shell "printf 'x' > /sdcard/Roms/Broken/broken.gba" || fail "broken gba"
+adb shell "dd if=/dev/urandom of=/sdcard/Roms/Broken/broken.7z bs=1024 count=2" 2>/dev/null || fail "broken 7z"
+adb shell am force-stop "$PACKAGE"
+adb logcat -c
+adb shell am start -n "$PACKAGE/.MainActivity" --es omega.addSource /sdcard/Roms || fail "start with broken roms"
+broken_scanned=0
+for _ in $(seq 1 60); do
+    if adb logcat -d | grep -q "OmegaLibrary: scan done"; then
+        broken_scanned=1
+        break
+    fi
+    if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+        adb logcat -d > "$OUT/logcat-broken.txt"
+        fail "crash scanning a folder with broken ROMs"
+    fi
+    sleep 2
+done
+adb logcat -d > "$OUT/logcat-broken.txt"
+grep -E "OmegaLibrary|scan failed|skipped" "$OUT/logcat-broken.txt" | tail -30
+[ "$broken_scanned" = 1 ] || fail "the scan with broken ROMs did not finish"
+found=$(grep -o "OmegaLibrary: scan done: [0-9]* roms" "$OUT/logcat-broken.txt" | tail -1 | grep -o "[0-9]*" | head -1)
+echo "scan with broken ROMs: ${found:-?} roms"
+[ -n "$found" ] && [ "$found" -ge 9 ] || fail "the scan with broken ROMs lost good games (${found:-none} roms, 9 expected at least)"
+sleep 3
+adb shell pidof "$PACKAGE" > /dev/null || fail "app died after scanning broken ROMs"
+echo "::endgroup::"
+
 # With access to shared storage the app log goes to /Omega/logs, where the user can open it.
 shared_logs=$(adb shell 'ls -l /sdcard/Omega/logs' 2>&1)
 echo "shared logs: $shared_logs"
