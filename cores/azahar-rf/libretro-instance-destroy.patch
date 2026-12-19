@@ -1,0 +1,38 @@
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+index 8be3f4f..079c058 100644
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -15,6 +15,7 @@
+ #include "common/logging/log.h"
+ #include "common/settings.h"
+ #include "core/frontend/emu_window.h"
++#include "video_core/renderer_vulkan/vk_image_memory.h"
+ #include "video_core/renderer_vulkan/vk_scheduler.h"
+ 
+ #include <vk_mem_alloc.h>
+@@ -339,6 +340,13 @@ LibRetroVKInstance::LibRetroVKInstance(Frontend::EmuWindow& window,
+     LOG_INFO(Render_Vulkan, "Driver: {}", GetDriverVersionName());
+ }
+ 
++LibRetroVKInstance::~LibRetroVKInstance() {
++    // The image memory gives its blocks back with GetDevice(): here that is still the frontend's
++    // device, while in ~Instance it is Instance's own, which there is none of here (null)
++    delete image_memory;
++    image_memory = nullptr;
++}
++
+ vk::Instance LibRetroVKInstance::GetInstance() const {
+     return vk::Instance{vulkan_intf->instance};
+ }
+diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
+index 9010cae..61163a5 100644
+--- a/src/citra_libretro/libretro_vk.h
++++ b/src/citra_libretro/libretro_vk.h
+@@ -43,6 +43,7 @@ namespace Vulkan {
+ class LibRetroVKInstance : public Instance {
+ public:
+     explicit LibRetroVKInstance(Frontend::EmuWindow& window, u32 physical_device_index);
++    ~LibRetroVKInstance() override;
+ 
+     /// Returns the Vulkan instance
+     vk::Instance GetInstance() const override;

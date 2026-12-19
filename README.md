@@ -22,7 +22,7 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 | PC 엔진 CD | Beetle PCE Fast, Geargrafx | `syscard3.pce` 필요 |
 | 닌텐도 64 | Mupen64Plus-Next | |
 | 닌텐도 DS | melonDS (Omega 빌드), melonDS DS | |
-| 닌텐도 3DS | Azahar (Omega 빌드), Azahar RF (Omega 빌드) | |
+| 닌텐도 3DS | Azahar RF (Omega 빌드), Azahar (Omega 빌드) | |
 | 게임큐브 / Wii | Dolphin | |
 | Wii U | Cemu (Omega 빌드) | `wud` `wux`만 키 파일(`keys.txt`) 필요 |
 | 메가드라이브 | Genesis Plus GX | |
@@ -43,7 +43,7 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 
 FinalBurn Neo 빌드는 롬 CRC 검사를 건너뛰므로 한글패치처럼 수정한 롬셋도 실행됩니다.
 
-Azahar RF는 [rfandango/azahar-rf](https://github.com/rfandango/azahar-rf)를 빌드한 두 번째 3DS 코어입니다. 파이프라인을 조각으로 만들어(`VK_EXT_graphics_pipeline_library`) 새 셰이더가 나올 때 끊김이 적고, 반복 작업 생략·오른쪽 눈 건너뛰기가 기본으로 켜져 있습니다. 기본 코어는 Azahar 그대로이며, 3DS 설정과 세이브 폴더(`saves/Azahar`)를 함께 씁니다.
+Azahar RF는 [rfandango/azahar-rf](https://github.com/rfandango/azahar-rf)를 빌드한 두 번째 3DS 코어입니다. 파이프라인을 조각으로 만들어(`VK_EXT_graphics_pipeline_library`) 새 셰이더가 나올 때 끊김이 적고, 반복 작업 생략·오른쪽 눈 건너뛰기가 기본으로 켜져 있습니다. 3DS 기본(추천) 코어이고 Vulkan 전용입니다(업스트림이 OpenGL·libretro 빌드를 관리하지 않아 OpenGL 없이 빌드). 기존 Azahar와 3DS 설정·세이브 폴더(`saves/Azahar`)를 함께 씁니다.
 
 Xbox·Wii U·PS Vita는 상태 저장을 지원하지 않습니다.
 
