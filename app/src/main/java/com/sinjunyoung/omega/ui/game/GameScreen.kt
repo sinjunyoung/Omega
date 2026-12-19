@@ -39,6 +39,7 @@ import com.sinjunyoung.omega.coresetting.CoreSettingsStore
 import com.sinjunyoung.omega.coresetting.SettingEnv
 import com.sinjunyoung.omega.coresetting.SettingTarget
 import com.sinjunyoung.omega.gamedb.GameDatabase
+import com.sinjunyoung.omega.home.BackgroundWork
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,6 +124,11 @@ private data class Launch(val count: Int, val mode: LaunchMode)
 @Composable
 fun GameScreen(rom: RomEntry, onExit: () -> Unit, debugShader: String? = null) {
     PlayTimeRecorder(rom.key)
+    val appContext = LocalContext.current.applicationContext
+    DisposableEffect(Unit) {
+        BackgroundWork.gameStarted(appContext)
+        onDispose { BackgroundWork.gameEnded(appContext) }
+    }
     var launch by remember(rom) { mutableStateOf(Launch(0, LaunchMode.First)) }
     key(launch) {
         GameSession(

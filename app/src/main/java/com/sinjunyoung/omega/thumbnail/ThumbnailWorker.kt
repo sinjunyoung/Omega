@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.home.BackgroundWork
 import com.sinjunyoung.omega.library.LocalBoxart
 import com.sinjunyoung.omega.library.RomMetadataStore
 
@@ -19,7 +20,7 @@ class ThumbnailWorker(context: Context, parameters: WorkerParameters) : Coroutin
         val pending = RomMetadataStore.get(paths).all().filter { !it.prefersIcon && !LocalBoxart.hasFolder(it) && store.needsDownload(it) }
         var failures = 0
         for (rom in pending) {
-            if (isStopped) {
+            if (isStopped || BackgroundWork.gameRunning) {
                 return Result.retry()
             }
             if (store.download(rom) == ThumbnailStore.Result.FAILED && ++failures >= 10) {
@@ -33,6 +34,9 @@ class ThumbnailWorker(context: Context, parameters: WorkerParameters) : Coroutin
         private const val NAME = "omega-thumbnails"
 
         fun schedule(context: Context, allowMetered: Boolean) {
+            if (BackgroundWork.gameRunning) {
+                return
+            }
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(if (allowMetered) NetworkType.CONNECTED else NetworkType.UNMETERED)
                 .setRequiresBatteryNotLow(true)

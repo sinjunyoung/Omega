@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.home.BackgroundWork
 import com.sinjunyoung.omega.library.RomEntry
 import com.sinjunyoung.omega.library.RomMetadataStore
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,8 @@ class ScraperWorker(context: Context, parameters: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val settings = ScraperSettings(applicationContext)
         val manual = inputData.getBoolean(KEY_MANUAL, false)
-        if ((!manual && !settings.enabled) || System.currentTimeMillis() < settings.pausedUntil) {
+        // A game started after this run was queued: leaving the game schedules it again.
+        if (BackgroundWork.gameRunning || (!manual && !settings.enabled) || System.currentTimeMillis() < settings.pausedUntil) {
             return@withContext Result.success()
         }
         val paths = AppPaths(applicationContext)
@@ -87,7 +89,7 @@ class ScraperWorker(context: Context, parameters: WorkerParameters) : CoroutineW
         ScraperState.progress(ScrapeProgress(0, pending.size, 0))
 
         fun scrapeOne(rom: RomEntry) {
-            if (stop.get() != null || isStopped) return
+            if (stop.get() != null || isStopped || BackgroundWork.gameRunning) return
             try {
                 if (scraper.scrape(rom)) {
                     found.incrementAndGet()
@@ -110,7 +112,7 @@ class ScraperWorker(context: Context, parameters: WorkerParameters) : CoroutineW
             coroutineScope {
                 (0 until client.maxThreads).map {
                     async {
-                        while (stop.get() == null && !isStopped) {
+                        while (stop.get() == null && !isStopped && !BackgroundWork.gameRunning) {
                             val rom = synchronized(rest) { if (rest.hasNext()) rest.next() else null } ?: break
                             scrapeOne(rom)
                         }
@@ -127,7 +129,7 @@ class ScraperWorker(context: Context, parameters: WorkerParameters) : CoroutineW
             ScraperState.stopped(reason.reason)
         }
         when (reason?.reason) {
-            null -> if (isStopped) Result.retry() else Result.success()
+            null -> if (isStopped || BackgroundWork.gameRunning) Result.retry() else Result.success()
             ScreenScraper.StopReason.QUOTA -> {
                 settings.pausedUntil = nextQuotaReset()
                 Result.success()
@@ -151,7 +153,7 @@ class ScraperWorker(context: Context, parameters: WorkerParameters) : CoroutineW
 
         /** After a scan when the scraper is on; [manual] (the user asked) runs it anyway, in place of a waiting run. */
         fun schedule(context: Context, allowMetered: Boolean, manual: Boolean = false) {
-            if (!manual && !ScraperSettings(context).enabled) {
+            if (BackgroundWork.gameRunning || (!manual && !ScraperSettings(context).enabled)) {
                 return
             }
             val constraints = Constraints.Builder()

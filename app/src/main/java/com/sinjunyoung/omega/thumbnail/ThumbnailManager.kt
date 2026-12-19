@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
 import com.sinjunyoung.omega.AppPaths
+import com.sinjunyoung.omega.home.BackgroundWork
 import com.sinjunyoung.omega.library.LocalBoxart
 import com.sinjunyoung.omega.library.RomEntry
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +85,7 @@ object ThumbnailManager {
     }
 
     private fun canRun(): Boolean {
-        if (!active) {
+        if (!active || BackgroundWork.gameRunning) {
             return false
         }
         val manager = connectivity ?: return false
