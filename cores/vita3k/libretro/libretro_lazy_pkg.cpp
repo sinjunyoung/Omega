@@ -52,6 +52,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -60,6 +61,7 @@
 #include <fstream>
 #include <sstream>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace lazy_pkg {
@@ -77,10 +79,67 @@ void lr_log(enum retro_log_level level, const char *fmt, ...) {
     libretro.log_cb(level, "[Vita3K] %s", buf);
 }
 
-// Files written out in full when the package is laid out, decrypted before the
-// game starts: what the core reads itself (param.sfo, the executable, its
-// modules) and what is too small to be worth waiting for
-constexpr std::uint64_t EAGER_SIZE = 1024 * 1024;
+// Blocks read out of a source, decrypted, kept in memory across the files
+// opened and their mounts, the least recently used given up first: a small
+// file the game opens again and again is read out of the source and decrypted
+// once, with nothing written to the disk. Only blocks up to MAX_BLOCK are kept
+constexpr std::size_t BLOCK_CACHE_BUDGET = 32u << 20;
+constexpr std::size_t BLOCK_CACHE_MAX_BLOCK = 1u << 20;
+
+class BlockCache {
+public:
+    using Data = std::shared_ptr<const std::vector<std::uint8_t>>;
+
+    Data get(std::uint64_t mount_id, const void *entry, std::uint32_t index) {
+        std::lock_guard lock(mutex_);
+        const auto it = map_.find(Key{ mount_id, entry, index });
+        if (it == map_.end())
+            return nullptr;
+        lru_.splice(lru_.end(), lru_, it->second.at);
+        return it->second.data;
+    }
+
+    void put(std::uint64_t mount_id, const void *entry, std::uint32_t index, Data data) {
+        if (!data || data->size() > BLOCK_CACHE_MAX_BLOCK)
+            return;
+        std::lock_guard lock(mutex_);
+        const Key key{ mount_id, entry, index };
+        if (map_.contains(key))
+            return;
+        bytes_ += data->size();
+        lru_.push_back(key);
+        map_.emplace(key, Slot{ std::move(data), std::prev(lru_.end()) });
+        while (bytes_ > BLOCK_CACHE_BUDGET && !lru_.empty()) {
+            const auto old = map_.find(lru_.front());
+            bytes_ -= old->second.data->size();
+            map_.erase(old);
+            lru_.pop_front();
+        }
+    }
+
+private:
+    struct Key {
+        std::uint64_t mount_id;
+        const void *entry;
+        std::uint32_t index;
+        bool operator<(const Key &o) const {
+            return std::tie(mount_id, entry, index) < std::tie(o.mount_id, o.entry, o.index);
+        }
+    };
+    struct Slot {
+        Data data;
+        std::list<Key>::iterator at;
+    };
+    std::mutex mutex_;
+    std::list<Key> lru_;
+    std::map<Key, Slot> map_;
+    std::size_t bytes_ = 0;
+};
+
+BlockCache s_block_cache;
+// Each mount its own id in the cache: an address a freed mount had may be
+// taken again by a new one
+std::atomic<std::uint64_t> s_next_mount_id{ 1 };
 
 std::string upper(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
@@ -638,6 +697,8 @@ thread_local std::shared_ptr<IF00DKeyEncryptor> t_f00d;
 // own parsers, and decrypted one block at a time out of the source
 struct Mount {
     std::unique_ptr<Source> source;
+    // Its blocks' key in s_block_cache
+    const std::uint64_t cache_id = s_next_mount_id.fetch_add(1);
     // The same directory as Vita3K's path and as psvpfstools' own
     fs::path app_host;
     psvpfs::path app_dir;
@@ -880,10 +941,13 @@ bool read_keep(const fs::path &file, const std::string &id, std::set<std::string
 }
 
 // The files the game is started with, decrypted before it runs: what the core
-// reads itself (param.sfo, the executable, its modules) and what is too small
-// to be worth waiting for
+// reads itself (param.sfo, the executable, its modules). Every other file,
+// small ones too, is read out of the source as the game opens it (a file
+// apiece written on the disk cost more than reading it later, on a FUSE
+// storage most of all), its blocks kept in memory (BlockCache)
 bool at_start_entry(const std::string &lower_name, std::uint64_t size) {
-    return size <= EAGER_SIZE || lower_name.starts_with("sce_sys/") || lower_name.starts_with("sce_module/") || lower_name == "eboot.bin";
+    (void)size;
+    return lower_name.starts_with("sce_sys/") || lower_name.starts_with("sce_module/") || lower_name == "eboot.bin";
 }
 
 fs::path Mount::disk_path(const Pending &p, const char *ext) const {
@@ -1275,7 +1339,7 @@ struct Stream final : ServedFile {
     std::uint64_t block_bytes = 0;
     struct Cached {
         std::uint32_t index;
-        std::vector<std::uint8_t> data;
+        BlockCache::Data data;
     };
     std::vector<Cached> cache; // most recent last
 
@@ -1284,19 +1348,25 @@ struct Stream final : ServedFile {
             if (cache[i].index == index) {
                 if (i + 1 != cache.size())
                     std::rotate(cache.begin() + i, cache.begin() + i + 1, cache.end());
-                return &cache.back().data;
+                return cache.back().data.get();
             }
         }
-        Cached c{ index, {} };
-        {
-            std::lock_guard lock(mount->mutex);
-            if (!mount->decrypt_block(pending, index, c.data))
-                return nullptr;
+        // decrypted already, for this file opened before or another handle on it
+        BlockCache::Data data = s_block_cache.get(mount->cache_id, pending.entry, index);
+        if (!data) {
+            auto decrypted = std::make_shared<std::vector<std::uint8_t>>();
+            {
+                std::lock_guard lock(mount->mutex);
+                if (!mount->decrypt_block(pending, index, *decrypted))
+                    return nullptr;
+            }
+            data = std::move(decrypted);
+            s_block_cache.put(mount->cache_id, pending.entry, index, data);
         }
         if (cache.size() >= 4)
             cache.erase(cache.begin());
-        cache.push_back(std::move(c));
-        return &cache.back().data;
+        cache.push_back(Cached{ index, std::move(data) });
+        return cache.back().data.get();
     }
 
     std::int64_t read(void *data, std::size_t size) override {
