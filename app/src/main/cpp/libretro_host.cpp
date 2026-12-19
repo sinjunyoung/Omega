@@ -83,6 +83,9 @@ struct HostState {
     std::atomic<int16_t> pointerPressed{0};
     bool muteAudio = false;
     bool stretchAudio = false;
+    // Whether the last audio written went through the stretcher: writeAudio hands over between the
+    // two paths without losing or repeating sound
+    bool stretchActive = false;
     int fastForward = 1;
     TimeStretch stretch;
     std::vector<int16_t> stretched;
@@ -399,7 +402,21 @@ void writeAudio(const int16_t* data, size_t frames) {
     if (g_host->muteAudio) {
         return;
     }
-    if (g_host->stretchAudio) {
+    const bool stretching = g_host->stretchAudio;
+    if (stretching != g_host->stretchActive) {
+        g_host->stretchActive = stretching;
+        if (stretching) {
+            // Nothing left from an earlier stretch may be played again now
+            g_host->stretch.reset();
+        } else {
+            // What the stretcher still holds comes first, faded in from where its output stopped
+            g_host->stretch.flush(g_host->stretched);
+            if (!g_host->stretched.empty()) {
+                g_host->audio.write(g_host->stretched.data(), g_host->stretched.size() / 2);
+            }
+        }
+    }
+    if (stretching) {
         g_host->stretch.process(data, frames, g_host->stretched);
         if (!g_host->stretched.empty()) {
             g_host->audio.write(g_host->stretched.data(), g_host->stretched.size() / 2);

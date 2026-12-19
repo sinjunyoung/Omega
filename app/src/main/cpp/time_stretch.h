@@ -10,6 +10,9 @@ public:
     void setTempo(double tempo);
     void reset();
     void process(const int16_t* frames, size_t frameCount, std::vector<int16_t>& out);
+    // Stretching stops: out gets the input not played yet, joined to the last output, and the
+    // stretcher starts over
+    void flush(std::vector<int16_t>& out);
 
 private:
     size_t findBestOffset(const float* base) const;

@@ -112,3 +112,20 @@ void TimeStretch::process(const int16_t* frames, size_t frameCount, std::vector<
         input_.erase(input_.begin(), input_.begin() + static_cast<std::ptrdiff_t>(consumed * 2));
     }
 }
+
+void TimeStretch::flush(std::vector<int16_t>& out) {
+    out.clear();
+    size_t frames = input_.size() / 2;
+    size_t fade = primed_ ? std::min(overlapLength_, frames) : 0;
+    out.reserve(frames * 2);
+    for (size_t i = 0; i < fade; ++i) {
+        float fadeIn = static_cast<float>(i) / static_cast<float>(fade);
+        float fadeOut = 1.0f - fadeIn;
+        out.push_back(clamp16(overlap_[i * 2] * fadeOut + input_[i * 2] * fadeIn));
+        out.push_back(clamp16(overlap_[i * 2 + 1] * fadeOut + input_[i * 2 + 1] * fadeIn));
+    }
+    for (size_t i = fade * 2; i < frames * 2; ++i) {
+        out.push_back(clamp16(input_[i]));
+    }
+    reset();
+}
