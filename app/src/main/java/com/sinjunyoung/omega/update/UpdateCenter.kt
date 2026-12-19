@@ -61,6 +61,11 @@ data class UpdateReport(
 
 data class ReadyApp(val release: AppRelease, val apk: File)
 
+/** What the daily check found for the game DB, cores and shader pack; installed only once the user says yes. */
+data class PendingUpdates(val gamedb: String?, val cores: List<CoreStatus>, val shaders: String?) {
+    val isEmpty: Boolean get() = gamedb == null && cores.isEmpty() && shaders == null
+}
+
 object UpdateCenter {
     private const val TAG = "OmegaUpdate"
     private const val CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
@@ -75,6 +80,9 @@ object UpdateCenter {
         private set
 
     var readyApp by mutableStateOf<ReadyApp?>(null)
+        private set
+
+    var pending by mutableStateOf<PendingUpdates?>(null)
         private set
 
     var gamedbRevision by mutableIntStateOf(0)
@@ -107,22 +115,37 @@ object UpdateCenter {
                     return@withLock
                 }
                 settings.lastCheck = System.currentTimeMillis()
-                if (settings.gamedbAuto && result.gamedbOutdated) {
-                    installGameDb(app, result.gamedbRemote!!)
-                }
-                if (settings.coresAuto) {
-                    result.cores.filter { it.outdated }.forEach { updateCore(app, it) }
-                }
-                if (settings.shadersAuto && result.shadersOutdated) {
-                    installShaders(app, result.shadersRemote!!)
+                val updates = PendingUpdates(
+                    gamedb = result.gamedbRemote.takeIf { settings.gamedbAuto && result.gamedbOutdated },
+                    cores = if (settings.coresAuto) result.cores.filter { it.outdated } else emptyList(),
+                    shaders = result.shadersRemote.takeIf { settings.shadersAuto && result.shadersOutdated },
+                )
+                if (!updates.isEmpty) {
+                    pending = updates
                 }
                 val release = result.app
                 if (appUpdates && release != null) {
                     downloadApp(app, release)
                 }
+            }
+        }
+    }
+
+    fun applyPending(context: Context, updates: PendingUpdates) {
+        val app = context.applicationContext
+        pending = null
+        scope.launch {
+            mutex.withLock {
+                updates.gamedb?.let { installGameDb(app, it) }
+                updates.cores.forEach { updateCore(app, it) }
+                updates.shaders?.let { installShaders(app, it) }
                 report = check(app, quiet = true)
             }
         }
+    }
+
+    fun dismissPending() {
+        pending = null
     }
 
     fun checkNow(context: Context) {

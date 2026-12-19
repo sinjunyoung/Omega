@@ -476,6 +476,9 @@
     <string name="update_last_checked">Last checked %1$s</string>
     <string name="update_latest_version">Up to date (%1$s)</string>
     <string name="update_never_checked">Not checked yet</string>
+    <string name="update_pending_core">%1$s core</string>
+    <string name="update_pending_message">New versions are available: %1$s. Download them now?</string>
+    <string name="update_pending_title">Updates available</string>
     <string name="update_ready_message">Omega %1$s is downloaded. Install it now? The app will restart.</string>
     <string name="update_ready_title">Update ready</string>
     <string name="update_rollback">Roll back</string>

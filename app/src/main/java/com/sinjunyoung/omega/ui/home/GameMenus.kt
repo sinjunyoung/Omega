@@ -538,8 +538,21 @@ fun HomeServices(host: GameMenuHost, blocked: Boolean) {
         onDispose { ThumbnailManager.active = false }
     }
     val installApp = rememberAppInstaller()
+    val pending = UpdateCenter.pending
     val readyApp = UpdateCenter.readyApp
-    if (readyApp != null && !blocked && !host.screenOpen) {
+    if (pending != null && !blocked && !host.screenOpen) {
+        val names = buildList {
+            if (pending.gamedb != null) add(stringResource(R.string.update_gamedb))
+            pending.cores.forEach { add(stringResource(R.string.update_pending_core, it.name)) }
+            if (pending.shaders != null) add(stringResource(R.string.update_shaders))
+        }
+        ConfirmDialog(
+            title = stringResource(R.string.update_pending_title),
+            message = stringResource(R.string.update_pending_message, names.joinToString(", ")),
+            onConfirm = { UpdateCenter.applyPending(context, pending) },
+            onDismiss = { UpdateCenter.dismissPending() },
+        )
+    } else if (readyApp != null && !blocked && !host.screenOpen) {
         ConfirmDialog(
             title = stringResource(R.string.update_ready_title),
             message = stringResource(R.string.update_ready_message, readyApp.release.version),

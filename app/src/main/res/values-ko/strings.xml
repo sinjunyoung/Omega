@@ -476,6 +476,9 @@
     <string name="update_last_checked">마지막 확인 %1$s</string>
     <string name="update_latest_version">최신 (%1$s)</string>
     <string name="update_never_checked">아직 확인하지 않았어요</string>
+    <string name="update_pending_core">%1$s 코어</string>
+    <string name="update_pending_message">%1$s 새 버전이 있어요. 지금 받을까요?</string>
+    <string name="update_pending_title">업데이트가 있어요</string>
     <string name="update_ready_message">Omega %1$s 업데이트를 받아 뒀어요. 지금 설치할까요? 설치하면 앱이 다시 시작돼요.</string>
     <string name="update_ready_title">업데이트 준비 완료</string>
     <string name="update_rollback">되돌리기</string>
