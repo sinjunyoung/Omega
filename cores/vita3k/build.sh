@@ -29,6 +29,9 @@ git -C "$source_dir" submodule update -q --init --recursive --depth 1 --jobs 8
 rm -rf "$source_dir/vita3k/libretro"
 cp -r "$here/libretro" "$source_dir/vita3k/libretro"
 git -C "$source_dir" apply "$here/vita3k.patch"
+# psvpfstools' parser, a submodule of a submodule: asks the core for a title's files that are not on the disk
+git -C "$source_dir/external/psvpfstools/psvpfsparser" checkout -q -- .
+git -C "$source_dir/external/psvpfstools/psvpfsparser" apply "$here/psvpfsparser.patch"
 
 sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 ndk="$sdk/ndk/$ndk_version"

@@ -2738,7 +2738,7 @@ index 59be8ab..5136fa9 100644
  // Dirent and FILE only accept and return wide char strings for Windows, and normal for other OS
  #ifdef _WIN32
 diff --git a/vita3k/io/include/io/state.h b/vita3k/io/include/io/state.h
-index c46ecf9..164dbe0 100644
+index c46ecf9..febc20f 100644
 --- a/vita3k/io/include/io/state.h
 +++ b/vita3k/io/include/io/state.h
 @@ -22,6 +22,8 @@
@@ -2792,11 +2792,21 @@ index c46ecf9..164dbe0 100644
      DirStats(const char *vita, const std::string &t, const fs::path &file, DirPtr ptr) {
          dir_ptr = std::move(ptr);
  
+@@ -87,6 +103,9 @@ public:
+     }
+ 
+     auto get_dir_ptr() const {
++        // none for a folder only the libretro core serves (vfs::host_stat_hook)
++        if (!dir_ptr)
++            return decltype(get_system_dir_ptr(dir_ptr))(nullptr);
+         return get_system_dir_ptr(dir_ptr);
+     }
+ 
 diff --git a/vita3k/io/include/io/vfs.h b/vita3k/io/include/io/vfs.h
-index 1222b69..13a69c3 100644
+index 1222b69..6b57b43 100644
 --- a/vita3k/io/include/io/vfs.h
 +++ b/vita3k/io/include/io/vfs.h
-@@ -20,12 +20,52 @@
+@@ -20,12 +20,65 @@
  #include <util/fs.h>
  #include <util/types.h>
  
@@ -2830,6 +2840,19 @@ index 1222b69..13a69c3 100644
 +// serves it and the file on the disk does not hold it all (a placeholder of a
 +// game run out of its PKG or VPK/ZIP), none for the disk's own size
 +extern std::function<std::optional<std::uint64_t>(const fs::path &)> host_size_hook;
++// A file or folder the libretro core serves that the disk has not: a title
++// run out of its PKG or VPK/ZIP keeps nothing on the disk of the files it
++// reads where they lie, not even an empty placeholder
++struct HostEntry {
++    bool directory = false;
++    std::uint64_t size = 0;
++};
++// Given a host path, if set: what is there when the core serves it and the
++// disk has nothing there; none to look on the disk
++extern std::function<std::optional<HostEntry>(const fs::path &)> host_stat_hook;
++// Given the host path of a folder being opened, if set: the names of what the
++// core serves in it that the disk has not, listed after the folder's own
++extern std::function<std::vector<std::string>(const fs::path &)> host_list_hook;
 +// What the user makes, kept outside the Vita's storage: the libretro core
 +// keeps it in RetroArch's save directory, laid out as in the storage in this
 +// folder (user_data_root / "ux0/user/..."). The paths, relative to the
@@ -2872,10 +2895,10 @@ index a24d0ba..49cbc67 100644
  
  } // namespace device
 diff --git a/vita3k/io/src/io.cpp b/vita3k/io/src/io.cpp
-index b6d23e7..20f7a52 100644
+index b6d23e7..332cb72 100644
 --- a/vita3k/io/src/io.cpp
 +++ b/vita3k/io/src/io.cpp
-@@ -77,10 +77,47 @@ constexpr bool log_file_read = false;
+@@ -77,10 +77,49 @@ constexpr bool log_file_read = false;
  constexpr bool log_file_seek = false;
  constexpr bool log_file_stat = false;
  
@@ -2888,6 +2911,8 @@ index b6d23e7..20f7a52 100644
 +std::function<fs::path(const fs::path &)> host_path_hook;
 +std::function<std::vector<std::string>(const fs::path &)> host_dir_hook;
 +std::function<std::optional<std::uint64_t>(const fs::path &)> host_size_hook;
++std::function<std::optional<HostEntry>(const fs::path &)> host_stat_hook;
++std::function<std::vector<std::string>(const fs::path &)> host_list_hook;
 +
 +fs::path user_data_root;
 +const std::vector<fs::path> user_data_paths{ "ux0/user", "ux0/picture", "vd0/registry/system.dreg" };
@@ -2923,7 +2948,7 @@ index b6d23e7..20f7a52 100644
      return fs_utils::read_data(host_file_path, buf);
  }
  
-@@ -197,7 +234,7 @@ void init_device_paths(IOState &io) {
+@@ -197,7 +236,7 @@ void init_device_paths(IOState &io) {
  }
  
  bool init_savedata_app_path(IOState &io, const fs::path &vita_fs_path) {
@@ -2932,7 +2957,25 @@ index b6d23e7..20f7a52 100644
      const fs::path savedata_path{ user_id_path / "savedata" };
      const fs::path savedata_game_path{ savedata_path / io.savedata };
  
-@@ -499,9 +536,11 @@ SceUID open_file(IOState &io, const char *path, const int flags, const fs::path
+@@ -455,13 +494,15 @@ SceUID open_file(IOState &io, const char *path, const int flags, const fs::path
+     if (const fs::path variant = savedata_case_variant(io, device_for_icase, system_path, (flags & SCE_O_CREAT) != 0); !variant.empty())
+         system_path = variant;
+     boost::system::error_code fs_ec;
+-    if (fs::is_directory(system_path, fs_ec)) {
++    // or what the libretro core serves there, not on the disk
++    const std::optional<vfs::HostEntry> served = vfs::host_stat_hook ? vfs::host_stat_hook(system_path) : std::nullopt;
++    if (served ? served->directory : fs::is_directory(system_path, fs_ec)) {
+         LOG_ERROR("Cannot open directory: {}", system_path);
+         return IO_ERROR(SCE_ERROR_ERRNO_ENOENT);
+     }
+ 
+     // Do not allow any new files if they do not have a write flag.
+-    if (!fs::exists(system_path, fs_ec)) {
++    if (!served && !fs::exists(system_path, fs_ec)) {
+         if (!(flags & SCE_O_CREAT)) {
+             if (io.case_isens_find_enabled) {
+                 // Attempt a case-insensitive file search.
+@@ -499,9 +540,11 @@ SceUID open_file(IOState &io, const char *path, const int flags, const fs::path
          if (fs_ec)
              LOG_WARN("Cannot truncate file {} (target path: {}): {}", system_path, path, fs_ec.message());
      }
@@ -2945,8 +2988,85 @@ index b6d23e7..20f7a52 100644
          LOG_ERROR("Cannot open file {} (target path: {}), errno {}", system_path, path, errno);
          return IO_ERROR(SCE_ERROR_ERRNO_ENOENT);
      }
-@@ -924,6 +963,10 @@ int stat_file(IOState &io, const char *file, SceIoStat *statp, const fs::path &v
-     if (fs::is_regular_file(file_path, type_ec)) {
+@@ -843,6 +886,8 @@ int stat_file(IOState &io, const char *file, SceIoStat *statp, const fs::path &v
+     memset(statp, '\0', sizeof(SceIoStat));
+ 
+     fs::path file_path = "";
++    // what the libretro core serves there, not on the disk (vfs::host_stat_hook)
++    std::optional<vfs::HostEntry> served;
+     if (fd == invalid_fd) {
+         auto device = device::get_device(file);
+         auto device_for_icase = device;
+@@ -856,8 +901,10 @@ int stat_file(IOState &io, const char *file, SceIoStat *statp, const fs::path &v
+         if (const fs::path variant = savedata_case_variant(io, device_for_icase, file_path); !variant.empty())
+             file_path = variant;
+ 
++        if (vfs::host_stat_hook)
++            served = vfs::host_stat_hook(file_path);
+         boost::system::error_code stat_ec;
+-        if (!fs::exists(file_path, stat_ec)) {
++        if (!served && !fs::exists(file_path, stat_ec)) {
+             if (io.case_isens_find_enabled) {
+                 // Attempt a case-insensitive file search.
+                 const auto original_file_path = file_path;
+@@ -888,6 +935,8 @@ int stat_file(IOState &io, const char *file, SceIoStat *statp, const fs::path &v
+             return IO_ERROR(SCE_ERROR_ERRNO_EBADFD);
+ 
+         file_path = fd_file->second.get_system_location();
++        if (vfs::host_stat_hook)
++            served = vfs::host_stat_hook(file_path);
+         LOG_TRACE_IF(log_file_op && log_file_stat, "{}: Statting fd: {}", export_name, log_hex(fd));
+ 
+         statp->st_attr = fd_file->second.get_file_mode();
+@@ -897,19 +946,24 @@ int stat_file(IOState &io, const char *file, SceIoStat *statp, const fs::path &v
+     std::uint64_t creation_time_ticks;
+     std::uint64_t last_modification_time_ticks;
+ 
++    if (served) {
++        // nothing on the disk to take its times from
++        last_access_time_ticks = creation_time_ticks = last_modification_time_ticks = RTC_OFFSET;
++    } else {
+ #ifdef _WIN32
+-    struct _stati64 sb;
+-    if (_wstati64(file_path.generic_path().wstring().c_str(), &sb) < 0)
+-        return IO_ERROR_UNK();
++        struct _stati64 sb;
++        if (_wstati64(file_path.generic_path().wstring().c_str(), &sb) < 0)
++            return IO_ERROR_UNK();
+ #else
+-    struct stat64 sb;
+-    if (stat64(file_path.generic_path().string().c_str(), &sb) < 0)
+-        return IO_ERROR_UNK();
++        struct stat64 sb;
++        if (stat64(file_path.generic_path().string().c_str(), &sb) < 0)
++            return IO_ERROR_UNK();
+ #endif
+ 
+-    last_access_time_ticks = RTC_OFFSET + (uint64_t)sb.st_atime * VITA_CLOCKS_PER_SEC;
+-    creation_time_ticks = RTC_OFFSET + (uint64_t)sb.st_ctime * VITA_CLOCKS_PER_SEC;
+-    last_modification_time_ticks = RTC_OFFSET + (uint64_t)sb.st_mtime * VITA_CLOCKS_PER_SEC;
++        last_access_time_ticks = RTC_OFFSET + (uint64_t)sb.st_atime * VITA_CLOCKS_PER_SEC;
++        creation_time_ticks = RTC_OFFSET + (uint64_t)sb.st_ctime * VITA_CLOCKS_PER_SEC;
++        last_modification_time_ticks = RTC_OFFSET + (uint64_t)sb.st_mtime * VITA_CLOCKS_PER_SEC;
++    }
+ 
+ #ifndef _WIN32
+ #undef st_atime
+@@ -921,9 +975,22 @@ int stat_file(IOState &io, const char *file, SceIoStat *statp, const fs::path &v
+     statp->st_mode = SCE_S_IRUSR | SCE_S_IRGRP | SCE_S_IROTH;
+ 
+     boost::system::error_code type_ec;
+-    if (fs::is_regular_file(file_path, type_ec)) {
++    if (served) {
++        if (served->directory) {
++            statp->st_attr = SCE_SO_IFDIR;
++            statp->st_mode |= SCE_S_IFDIR | SCE_S_IXUSR | SCE_S_IXGRP | SCE_S_IXOTH;
++        } else {
++            statp->st_size = served->size;
++            statp->st_attr = SCE_SO_IFREG;
++            statp->st_mode |= SCE_S_IFREG;
++        }
++    } else if (fs::is_regular_file(file_path, type_ec)) {
          const auto size_bytes = fs::file_size(file_path, type_ec);
          statp->st_size = type_ec ? 0 : size_bytes;
 +        if (vfs::host_size_hook) {
@@ -2956,7 +3076,28 @@ index b6d23e7..20f7a52 100644
          statp->st_attr = SCE_SO_IFREG;
          statp->st_mode |= SCE_S_IFREG;
      }
-@@ -1110,7 +1153,9 @@ SceUID open_dir(IOState &io, const char *path, const fs::path &vita_fs_path, con
+@@ -1079,7 +1146,10 @@ SceUID open_dir(IOState &io, const char *path, const fs::path &vita_fs_path, con
+     if (const fs::path variant = savedata_case_variant(io, device_for_icase, dir_path); !variant.empty())
+         dir_path = variant / "";
+     boost::system::error_code probe_ec;
+-    if (!fs::exists(dir_path, probe_ec)) {
++    // a folder only the libretro core serves, not on the disk
++    const std::optional<vfs::HostEntry> served = vfs::host_stat_hook ? vfs::host_stat_hook(dir_path) : std::nullopt;
++    const bool served_dir = served && served->directory;
++    if (!served_dir && !fs::exists(dir_path, probe_ec)) {
+         if (io.case_isens_find_enabled) {
+             // Attempt a case-insensitive file search.
+             const auto original_dir_path = dir_path;
+@@ -1103,14 +1173,20 @@ SceUID open_dir(IOState &io, const char *path, const fs::path &vita_fs_path, con
+         }
+     }
+ 
+-    const DirPtr opened = create_shared_dir(dir_path);
+-    if (!opened) {
++    const DirPtr opened = served_dir ? DirPtr() : create_shared_dir(dir_path);
++    if (!opened && !served_dir) {
+         LOG_ERROR("Failed to open directory at: {} (target path: {})", dir_path, path);
+         return IO_ERROR(SCE_ERROR_ERRNO_ENOENT);
      }
  
      const auto normalized = device::construct_normalized_path(device, translated_path);
@@ -2964,10 +3105,14 @@ index b6d23e7..20f7a52 100644
 +    DirStats d{ path, normalized, dir_path, opened };
 +    if (vfs::host_dir_hook)
 +        d.extra_names = vfs::host_dir_hook(dir_path);
++    if (vfs::host_list_hook) {
++        std::vector<std::string> names = vfs::host_list_hook(dir_path);
++        d.extra_names.insert(d.extra_names.end(), std::make_move_iterator(names.begin()), std::make_move_iterator(names.end()));
++    }
      const auto fd = io.next_fd++;
      {
          const std::lock_guard<std::mutex> lock(io.file_mutex);
-@@ -1141,8 +1186,24 @@ SceUID read_dir(IOState &io, const SceUID fd, SceIoDirent *dent, const fs::path
+@@ -1141,8 +1217,24 @@ SceUID read_dir(IOState &io, const SceUID fd, SceIoDirent *dent, const fs::path
              return IO_ERROR(SCE_ERROR_ERRNO_EBADFD);
  
          const auto d = dir->get_dir_ptr();
@@ -2994,6 +3139,15 @@ index b6d23e7..20f7a52 100644
  
          const auto d_name_utf8 = get_file_in_dir(d);
          strncpy(dent->d_name, d_name_utf8.c_str(), sizeof(dent->d_name) - 1);
+@@ -1318,7 +1410,7 @@ std::string resolve_path(IOState &io, const char *input, const fs::path &vita_fs
+             continue;
+ 
+         const fs::path host_path = expand_path(io, candidate.c_str(), vita_fs_path);
+-        if (fs::exists(host_path))
++        if (fs::exists(host_path) || (vfs::host_stat_hook && vfs::host_stat_hook(host_path)))
+             return candidate;
+     }
+ 
 diff --git a/vita3k/io/src/state_functions.cpp b/vita3k/io/src/state_functions.cpp
 index 4d390b4..cc98a2b 100644
 --- a/vita3k/io/src/state_functions.cpp
@@ -3559,6 +3713,20 @@ index 443f509..1ac1061 100644
  }
  
  EXPORT(int, scePowerIsRequest) {
+diff --git a/vita3k/modules/module_parent.cpp b/vita3k/modules/module_parent.cpp
+index 16cb35f..3d30b1e 100644
+--- a/vita3k/modules/module_parent.cpp
++++ b/vita3k/modules/module_parent.cpp
+@@ -275,7 +275,8 @@ SceUID load_module(EmuEnvState &emuenv, const std::string &module_path) {
+         }
+     }
+ 
+-    if (emuenv.io.case_isens_find_enabled && !fs::exists(system_path)) {
++    // (a module the libretro core serves is not on the disk until read: vfs::host_stat_hook)
++    if (emuenv.io.case_isens_find_enabled && !fs::exists(system_path) && !(vfs::host_stat_hook && vfs::host_stat_hook(system_path))) {
+         // Attempt a case-insensitive file search.
+         const auto original_translated_module_path = translated_module_path;
+         const auto cached_path = find_in_cache(emuenv.io, string_utils::tolower(translated_module_path.string()));
 diff --git a/vita3k/motion/CMakeLists.txt b/vita3k/motion/CMakeLists.txt
 index ee9b528..ee8579d 100644
 --- a/vita3k/motion/CMakeLists.txt

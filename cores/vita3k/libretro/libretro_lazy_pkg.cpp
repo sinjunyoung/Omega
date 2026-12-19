@@ -779,6 +779,171 @@ struct Mount {
     bool streamable(const Pending &p) const;
     // Signature block `index` of a pending file, decrypted
     bool decrypt_block(const Pending &p, std::uint32_t index, std::vector<std::uint8_t> &out);
+
+    // The game's files that are read where they lie (virtual_files): nothing
+    // of them is on the disk, not even an empty placeholder, until one is
+    // decrypted whole. Vita3K is told of them through vfs::host_stat_hook and
+    // vfs::host_list_hook, psvpfstools through getFileListNoPfs_hook: on a
+    // FUSE storage each file made cost ~10 ms, and each looked at again on the
+    // next run cost as much (PCSG00264: 2 s of every start)
+    bool virtual_files = false;
+    struct Child {
+        std::string name;
+        bool directory = false;
+    };
+    // The folders of the content: each one's children by upper-case name, by
+    // the folder's upper-case host path (tree_key)
+    std::map<std::string, std::map<std::string, Child>> folders;
+    // What of it is on the disk (upper-case host paths): written there (the
+    // PFS metadata, what the game starts with, a file decrypted whole) or kept
+    // from the last run, and the folders made for them
+    std::set<std::string> on_disk;
+    // on_disk, for the threads of decrypt_at_start
+    std::mutex on_disk_mutex;
+    // A file or folder of the content noted in folders, with the folders above it
+    void add_virtual(const fs::path &host, bool directory);
+    // A file about to be written at host: the folders above it made on the
+    // disk, and noted there
+    void place_on_disk(const fs::path &host);
+    // A file or folder that is on the disk already, noted (nothing made)
+    void note_on_disk(const fs::path &host);
+    // Whether a folder of the content is on the disk; one made there by
+    // Vita3K itself (a file the game created in it) is found and noted
+    bool folder_on_disk(const std::string &key, const fs::path &host);
+};
+
+// The key of a host path in Mount::folders and on_disk: upper-case, as the
+// pending files' keys, with no separator at its end (a folder Vita3K opens is
+// asked for with one)
+std::string tree_key(const fs::path &host) {
+    std::string key = upper(host.lexically_normal().generic_string());
+    while (key.size() > 1 && key.back() == '/')
+        key.pop_back();
+    if (key.size() > 1 && key.ends_with("/."))
+        key.resize(key.size() - 2);
+    return key;
+}
+
+void Mount::add_virtual(const fs::path &host, bool directory) {
+    const fs::path rel = host.lexically_normal().lexically_relative(app_host);
+    if (rel.empty() || *rel.begin() == "..")
+        return;
+    fs::path at = app_host;
+    folders[tree_key(at)];
+    std::vector<fs::path> parts(rel.begin(), rel.end());
+    while (!parts.empty() && (parts.back().empty() || parts.back() == "."))
+        parts.pop_back();
+    for (std::size_t i = 0; i < parts.size(); i++) {
+        const std::string name = parts[i].string();
+        const bool is_dir = i + 1 < parts.size() || directory;
+        auto &children = folders[tree_key(at)];
+        children.try_emplace(upper(name), Child{ name, is_dir });
+        at /= name;
+        if (is_dir)
+            folders[tree_key(at)];
+    }
+}
+
+// host and the folders above it, up to the content's own, noted in on_disk
+// (on_disk_mutex held); a folder noted already has its own noted too
+static void note_up(Mount &m, const fs::path &host) {
+    const fs::path normal = host.lexically_normal();
+    for (fs::path at = normal; !at.empty(); at = at.parent_path()) {
+        const fs::path rel = at.lexically_relative(m.app_host);
+        if (rel.empty() || *rel.begin() == "..")
+            break;
+        const bool added = m.on_disk.insert(tree_key(at)).second;
+        if (rel == "." || (!added && at != normal))
+            break;
+    }
+}
+
+void Mount::place_on_disk(const fs::path &host) {
+    if (!virtual_files)
+        return;
+    std::lock_guard lock(on_disk_mutex);
+    const fs::path parent = host.parent_path();
+    if (!on_disk.contains(tree_key(parent))) {
+        boost::system::error_code ec;
+        fs::create_directories(parent, ec);
+    }
+    note_up(*this, host);
+}
+
+void Mount::note_on_disk(const fs::path &host) {
+    if (!virtual_files)
+        return;
+    std::lock_guard lock(on_disk_mutex);
+    note_up(*this, host);
+}
+
+bool Mount::folder_on_disk(const std::string &key, const fs::path &host) {
+    std::lock_guard lock(on_disk_mutex);
+    if (on_disk.contains(key))
+        return true;
+    boost::system::error_code ec;
+    if (!fs::is_directory(host, ec))
+        return false;
+    on_disk.insert(key);
+    return true;
+}
+
+// The mount whose files psvpfstools is listing (getFileListNoPfs_hook), while
+// it reads files.db on this thread
+thread_local const Mount *t_listing = nullptr;
+
+// getFileListNoPfs_hook: a game's files and folders as getFileListNoPfs finds
+// them on the disk (sce_pfs and sce_sys/package left out, and a DLC's own
+// sce_sys with its keystone), out of its source, for the one being mounted
+bool list_for_pfs(const psvpfs::path &root, std::set<psvpfs::path> &files, std::set<psvpfs::path> &directories) {
+    const Mount *m = t_listing;
+    if (!m || fs::path(root.generic_string()).lexically_normal() != m->app_host)
+        return false;
+    const auto &entries = m->source->entries();
+    // sce_sys folders below the top one that have a keystone (an add-on's own)
+    std::set<std::string> skipped_sys;
+    for (const auto &e : entries) {
+        const fs::path name(e.name);
+        if (!e.directory && name.filename() == "keystone" && name.parent_path().filename() == "sce_sys" && name.parent_path() != "sce_sys")
+            skipped_sys.insert(name.parent_path().generic_string());
+    }
+    const auto skipped = [&](const fs::path &rel) {
+        if (rel.filename() == "sce_pfs" || rel == fs::path("sce_sys/package"))
+            return true;
+        return rel.filename() == "sce_sys" && skipped_sys.contains(rel.generic_string());
+    };
+    for (const auto &e : entries) {
+        const fs::path name = fs::path(e.name).lexically_normal();
+        // nothing under a folder left out, nor that folder
+        bool out = false;
+        for (fs::path at = name; !at.empty() && !out; at = at.parent_path())
+            out = skipped(at);
+        if (out)
+            continue;
+        const auto add = [&](std::set<psvpfs::path> &to, const fs::path &rel) {
+            to.insert(psvpfs::path((root / psvpfs::path(rel.generic_string())).generic_string()));
+        };
+        if (e.directory)
+            add(directories, name);
+        else
+            add(files, name);
+        for (fs::path at = name.parent_path(); !at.empty(); at = at.parent_path())
+            add(directories, at);
+    }
+    return true;
+}
+
+// While psvpfstools reads a virtual mount's files.db on this thread, it is
+// given the files out of the source
+struct PfsListing {
+    explicit PfsListing(const Mount &m) {
+        if (!m.virtual_files)
+            return;
+        static std::once_flag hooked;
+        std::call_once(hooked, [] { getFileListNoPfs_hook = list_for_pfs; });
+        t_listing = &m;
+    }
+    ~PfsListing() { t_listing = nullptr; }
 };
 
 std::shared_ptr<Mount> s_mount;
@@ -1209,6 +1374,7 @@ bool Mount::materialize(Pending &p) {
         length = static_cast<std::size_t>(std::min<std::uint64_t>(p.file->file.m_info.header.size, data.size()));
     }
     const fs::path host = app_host / p.entry->name;
+    place_on_disk(host);
     const fs::path part = fs_utils::path_concat(host, ".part");
     {
         fs::ofstream out(part, std::ios::binary | std::ios::trunc);
@@ -1223,6 +1389,7 @@ bool Mount::materialize(Pending &p) {
 
 bool Mount::stream_to_place(const Pending &p) {
     const fs::path host = app_host / p.entry->name;
+    place_on_disk(host);
     const fs::path part = fs_utils::path_concat(host, ".part");
     std::uint64_t written = 0;
     {
@@ -1470,6 +1637,7 @@ bool Mount::take_redirect(const std::string &key, const fs::path &host) {
     const fs::path target = it->second;
     redirects.erase(it);
     materialize_in_layer(target);
+    place_on_disk(host);
     boost::system::error_code ec;
     fs::copy_file(target, host, fs::copy_options::overwrite_existing, ec);
     return true;
@@ -1710,6 +1878,13 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
                                                   : "no note of it (" + keep_file.generic_string() + ")");
     m.app_host = app_dir.lexically_normal();
     m.app_dir = psvpfs::path(m.app_host.native());
+    m.note_on_disk(m.app_host);
+    // what was there in full, by lower-case name: with virtual_files, any
+    // other file of the content on the disk is an old placeholder or a file
+    // whose decrypting a crash cut short, and goes
+    std::set<std::string> real_lower;
+    for (const std::string &name : real)
+        real_lower.insert(string_utils::tolower(fs::path(name).lexically_normal().generic_string()));
 
     // What an update or rePatch laid over the folder that the content itself
     // does not have (an update's sce_sys/changeinfo, say) goes before files.db
@@ -1724,7 +1899,7 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
         std::vector<fs::path> extra;
         for (fs::recursive_directory_iterator it(app_dir, ec), end; !ec && it != end; it.increment(ec)) {
             const std::string rel = string_utils::tolower(it->path().lexically_relative(app_dir).lexically_normal().generic_string());
-            if (!own.contains(rel)) {
+            if (!own.contains(rel) || (m.virtual_files && !real_lower.contains(rel) && fs::is_regular_file(it->path(), ec))) {
                 extra.push_back(it->path());
                 if (fs::is_directory(it->path(), ec))
                     it.disable_recursion_pending();
@@ -1739,29 +1914,36 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
     unsigned kept = 0;
     for (const auto &e : m.source->entries()) {
         const fs::path host = app_dir / e.name;
+        if (m.virtual_files)
+            m.add_virtual(host, e.directory);
         if (e.directory) {
-            fs::create_directories(host, ec);
+            if (!m.virtual_files)
+                fs::create_directories(host, ec);
             continue;
         }
         const std::string name = string_utils::tolower(e.name);
         if (real.contains(e.name) && in_full(host, e.size)) {
+            m.note_on_disk(host);
             kept++;
             continue;
         }
         // the PFS metadata is needed whole to mount the rest
         if (name.starts_with("sce_pfs/"))
             return not_kept(e.name + " not there in full");
-        fs::create_directories(host.parent_path(), ec);
+        if (!m.virtual_files)
+            fs::create_directories(host.parent_path(), ec);
         const bool start = at_start_entry(name, e.size) && !over.contains(e.name);
         // unencrypted, what the game starts with is written as it is (as build_from does)
         if (!has_pfs && start) {
+            m.place_on_disk(host);
             if (!m.source->write_entry(e, host, e.size))
                 return not_kept("cannot write " + e.name);
             kept++;
             continue;
         }
         // a placeholder is an empty file: one there already is left as it is
-        if (!(fs::is_regular_file(host, ec) && fs::file_size(host, ec) == 0 && !ec) && !m.source->write_entry(e, host, 0))
+        // (none with virtual_files)
+        if (!m.virtual_files && !(fs::is_regular_file(host, ec) && fs::file_size(host, ec) == 0 && !ec) && !m.source->write_entry(e, host, 0))
             return not_kept("cannot write " + e.name);
         rest.push_back(&e);
         if (start)
@@ -1774,6 +1956,8 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
         m.unicv_db = std::make_unique<UnicvDbParser>(m.app_dir, m.log);
         if (m.unicv_db->parse() < 0)
             return not_kept("cannot read its unicv.db");
+        // (the files that are not on the disk listed for it out of the source)
+        PfsListing listing(m);
         m.files_db = std::make_unique<FilesDbParser>(m.cryptops, m.f00d, m.log, m.klicensee, m.app_dir);
         if (m.files_db->parse() < 0) {
             // psvpfstools says why in its log: the last lines of it
@@ -1836,7 +2020,7 @@ bool reuse_kept(Mount &m, const fs::path &app_dir, const fs::path &keep_file, co
 // cache, only the PFS metadata is written out in full, and install() decrypts
 // every other file straight out of the source afterwards.
 std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::string &source_id, const fs::path &app_dir,
-    const std::string &zrif, const std::string &cache_name, std::string &error, bool for_install) {
+    const std::string &zrif, const std::string &cache_name, std::string &error, bool for_install, bool as_game = false) {
     const auto started = std::chrono::steady_clock::now();
     auto m = std::make_shared<Mount>();
     m->source = std::move(source);
@@ -1903,39 +2087,53 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
     // the first sectors from disk.
     const bool unicv_image = std::any_of(m->source->entries().begin(), m->source->entries().end(),
         [](const Source::Entry &e) { return string_utils::tolower(e.name) == "sce_pfs/unicv.db"; });
+    // The game's files read where they lie have nothing on the disk; an icv.db
+    // PFS's page mapper reads them there, and an update's or DLC's are laid over
+    // or looked in on the disk (overlay_dir, the addcont overlays)
+    m->virtual_files = as_game && !for_install && (!has_pfs || unicv_image);
 
     // Laid out already by a run of the same content: used as it is
     if (!for_install && !s_keep_root.empty()) {
         m->keep_file = keep_path(app_dir);
-        m->keep_id = keep_id_of(*m->source, source_id, zrif);
+        // a folder laid out with placeholders is laid out anew, once, without
+        m->keep_id = keep_id_of(*m->source, source_id, zrif) + (m->virtual_files ? " virtual" : "");
         if (reuse_kept(*m, app_dir, m->keep_file, m->keep_id, has_pfs, unicv_image)) {
             save_keep(*m);
             return m;
         }
         m->pending.clear();
         m->salt_names.clear();
+        m->folders.clear();
+        m->on_disk.clear();
     }
 
     fs::remove_all(app_dir, ec);
     fs::create_directories(app_dir);
     m->app_host = app_dir.lexically_normal();
     m->app_dir = psvpfs::path(m->app_host.native());
+    m->note_on_disk(m->app_host);
 
     // Directories, and the PFS metadata in full: it is needed to mount the
     // rest. The files read before or as the game starts are decrypted once the
     // PFS is mounted (for an icv.db PFS they are written out in full first).
+    // The game's other files and folders are only noted (virtual_files).
     std::vector<const Source::Entry *> rest, at_start;
     for (const auto &e : m->source->entries()) {
         const fs::path host = app_dir / e.name;
+        if (m->virtual_files)
+            m->add_virtual(host, e.directory);
         if (e.directory) {
-            fs::create_directories(host);
+            if (!m->virtual_files)
+                fs::create_directories(host);
             continue;
         }
-        fs::create_directories(host.parent_path());
+        if (!m->virtual_files)
+            fs::create_directories(host.parent_path());
         const std::string name = string_utils::tolower(e.name);
         const bool metadata = name.starts_with("sce_pfs/");
         const bool start = !for_install && !metadata && at_start_entry(name, e.size);
         if (metadata || (start && !unicv_image)) {
+            m->place_on_disk(host);
             if (!m->source->write_entry(e, host, e.size)) {
                 error = "cannot write " + e.name;
                 return nullptr;
@@ -1950,7 +2148,7 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
     if (!has_pfs) {
         // Unencrypted: each placeholder is read out of the source as it is
         for (const Source::Entry *e : rest) {
-            if (!m->source->write_entry(*e, app_dir / e->name, 0)) {
+            if (!m->virtual_files && !m->source->write_entry(*e, app_dir / e->name, 0)) {
                 error = "cannot write " + e->name;
                 return nullptr;
             }
@@ -1976,12 +2174,16 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
         if (sector == 0)
             sector = 0x8000;
         for (const Source::Entry *e : rest) {
+            if (m->virtual_files)
+                break;
             if (!m->source->write_entry(*e, app_dir / e->name, unicv_image ? 0 : std::min(sector, e->size))) {
                 error = "cannot write " + e->name;
                 return nullptr;
             }
         }
 
+        // (the files that are not on the disk listed for it out of the source)
+        PfsListing listing(*m);
         m->files_db = std::make_unique<FilesDbParser>(m->cryptops, m->f00d, m->log, m->klicensee, m->app_dir);
         std::map<std::uint32_t, sce_junction> first_sector_map;
         const std::map<std::uint32_t, sce_junction> *page_map_ptr = &first_sector_map;
@@ -2065,13 +2267,13 @@ std::shared_ptr<Mount> build_from(std::unique_ptr<Source> source, const std::str
 }
 
 std::shared_ptr<Mount> build(const fs::path &path, const fs::path &app_dir, const std::string &zrif,
-    const std::string &cache_name, std::string &error, bool allow_dlc = false, bool for_install = false) {
+    const std::string &cache_name, std::string &error, bool allow_dlc = false, bool for_install = false, bool as_game = false) {
     auto reader = open_source(path, allow_dlc, error);
     if (!reader)
         return nullptr;
     boost::system::error_code ec;
     const std::string id = std::to_string(fs::file_size(path, ec));
-    return build_from(std::move(reader), id, app_dir, zrif, cache_name, error, for_install);
+    return build_from(std::move(reader), id, app_dir, zrif, cache_name, error, for_install, as_game);
 }
 
 // rel under base with each part spelled as base already has it, whatever
@@ -2100,6 +2302,23 @@ fs::path match_case(const fs::path &base, const fs::path &rel) {
 // folder (its size given by served_size), its reads redirected to the file in
 // src_dir (an update, kept or read out of its own PKG, or a rePatch folder).
 // Nothing is copied. Returns the count.
+// rel under a virtual game's folder, each part spelled as its source has it
+// (match_case, out of Mount::folders rather than the disk)
+fs::path match_case_virtual(const Mount &game, const fs::path &rel) {
+    fs::path at = game.app_host;
+    for (const fs::path &part : rel) {
+        const std::string name = part.string();
+        if (const auto f = game.folders.find(tree_key(at)); f != game.folders.end()) {
+            if (const auto c = f->second.find(upper(name)); c != f->second.end()) {
+                at /= c->second.name;
+                continue;
+            }
+        }
+        at /= name;
+    }
+    return at;
+}
+
 unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
     boost::system::error_code ec;
     unsigned replaced = 0;
@@ -2116,6 +2335,16 @@ unsigned overlay_dir(Mount &game, const fs::path &src_dir, bool skip_pfs) {
         }
         if (!fs::is_regular_file(it->path(), ec))
             continue;
+        if (game.virtual_files) {
+            // nothing on the disk for it: noted, served from where it lies
+            const fs::path to = match_case_virtual(game, rel);
+            game.add_virtual(to, false);
+            const std::string key = upper(to.lexically_normal().generic_string());
+            game.pending.erase(key);
+            game.redirects[key] = it->path();
+            replaced++;
+            continue;
+        }
         const fs::path to = match_case(game.app_host, rel);
         fs::create_directories(to.parent_path(), ec);
         // an empty placeholder there already (laid over by the last run, kept)
@@ -2180,6 +2409,49 @@ std::optional<std::uint64_t> served_size(const fs::path &host) {
     return std::nullopt;
 }
 
+// vfs::host_stat_hook: a file of the game read where it lies, or a folder of
+// it, that is not on the disk (virtual_files)
+std::optional<vfs::HostEntry> virtual_stat(const fs::path &host) {
+    std::shared_ptr<Mount> m = s_mount;
+    if (!m || !m->virtual_files)
+        return std::nullopt;
+    const std::string key = tree_key(host);
+    std::lock_guard lock(m->mutex);
+    if (m->pending.contains(key) || m->redirects.contains(key))
+        return vfs::HostEntry{ false, served_size(host).value_or(0) };
+    if (!m->folders.contains(key) || m->folder_on_disk(key, host))
+        return std::nullopt;
+    return vfs::HostEntry{ true, 0 };
+}
+
+// vfs::host_list_hook: what of a folder of the game is not on the disk
+std::vector<std::string> virtual_list(const fs::path &dir) {
+    std::vector<std::string> names;
+    std::shared_ptr<Mount> m = s_mount;
+    if (!m || !m->virtual_files)
+        return names;
+    const std::string key = tree_key(dir);
+    std::lock_guard lock(m->mutex);
+    const auto folder = m->folders.find(key);
+    if (folder == m->folders.end())
+        return names;
+    for (const auto &[upper_name, child] : folder->second) {
+        const std::string child_key = key + "/" + upper_name;
+        if (child.directory) {
+            if (!m->folder_on_disk(child_key, dir / child.name))
+                names.push_back(child.name);
+        } else if (m->pending.contains(child_key)) {
+            names.push_back(child.name);
+        } else if (m->redirects.contains(child_key)) {
+            // an update's file over one the game has on the disk is listed there
+            std::lock_guard disk_lock(m->on_disk_mutex);
+            if (!m->on_disk.contains(child_key))
+                names.push_back(child.name);
+        }
+    }
+    return names;
+}
+
 } // namespace
 
 bool mount(const fs::path &pkg_path, const fs::path &app_dir, const std::string &zrif, std::string &error) {
@@ -2196,7 +2468,7 @@ bool mount(const fs::path &pkg_path, const fs::path &app_dir, const std::string 
             return false;
         }
     }
-    std::shared_ptr<Mount> m = build(pkg_path, app_dir, zrif, app_dir.filename().string(), error);
+    std::shared_ptr<Mount> m = build(pkg_path, app_dir, zrif, app_dir.filename().string(), error, false, false, true);
     if (!m)
         return false;
     start(std::move(m), app_dir);
@@ -2213,7 +2485,7 @@ bool mount_folder(const fs::path &dir, const fs::path &app_dir, const std::strin
     for (const auto &e : reader->entries())
         total += e.size;
     const std::string id = std::to_string(total);
-    std::shared_ptr<Mount> m = build_from(std::move(reader), id, app_dir, zrif, app_dir.filename().string(), error, false);
+    std::shared_ptr<Mount> m = build_from(std::move(reader), id, app_dir, zrif, app_dir.filename().string(), error, false, true);
     if (!m)
         return false;
     start(std::move(m), app_dir);
@@ -2228,7 +2500,7 @@ bool mount_archive(const fs::path &archive_path, const std::string &prefix, cons
         return false;
     boost::system::error_code ec;
     const std::string id = std::to_string(fs::file_size(archive_path, ec)) + " " + prefix;
-    std::shared_ptr<Mount> m = build_from(std::move(reader), id, app_dir, zrif, app_dir.filename().string(), error, false);
+    std::shared_ptr<Mount> m = build_from(std::move(reader), id, app_dir, zrif, app_dir.filename().string(), error, false, true);
     if (!m)
         return false;
     start(std::move(m), app_dir);
@@ -2269,6 +2541,8 @@ void start(std::shared_ptr<Mount> m, const fs::path &app_dir) {
     vfs::host_file_hook = on_host_file;
     vfs::host_open_hook = on_host_open;
     vfs::host_size_hook = served_size;
+    vfs::host_stat_hook = virtual_stat;
+    vfs::host_list_hook = virtual_list;
     open_file_hook = on_open_file;
 }
 
@@ -2537,6 +2811,8 @@ void unmount() {
     vfs::host_file_hook = nullptr;
     vfs::host_open_hook = nullptr;
     vfs::host_size_hook = nullptr;
+    vfs::host_stat_hook = nullptr;
+    vfs::host_list_hook = nullptr;
     open_file_hook = nullptr;
     // kept laid out, each with its note as it is now (the files decrypted
     // whole while the game ran are in it), and with a DLC's its marker
@@ -2565,6 +2841,8 @@ void discard() {
     vfs::host_file_hook = nullptr;
     vfs::host_open_hook = nullptr;
     vfs::host_size_hook = nullptr;
+    vfs::host_stat_hook = nullptr;
+    vfs::host_list_hook = nullptr;
     open_file_hook = nullptr;
     boost::system::error_code ec;
     const auto drop = [&](const Mount &m) {

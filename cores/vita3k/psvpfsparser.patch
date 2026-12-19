@@ -1,0 +1,54 @@
+diff --git a/Utils.cpp b/Utils.cpp
+index 223c32e..ba29923 100644
+--- a/Utils.cpp
++++ b/Utils.cpp
+@@ -52,9 +52,14 @@ int print_bytes(const unsigned char* bytes, int length)
+    return 0;
+ }
+ 
++std::function<bool(const psvpfs::path& root_path, std::set<psvpfs::path>& files, std::set<psvpfs::path>& directories)> getFileListNoPfs_hook;
++
+ //get files recoursively
+ void getFileListNoPfs(psvpfs::path root_path, std::set<psvpfs::path>& files, std::set<psvpfs::path>& directories)
+ {
++   if (getFileListNoPfs_hook && getFileListNoPfs_hook(root_path, files, directories))
++      return;
++
+    if (!root_path.empty())
+    {
+       psvpfs::path apk_path(root_path);
+@@ -165,7 +170,10 @@ void sce_junction::link_to_real(const sce_junction& p) const
+ //get size of real file linked with this junction
+ std::uintmax_t sce_junction::file_size() const
+ {
+-   return psvpfs::file_size(m_real);
++   //a file listed by getFileListNoPfs_hook that is not on the disk: 0, as an empty placeholder
++   std::error_code ec;
++   const std::uintmax_t size = psvpfs::file_size(m_real, ec);
++   return ec ? 0 : size;
+ }
+ 
+ //open real file linked with this junction
+diff --git a/Utils.h b/Utils.h
+index dfa1974..7cb3ee3 100644
+--- a/Utils.h
++++ b/Utils.h
+@@ -4,6 +4,7 @@
+ #include <vector>
+ #include <set>
+ #include <fstream>
++#include <functional>
+ 
+ #include "LocalFilesystem.h"
+ 
+@@ -28,6 +29,10 @@ int print_bytes(const unsigned char* bytes, int length);
+ 
+ void getFileListNoPfs(psvpfs::path root_path, std::set<psvpfs::path>& files, std::set<psvpfs::path>& directories);
+ 
++//if set, asked first for the files and directories under root_path: true when it
++//listed them (a title whose files are not all on the disk), false to walk the disk
++extern std::function<bool(const psvpfs::path& root_path, std::set<psvpfs::path>& files, std::set<psvpfs::path>& directories)> getFileListNoPfs_hook;
++
+ //this can be linked only to existing file!
+ struct sce_junction
+ {
