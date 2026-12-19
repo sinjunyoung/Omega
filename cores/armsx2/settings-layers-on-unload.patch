@@ -1,0 +1,47 @@
+diff --git a/pcsx2-libretro/Main.cpp b/pcsx2-libretro/Main.cpp
+index 8c8a962..30df4db 100644
+--- a/pcsx2-libretro/Main.cpp
++++ b/pcsx2-libretro/Main.cpp
+@@ -303,6 +303,9 @@ bool LibretroCore::InitializeConfig()
+ 	const std::string ini_path = Path::Combine(EmuFolders::Settings, "armsx2-libretro.ini");
+ 	const bool ini_exists = FileSystem::FileExists(ini_path.c_str());
+ 
++	// A load that failed after this never reached retro_unload_game: whatever an earlier load left set goes first
++	Host::Internal::SetBaseSettingsLayer(nullptr);
++	Host::Internal::SetSecretsSettingsLayer(nullptr);
+ 	s_base_settings = std::make_unique<INISettingsInterface>(ini_path);
+ 	Host::Internal::SetBaseSettingsLayer(s_base_settings.get());
+ 
+@@ -2241,6 +2244,10 @@ RETRO_API void retro_unload_game(void)
+ 	if (LibretroCore::s_cpu_thread.joinable())
+ 		LibretroCore::s_cpu_thread.join();
+ 
++	// The layers point at these: cleared first, or the next load in this process (the frontend keeps the core
++	// loaded, its statics with it) found the base layer still set to a freed interface and aborted
++	Host::Internal::SetBaseSettingsLayer(nullptr);
++	Host::Internal::SetSecretsSettingsLayer(nullptr);
+ 	s_base_settings.reset();
+ 	s_secrets_settings.reset();
+ 	LibretroCore::s_content_path.clear();
+diff --git a/pcsx2/Host.cpp b/pcsx2/Host.cpp
+index a804bee..cfdb563 100644
+--- a/pcsx2/Host.cpp
++++ b/pcsx2/Host.cpp
+@@ -427,14 +427,15 @@ SettingsInterface* Host::Internal::GetAutoTuneSettingsLayer()
+ 
+ void Host::Internal::SetBaseSettingsLayer(SettingsInterface* sif)
+ {
+-	pxAssertRel(s_layered_settings_interface.GetLayer(LayeredSettingsInterface::LAYER_BASE) == nullptr,
++	// nullptr clears it (the libretro core's unload): a core kept loaded in the process sets it again at the next load
++	pxAssertRel(!sif || s_layered_settings_interface.GetLayer(LayeredSettingsInterface::LAYER_BASE) == nullptr,
+ 		"Base layer has already been set");
+ 	s_layered_settings_interface.SetLayer(LayeredSettingsInterface::LAYER_BASE, sif);
+ }
+ 
+ void Host::Internal::SetSecretsSettingsLayer(SettingsInterface* sif)
+ {
+-	pxAssertRel(s_layered_settings_interface.GetLayer(LayeredSettingsInterface::LAYER_SECRETS) == nullptr,
++	pxAssertRel(!sif || s_layered_settings_interface.GetLayer(LayeredSettingsInterface::LAYER_SECRETS) == nullptr,
+ 		"Secrets layer has already been set");
+ 	s_layered_settings_interface.SetLayer(LayeredSettingsInterface::LAYER_SECRETS, sif);
+ }

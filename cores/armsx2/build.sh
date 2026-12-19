@@ -26,6 +26,7 @@ git -C "$source_dir" apply "$here/vm-shutdown-on-unload.patch"
 git -C "$source_dir" apply "$here/fast-forward-limiter.patch"
 git -C "$source_dir" apply "$here/folder-memory-card.patch"
 git -C "$source_dir" apply "$here/game-frames.patch"
+git -C "$source_dir" apply "$here/settings-layers-on-unload.patch"
 
 ndk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/ndk/$ndk_version"
 if [ ! -d "$ndk" ]; then
