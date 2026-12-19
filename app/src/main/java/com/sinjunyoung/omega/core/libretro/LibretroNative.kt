@@ -2,6 +2,18 @@ package com.sinjunyoung.omega.core.libretro
 
 import android.view.Surface
 
+/**
+ * The native libretro host. Which thread may call what:
+ *
+ * - On the core thread ([com.sinjunyoung.omega.emulation.CoreThread]) only: everything that runs the core or reads
+ *   what it runs on — loading and unloading, options, frames, pause, reset, the keyboard, save states, discs, the audio
+ *   tempo, the frame rate and aspect, redraw and capture. The core and its callbacks run there, unlocked.
+ * - From any thread: the surfaces and the screen layout (setSurface, setSecondarySurface, setCrop, setPlacement,
+ *   setSplit), the video filter, source scale and shader (setFilter, setSourceScale, setShader, setShaderParameter,
+ *   shaderState, shaderError), input (setButton, setAnalog, setPointer: atomics), acceptsKeyboard, textInputRequested,
+ *   gameFrames, the GPU driver calls and the state buffers (readState, writeState, freeState). These lock or are atomic
+ *   in the host; [LibretroCore] makes sure none of them runs while [unload] frees the host.
+ */
 internal object LibretroNative {
     init {
         System.loadLibrary("omega_libretro")

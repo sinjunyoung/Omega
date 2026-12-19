@@ -30,7 +30,7 @@ import com.sinjunyoung.omega.coresetting.CoreSettingsStore
 import com.sinjunyoung.omega.coresetting.SettingEnv
 import com.sinjunyoung.omega.coresetting.SettingGroup
 import com.sinjunyoung.omega.coresetting.SettingTarget
-import com.sinjunyoung.omega.emulation.CoreLifecycle
+import com.sinjunyoung.omega.emulation.CoreThread
 import com.sinjunyoung.omega.home.HomeController
 import com.sinjunyoung.omega.home.HomeSettings
 import com.sinjunyoung.omega.library.RomEntry
@@ -201,7 +201,7 @@ class GameMenuHost(private val context: Context, private val scope: CoroutineSco
     /** Vita3K's kept layouts removed (VitaLayoutCache), on the core thread and only while no game is loaded. */
     fun clearVitaCache() {
         scope.launch {
-            val freed = CoreLifecycle.call { if (LibretroCore.anyLoaded) null else VitaLayoutCache.clear(paths.system) }
+            val freed = CoreThread.call { if (LibretroCore.anyLoaded) null else VitaLayoutCache.clear(paths.system) }
             val message = if (freed == null) {
                 context.getString(R.string.vita_cache_busy)
             } else {

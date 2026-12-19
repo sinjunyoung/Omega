@@ -75,11 +75,12 @@ struct HostState {
     retro_system_av_info avInfo{};
     VideoOutput video;
     AudioOutput audio;
-    int16_t buttons[kMaxPorts][kButtonCount]{};
-    int16_t analog[kMaxPorts][2][2]{};
-    int16_t pointerX = 0;
-    int16_t pointerY = 0;
-    int16_t pointerPressed = 0;
+    // Written on the UI thread (touch, gamepad), read on the core thread in inputState
+    std::atomic<int16_t> buttons[kMaxPorts][kButtonCount]{};
+    std::atomic<int16_t> analog[kMaxPorts][2][2]{};
+    std::atomic<int16_t> pointerX{0};
+    std::atomic<int16_t> pointerY{0};
+    std::atomic<int16_t> pointerPressed{0};
     bool muteAudio = false;
     bool stretchAudio = false;
     int fastForward = 1;
@@ -454,17 +455,17 @@ int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) 
             if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
                 int16_t mask = 0;
                 for (int i = 0; i < kButtonCount; ++i) {
-                    if (g_host->buttons[port][i]) {
+                    if (g_host->buttons[port][i].load(std::memory_order_relaxed) != 0) {
                         mask = static_cast<int16_t>(mask | (1 << i));
                     }
                 }
                 return mask;
             }
-            return id < kButtonCount ? g_host->buttons[port][id] : 0;
+            return id < kButtonCount ? g_host->buttons[port][id].load(std::memory_order_relaxed) : int16_t{0};
         }
         case RETRO_DEVICE_ANALOG:
             if (index < 2 && id < 2) {
-                return g_host->analog[port][index][id];
+                return g_host->analog[port][index][id].load(std::memory_order_relaxed);
             }
             return 0;
         case RETRO_DEVICE_POINTER:
@@ -472,9 +473,9 @@ int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) 
                 return 0;
             }
             switch (id) {
-                case RETRO_DEVICE_ID_POINTER_X: return g_host->pointerX;
-                case RETRO_DEVICE_ID_POINTER_Y: return g_host->pointerY;
-                case RETRO_DEVICE_ID_POINTER_PRESSED: return g_host->pointerPressed;
+                case RETRO_DEVICE_ID_POINTER_X: return g_host->pointerX.load(std::memory_order_relaxed);
+                case RETRO_DEVICE_ID_POINTER_Y: return g_host->pointerY.load(std::memory_order_relaxed);
+                case RETRO_DEVICE_ID_POINTER_PRESSED: return g_host->pointerPressed.load(std::memory_order_relaxed);
                 default: return 0;
             }
         default:
@@ -925,7 +926,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setPaused(JNIEnv*, jobje
 JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setButton(JNIEnv*, jobject, jint port, jint id, jboolean pressed) {
     if (g_host != nullptr && port >= 0 && port < kMaxPorts && id >= 0 && id < kButtonCount) {
-        g_host->buttons[port][id] = pressed == JNI_TRUE ? 1 : 0;
+        g_host->buttons[port][id].store(pressed == JNI_TRUE ? 1 : 0, std::memory_order_relaxed);
     }
 }
 
@@ -949,8 +950,8 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_textInputRequested(JNIEn
 JNIEXPORT void JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setAnalog(JNIEnv*, jobject, jint port, jint stick, jfloat x, jfloat y) {
     if (g_host != nullptr && port >= 0 && port < kMaxPorts && stick >= 0 && stick < 2) {
-        g_host->analog[port][stick][0] = static_cast<int16_t>(x * 32767.0f);
-        g_host->analog[port][stick][1] = static_cast<int16_t>(y * 32767.0f);
+        g_host->analog[port][stick][0].store(static_cast<int16_t>(x * 32767.0f), std::memory_order_relaxed);
+        g_host->analog[port][stick][1].store(static_cast<int16_t>(y * 32767.0f), std::memory_order_relaxed);
     }
 }
 
@@ -959,9 +960,9 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setPointer(JNIEnv*, jobj
     if (g_host == nullptr) {
         return;
     }
-    g_host->pointerX = static_cast<int16_t>(x * 65534.0f - 32767.0f);
-    g_host->pointerY = static_cast<int16_t>(y * 65534.0f - 32767.0f);
-    g_host->pointerPressed = pressed == JNI_TRUE ? 1 : 0;
+    g_host->pointerX.store(static_cast<int16_t>(x * 65534.0f - 32767.0f), std::memory_order_relaxed);
+    g_host->pointerY.store(static_cast<int16_t>(y * 65534.0f - 32767.0f), std::memory_order_relaxed);
+    g_host->pointerPressed.store(pressed == JNI_TRUE ? 1 : 0, std::memory_order_relaxed);
 }
 
 JNIEXPORT jlong JNICALL

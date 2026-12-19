@@ -29,16 +29,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import com.sinjunyoung.omega.core.WiiController
 import com.sinjunyoung.omega.coresetting.AutoSaveNotice
 import com.sinjunyoung.omega.coresetting.CoreSetting
 import com.sinjunyoung.omega.coresetting.CoreSettingMappings
-import com.sinjunyoung.omega.coresetting.CoreSettingValue
 import com.sinjunyoung.omega.coresetting.CoreSettingsStore
 import com.sinjunyoung.omega.coresetting.SettingEnv
-import com.sinjunyoung.omega.coresetting.SettingTarget
-import com.sinjunyoung.omega.gamedb.GameDatabase
 import com.sinjunyoung.omega.home.BackgroundWork
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,17 +57,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sinjunyoung.omega.AppPaths
 import com.sinjunyoung.omega.R
-import com.sinjunyoung.omega.RestartActivity
 import com.sinjunyoung.omega.core.CoreChoices
-import com.sinjunyoung.omega.core.CoreDescriptor
-import com.sinjunyoung.omega.core.CoreFactory
 import com.sinjunyoung.omega.core.DiscState
-import com.sinjunyoung.omega.core.EmulatorCore
-import com.sinjunyoung.omega.core.GameSystem
-import com.sinjunyoung.omega.core.Ps1SystemFolder
-import com.sinjunyoung.omega.core.UnsupportedCoreException
 import com.sinjunyoung.omega.core.VideoFilter
-import com.sinjunyoung.omega.emulation.CoreLifecycle
 import com.sinjunyoung.omega.home.PlayStatsStore
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.DsLayout
@@ -78,7 +68,6 @@ import com.sinjunyoung.omega.game.ScreenPlacementStore
 import com.sinjunyoung.omega.game.ScreenFit
 import com.sinjunyoung.omega.game.ScreenRect
 import com.sinjunyoung.omega.game.SingleScreenPlacementStore
-import com.sinjunyoung.omega.game.StateSlot
 import com.sinjunyoung.omega.input.ControlProfiles
 import com.sinjunyoung.omega.scope.SettingScope
 import com.sinjunyoung.omega.input.GamepadInput
@@ -88,16 +77,9 @@ import com.sinjunyoung.omega.game.ScreenshotSaver
 import com.sinjunyoung.omega.game.StateStore
 import com.sinjunyoung.omega.input.rememberGamepadConnected
 import com.sinjunyoung.omega.library.CustomBoxart
-import com.sinjunyoung.omega.library.FolderGames
 import com.sinjunyoung.omega.library.RomEntry
-import com.sinjunyoung.omega.library.RomPreparer
 import com.sinjunyoung.omega.shader.LoadedShader
-import com.sinjunyoung.omega.shader.ShaderChoices
-import com.sinjunyoung.omega.shader.ShaderLoader
-import com.sinjunyoung.omega.shader.ShaderPack
-import com.sinjunyoung.omega.shader.ShaderSelection
 import com.sinjunyoung.omega.core.libretro.LibretroGpu
-import com.sinjunyoung.omega.gpu.GpuDriverSelection
 import com.sinjunyoung.omega.ui.controls.ControlLayouts
 import com.sinjunyoung.omega.ui.controls.ControlsScreen
 import com.sinjunyoung.omega.ui.controls.PadButtons
@@ -106,18 +88,12 @@ import com.sinjunyoung.omega.video.VideoSetting
 import com.sinjunyoung.omega.video.VideoSettingsStore
 import com.sinjunyoung.omega.ui.shader.ShaderLive
 import com.sinjunyoung.omega.ui.shader.ShaderScreen
-import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.sinjunyoung.omega.ui.common.BusyCircle
-
-private enum class LaunchMode { First, Reset }
 
 private data class Launch(val count: Int, val mode: LaunchMode)
 
@@ -187,7 +163,8 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     val paths = remember { AppPaths(context) }
     val holder = remember { GameHolder() }
     val settings = remember { GameSettings(context) }
-    var state by remember { mutableStateOf<GameUiState>(GameUiState.Preparing(null)) }
+    val gameRun = remember { GameRun(context, rom, mode, holder, debugShader) }
+    val state by gameRun.state.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
     val videoStore = remember { VideoSettingsStore(context) }
     val gameScope = remember(rom) { SettingScope.Game(rom.system, rom.key) }
@@ -208,9 +185,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     var shadersOpen by remember { mutableStateOf(false) }
     var gpuOpen by remember { mutableStateOf(false) }
     var menuPage by remember { mutableStateOf(MenuPage.Main) }
-    var shaderName by remember { mutableStateOf<String?>(null) }
-    val shaderPack = remember { ShaderPack(context) }
-    val shaderChoices = remember { ShaderChoices(context) }
+    val shaderName by gameRun.shaderName.collectAsState()
     var dsLayout by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Layout).value) }
     val placementStore = remember { ScreenPlacementStore(context) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -220,7 +195,8 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     var singleRect by remember { mutableStateOf<ScreenRect?>(null) }
     var fitEditing by remember { mutableStateOf(false) }
     LaunchedEffect(landscape) { singleRect = singleStore.resolve(gameScope, landscape) }
-    var coreId by remember { mutableStateOf<String?>(null) }
+    val chosenCore by gameRun.core.collectAsState()
+    val coreId = chosenCore?.id
     val profile = CoreProfiles.of(coreId)
     val graphicsChoices = CoreProfiles.scales(rom.system, coreId)
     var graphics by remember { mutableStateOf(videoStore.resolve(gameScope, VideoSetting.Scale).value) }
@@ -233,8 +209,9 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         val wii = WiiController.of(coreSettingStore.resolve(gameScope, CoreSetting.WiiControllerSetting).value) ?: WiiController.DEFAULT
         ControlLayouts.padFor(rom.system, wii)
     }
-    var coreSettings by remember { mutableStateOf<List<CoreSettingValue>>(emptyList()) }
-    var settingTarget by remember { mutableStateOf<SettingTarget?>(null) }
+    // The core's settings as the menu shows them: read when the core is chosen, and again when one changes
+    var coreSettings by remember(chosenCore) { mutableStateOf(chosenCore?.coreSettings.orEmpty()) }
+    val settingTarget = chosenCore?.settingTarget
     val settingEnv = remember(rom) { SettingEnv(context, rom.system, rom, CoreChoices(context, paths), paths.system) }
 
     var screensSwapped by remember { mutableStateOf(false) }
@@ -277,100 +254,15 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     }
 
     LaunchedEffect(rom) {
-        // The game closed before is torn down first (CoreLifecycle). A core can take long there
-        // (Azahar waited for its whole backlog of pipeline compiles), and waiting for it until the
-        // system killed the app lost the game asked for too: past the limit the app restarts
-        // into this game instead
-        val waitStarted = SystemClock.elapsedRealtime()
-        if (!CoreLifecycle.idle(PREVIOUS_CORE_NOTICE_MS)) {
-            Log.w(GAME_TAG, "Previous core still closing after $PREVIOUS_CORE_NOTICE_MS ms")
-            Toast.makeText(context, context.getString(R.string.game_previous_core_closing), Toast.LENGTH_LONG).show()
-            if (!CoreLifecycle.idle(PREVIOUS_CORE_LIMIT_MS - PREVIOUS_CORE_NOTICE_MS)) {
-                Log.w(GAME_TAG, "Previous core still closing after $PREVIOUS_CORE_LIMIT_MS ms: restarting the app into ${rom.file.name}")
-                RestartActivity.restart(context, rom.file.path)
-                return@LaunchedEffect
-            }
-        }
-        val waited = SystemClock.elapsedRealtime() - waitStarted
-        if (waited > 100) {
-            Log.i(GAME_TAG, "Waited $waited ms for the previous core to close")
-        }
-        // Anything thrown while setting the game up (settings, core choice, files) is a failed
-        // start on screen, not an exception that ends the app
-        try {
-            holder.autoSaveEnabled = { coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) }
-            val descriptor = CoreChoices(context, paths).resolve(rom)
-            GpuDriverSelection.apply(context, rom)?.let { Log.i(GAME_TAG, "GPU driver: ${it.name} (${it.libraryName})") }
-            if (descriptor == null) {
-                state = GameUiState.Failed(GameFailure.NoCore, rom.system.name)
-                return@LaunchedEffect
-            }
-            coreId = descriptor.id
-            val board = if (rom.system == GameSystem.ARCADE) withContext(Dispatchers.IO) { runCatching { GameDatabase.get(context).arcadeBoard(rom.title) }.getOrNull() } else null
-            val target = SettingTarget(rom.system, descriptor.id, game = true, board = board)
-            settingTarget = target
-            coreSettings = coreSettingStore.values(gameScope, target, settingEnv)
-            val store = StateStore(paths.states, rom, descriptor.id)
-            val layout = if (dualScreenEnabled && secondaryDisplay(context) != null) DsLayout.TopBottom else dsLayout
-            val launchProfile = CoreProfiles.of(descriptor.id)
-            val layoutOptions = if (dualCapable) launchProfile.layoutOptions(layout) else emptyMap()
-            val graphicsOptions = graphics.options(context, rom.system, descriptor.id).also {
-                Log.i(GAME_TAG, "Graphics: ${graphics.resolve(context, rom.system)} $it")
-            }
-            holder.setSourceScale(graphics.sourceScale(context, rom.system, descriptor.id))
-            val options = layoutOptions + graphicsOptions + launchProfile.rendererOptions(renderer) + coreSettingStore.options(gameScope, rom.system, descriptor.id)
-            val systemDir = withContext(Dispatchers.IO) { Ps1SystemFolder(context, paths.system).systemDirFor(rom) }
-            if (RomPreparer.networkFolder(rom) != null) {
-                Toast.makeText(context, context.getString(R.string.game_network_folder_copy), Toast.LENGTH_LONG).show()
-            }
-            state = startGame(rom, descriptor, paths, systemDir, holder, store.takeIf { launchProfile.supportsStates }, filter, options) { state = it }
-            Log.i(GAME_TAG, "Game state: $state")
-            if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedRgssArchive(rom) }) {
-                Log.i(GAME_TAG, "Compressed RGSS zip: ${rom.file.name}")
-                Toast.makeText(context, context.getString(R.string.game_rgss_compressed), Toast.LENGTH_LONG).show()
-            }
-            if (state is GameUiState.Running && withContext(Dispatchers.IO) { FolderGames.isCompressedVitaArchive(rom) }) {
-                Log.i(GAME_TAG, "Compressed Vita archive: ${rom.file.name}")
-                Toast.makeText(context, context.getString(R.string.game_vita_compressed), Toast.LENGTH_LONG).show()
-            }
-            if (state is GameUiState.Running) {
-                val selections = debugShader?.let { listOf(ShaderSelection(it, emptyMap())) } ?: shaderChoices.selections(rom)
-                if (selections.isNotEmpty()) {
-                    val paths = selections.joinToString(" + ") { it.path }
-                    val loaded = withContext(Dispatchers.IO) {
-                        if (debugShader != null && !shaderPack.installed) {
-                            runCatching { shaderPack.install(shaderPack.remoteVersion()) {} }
-                                .onFailure { Log.w(GAME_TAG, "Shader pack download failed: ${it.message}") }
-                        }
-                        runCatching { ShaderLoader.load(shaderPack, selections) }
-                            .onFailure { Log.w(GAME_TAG, "Shader $paths: ${it.message}") }
-                            .getOrNull()
-                    }
-                    holder.setShader(loaded)
-                    shaderName = loaded?.name
-                    Log.i(GAME_TAG, "Shader: $paths loaded=${loaded != null}")
-                }
-            }
-            val auto = store.slot(StateSlot.AUTO_SLOT)
-            if (state is GameUiState.Running && mode == LaunchMode.First && launchProfile.supportsStates && coreSettingStore.isOn(gameScope, CoreSetting.AutoSaveState) && auto.exists) {
-                repeat(AUTO_LOAD_ATTEMPTS) {
-                    if (holder.loadState(auto)) {
-                        Log.i(GAME_TAG, "Auto state loaded")
-                        return@LaunchedEffect
-                    }
-                    delay(AUTO_LOAD_RETRY_MS)
-                }
-                Log.w(GAME_TAG, "Auto state could not be loaded")
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(GAME_TAG, "Starting ${rom.file.path} failed", e)
-            // Past the start (shader, auto state) the game keeps running without that step
-            if (state !is GameUiState.Running) {
-                state = GameUiState.Failed(GameFailure.LoadFailed, e.message ?: rom.file.name)
-            }
-        }
+        // The video settings as they are now; the steps and their order are GameRun's
+        val choices = LaunchChoices(
+            filter = filter,
+            graphics = graphics,
+            renderer = renderer,
+            dsLayout = dsLayout,
+            secondaryScreen = dualScreenEnabled && secondaryDisplay(context) != null,
+        )
+        gameRun.start(choices) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
 
     LaunchedEffect(dsLayout, landscape, coreId) {
@@ -395,7 +287,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> holder.setPaused(true)
                 Lifecycle.Event.ON_RESUME -> holder.setPaused(false)
-                Lifecycle.Event.ON_STOP -> CoreLifecycle.run { holder.saveAutoState() }
+                Lifecycle.Event.ON_STOP -> holder.saveAutoState()
                 else -> Unit
             }
         }
@@ -566,6 +458,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
     val showTouch = !rememberGamepadConnected()
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when (val current = state) {
+            GameUiState.Waiting -> CenterStatus(stringResource(if (mode == LaunchMode.First) R.string.game_loading else R.string.game_restarting), null)
             is GameUiState.Preparing -> CenterStatus(
                 stringResource(
                     when {
@@ -674,7 +567,7 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
                         live = object : ShaderLive {
                             override fun apply(shader: LoadedShader?) {
                                 holder.setShader(shader)
-                                shaderName = shader?.name
+                                gameRun.shaderName.value = shader?.name
                             }
 
                             override fun setParameter(name: String, value: Float) {
@@ -791,78 +684,6 @@ private fun RunningLayout(
     }
 }
 
-private suspend fun startGame(
-    rom: RomEntry,
-    descriptor: CoreDescriptor,
-    paths: AppPaths,
-    systemDir: File,
-    holder: GameHolder,
-    store: StateStore?,
-    filter: VideoFilter,
-    options: Map<String, String>,
-    onState: (GameUiState) -> Unit,
-): GameUiState {
-    val core: EmulatorCore = try {
-        var firmware = false
-        CoreFactory(paths).create(descriptor, onSystemFiles = {
-            firmware = true
-            onState(GameUiState.Preparing(null, firmware = true))
-        }) { onState(GameUiState.Preparing(it, firmware)) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: UnsupportedCoreException) {
-        return GameUiState.Failed(GameFailure.UnsupportedCore, descriptor.displayName)
-    } catch (e: Exception) {
-        Log.e(GAME_TAG, "Core download failed", e)
-        return GameUiState.Failed(GameFailure.DownloadFailed, e.message)
-    }
-
-    Log.i(GAME_TAG, "Core ready: ${descriptor.id}")
-    var attached = false
-    try {
-        onState(GameUiState.Loading)
-        // A game that cannot be prepared (a share gone mid-copy, a full disk) or that its core
-        // throws on is a failed start, shown as such — not an exception out of the screen
-        val playable = try {
-            withContext(Dispatchers.IO) { RomPreparer(paths).prepare(rom) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(GAME_TAG, "Preparing ${rom.file.path} failed", e)
-            return GameUiState.Failed(GameFailure.LoadFailed, e.message ?: rom.file.name)
-        }
-        val job = currentCoroutineContext()[Job]
-        val loaded = try {
-            CoreLifecycle.call {
-                val ok = core.load(playable, systemDir, descriptor.saveFolder?.let { File(paths.saves, it).apply { mkdirs() } } ?: paths.saves, options)
-                if (ok && job?.isActive == false) {
-                    core.unload()
-                    false
-                } else {
-                    ok
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(GAME_TAG, "Loading ${rom.file.path} failed", e.cause ?: e)
-            false
-        }
-        currentCoroutineContext().ensureActive()
-        val info = core.videoInfo
-        if (!loaded || info == null) {
-            return GameUiState.Failed(GameFailure.LoadFailed, rom.file.name)
-        }
-        holder.attach(core, store, filter)
-        attached = true
-        return GameUiState.Running(info)
-    } finally {
-        if (!attached) {
-            CoreLifecycle.run { core.unload() }
-        }
-    }
-}
-
 @Composable
 private fun CenterStatus(message: String, progress: Float?) {
     Column(
@@ -904,14 +725,10 @@ private fun FailureView(state: GameUiState.Failed, onExit: () -> Unit) {
 }
 
 private const val GAME_TAG = "OmegaGame"
-private const val PREVIOUS_CORE_NOTICE_MS = 2_000L
-private const val PREVIOUS_CORE_LIMIT_MS = 10_000L
 
 private const val KEYBOARD_POLL_MS = 150L
 
 
 
-private const val AUTO_LOAD_ATTEMPTS = 10
-private const val AUTO_LOAD_RETRY_MS = 500L
 
 private val STATE_HOTKEYS = setOf(InputControl.SaveState, InputControl.LoadState, InputControl.SlotPrevious, InputControl.SlotNext)

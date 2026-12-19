@@ -12,7 +12,7 @@ import com.sinjunyoung.omega.core.DiscState
 import com.sinjunyoung.omega.core.EmulatorButton
 import com.sinjunyoung.omega.core.EmulatorCore
 import com.sinjunyoung.omega.core.VideoFilter
-import com.sinjunyoung.omega.emulation.CoreLifecycle
+import com.sinjunyoung.omega.emulation.CoreThread
 import com.sinjunyoung.omega.emulation.EmulationSession
 import com.sinjunyoung.omega.emulation.FastForwardSpeed
 import com.sinjunyoung.omega.game.ScreenLayoutGeometry
@@ -156,11 +156,12 @@ class GameHolder : GamepadInput.Sink {
 
     fun setOption(key: String, value: String) {
         val target = core ?: return
+        // On the core thread: the running game's, or before it runs, in order with its load
         val running = session
         if (running != null) {
             running.post { target.setOption(key, value) }
         } else {
-            target.setOption(key, value)
+            CoreThread.post { target.setOption(key, value) }
         }
     }
 
@@ -174,7 +175,8 @@ class GameHolder : GamepadInput.Sink {
         surface?.let { core.attachSurface(it, surfaceWidth, surfaceHeight) }
         useDualScreen(dualScreen)
         secondarySurface?.let { core.attachSecondarySurface(it) }
-        updateAspect(core.aspectRatio())
+        // The core's own aspect is read on the core thread, at the first frame (onAspectChanged)
+        updateAspect(core.videoInfo?.aspectRatio ?: (4f / 3f))
         session = EmulationSession(core).also {
             it.speed = fastForward
             it.onAspectChanged = { value -> updateAspect(value) }
@@ -358,7 +360,8 @@ class GameHolder : GamepadInput.Sink {
         core = null
         session = null
         store = null
-        CoreLifecycle.run {
+        // On the core thread, after the work queued for the game; the next game's load waits behind it
+        CoreThread.post {
             // Each step timed: a core that takes long to close holds up the next game's start
             val started = SystemClock.elapsedRealtime()
             Log.i(TAG, "Closing the game")
@@ -374,8 +377,12 @@ class GameHolder : GamepadInput.Sink {
         }
     }
 
+    /** Writes the auto save (when it is on) on the core thread, as the app goes to the background. */
     fun saveAutoState() {
-        saveAutoState(core, session, store)
+        val target = core
+        val running = session
+        val stateStore = store
+        CoreThread.post { saveAutoState(target, running, stateStore) }
     }
 
     private fun saveAutoState(target: EmulatorCore?, running: EmulationSession?, stateStore: StateStore?) {
@@ -388,6 +395,7 @@ class GameHolder : GamepadInput.Sink {
         if (running.framesRun < MIN_FRAMES_FOR_AUTO_SAVE) {
             return
         }
+        // On the core thread, between frames
         val captured = running.callBlocking(AUTO_SAVE_TIMEOUT_MS) { target.saveState() to target.captureFrame() } ?: return
         val state = captured.first ?: return
         state.use { runCatching { stateStore.write(stateStore.slot(StateSlot.AUTO_SLOT), it, captured.second) } }
