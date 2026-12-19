@@ -344,6 +344,8 @@ class GameHolder : GamepadInput.Sink {
 
     fun textInputRequested(): Boolean = core?.textInputRequested() == true
 
+    fun takeErrorMessage(): String? = core?.takeErrorMessage()
+
     val keyboard = KeyboardFeed({ core }, { session })
 
     fun setButton(button: EmulatorButton, pressed: Boolean) {

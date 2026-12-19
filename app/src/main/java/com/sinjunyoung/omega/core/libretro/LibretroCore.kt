@@ -111,6 +111,8 @@ class LibretroCore(
 
     override fun textInputRequested(): Boolean = ifLoaded(false) { LibretroNative.textInputRequested() }
 
+    override fun takeErrorMessage(): String? = ifLoaded(null) { LibretroNative.takeErrorMessage()?.toString(Charsets.UTF_8) }
+
     override fun setFilter(filter: VideoFilter) = ifLoaded(Unit) { LibretroNative.setFilter(filter.ordinal) }
 
     override fun setSourceScale(scale: Int) = ifLoaded(Unit) { LibretroNative.setSourceScale(scale) }

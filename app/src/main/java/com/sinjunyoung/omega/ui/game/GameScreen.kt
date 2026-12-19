@@ -294,6 +294,40 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
         }
     }
 
+    // An error the core asked the player to see: mkxp-z stops on a game's script error and only
+    // says so this way, which left a black screen
+    var coreError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state is GameUiState.Running) {
+        if (state !is GameUiState.Running) {
+            return@LaunchedEffect
+        }
+        while (true) {
+            holder.takeErrorMessage()?.let { message ->
+                Log.w(GAME_TAG, "Core error: $message")
+                coreError = coreError?.let { "$it\n$message" } ?: message
+            }
+            delay(CORE_ERROR_POLL_MS)
+        }
+    }
+    coreError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { coreError = null },
+            title = { Text(stringResource(R.string.game_core_error_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(message, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    coreError = null
+                    onExit()
+                }) { Text(stringResource(R.string.game_menu_exit)) }
+            },
+            dismissButton = { TextButton(onClick = { coreError = null }) { Text(stringResource(R.string.game_core_error_close)) } },
+        )
+    }
+
     val actions = GameMenuActions(
         onResume = { menuOpen = false },
         onSave = { slot -> holder.saveState(slot).also { Log.i(GAME_TAG, "Save state slot ${slot.index}: $it") } },
@@ -598,5 +632,6 @@ private fun GameSession(rom: RomEntry, mode: LaunchMode, onRelaunch: (LaunchMode
 private const val GAME_TAG = "OmegaGame"
 
 private const val KEYBOARD_POLL_MS = 150L
+private const val CORE_ERROR_POLL_MS = 500L
 
 private val STATE_HOTKEYS = setOf(InputControl.SaveState, InputControl.LoadState, InputControl.SlotPrevious, InputControl.SlotNext)

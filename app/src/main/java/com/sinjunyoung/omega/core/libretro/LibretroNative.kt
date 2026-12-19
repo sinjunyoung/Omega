@@ -11,7 +11,7 @@ import android.view.Surface
  * - From any thread: the surfaces and the screen layout (setSurface, setSecondarySurface, setCrop, setPlacement,
  *   setSplit), the video filter, source scale and shader (setFilter, setSourceScale, setShader, setShaderParameter,
  *   shaderState, shaderError), input (setButton, setAnalog, setPointer: atomics), acceptsKeyboard, textInputRequested,
- *   gameFrames, the GPU driver calls and the state buffers (readState, writeState, freeState). These lock or are atomic
+ *   takeErrorMessage, gameFrames, the GPU driver calls and the state buffers (readState, writeState, freeState). These lock or are atomic
  *   in the host; [LibretroCore] makes sure none of them runs while [unload] frees the host.
  */
 internal object LibretroNative {
@@ -62,6 +62,9 @@ internal object LibretroNative {
     external fun acceptsKeyboard(): Boolean
 
     external fun textInputRequested(): Boolean
+
+    /** The error messages the core asked to show since the last call, UTF-8 bytes, or null */
+    external fun takeErrorMessage(): ByteArray?
 
     external fun setPointer(x: Float, y: Float, pressed: Boolean)
 

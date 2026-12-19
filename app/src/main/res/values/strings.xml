@@ -102,6 +102,8 @@
     <string name="game_error_download">Failed to download the core.</string>
     <string name="game_error_load">Failed to load the game.</string>
     <string name="game_error_stopped">The game stopped because of an error.</string>
+    <string name="game_core_error_title">The core reported an error</string>
+    <string name="game_core_error_close">Close</string>
     <string name="game_error_no_core">No core is available for this system.</string>
     <string name="game_error_unsupported_core">This core is not supported yet.</string>
     <string name="game_filter_bilinear">Smooth</string>

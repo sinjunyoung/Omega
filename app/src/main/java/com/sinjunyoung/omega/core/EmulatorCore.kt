@@ -47,6 +47,9 @@ interface EmulatorCore {
 
     fun textInputRequested(): Boolean
 
+    /** An error the core asked the player to see (a game's script error), once, or null */
+    fun takeErrorMessage(): String?
+
     fun sendKey(down: Boolean, keycode: Int, character: Int)
 
     fun saveState(): SavedState?

@@ -96,6 +96,10 @@ struct HostState {
     retro_frame_time_callback frameTime{};
     retro_keyboard_event_t keyboardEvent = nullptr;
     std::atomic<bool> textInputRequested{false};
+    // Errors the core asked the frontend to show (mkxp-z's Ruby exception is one): the game screen
+    // takes them in turn
+    std::mutex messageLock;
+    std::string errorMessage;
     uint64_t audioFramesWritten = 0;
     std::atomic<uint64_t> shownFrames{0};
     std::atomic<uint64_t> gameFrames{0};
@@ -316,6 +320,38 @@ bool environment(unsigned cmd, void* data) {
             }
             g_host->textInputRequested.store(*static_cast<const bool*>(data));
             return true;
+        case RETRO_ENVIRONMENT_GET_MESSAGE_INTERFACE_VERSION:
+            if (data == nullptr) {
+                return false;
+            }
+            *static_cast<unsigned*>(data) = 1;
+            return true;
+        case RETRO_ENVIRONMENT_SET_MESSAGE: {
+            const auto* message = static_cast<const retro_message*>(data);
+            if (message != nullptr && message->msg != nullptr) {
+                LOGI("Core message: %s", message->msg);
+            }
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_MESSAGE_EXT: {
+            const auto* message = static_cast<const retro_message_ext*>(data);
+            if (message == nullptr || message->msg == nullptr) {
+                return false;
+            }
+            // Only errors reach the screen: notices and progress, which many cores send often, are
+            // logged
+            if (message->level == RETRO_LOG_ERROR && message->target != RETRO_MESSAGE_TARGET_LOG) {
+                LOGE("Core error message: %s", message->msg);
+                std::lock_guard<std::mutex> lock(g_host->messageLock);
+                if (!g_host->errorMessage.empty()) {
+                    g_host->errorMessage += '\n';
+                }
+                g_host->errorMessage += message->msg;
+            } else if (message->level >= RETRO_LOG_WARN) {
+                LOGW("Core message: %s", message->msg);
+            }
+            return true;
+        }
         case RETRO_ENVIRONMENT_SET_AUDIO_CALLBACK:
             g_host->audioCallback = data != nullptr ? *static_cast<const retro_audio_callback*>(data) : retro_audio_callback{};
             return true;
@@ -964,6 +1000,28 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_acceptsKeyboard(JNIEnv*,
 JNIEXPORT jboolean JNICALL
 Java_com_sinjunyoung_omega_core_libretro_LibretroNative_textInputRequested(JNIEnv*, jobject) {
     return g_host != nullptr && g_host->textInputRequested.load() ? JNI_TRUE : JNI_FALSE;
+}
+
+// Bytes, not a string: a core's message need not be valid UTF-8 (a game's own text in another
+// encoding), and NewStringUTF aborts on that
+JNIEXPORT jbyteArray JNICALL
+Java_com_sinjunyoung_omega_core_libretro_LibretroNative_takeErrorMessage(JNIEnv* env, jobject) {
+    if (g_host == nullptr) {
+        return nullptr;
+    }
+    std::string message;
+    {
+        std::lock_guard<std::mutex> lock(g_host->messageLock);
+        message.swap(g_host->errorMessage);
+    }
+    if (message.empty()) {
+        return nullptr;
+    }
+    jbyteArray bytes = env->NewByteArray(static_cast<jsize>(message.size()));
+    if (bytes != nullptr) {
+        env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(message.size()), reinterpret_cast<const jbyte*>(message.data()));
+    }
+    return bytes;
 }
 
 JNIEXPORT void JNICALL

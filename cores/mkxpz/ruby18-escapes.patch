@@ -1,0 +1,78 @@
+diff --git a/libretro/Makefile b/libretro/Makefile
+index 60f292c..3ae98f4 100644
+--- a/libretro/Makefile
++++ b/libretro/Makefile
+@@ -126,7 +126,7 @@ clean-ruby-bindings:
+ 	rm -f $(LIBDIR)/tags.c
+ 	rm -f $(LIBDIR)/tags
+ 
+-$(OUTDIR)/preload.zip: ../scripts/preload/kgl2_wrap.rb ../scripts/preload/mkxp_wrap.rb ../scripts/preload/ruby_classic_wrap.rb ../scripts/preload/win32_wrap.rb
++$(OUTDIR)/preload.zip: ../scripts/preload/kgl2_wrap.rb ../scripts/preload/mkxp_wrap.rb ../scripts/preload/ruby_classic_wrap.rb ../scripts/preload/ruby18_escapes.rb ../scripts/preload/win32_wrap.rb
+ 	rm -rf $(LIBDIR)/preload
+ 	mkdir -p $(LIBDIR)/preload
+ 	mkdir -p $(OUTDIR)
+diff --git a/scripts/preload/ruby18_escapes.rb b/scripts/preload/ruby18_escapes.rb
+new file mode 100644
+index 0000000..49c3bb7
+--- /dev/null
++++ b/scripts/preload/ruby18_escapes.rb
+@@ -0,0 +1,46 @@
++# ruby18_escapes.rb
++# Omega: RPG Maker XP and VX ran Ruby 1.8, which read a script as bytes, so a
++# regexp could escape any byte: /[\x00-\x1f\x7f-\x9f]/ in older Pokemon
++# Essentials. Ruby 3 reads scripts as UTF-8 and stops on such an escape
++# ("invalid multibyte escape") before the game starts. On the lines that error
++# names, an escape of 0x80-0xFF becomes the code point of the same number
++# (\u0080-\u00FF), which is what such a class means on text: the C1 controls.
++# Other lines, and scripts that compile, are left as they are.
++
++if $RGSS_SCRIPTS.is_a?(Array)
++  $RGSS_SCRIPTS.each do |script|
++    begin
++      next unless script.is_a?(Array) && script[3].is_a?(String)
++      # As bytes: a script may hold text in another encoding than UTF-8
++      source = script[3].b
++      next unless source.match?(/\\x[89a-fA-F]/n)
++
++      8.times do
++        lines = begin
++          RubyVM::InstructionSequence.compile(source.dup.force_encoding(Encoding::UTF_8))
++          nil
++        rescue SyntaxError => e
++          e.message.b.scan(/:(\d+): invalid multibyte escape/n).map { |m| m[0].to_i }.uniq
++        end
++        break if lines.nil? || lines.empty?
++
++        rows = source.lines
++        changed = false
++        lines.each do |number|
++          row = rows[number - 1]
++          next if row.nil?
++          fixed = row.gsub(/(?<!\\)((?:\\\\)*)\\x([89a-fA-F][0-9a-fA-F])/n) { "#{$1}\\u00#{$2.upcase}" }
++          next if fixed == row
++          rows[number - 1] = fixed
++          changed = true
++        end
++        break unless changed
++
++        source = rows.join
++        script[3] = source.dup.force_encoding(Encoding::UTF_8)
++      end
++    rescue StandardError
++      # Leave the script as it was: the game reports its own error
++    end
++  end
++end
+diff --git a/src/core.cpp b/src/core.cpp
+index 38d6417..0e0500d 100644
+--- a/src/core.cpp
++++ b/src/core.cpp
+@@ -696,6 +696,8 @@ static bool script_is_enabled_by_default(const char *script_name, bool is_postlo
+         && (
+             std::strcmp(script_name, "kgl2_wrap.rb") == 0
+                 || std::strcmp(script_name, "win32_wrap.rb") == 0
++                // Omega: lets RPG Maker XP/VX scripts written for Ruby 1.8 compile
++                || std::strcmp(script_name, "ruby18_escapes.rb") == 0
+         );
+ }
+ 
