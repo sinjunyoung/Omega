@@ -58,8 +58,6 @@ object CoreProfiles {
         "melonds-ds" to MelonDsLibretroProfile,
         "azahar" to AzaharProfile,
         "azahar-rf" to AzaharProfile,
-        "citra" to CitraProfile,
-        "panda3ds" to PandaProfile,
         "beetle-psx-hw" to BeetlePsxProfile,
         "swanstation" to SwanStationProfile,
         "ppsspp" to PpssppProfile,

@@ -63,33 +63,6 @@ object AzaharProfile : CoreProfile() {
     }
 }
 
-object CitraProfile : CoreProfile() {
-    override val scales: List<GraphicsMode> get() = upTo(4)
-
-    override fun scaleOptions(mode: GraphicsMode): Map<String, String> {
-        val scale = scaleOf(mode)
-        return mapOf(CITRA_RESOLUTION_KEY to if (scale == 1) "1x (Native)" else "${scale}x")
-    }
-
-    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.OpenGL)
-
-    override fun layoutValues(layout: DsLayout, swapped: Boolean): Map<String, String> {
-        val value = when (layout) {
-            DsLayout.TopBottom, DsLayout.Custom -> "Default Top-Bottom Screen"
-            DsLayout.LeftRight -> "Side by Side"
-            DsLayout.Hybrid -> "Large Screen, Small Screen"
-            DsLayout.TopOnly, DsLayout.BottomOnly -> "Single Screen Only"
-        }
-        return mapOf(CITRA_LAYOUT_KEY to value, CITRA_SWAP_KEY to citraSwap(layout, swapped))
-    }
-}
-
-object PandaProfile : CoreProfile() {
-    override fun rendererOptions(mode: RendererMode): Map<String, String> = hostRenderer(RendererMode.OpenGL)
-
-    override val layoutSupported: Boolean get() = false
-}
-
 object BeetlePsxProfile : CoreProfile() {
     override val scales: List<GraphicsMode>
         get() = listOf(GraphicsMode.Auto, GraphicsMode.Gpu1x, GraphicsMode.Gpu2x, GraphicsMode.Gpu4x, GraphicsMode.Gpu8x, GraphicsMode.Gpu16x)

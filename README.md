@@ -20,7 +20,7 @@ Omega는 Delta에서 영감을 받은 안드로이드용 통합 에뮬레이터�
 | 네오지오 포켓 / 네오지오 포켓 컬러 | Beetle NeoPop, RACE | |
 | 닌텐도 64 | Mupen64Plus-Next | |
 | 닌텐도 DS | melonDS (Omega 빌드), melonDS DS | |
-| 닌텐도 3DS | Azahar (Omega 빌드), Azahar RF (Omega 빌드), Citra, Panda3DS | |
+| 닌텐도 3DS | Azahar (Omega 빌드), Azahar RF (Omega 빌드) | |
 | 게임큐브 / Wii | Dolphin | |
 | Wii U | Cemu (Omega 빌드) | `wud` `wux`만 키 파일(`keys.txt`) 필요 |
 | 메가드라이브 | Genesis Plus GX | |
@@ -111,7 +111,7 @@ Roms/
 | 네오지오 포켓 / 네오지오 포켓 컬러 | `ngp` `ngc` `ngpc` `npc` | 롬 헤더의 컬러 표시로 흑백·컬러를 나눕니다 (한글패치는 컬러 게임도 `ngp`인 경우가 많아서). zip 안에 넣어도 됩니다 |
 | 닌텐도 64 | `n64` `z64` `v64` | 확장자. zip 안에 넣어도 됩니다 |
 | 닌텐도 DS | `nds` | 확장자. zip 안에 넣어도 됩니다 |
-| 닌텐도 3DS | `3ds` `cci` `cxi` `bcci` `bcxi` `3dsx` `zcci` `zcxi` `z3dsx` | 확장자. zip으로 묶으면 인식하지 않습니다. Citra·Panda3DS는 `3ds` `3dsx` `cci` `cxi`만 실행합니다 |
+| 닌텐도 3DS | `3ds` `cci` `cxi` `bcci` `bcxi` `3dsx` `zcci` `zcxi` `z3dsx` | 확장자. zip으로 묶으면 인식하지 않습니다 |
 | 메가드라이브 | `md` `gen` `smd` `bin` | `bin`은 메가드라이브 헤더(SEGA)가 있을 때만 인식합니다. zip 안에 넣어도 됩니다 |
 | 메가CD | `cue` `chd` `iso` `m3u` | 디스크 헤더로 판별 |
 | 새턴 | `cue` `chd` `iso` `m3u` `ccd` `mds` `toc` | 디스크 헤더로 판별 |
@@ -134,7 +134,7 @@ Roms/
 - 이름이 `.`으로 시작하는 파일과 폴더는 건너뜁니다.
 - `m3u`와 `cue`가 가리키는 파일은 목록에 따로 표시되지 않습니다. 디스크가 여러 장이면 `m3u`로 묶어 두면 한 게임으로 표시됩니다.
 - 반디집 기본 설정(CP949 파일 이름)으로 만든 zip도 읽습니다.
-- `ccd`(+`img`), `mds`(+`mdf`), `toc` 디스크는 그 형식을 여는 코어가 있는 기종에서만 인식합니다. 메가CD(Genesis Plus GX·PicoDrive)와 플레이스테이션 2(ARMSX2)는 세 형식 모두 열지 못합니다. 고른 코어가 못 여는 형식이면 그 형식을 여는 다른 코어로 실행합니다. 3DS의 Citra·Panda3DS도 같은 방식입니다.
+- `ccd`(+`img`), `mds`(+`mdf`), `toc` 디스크는 그 형식을 여는 코어가 있는 기종에서만 인식합니다. 메가CD(Genesis Plus GX·PicoDrive)와 플레이스테이션 2(ARMSX2)는 세 형식 모두 열지 못합니다. 고른 코어가 못 여는 형식이면 그 형식을 여는 다른 코어로 실행합니다.
 
 ### 폴더 이름 규칙
 
