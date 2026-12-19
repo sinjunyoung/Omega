@@ -86,6 +86,7 @@ struct HostState {
     // Whether the last audio written went through the stretcher: writeAudio hands over between the
     // two paths without losing or repeating sound
     bool stretchActive = false;
+    double audioTempo = 1.0;
     int fastForward = 1;
     TimeStretch stretch;
     std::vector<int16_t> stretched;
@@ -915,6 +916,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_runFrame(JNIEnv*, jobjec
                 pullCallbackAudio();
             }
             presentPendingFrame();
+            g_host->audio.report(g_host->stretchActive, g_host->audioTempo, g_host->muteAudio);
             g_host->gameFrames.store(g_host->api.gameFrames != nullptr ? g_host->api.gameFrames() : g_host->shownFrames.load(std::memory_order_relaxed),
                 std::memory_order_relaxed);
         }
@@ -1179,6 +1181,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setFastForward(JNIEnv*, 
     g_host->muteAudio = multiplier > kMaxStretchTempo;
     g_host->stretchAudio = multiplier > 1 && multiplier <= kMaxStretchTempo;
     g_host->stretch.setTempo(multiplier);
+    g_host->audioTempo = multiplier;
     g_host->stretch.reset();
 }
 
@@ -1213,6 +1216,7 @@ Java_com_sinjunyoung_omega_core_libretro_LibretroNative_setAudioTempo(JNIEnv*, j
     }
     double clamped = std::max(kMinStretchTempo, std::min(static_cast<double>(kMaxStretchTempo), static_cast<double>(tempo)));
     g_host->stretch.setTempo(clamped);
+    g_host->audioTempo = clamped;
     bool stretching = g_host->fastForward > 1 || clamped < kSlowStretchStart;
     if (stretching != g_host->stretchAudio || g_host->fastForward <= 1) {
         // Slower than full speed: the sound is stretched (or no longer). Logged to tell its changes

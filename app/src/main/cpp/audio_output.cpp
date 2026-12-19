@@ -29,6 +29,7 @@ bool AudioOutput::start(double sourceSampleRate) {
     std::lock_guard<std::mutex> lock(streamMutex_);
     closeStream();
     paused_ = false;
+    heard_ = false;
     resetRing(sourceSampleRate);
     return openStream();
 }
@@ -126,6 +127,8 @@ void AudioOutput::setPaused(bool paused) {
     reopenIfLost();
     std::lock_guard<std::mutex> lock(streamMutex_);
     paused_ = paused;
+    // A report covers running time only
+    reportStart_ = 0;
     if (stream_ == nullptr) {
         return;
     }
@@ -166,10 +169,13 @@ void AudioOutput::write(const int16_t* frames, size_t frameCount) {
         ring_[idx * 2 + 1] = frames[i * 2 + 1];
     }
     writePos_.store(w + count, std::memory_order_release);
-    reportIfDue();
+    writtenFrames_.fetch_add(frameCount, std::memory_order_relaxed);
+    if (frameCount > 0) {
+        heard_.store(true, std::memory_order_relaxed);
+    }
 }
 
-void AudioOutput::reportIfDue() {
+void AudioOutput::report(bool stretching, double tempo, bool muted) {
     int64_t now = nowNanos();
     if (reportStart_ == 0) {
         reportStart_ = now;
@@ -180,21 +186,37 @@ void AudioOutput::reportIfDue() {
     }
     double seconds = static_cast<double>(now - reportStart_) / 1e9;
     reportStart_ = now;
+    uint64_t written = writtenFrames_.exchange(0, std::memory_order_relaxed);
+    uint64_t callbacks = callbacks_.exchange(0, std::memory_order_relaxed);
     uint64_t underrun = underrunFrames_.exchange(0, std::memory_order_relaxed);
     uint64_t underrunCallbacks = underrunCallbacks_.exchange(0, std::memory_order_relaxed);
     uint64_t skipped = skippedFrames_.exchange(0, std::memory_order_relaxed);
     uint64_t dropped = droppedFrames_.exchange(0, std::memory_order_relaxed);
     size_t minFill = minFill_.exchange(SIZE_MAX, std::memory_order_relaxed);
     size_t maxFill = maxFill_.exchange(0, std::memory_order_relaxed);
-    if (underrun == 0 && skipped == 0 && dropped == 0) {
+    bool heard = heard_.load(std::memory_order_relaxed);
+    bool silent = heard && written == 0 && !muted;
+    if (underrun == 0 && skipped == 0 && dropped == 0 && callbacks != 0 && !silent) {
         return;
     }
+    int state = -1;
+    bool paused;
+    {
+        std::lock_guard<std::mutex> lock(streamMutex_);
+        paused = paused_;
+        if (stream_ != nullptr) {
+            state = static_cast<int>(AAudioStream_getState(stream_));
+        }
+    }
     double ms = 1000.0 / sourceRate_;
-    LOGW("Audio in the last %.1f s: empty for %llu output frames in %llu callbacks, %llu frames skipped (too much queued), "
-         "%llu dropped (queue full); queued %.0f-%.0f ms (aim %.0f)",
-         seconds, static_cast<unsigned long long>(underrun), static_cast<unsigned long long>(underrunCallbacks),
+    LOGW("Audio in the last %.1f s: core sent %.0f ms, device asked %llu times (stream state %d, paused %d); "
+         "empty for %llu output frames in %llu callbacks, %llu frames skipped (too much queued), %llu dropped (queue full); "
+         "queued %.0f-%.0f ms (aim %.0f); stretching %d at %.3f, muted %d",
+         seconds, written * ms, static_cast<unsigned long long>(callbacks), state, paused ? 1 : 0,
+         static_cast<unsigned long long>(underrun), static_cast<unsigned long long>(underrunCallbacks),
          static_cast<unsigned long long>(skipped), static_cast<unsigned long long>(dropped),
-         minFill == SIZE_MAX ? 0.0 : minFill * ms, maxFill * ms, targetSeconds_.load() * 1000.0);
+         minFill == SIZE_MAX ? 0.0 : minFill * ms, maxFill * ms, targetSeconds_.load() * 1000.0,
+         stretching ? 1 : 0, tempo, muted ? 1 : 0);
 }
 
 void AudioOutput::render(int16_t* out, int32_t numFrames) {
@@ -220,6 +242,7 @@ void AudioOutput::render(int16_t* out, int32_t numFrames) {
     fill = std::max(-1.0, std::min(1.0, fill));
     double step = step_ * (1.0 + kRateControl * fill);
 
+    callbacks_.fetch_add(1, std::memory_order_relaxed);
     uint64_t empty = 0;
     for (int32_t i = 0; i < numFrames; ++i) {
         if (avail < 2) {
@@ -246,7 +269,7 @@ void AudioOutput::render(int16_t* out, int32_t numFrames) {
         }
     }
     readPos_.store(r, std::memory_order_release);
-    if (empty > 0) {
+    if (empty > 0 && heard_.load(std::memory_order_relaxed)) {
         underrunFrames_.fetch_add(empty, std::memory_order_relaxed);
         underrunCallbacks_.fetch_add(1, std::memory_order_relaxed);
     }

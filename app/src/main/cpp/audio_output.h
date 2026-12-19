@@ -22,6 +22,9 @@ public:
     // past 2.5 times as much (at least 150 ms)
     void setLatency(double seconds);
     void write(const int16_t* frames, size_t frameCount);
+    // From the run thread after each frame: every 5 s of running, logs what went wrong with the
+    // sound, including the core going silent after it had played and the device no longer asking
+    void report(bool stretching, double tempo, bool muted);
 
 private:
     static aaudio_data_callback_result_t onData(AAudioStream* stream, void* userData, void* audioData, int32_t numFrames);
@@ -33,7 +36,6 @@ private:
     void resetRing(double sourceSampleRate);
     void closeStream();
     void reopenIfLost();
-    void reportIfDue();
 
     // stream_ is opened, paused and closed from the emulation thread (pause, start, stop, a new
     // sample rate) and from whichever thread a core writes its audio on (reopening a stream the
@@ -57,6 +59,11 @@ private:
     // Diagnostics, written by the device's callback and logged from write() every few seconds when
     // something went wrong: frames played as the held last sample because the ring was empty,
     // frames skipped because it held too much, frames a write found no room for.
+    std::atomic<uint64_t> writtenFrames_{0};
+    std::atomic<uint64_t> callbacks_{0};
+    // Whether the core has sent any sound yet: before that (a 3DS game before its DSP is set up)
+    // an empty queue is not counted
+    std::atomic<bool> heard_{false};
     std::atomic<uint64_t> underrunFrames_{0};
     std::atomic<uint64_t> underrunCallbacks_{0};
     std::atomic<uint64_t> skippedFrames_{0};
