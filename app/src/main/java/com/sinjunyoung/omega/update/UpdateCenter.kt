@@ -176,6 +176,7 @@ object UpdateCenter {
         scope.launch {
             mutex.withLock {
                 val remote = report?.shadersRemote ?: return@withLock
+                pending = pending?.copy(shaders = null)?.takeUnless { it.isEmpty }
                 installShaders(app, remote)
                 report = check(app, quiet = true)
             }
@@ -187,6 +188,7 @@ object UpdateCenter {
         scope.launch {
             mutex.withLock {
                 val remote = report?.gamedbRemote ?: return@withLock
+                pending = pending?.copy(gamedb = null)?.takeUnless { it.isEmpty }
                 installGameDb(app, remote)
                 report = check(app, quiet = true)
             }
@@ -213,6 +215,7 @@ object UpdateCenter {
         val app = context.applicationContext
         scope.launch {
             mutex.withLock {
+                pending = pending?.let { it.copy(cores = it.cores.filter { core -> core.source !in sources }) }?.takeUnless { it.isEmpty }
                 report?.cores?.filter { it.source in sources }?.forEach { updateCore(app, it) }
                 report = check(app, quiet = true)
             }
